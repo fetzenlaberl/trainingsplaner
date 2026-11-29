@@ -13,12 +13,18 @@ import {
   WEEKDAY_NAMES,
   weekDays,
 } from '../sessions/week'
+import { loadLastImport, saveLastImport } from '../sessions/planImportSettings'
+import { PlanImportDialog } from './PlanImportDialog'
 import { buttonClass } from './ui'
 
 interface WeekViewProps {
   sessions: TrainingSession[]
   onOpen: (sessionId: string) => void
   onCreate: (date: string) => void
+  /** Stores imported sessions; without it there is no plan import (phone) */
+  onImport?: (sessions: TrainingSession[]) => void
+  /** Deletes sessions (taking back the last import) */
+  onDeleteMany?: (ids: string[]) => void
 }
 
 function formatDay(date: string): string {
@@ -33,12 +39,33 @@ function intensityColor(value: number): string {
 }
 
 /** Week overview: sessions per day as colored cards and the intensity of each day. */
-export function WeekView({ sessions, onOpen, onCreate }: WeekViewProps) {
+export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany }: WeekViewProps) {
   // Determined once when the view opens.
   const [today] = useState(() => toIsoDate(new Date()))
   const [anchor, setAnchor] = useState(today)
   const [intensities, setIntensities] = useState<Map<string, number>>(new Map())
   const days = weekDays(anchor)
+  const [importing, setImporting] = useState(false)
+  const [lastImport, setLastImport] = useState(loadLastImport)
+  // Only sessions of the last import that still exist can be taken back.
+  const undoIds = lastImport.filter((id) => sessions.some((s) => s.id === id))
+
+  function handleImport(imported: TrainingSession[]) {
+    onImport?.(imported)
+    const ids = imported.map((s) => s.id)
+    saveLastImport(ids)
+    setLastImport(ids)
+    setImporting(false)
+    const first = imported.map((s) => s.date).sort()[0]
+    if (first) setAnchor(first)
+  }
+
+  function handleUndoImport() {
+    if (!window.confirm(`Die ${undoIds.length} zuletzt importierten Termine wieder aus dem Wochenplan entfernen?`)) return
+    onDeleteMany?.(undoIds)
+    saveLastImport([])
+    setLastImport([])
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -82,6 +109,21 @@ export function WeekView({ sessions, onOpen, onCreate }: WeekViewProps) {
           KW {isoWeek(days[0])} · {formatDay(days[0])} – {formatDay(days[6])}
           {days[6].slice(0, 4)}
         </h2>
+        {onImport && (
+          <button type="button" className={buttonClass} onClick={() => setImporting(true)}>
+            📥 Plan importieren
+          </button>
+        )}
+        {onImport && onDeleteMany && undoIds.length > 0 && (
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={handleUndoImport}
+            title="Die Termine des letzten Imports wieder entfernen"
+          >
+            ↶ Import rückgängig ({undoIds.length})
+          </button>
+        )}
         <div className="ml-auto flex flex-wrap gap-2">
           {SESSION_KINDS.map((k) => (
             <span key={k.key} className="flex items-center gap-1 text-xs text-slate-400">
@@ -157,6 +199,9 @@ export function WeekView({ sessions, onOpen, onCreate }: WeekViewProps) {
           )
         })}
       </div>
+      {importing && (
+        <PlanImportDialog existing={sessions} onTake={handleImport} onClose={() => setImporting(false)} />
+      )}
     </div>
   )
 }

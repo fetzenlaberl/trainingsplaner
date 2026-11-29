@@ -19,7 +19,7 @@ import {
   type SessionBlock,
   type TrainingSession,
 } from '../sessions/session'
-import { deleteSession, listSessions, putSession } from '../sessions/sessionDb'
+import { deleteSession, listSessions, putSession, putSessions } from '../sessions/sessionDb'
 import { useViewStore } from '../store/viewStore'
 import { kindInfo, SESSION_KINDS, type SessionKind } from '../sessions/week'
 import { DrillPicker } from './DrillPicker'
@@ -102,6 +102,18 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
     setMode('list')
   }
 
+  function handleImport(imported: TrainingSession[]) {
+    setSessions((list) => sortSessions([...(list ?? []), ...imported]))
+    putSessions(imported).catch(reportSaveError)
+  }
+
+  function handleDeleteMany(ids: string[]) {
+    const remove = new Set(ids)
+    setSessions((list) => (list ?? []).filter((s) => !remove.has(s.id)))
+    if (selectedId && remove.has(selectedId)) setSelectedId(null)
+    Promise.all(ids.map(deleteSession)).catch(reportSaveError)
+  }
+
   function handleDuplicate() {
     if (!selected) return
     const copy = duplicateSession(selected, Date.now())
@@ -153,6 +165,9 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
               setMode('list')
             }}
             onCreate={(date) => handleNew(date)}
+            // The phone layout has no plan import.
+            onImport={hideModeTabs ? undefined : handleImport}
+            onDeleteMany={hideModeTabs ? undefined : handleDeleteMany}
           />
         </div>
       ) : (
