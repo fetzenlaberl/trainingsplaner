@@ -15,6 +15,8 @@ import {
   GREEN,
   GREY,
   HALF,
+  link,
+  ORANGE,
   mark,
   PA_NEAR,
   pass,
@@ -34,7 +36,7 @@ import {
   type DrillOptions,
   type Pt,
 } from './extraTemplates'
-import type { Drill } from './types'
+import type { Drill, Zone } from './types'
 
 /** Striped grass like on the original drawings. */
 const GRASS: Partial<PitchStyle> = { color: 'grass', lineWidth: 'thin' }
@@ -1652,6 +1654,452 @@ function sevenVsSevenStepUp(name: string): Drill {
 // ---------------------------------------------------------------------------------------
 // Catalog
 
+// ---------------------------------------------------------------------------------------
+// Further drawings (second batch)
+
+const LIME = '#a3e635'
+const ZONE_GREEN = '#86efac'
+const ORANGE_RED = '#ef4444'
+
+/** Ellipse zone around a point (e.g. pressing area or a start zone). */
+function oval(b: Builder, [x, y]: Pt, width: number, height: number, style: Partial<Zone> = {}): void {
+  b.zones.push({
+    id: `zone-tpl-z${b.zones.length + 1}`,
+    shape: 'ellipse',
+    x,
+    y,
+    width,
+    height,
+    rotation: 0,
+    color: WHITE,
+    fillColor: LIME,
+    fillOpacity: 0.35,
+    dashed: false,
+    label: '',
+    goals: 0,
+    corners: null,
+    ...style,
+  })
+}
+
+/** Line in a chosen color (e.g. passes numbered in two rounds). */
+function colored(
+  b: Builder,
+  type: 'pass' | 'run',
+  from: Pt,
+  to: Pt,
+  color: string,
+  step: number | null = null,
+  pattern: 'solid' | 'dashed' = 'solid',
+): void {
+  addLine(b, type, pts([from, to]), { color, step, pattern })
+}
+
+function doubleBox(name: string): Drill {
+  const b = builder(FULL)
+  const left = MID_Y - 21
+  const right = MID_Y + 21
+  addGoal(b, 'goal', 0, MID_Y, 0)
+  addGoal(b, 'goal', 36, MID_Y, 180)
+  mark(b, [[0, left], [PA_NEAR, left]], 'solid')
+  mark(b, [[0, right], [PA_NEAR, right]], 'solid')
+  mark(b, [[PA_NEAR, left], [PA_NEAR, right]], 'dashed')
+  mark(b, [[PA_NEAR, left], [34.5, left]], 'dashed')
+  mark(b, [[PA_NEAR, right], [34.5, right]], 'dashed')
+  mark(b, [[34.5, left], [34.5, right]], 'dashed')
+  for (const y of [left, right]) {
+    addItem(b, 'cone', 0.5, y, { color: YELLOW, size: 1 })
+    addItem(b, 'cone', PA_NEAR, y, { color: RED, size: 1 })
+    addItem(b, 'cone', 34.5, y, { color: YELLOW, size: 1 })
+  }
+  keeper(b, [1.5, MID_Y])
+  keeper(b, [34.5, MID_Y], GREEN)
+  note(b, 'Box 1: Strafraum, 42 m breit', [8, MID_Y + 12])
+  note(b, 'Box 2: bis ca. 35 m, Tor gegen Tor', [26, MID_Y + 12])
+  return half(name, b, {
+    area: 'drill',
+    category: 'game',
+    players: null,
+    fieldSize: '42 × 35 m (zwei Boxen)',
+    description:
+      'Doppelbox: Der Strafraum wird mit Hütchen auf ca. 42 m Breite verlängert (Box 1 bis zur Strafraumlinie), davor liegt Box 2 bis ca. 35 m mit einem zweiten Tor, das zum ersten Tor schaut.\n' +
+      'Für Spielformen mit Abschluss und Umschalten auf engem Raum: z. B. Überzahl in Box 1, nach Ballgewinn schnell über Box 2 auf das Gegentor. Spielerzahl und Regeln je nach Trainingsziel.',
+  })
+}
+
+function murderball4141(name: string): Drill {
+  const b = builder(FULL)
+  addGoal(b, 'goal', 0, MID_Y, 0)
+  addGoal(b, 'goal', PITCH.length, MID_Y, 180)
+  // Variants: narrowed field (diamond) and play in one half only.
+  for (const [a, c] of [
+    [[HALF, 0], [0, 10]],
+    [[HALF, W], [0, W - 10]],
+    [[HALF, 0], [PITCH.length, 10]],
+    [[HALF, W], [PITCH.length, W - 10]],
+  ] as [Pt, Pt][])
+    mark(b, [a, c], 'dashed', BLACK)
+  rect(b, HALF + 1, 1, PITCH.length - 1, W - 1, { color: BLUE, fillColor: BLUE, fillOpacity: 0, dashed: true, pattern: 'dashed', weight: 'medium' })
+  team(b, RED, [
+    ['LV', 16, 10],
+    ['IV', 13, 26],
+    ['IV', 13, 42],
+    ['RV', 16, 58],
+    ['6', 27, 34],
+    ['8', 37, 24],
+    ['8', 37, 44],
+    ['LA', 48, 9],
+    ['ST', 50, 34],
+    ['RA', 48, 59],
+  ])
+  keeper(b, [2, MID_Y])
+  team(b, YELLOW, [
+    ['', 89, 10],
+    ['', 92, 26],
+    ['', 92, 42],
+    ['', 89, 58],
+    ['', 80, 34],
+    ['', 68, 10],
+    ['', 70, 26],
+    ['', 70, 42],
+    ['', 68, 58],
+    ['', 58, 34],
+  ], 180)
+  keeper(b, [103, MID_Y], GREEN)
+  const stations: [string, Pt][] = [
+    ['A', [8, 4]],
+    ['H', [38, 2]],
+    ['D', [67, 2]],
+    ['G', [97, 4]],
+    ['F', [8, 64]],
+    ['C', [38, 66]],
+    ['E', [67, 66]],
+    ['B', [97, 64]],
+  ]
+  for (const [label, [x, y]] of stations) {
+    coach(b, [x, y])
+    marker(b, label, [x + 2.5, y], BLUE)
+  }
+  oval(b, [74, 36], 9, 9, { color: RED, fillColor: YELLOW, fillOpacity: 0.3, dashed: true, pattern: 'dashed' })
+  addBall(b, 74, 36)
+  run(b, [[68, 30], [72, 34]], 'dashed', RED)
+  run(b, [[80, 30], [76, 34]], 'dashed', RED)
+  flight(b, [[14, 36], [40, 28], [72, 36]], RED)
+  note(b, 'Vollgas! Ball aus → neuer Ball vom Trainer', [HALF, 20])
+  note(b, 'Vollsprint ins Pressing!', [82, 46])
+  return full(name, b, {
+    area: 'drill',
+    category: 'game',
+    players: 22,
+    description:
+      '„Mörderball“: 4-3-3 (Rot) gegen 4-1-4-1 (Gelb) auf dem Großfeld, 4 × 5 Minuten oder 1 × 45 Minuten. Rund ums Feld stehen 8 Trainer mit Bällen (A–H).\n' +
+      'Fixe Positionen, Vollsprint im Angriff und ins Pressing, kein Foul, keine Unterbrechung, kein Elfer. Ball raus → sofort neuer Ball rein.\n' +
+      'VAR 1: Ball im Aus → alle zurück auf die Position, egal von wo – neuer Ball kommt. VAR 2: Trainerpfiff → alle zur Position und zurück, ein Trainer bringt den neuen Ball dorthin zurück.\n' +
+      'Varianten: Spielfeld beschneiden (schwarze Linien) oder nur in einer Hälfte spielen (blau).',
+  })
+}
+
+function counterAttack(name: string): Drill {
+  const area = { length: 56, width: 25 }
+  const b = builder(area)
+  mark(b, [[0, 0], [area.length, 0]], 'dashed')
+  mark(b, [[0, area.width], [area.length, area.width]], 'dashed')
+  rect(b, 17, 0, 37, area.width, { color: WHITE, fillColor: ZONE_GREEN, fillOpacity: 0.25, dashed: true, pattern: 'dashed' })
+  addGoal(b, 'goal', 0, 11, 0)
+  addGoal(b, 'goal', area.length, 11, 180)
+  team(b, BLUE, [
+    ['', 23, 3.5],
+    ['', 35, 9.5],
+    ['', 20, 18],
+    ['', 34.5, 19],
+  ])
+  team(b, RED, [
+    ['', 28.5, 7],
+    ['', 35.5, 12.5],
+    ['', 30.5, 14.5],
+    ['', 26, 20],
+  ])
+  team(b, YELLOW, [
+    ['', 29, 3],
+    ['', 20.5, 14],
+  ])
+  keeper(b, [2.5, 11], GREEN)
+  keeper(b, [53.5, 11], GREEN)
+  team(b, RED, [
+    ['', 7.5, 10.5],
+    ['', 44, 7],
+  ])
+  team(b, BLUE, [
+    ['', 10.5, 9.5],
+    ['', 47, 9.5],
+  ])
+  addBall(b, 31.5, 7.2)
+  pass(b, [31.5, 7.2], [43, 7], 'solid', 1)
+  run(b, [[44, 8], [44, 15]], 'solid', WHITE)
+  run(b, [[35.5, 12.5], [43, 15]], 'dashed', WHITE)
+  shot(b, [44.5, 15], [54, 11])
+  note(b, 'Ballgewinn → sofort Konter!', [27, -2.5])
+  return areaDrill(name, area, b, {
+    area: 'drill',
+    category: 'game',
+    players: 16,
+    pitch: GRASS,
+    outline: false,
+    description:
+      'Konter nach Ballgewinn: In der Mitte 4 gegen 4 + 2 neutrale (Gelb) auf Ballbesitz. Vor jedem Tor wartet ein Stürmer jedes Teams mit einem Gegenspieler, dazu ein Torwart.\n' +
+      'Nach Ballgewinn sofort steil auf den eigenen Stürmer, ein Spieler aus der Mitte sprintet nach (2 gegen 1) und es wird schnell abgeschlossen. Danach neuer Ball in die Mitte.',
+  })
+}
+
+function fieldSizes(name: string): Drill {
+  const b = builder(FULL)
+  rect(b, 0, MID_Y - 20, 80, MID_Y + 20, { color: BLUE, fillColor: YELLOW, fillOpacity: 0.2, dashed: true, pattern: 'dotted', weight: 'thick' })
+  rect(b, 28.5, MID_Y - 15, 88.5, MID_Y + 15, { color: ORANGE_RED, fillColor: YELLOW, fillOpacity: 0.12, dashed: true, pattern: 'dotted', weight: 'thick' })
+  rect(b, 37.5, MID_Y - 15, HALF, MID_Y + 15, { color: BLACK, fillColor: GREEN, fillOpacity: 0.3, dashed: true, pattern: 'dotted', weight: 'thick' })
+  note(b, '8:8 (11:11) · 80 × 40 m · 4 × 8–10 min', [12, MID_Y])
+  note(b, '7:7 / 5:5 · 60 × 30 m · 6 × 3–4 min', [75, MID_Y])
+  note(b, '4:4 / 3:3 · 30 × 15 m · 10 × 1–2 min', [45, MID_Y])
+  return full(name, b, {
+    area: 'drill',
+    category: 'game',
+    players: null,
+    description:
+      'Feldgrößen für Spielformen nach dem fußballkonditionellen Ansatz: Je kleiner das Feld und je weniger Spieler, desto kürzer und intensiver die Belastung.\n' +
+      '8 gegen 8 (bis 11 gegen 11) auf 80 × 40 m: 4 × 8–10 Minuten. 7 gegen 7 / 5 gegen 5 auf 60 × 30 m: 6 × 3–4 Minuten. 4 gegen 4 / 3 gegen 3 auf 30 × 15 m: 10 × 1–2 Minuten.',
+  })
+}
+
+function transitionPressing(name: string): Drill {
+  const b = builder(FULL)
+  addGoal(b, 'minigoal', HALF, 0, 90, 1.5)
+  addGoal(b, 'minigoal', HALF, W, 270, 1.5)
+  rect(b, 28.5, 16, 77, 52, { color: YELLOW, fillColor: YELLOW, fillOpacity: 0.2, dashed: true, pattern: 'dashed', weight: 'medium' })
+  rect(b, 18, 23.5, 88, 44.5, { color: WHITE, fillColor: WHITE, fillOpacity: 0.15, dashed: true, pattern: 'dashed', weight: 'medium' })
+  for (const [x, y] of [[28.5, 16], [77, 16], [28.5, 52], [77, 52]] as Pt[]) addItem(b, 'cone', x, y, { color: ORANGE, size: 1 })
+  for (const [x, y] of [[18, 23.5], [88, 23.5], [18, 44.5], [88, 44.5]] as Pt[]) addItem(b, 'cone', x, y, { color: WHITE, size: 1 })
+  for (const [a, c] of [
+    [[HALF - 3, 2], [18, 23.5]],
+    [[HALF + 3, 2], [88, 23.5]],
+    [[HALF - 3, W - 2], [18, 44.5]],
+    [[HALF + 3, W - 2], [88, 44.5]],
+  ] as [Pt, Pt][])
+    mark(b, [a, c], 'dashed', GREY)
+  team(b, YELLOW, [
+    ['', 50.5, 15.5],
+    ['', 50.5, 53],
+    ['', 45.5, 27.5],
+    ['', 59.5, 27.5],
+    ['', 43.5, 35],
+    ['', 68.5, 35.5],
+    ['', 58.5, 46.5],
+  ])
+  team(b, WHITE, [
+    ['', 34.5, 26.5],
+    ['', 16.5, 34],
+    ['', 37, 41],
+    ['', 52, 33.5],
+    ['', 68.5, 28],
+    ['', 70, 42.5],
+    ['', 90, 34],
+  ])
+  addBall(b, 87.5, 33.5)
+  pass(b, [89, 34], [69.5, 28.5], 'solid', 1)
+  pass(b, [52.5, 34.5], [69, 41.5], 'solid')
+  pass(b, [36, 40.5], [18, 34.5], 'solid')
+  for (const [from, to] of [
+    [[46, 28.5], [50.5, 32]],
+    [[59, 28.5], [53.5, 32]],
+    [[44.5, 35], [50.5, 34]],
+    [[68.5, 34.5], [68.5, 29.5]],
+  ] as [Pt, Pt][])
+    run(b, [from, to], 'dashed', RED)
+  addBall(b, 82, 49.5)
+  run(b, [[59.5, 47], [81, 49.5]], 'dashed', YELLOW)
+  note(b, 'Gelb spielt vertikal, Weiß horizontal', [10, 12])
+  note(b, 'Pressing/Gegenpressing nach Übergangsspiel', [80, 18])
+  note(b, 'Coaching: hohes Pressing, kompakt, Vorwärtspässe verhindern, beim Umschalten orientieren', [10, 56])
+  return full(name, b, {
+    area: 'drill',
+    category: 'tactics',
+    players: 14,
+    description:
+      'Pressing im Übergangsspiel: Gelb spielt vertikal im gelben Feld, Weiß horizontal im weißen Feld. Nach jedem Übergang (Ballverlust oder Pass ins andere Feld) sofort Pressing bzw. Gegenpressing auf den Ballführenden.\n' +
+      'Coachingpunkte: hohes Pressing, kompakt stehen, Vorwärtspässe verhindern, beim Umschalten orientieren.\n' +
+      'VAR 1: mit Toren. VAR 2: diagonale Begrenzung (graue Linien). VAR 3: Spieleröffnung mit Pass in das Eckfeld.',
+  })
+}
+
+function triangleRondo(name: string): Drill {
+  const area = { length: 15, width: 15 }
+  const b = builder(area)
+  rect(b, 4.2, 6.5, 10.9, 10.5, { color: WHITE, fillColor: WHITE, fillOpacity: 0.25 })
+  player(b, BLUE, 'C', [7.9, 1.2])
+  player(b, BLUE, 'A', [2.8, 12.6])
+  player(b, BLUE, 'B', [13.1, 13.3])
+  player(b, RED, 'B', [2.4, 4.8])
+  player(b, RED, 'A', [12.6, 5.1])
+  player(b, RED, 'C', [8.9, 13.6])
+  player(b, BLACK, 'B', [5.5, 7.1])
+  player(b, BLACK, 'A', [9.6, 7.1])
+  player(b, BLACK, 'C', [8.1, 9.8])
+  link(b, [5.5, 7.1], [9.6, 7.1], WHITE, 'dashed')
+  link(b, [5.5, 7.1], [8.1, 9.8], WHITE, 'dashed')
+  link(b, [9.6, 7.1], [8.1, 9.8], WHITE, 'dashed')
+  oval(b, [8.1, 11.6], 3.4, 4.6, { color: RED, fillColor: LIME, fillOpacity: 0.35, dashed: true, pattern: 'dashed' })
+  addBall(b, 8, 13.1)
+  run(b, [[8.1, 10.4], [8.1, 12.2]], 'solid', RED)
+  run(b, [[4.6, 7.8], [3, 10.4]], 'dashed', RED)
+  run(b, [[10.6, 7.8], [12.2, 10.2]], 'dashed', RED)
+  note(b, 'Ballnächster: maximaler Druck! Die anderen zwei sichern die Räume', [7.5, -1.6])
+  return areaDrill(name, area, b, {
+    area: 'drill',
+    category: 'tactics',
+    players: 9,
+    pitch: GRASS,
+    description:
+      'Rondo 3 + 3 gegen 3 – Pressing/Gegenpressing im Dreieck (15 × 15 m): Blau und Rot halten zusammen den Ball, Schwarz verteidigt in der Mitte.\n' +
+      'Der ballnächste Spieler übt intensiven, aggressiven, maximalen Druck aus. Wir verteidigen im Dreieck: Die beiden anderen kontrollieren die Räume um den Ball und antizipieren.\n' +
+      'Leitsatz: Gegenpressing ist Pflicht, kein Vorschlag.',
+  })
+}
+
+function footballFitness(name: string): Drill {
+  const area = { length: 40, width: 34 }
+  const b = builder(area)
+  const levels: [number, string][] = [
+    [32, BLUE],
+    [20, RED],
+    [10, GREEN],
+    [2, YELLOW],
+  ]
+  for (const [y, color] of levels) {
+    mark(b, [[1, y], [39, y]], 'dashed', y === 32 ? WHITE : GREEN)
+    addItem(b, 'cone', 1, y, { color, size: 1 })
+    addItem(b, 'cone', 39, y, { color, size: 1 })
+  }
+  for (const x of [4, 10, 17, 24, 31, 37]) addItem(b, 'figure', x, 33, { color: RED, pose: x === 24 ? 'stand' : 'run', size: 0.8 })
+  // 1: 80 % to the top, walk back
+  colored(b, 'run', [3.5, 31], [3.5, 2.5], BLACK, null, 'dashed')
+  colored(b, 'run', [5, 2.5], [5, 31], BLUE, null, 'dashed')
+  // 2: full sprint to the red line, walk back
+  colored(b, 'run', [9.5, 31], [9.5, 20.5], RED, null, 'dashed')
+  colored(b, 'run', [11, 20.5], [11, 31], BLUE, null, 'dashed')
+  // 3: 80 % to the green line and back
+  colored(b, 'run', [16.5, 31], [16.5, 10.5], BLACK, null, 'dashed')
+  colored(b, 'run', [18, 10.5], [18, 31], BLACK, null, 'dashed')
+  // 4: jogging forth and back
+  colored(b, 'run', [23.5, 31], [23.5, 2.5], GREY, null, 'dashed')
+  colored(b, 'run', [25, 2.5], [25, 31], GREY, null, 'dashed')
+  // 5: full sprint to the green line and back
+  colored(b, 'run', [30.5, 31], [30.5, 10.5], RED, null, 'dashed')
+  colored(b, 'run', [32, 10.5], [32, 31], RED, null, 'dashed')
+  // 6: 80 % to the top, walk back
+  colored(b, 'run', [36.5, 31], [36.5, 2.5], BLACK, null, 'dashed')
+  colored(b, 'run', [38, 2.5], [38, 31], BLUE, null, 'dashed')
+  oval(b, [10, 32], 4.5, 2.6)
+  oval(b, [31, 32], 4.5, 2.6)
+  oval(b, [31, 10], 4.5, 2.6)
+  oval(b, [10, 20], 4.5, 2.6)
+  note(b, 'Schwarz 80 % · Rot 100 % Vollsprint · Blau gehen · Grau 50 % joggen · Grün: Auftaktbewegung', [20, 36.5])
+  return areaDrill(name, area, b, {
+    area: 'drill',
+    category: null,
+    players: 6,
+    pitch: GRASS,
+    fieldSize: '40 × 30 m, Linien bei 12, 22 und 30 m',
+    description:
+      'Fußballspezifisches Konditionstraining: 2 × 15 Minuten, 3 Minuten Pause. Hütchenlinien bei 12, 22 und 30 m, sechs Bahnen nebeneinander.\n' +
+      'Schwarz = 80 %, Rot = 100 % Vollsprint, Blau = gehen, Grau = 50 % joggen. In den grünen Feldern eine Auftaktbewegung vor dem Lauf (z. B. Kopfball, seitwärts, rückwärts).',
+  })
+}
+
+function passDummies(name: string): Drill {
+  const area = { length: 42, width: 24 }
+  const b = builder(area)
+  for (const [x, y] of [[28.8, 5.6], [28.8, 20.6], [14, 5.4], [14, 21.6]] as Pt[]) addItem(b, 'dummy', x, y, { color: YELLOW, size: 3, rotation: 90 })
+  addItem(b, 'cone', 36, 13.4, { color: RED, size: 1 })
+  addItem(b, 'cone', 2.8, 13.6, { color: RED, size: 1 })
+  team(b, WHITE, [
+    ['', 40.5, 10.5],
+    ['', 40.5, 14],
+    ['', 37.5, 10],
+    ['', 34.5, 11],
+  ], 270)
+  team(b, WHITE, [
+    ['', 4.5, 16.5],
+    ['', 1.5, 18.5],
+    ['', 1.5, 15],
+    ['', 1.2, 11],
+  ], 90)
+  addBall(b, 5.4, 13.6)
+  dribble(b, [[5.6, 13.6], [16, 13.6]])
+  pass(b, [16.4, 14], [32, 14], 'solid', 1)
+  dribble(b, [[32.8, 12], [23, 12]])
+  pass(b, [22.6, 12], [4.8, 12], 'solid', 2)
+  run(b, [[23, 11.5], [12.4, 0.6], [8.4, 5.6]], 'dashed', RED)
+  run(b, [[16.4, 14.5], [24.8, 23.2], [28, 18]], 'dashed', RED)
+  run(b, [[8.4, 6], [0.5, 9], [1.5, 12.5]], 'dashed', GREY)
+  run(b, [[28.4, 18.5], [40.5, 18.6], [40.8, 15]], 'dashed', GREY)
+  colored(b, 'pass', [33.8, 14.4], [30.8, 18], BLUE)
+  colored(b, 'pass', [30.8, 18], [31, 13.4], BLUE)
+  note(b, 'Sprint – Richtungswechsel MAX', [9, 1.5])
+  note(b, 'Variante mit Doppler (blau)', [33, 19])
+  return areaDrill(name, area, b, {
+    area: 'drill',
+    category: 'passing',
+    players: 8,
+    pitch: GRASS,
+    orientation: 'portrait',
+    description:
+      'Passübung mit Dummys: Tempodribbling, Spiel und Geh, Richtungswechsel diagonal und tief. Zwei Gruppen stehen sich gegenüber, vier Dummys (gelb) dazwischen.\n' +
+      'Tempodribbling zur Mitte, Pass zur anderen Gruppe, dann Sprint mit maximalem Richtungswechsel um den Dummy und hinten anstellen.\n' +
+      'Variante mit Doppler: Pass in den Lauf, Doppelpass am Dummy (blau).',
+  })
+}
+
+function shortPassing(name: string): Drill {
+  const area = { length: 20, width: 26 }
+  const b = builder(area)
+  for (const [x, y] of [[4.6, 1.4], [15.7, 1.2], [1.8, 24.8], [17.7, 25.1], [9.8, 9.3], [9.7, 15.5]] as Pt[])
+    addItem(b, 'cone', x, y, { color: YELLOW, size: 0.8 })
+  rect(b, 1, 0.5, 19, 25.5, { color: WHITE, fillColor: WHITE, fillOpacity: 0.12, dashed: true, pattern: 'dotted', weight: 'medium' })
+  team(b, RED, [
+    ['', 3.6, 2.6],
+    ['', 17.4, 1.6],
+    ['', 18.6, 24],
+    ['', 2.3, 26.8],
+    ['', 17.6, 27.2],
+  ])
+  team(b, GREEN, [
+    ['', 9.6, 10.4],
+    ['', 9.6, 16.6],
+  ])
+  addBall(b, 17.6, 24.6)
+  // Round 1 (black)
+  colored(b, 'pass', [17.4, 23.6], [10.2, 16.8], BLACK, 1)
+  colored(b, 'pass', [9.2, 17], [3, 22.4], BLACK, 2)
+  colored(b, 'pass', [3.2, 21.8], [9.2, 11], BLACK, 3)
+  colored(b, 'pass', [10.2, 10.8], [16.4, 14.8], BLACK, 4)
+  colored(b, 'pass', [16.2, 14.2], [4.6, 3.2], BLACK, 5)
+  colored(b, 'run', [17.2, 22.8], [16.8, 15.6], BLACK, null, 'dashed')
+  // Round 2 (blue)
+  colored(b, 'pass', [4.4, 3.6], [9.2, 9.6], BLUE, 6)
+  colored(b, 'pass', [10.4, 9.8], [16.8, 2.4], BLUE, 7)
+  colored(b, 'pass', [17.6, 2.6], [18.4, 23], BLUE, 8)
+  colored(b, 'pass', [17.6, 24.2], [3.6, 25.6], BLUE, 9)
+  colored(b, 'run', [3.6, 3.6], [3.6, 9.6], BLUE, null, 'dashed')
+  note(b, 'Direktspiel oder 2 Kontakte', [10, -2])
+  return areaDrill(name, area, b, {
+    area: 'drill',
+    category: 'passing',
+    players: 7,
+    pitch: GRASS,
+    description:
+      'Schnelle Kurzpasszirkulation (Teil vom Warm-up): Dreieckspiel mit zwei Spielern in der Mitte (grün) und Spielern an den vier Ecken. Direktspiel oder 2 Kontakte, mit Richtungswechsel.\n' +
+      'Schwarz = erste Runde, Blau = zweite Runde (Zahlen = Reihenfolge). Jeder läuft seinem Pass nach auf die nächste Position.',
+  })
+}
+
 export type FangoGroup = 'standards' | 'shape' | 'buildUp' | 'training'
 
 export const FANGO_GROUPS: { group: FangoGroup; title: string }[] = [
@@ -1716,6 +2164,15 @@ export const FANGO_TEMPLATES: FangoTemplate[] = [
   { key: 'rondo333', group: 'training', name: 'Rondo 3 + 3 gegen 3', hint: 'Gegenpressing nach Ballverlust', build: rondo3v3v3 },
   { key: 'multiFinish', group: 'training', name: 'Mehrfachabschluss und Umschalten', hint: 'A–D, dann 4 gegen 4', build: multiFinish },
   { key: 'sevenSeven', group: 'training', name: 'Spielform 7 gegen 7 mit Aufrücken', hint: 'Tor zählt nur nach Aufrücken', build: sevenVsSevenStepUp },
+  { key: 'doubleBox', group: 'training', name: 'Doppelbox: Strafraum und Feld davor', hint: 'Zwei Boxen, Tor gegen Tor', build: doubleBox },
+  { key: 'murderball4141', group: 'training', name: '„Mörderball“ 4-3-3 gegen 4-1-4-1', hint: '8 Ballstationen, Varianten', build: murderball4141 },
+  { key: 'counterAttack', group: 'training', name: 'Konter nach Ballgewinn', hint: '4 gegen 4 + 2 in der Mitte, dann aufs Tor', build: counterAttack },
+  { key: 'fieldSizes', group: 'training', name: 'Feldgrößen fußballkonditionell', hint: '8:8, 7:7 und 4:4 im Großfeld', build: fieldSizes },
+  { key: 'transitionPressing', group: 'training', name: 'Pressing im Übergangsspiel', hint: 'Gelb vertikal, Weiß horizontal', build: transitionPressing },
+  { key: 'triangleRondo', group: 'training', name: 'Rondo 3 + 3 gegen 3: Pressing im Dreieck', hint: 'Ballnächster drückt, zwei sichern', build: triangleRondo },
+  { key: 'footballFitness', group: 'training', name: 'Fußballspezifisches Konditionstraining', hint: '2 × 15 min: 80 %, 100 %, gehen, joggen', build: footballFitness },
+  { key: 'passDummies', group: 'training', name: 'Passübung mit Dummys', hint: 'Tempodribbling, Spiel und Geh, Richtungswechsel', build: passDummies },
+  { key: 'shortPassing', group: 'training', name: 'Schnelle Kurzpasszirkulation', hint: 'Dreieckspiel, Teil vom Warm-up', build: shortPassing },
 ]
 
 export function fangoTemplateDrill(key: string): Drill {
