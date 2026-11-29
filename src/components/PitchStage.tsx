@@ -33,6 +33,7 @@ import { FieldQuickButtons } from './FieldQuickButtons'
 import { groundItems, UprightItems } from './UprightItems'
 import { makeProjector } from '../perspective/upright'
 import { ZoomControls } from './ZoomControls'
+import { footnoteColor, footnoteFontSize, footnoteText, useFootnoteStore } from '../settings/footnote'
 import { addStrokePoint, isFreehand, simplifyPath, strokeLength } from '../lines/freehand'
 
 const PADDING = 12
@@ -565,6 +566,18 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
           </span>
         </div>
       )}
+      {size.width > 0 && layout.scale > 0 && (
+        <FootnoteOverlay
+          // In 3D the footnote stays upright in the corner of the view, like in the export.
+          right={perspective !== null ? size.width : Math.min(size.width, layout.offsetX + vr.width * layout.scale)}
+          bottom={perspective !== null ? size.height : Math.min(size.height, layout.offsetY + vr.height * layout.scale)}
+          fieldWidth={perspective !== null ? size.width : vr.width * layout.scale}
+          fieldHeight={perspective !== null ? size.height : vr.height * layout.scale}
+          containerWidth={size.width}
+          containerHeight={size.height}
+          onWhitePitch={pitch.color === 'white'}
+        />
+      )}
       <QuickMenu />
       {editingContentId &&
         (items.find((i) => i.id === editingContentId)?.type === 'crest' ? (
@@ -603,5 +616,54 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
         />
       )}
     </div>
+  )
+}
+
+/** Room the zoom buttons take at the bottom right of the pitch area (px). */
+const ZOOM_BAR_ROOM = 56
+
+/**
+ * Footnote (e.g. "jfangm 29.11.2026") at the bottom right of the pitch, sized like in the
+ * export. It is drawn into exported images separately; here it is only shown.
+ */
+function FootnoteOverlay({
+  right,
+  bottom,
+  fieldWidth,
+  fieldHeight,
+  containerWidth,
+  containerHeight,
+  onWhitePitch,
+}: {
+  right: number
+  bottom: number
+  fieldWidth: number
+  fieldHeight: number
+  containerWidth: number
+  containerHeight: number
+  onWhitePitch: boolean
+}) {
+  const settings = useFootnoteStore()
+  const changedAt = useDrillStore((s) => s.changedAt)
+  const hideFootnote = useDrillStore((s) => s.hideFootnote)
+  const text = footnoteText(settings, { changedAt, hideFootnote })
+  if (!text) return null
+  const fontSize = footnoteFontSize(fieldWidth, fieldHeight)
+  const margin = Math.round(fontSize * 0.8)
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute whitespace-nowrap leading-none select-none"
+      style={{
+        right: containerWidth - right + margin,
+        // Keeps clear of the zoom buttons in the corner.
+        bottom: Math.max(containerHeight - bottom, ZOOM_BAR_ROOM) + margin,
+        fontSize,
+        color: footnoteColor(onWhitePitch),
+        opacity: settings.opacity,
+      }}
+    >
+      {text}
+    </span>
   )
 }

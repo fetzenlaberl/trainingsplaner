@@ -188,4 +188,8 @@ export interface Drill {
   scenes: Scene[]
   /** Imported pictures (id → data URL), used by picture items (id in the label) and the background */
   images?: Record<string, string>
+  /** Day of the last change (YYYY-MM-DD), shown in the footnote; missing in older drills */
+  changedAt?: string
+  /** No footnote on this drill's graphics */
+  hideFootnote?: boolean
 }

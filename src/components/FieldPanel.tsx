@@ -21,6 +21,7 @@ import {
   type Mowing,
 } from '../field/pitchStyle'
 import { useDrillStore } from '../store/drillStore'
+import { footnoteText, MIN_FOOTNOTE_OPACITY, useFootnoteStore } from '../settings/footnote'
 import { useLayoutStore } from '../store/layoutStore'
 import { CustomGridDialog } from './CustomGridDialog'
 import { AreaInputs } from './EmptyFieldControls'
@@ -29,8 +30,8 @@ import { LightingDialog } from './LightingDialog'
 import { buttonClass } from './ui'
 
 const SECTIONS_KEY = 'trainingsplaner.fieldPanelSections'
-type SectionKey = 'type' | 'look' | 'lines' | 'grid' | 'extras'
-const DEFAULT_OPEN: Record<SectionKey, boolean> = { type: true, look: true, lines: false, grid: false, extras: false }
+type SectionKey = 'type' | 'look' | 'lines' | 'grid' | 'extras' | 'footnote'
+const DEFAULT_OPEN: Record<SectionKey, boolean> = { type: true, look: true, lines: false, grid: false, extras: false, footnote: false }
 
 function loadOpen(): Record<SectionKey, boolean> {
   try {
@@ -342,6 +343,8 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
           </button>
           <p className="text-xs text-slate-400">Die Notizen kommen beim Export als PNG und PDF mit.</p>
         </Section>
+
+        <FootnoteSection open={open.footnote} onToggle={() => toggle('footnote')} />
       </div>
       {customOpen && <CustomGridDialog onClose={() => setCustomOpen(false)} />}
       {gradientOpen && <GradientDialog onClose={() => setGradientOpen(false)} />}
@@ -380,5 +383,68 @@ export function Section({
       </button>
       {open && <div className="flex flex-col gap-2 px-3 pb-3">{children}</div>}
     </section>
+  )
+}
+
+/** Footnote at the bottom right: text, date and opacity for all graphics, hiding per drill. */
+function FootnoteSection({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const settings = useFootnoteStore()
+  const changedAt = useDrillStore((s) => s.changedAt)
+  const hideFootnote = useDrillStore((s) => s.hideFootnote)
+  const setHideFootnote = useDrillStore((s) => s.setHideFootnote)
+  const preview = footnoteText(settings, { changedAt })
+  const percent = Math.round(settings.opacity * 100)
+  return (
+    <Section
+      title="Fußnote"
+      summary={!settings.text.trim() ? 'aus' : hideFootnote ? 'hier ausgeblendet' : preview}
+      open={open}
+      onToggle={onToggle}
+    >
+      <label className="flex flex-col gap-1">
+        <span className={label}>Text (für alle Grafiken, z. B. dein Kürzel)</span>
+        <input
+          className={selectClass}
+          maxLength={80}
+          placeholder="z. B. Kürzel des Trainers"
+          value={settings.text}
+          onChange={(e) => settings.change({ text: e.target.value })}
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm text-slate-200">
+        <input
+          type="checkbox"
+          className="h-5 w-5 accent-emerald-500"
+          checked={settings.showDate}
+          onChange={(e) => settings.change({ showDate: e.target.checked })}
+        />
+        Datum der letzten Änderung
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className={label}>Sichtbarkeit {percent} %</span>
+        <input
+          type="range"
+          min={MIN_FOOTNOTE_OPACITY * 100}
+          max={100}
+          step={10}
+          value={percent}
+          onChange={(e) => settings.change({ opacity: Number(e.target.value) / 100 })}
+        />
+      </label>
+      <label className="flex items-center gap-2 text-sm text-slate-200">
+        <input
+          type="checkbox"
+          className="h-5 w-5 accent-emerald-500"
+          checked={hideFootnote}
+          onChange={(e) => setHideFootnote(e.target.checked)}
+        />
+        In dieser Übung ausblenden
+      </label>
+      <p className="text-xs text-slate-400">
+        {settings.text.trim()
+          ? `Rechts unten auf dem Feld, auch in PNG, PDF und Video${settings.showDate && !changedAt ? ' – das Datum erscheint nach der ersten Änderung' : ''}.`
+          : 'Ohne Text erscheint keine Fußnote.'}
+      </p>
+    </Section>
   )
 }

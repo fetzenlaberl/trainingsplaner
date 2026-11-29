@@ -96,7 +96,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 34: mini goal seen from the front, behind or the side; player symbols flat or as outline.
 // Version 35: speech bubbles with freely dragged tail tip, own size and text color.
 // Version 36: text box border thickness and pattern, text boxes without fill (frame only).
-export const FILE_VERSION = 36
+// Version 37: day of the last change and footnote switch of the drill.
+export const FILE_VERSION = 37
 const FIGURE_POSES: FigurePose[] = ['stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand']
 const POLE_LEANS: PoleLean[] = ['left', 'right', 'front', 'back']
 const GOAL_VIEWS: GoalView[] = ['front', 'back', 'left', 'right']
@@ -212,6 +213,9 @@ export function drillFromData(data: unknown): Drill {
     pitch: parsePitchStyle(data.pitch),
     scenes: data.scenes.map(parseScene),
     ...parseImages(data.images),
+    // Day of the last change and the footnote switch were added in version 37.
+    ...(typeof data.changedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.changedAt) ? { changedAt: data.changedAt } : {}),
+    ...(data.hideFootnote === true ? { hideFootnote: true } : {}),
   }
 }
 

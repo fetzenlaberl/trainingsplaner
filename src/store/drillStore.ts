@@ -54,6 +54,10 @@ export interface DrillState extends DrillContent {
   info: DrillInfo
   /** Imported pictures (id → data URL); unused ones are left out when saving */
   images: Record<string, string>
+  /** Day of the last change (YYYY-MM-DD); set by every change of the drill, not by loading */
+  changedAt: string | undefined
+  /** No footnote on this drill's graphics */
+  hideFootnote: boolean
   /** The single selected element, or null when nothing or several elements are selected */
   selectedId: string | null
   /** All selected elements (rectangle, Shift/Ctrl + click, "Mehrfach") */
@@ -213,6 +217,7 @@ export interface DrillState extends DrillContent {
   redo: () => void
   loadDrill: (drill: Drill) => void
   newDrill: () => void
+  setHideFootnote: (hide: boolean) => void
 }
 
 let idCounter = 0
@@ -291,7 +296,7 @@ export function findElement(
 /** Builds the drill (as saved to a file) from the current state. */
 export function currentDrill(
   state: Pick<DrillState, 'title' | 'description' | 'category' | 'area' | 'info' | 'fieldType' | 'pitch' | 'scenes'> &
-    Partial<Pick<DrillState, 'images'>>,
+    Partial<Pick<DrillState, 'images' | 'changedAt' | 'hideFootnote'>>,
 ): Drill {
   const images = usedImages(state.images ?? {}, state.pitch, state.scenes)
   return {
@@ -304,6 +309,8 @@ export function currentDrill(
     pitch: state.pitch,
     scenes: state.scenes,
     ...(images ? { images } : {}),
+    ...(state.changedAt ? { changedAt: state.changedAt } : {}),
+    ...(state.hideFootnote ? { hideFootnote: true } : {}),
   }
 }
 
@@ -404,6 +411,8 @@ function stateFromDrill(drill: Drill) {
     pitch: drill.pitch,
     scenes: drill.scenes.length > 0 ? drill.scenes : emptyDrill().scenes,
     images: drill.images ?? {},
+    changedAt: drill.changedAt,
+    hideFootnote: drill.hideFootnote === true,
     sceneIndex: 0,
     selectedId: null,
     selectedIds: [],
@@ -412,7 +421,29 @@ function stateFromDrill(drill: Drill) {
   }
 }
 
-export const useDrillStore = create<DrillState>((set, get) => ({
+/** Parts of the state that belong to the drill itself; changing one of them is a change of the drill. */
+const DRILL_KEYS: (keyof DrillState)[] = ['title', 'description', 'category', 'area', 'info', 'fieldType', 'pitch', 'scenes', 'images', 'hideFootnote']
+
+/** Today as YYYY-MM-DD (local time). */
+export function todayIso(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * Every change of the drill also notes the day (`changedAt`), except loading a drill
+ * (which brings its own day) – loading uses the plain `set`.
+ */
+function withChangeDay(state: DrillState, change: Partial<DrillState>): Partial<DrillState> {
+  if ('changedAt' in change) return change
+  const changed = DRILL_KEYS.some((key) => key in change && change[key] !== state[key])
+  const today = todayIso()
+  return changed && state.changedAt !== today ? { ...change, changedAt: today } : change
+}
+
+export const useDrillStore = create<DrillState>((rawSet, get) => {
+  const set = (partial: Partial<DrillState> | ((state: DrillState) => Partial<DrillState>)) =>
+    rawSet((state) => withChangeDay(state, typeof partial === 'function' ? partial(state) : partial))
+  return {
   ...stateFromDrill(emptyDrill()),
 
   setTitle: (title) => set({ title }),
@@ -1026,6 +1057,8 @@ export const useDrillStore = create<DrillState>((set, get) => ({
         future: s.future.slice(1),
       }
     }),
-  loadDrill: (drill) => set(stateFromDrill(drill)),
-  newDrill: () => set(stateFromDrill(emptyDrill())),
-}))
+  loadDrill: (drill) => rawSet(stateFromDrill(drill)),
+  newDrill: () => rawSet({ ...stateFromDrill(emptyDrill()), changedAt: todayIso() }),
+  setHideFootnote: (hideFootnote) => set({ hideFootnote }),
+  }
+})

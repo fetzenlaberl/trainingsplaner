@@ -25,7 +25,9 @@ export function startAutosave(): () => void {
       s.fieldType === prev.fieldType &&
       s.pitch === prev.pitch &&
       s.scenes === prev.scenes &&
-      s.images === prev.images
+      s.images === prev.images &&
+      s.changedAt === prev.changedAt &&
+      s.hideFootnote === prev.hideFootnote
     ) {
       return
     }

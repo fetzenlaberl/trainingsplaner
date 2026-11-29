@@ -1,3 +1,4 @@
+import { currentFootnote } from '../settings/footnote'
 import { downloadBlob } from '../export/download'
 import { preloadImages } from '../import/imageCache'
 import { fileNameFromTitle } from '../model/serialize'
@@ -21,7 +22,7 @@ export async function exportVideo(
   signal: AbortSignal,
 ): Promise<void> {
   // Take a copy of the drill now, so edits during the export do not affect the video.
-  const { title, fieldType, pitch, scenes, images } = useDrillStore.getState()
+  const { title, fieldType, pitch, scenes, images, changedAt, hideFootnote } = useDrillStore.getState()
   await preloadImages(Object.values(images))
   const { speed } = usePlaybackStore.getState()
 
@@ -33,6 +34,7 @@ export async function exportVideo(
     speed,
     tilt: exportTilt(),
     turn: exportTurn(),
+    footnote: currentFootnote({ changedAt, hideFootnote }),
     signal,
     onProgress: (progress) => onProgress({ phase: 'recording', progress }),
   })

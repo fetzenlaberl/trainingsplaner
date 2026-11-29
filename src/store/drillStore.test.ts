@@ -20,6 +20,7 @@ import {
   nextPlayerLetter,
   nextPlayerNumber,
   normalizeAngle,
+  todayIso,
   useDrillStore,
 } from './drillStore'
 
@@ -349,10 +350,34 @@ describe('load / new', () => {
     expect(currentDrill(store())).toEqual(drill)
   })
 
-  it('resets to an empty drill', () => {
+  it('resets to an empty drill, dated today', () => {
     store().loadDrill(drill)
     store().newDrill()
-    expect(currentDrill(store())).toEqual(emptyDrill())
+    expect(currentDrill(store())).toEqual({ ...emptyDrill(), changedAt: todayIso() })
+  })
+})
+
+describe('day of the last change and footnote', () => {
+  it('keeps the day of a loaded drill until something changes', () => {
+    store().loadDrill({ ...emptyDrill(), changedAt: '2025-03-01' })
+    expect(store().changedAt).toBe('2025-03-01')
+    store().select(null)
+    expect(store().changedAt).toBe('2025-03-01')
+    store().setTitle('Neu')
+    expect(store().changedAt).toBe(todayIso())
+    expect(currentDrill(store()).changedAt).toBe(todayIso())
+  })
+
+  it('leaves older drills without a day when only loaded', () => {
+    store().loadDrill(emptyDrill())
+    expect(currentDrill(store()).changedAt).toBeUndefined()
+  })
+
+  it('hides the footnote per drill and saves it', () => {
+    store().loadDrill(emptyDrill())
+    store().setHideFootnote(true)
+    expect(currentDrill(store()).hideFootnote).toBe(true)
+    expect(store().changedAt).toBe(todayIso())
   })
 })
 

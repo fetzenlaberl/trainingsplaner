@@ -1,3 +1,4 @@
+import { stampFootnote } from '../settings/footnote'
 import type Konva from 'konva'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -35,6 +36,8 @@ interface RecordOptions {
   tilt: number | null
   /** Turn of the pitch in perspective, degrees */
   turn?: number
+  /** Text and opacity of the footnote in the bottom right corner, or null */
+  footnote?: { text: string; opacity: number } | null
   /** Called with 0..1 */
   onProgress: (progress: number) => void
   signal: AbortSignal
@@ -52,6 +55,7 @@ export async function recordAnimation({
   speed,
   tilt,
   turn = 0,
+  footnote = null,
   onProgress,
   signal,
 }: RecordOptions): Promise<{ blob: Blob; mimeType: string }> {
@@ -156,6 +160,7 @@ export async function recordAnimation({
         ctx.drawImage(upright.getNativeCanvasElement(), 0, 0, output.width, output.height)
       }
     }
+    if (footnote) stampFootnote(ctx, output.width, output.height, footnote.text, footnote.opacity, pitch.color === 'white')
   }
 
   const stream = output.captureStream(VIDEO_FPS)

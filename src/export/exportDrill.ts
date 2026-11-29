@@ -7,6 +7,7 @@ import type { PdfLayout } from './layout'
 import { pdfLayout } from './layout'
 import { exportTilt, exportTurn } from '../store/perspectiveStore'
 import { appendNotes } from './notesImage'
+import { currentFootnote, stampFootnote } from '../settings/footnote'
 import { renderDrillToCanvas, renderScenePerspective } from './renderDrill'
 
 /** The drill as shown in the editor: flat, or in perspective when the 3D view is on. */
@@ -15,6 +16,15 @@ async function renderForExport(background: string | null): Promise<HTMLCanvasEle
   if (tilt === null) return renderDrillToCanvas()
   const state = useDrillStore.getState()
   return renderScenePerspective(state.fieldType, state.pitch, currentScene(state), tilt, background, undefined, state.images, exportTurn())
+}
+
+/** Writes the footnote (author and date) into the bottom right corner of the image. */
+function withFootnote(canvas: HTMLCanvasElement): HTMLCanvasElement {
+  const state = useDrillStore.getState()
+  const footnote = currentFootnote(state)
+  const ctx = footnote ? canvas.getContext('2d') : null
+  if (footnote && ctx) stampFootnote(ctx, canvas.width, canvas.height, footnote.text, footnote.opacity, state.pitch.color === 'white')
+  return canvas
 }
 
 function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> {
@@ -36,7 +46,7 @@ function exportNotes(): string {
 export async function exportPng(): Promise<void> {
   // PNG keeps the area around the tilted pitch transparent.
   const notes = exportNotes()
-  const rendered = await renderForExport(null)
+  const rendered = withFootnote(await renderForExport(null))
   const canvas = notes ? appendNotes(rendered, notes) : rendered
   const blob = await canvasToBlob(canvas, 'image/png')
   downloadBlob(blob, `${fileNameFromTitle(useDrillStore.getState().title)}.png`)
@@ -83,7 +93,7 @@ export function drawDrillPage(
 export async function exportPdf(): Promise<void> {
   // Loaded on demand so jsPDF does not slow down the app start.
   // White around the tilted pitch, so the printed page has no black corners.
-  const [{ jsPDF }, canvas] = await Promise.all([import('jspdf'), renderForExport('#ffffff')])
+  const [{ jsPDF }, canvas] = await Promise.all([import('jspdf'), renderForExport('#ffffff').then(withFootnote)])
   const { title, description: text, info } = useDrillStore.getState()
   const notes = exportNotes()
   const description = [drillInfoLine(info), text.trim(), notes ? `Notizen:\n${notes}` : '']
