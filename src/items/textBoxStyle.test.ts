@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bubbleWidth, changeTextBoxStyle, parseTextBoxStyle, textBoxFontFactor, textBoxWidth } from './textBoxStyle'
+import { bubbleWidth, changeTextBoxStyle, parseTextBoxStyle, textBoxFontFactor, textBoxStroke, textBoxWidth } from './textBoxStyle'
 import { cloudBumps, textAreaFromCorner, textBoxBody, textBoxTail, textBoxTailTo } from './textBoxGeometry'
 
 describe('text box style', () => {
@@ -113,5 +113,23 @@ describe('bubbleWidth', () => {
   it('does not widen a box with a tail when the lines are short anyway', () => {
     expect(bubbleWidth({ tail: 's', width: 'narrow' }, () => 20)).toBe(8)
     expect(bubbleWidth({ tail: 's', width: 'narrow' }, (w) => (w < 10 ? 25 : 20))).toBe(10)
+  })
+
+  it('draws the border with the chosen thickness, pattern or none', () => {
+    expect(textBoxStroke(undefined, 1)).toEqual({ color: 'rgba(15,23,42,0.3)', width: 0.08 })
+    expect(textBoxStroke({ border: '#dc2626' }, 1)).toEqual({ color: '#dc2626', width: 0.16 })
+    expect(textBoxStroke({ border: '#dc2626', borderWeight: 'extraThick' }, 1)?.width).toBeCloseTo(0.416)
+    expect(textBoxStroke({ borderWeight: 'none' }, 1)).toBeNull()
+    // A frame without fill stays visible on the pitch even without an own border color.
+    expect(textBoxStroke({ noFill: true }, 1)).toEqual({ color: '#ffffff', width: 0.16 })
+  })
+
+  it('keeps border thickness, pattern and frame-only when stored', () => {
+    const style = { border: '#2563eb', borderWeight: 'thick', borderPattern: 'dashed', noFill: true }
+    expect(parseTextBoxStyle(style)).toEqual(style)
+    expect(parseTextBoxStyle({ borderWeight: 'none' })).toEqual({ borderWeight: 'none' })
+    expect(parseTextBoxStyle({ borderWeight: 'huge' })).toBeNull()
+    expect(parseTextBoxStyle({ noFill: 'yes' })).toBeNull()
+    expect(changeTextBoxStyle({ noFill: true, borderPattern: 'dotted' }, { noFill: false, borderPattern: 'solid' })).toBeUndefined()
   })
 })

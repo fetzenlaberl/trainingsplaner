@@ -5,7 +5,7 @@ import { FigureDummyShape, PoleDummyShape } from './PerspectiveDummies'
 import { BIG_GOAL, DiscPoleShape, FlagPoleShape, GoalPerspectiveShape, MINI_GOAL } from './PerspectiveEquipment'
 import { figureMirrored, PlayerFigureShape } from './PlayerFigures'
 import { CrestItem, PictureItem } from './PictureShapes'
-import { displayColor } from '../field/pitchStyle'
+import { displayColor, ON_WHITE_PITCH_COLOR } from '../field/pitchStyle'
 import { contrastTextColor, outlineTextColor } from '../items/colors'
 import { AGILITY_SQUARE, TRAINING_BALL } from '../items/palette'
 import { MINIGOAL } from '../items/equipment'
@@ -25,7 +25,8 @@ import {
 import { PitchColorContext } from './pitchColorContext'
 import { ViewRotationContext } from './viewRotationContext'
 import type { Item } from '../model/types'
-import type { TextBoxStyle } from '../items/textBoxStyle'
+import { textBoxStroke, type TextBoxStyle } from '../items/textBoxStyle'
+import { dashStyle } from '../lines/styles'
 import { traceTextBoxBody } from '../items/textBoxGeometry'
 import { textBoxLayout } from './textBoxLayout'
 
@@ -479,15 +480,24 @@ function NameTag({ name }: { name: string }) {
  * rectangle, rounded, oval or cloud, optionally with a speech tail or thought bubbles.
  */
 function TextBox({ text, background, rotation, style }: { text: string; background: string; rotation: number; style?: TextBoxStyle }) {
+  const pitchColor = useContext(PitchColorContext)
   const { width, height, fontSize, padding, fontStyle, fontFactor: f, body, tail } = useMemo(() => textBoxLayout(text, style), [text, style])
   const round = body.shape === 'oval' || body.shape === 'cloud'
-  const stroke = style?.border ?? 'rgba(15,23,42,0.3)'
-  const strokeWidth = style?.border ? 0.16 * Math.max(1, f * 0.8) : 0.08
+  const border = textBoxStroke(style, f)
+  const stroke = border ? displayColor(border.color, pitchColor) : undefined
+  const strokeWidth = border?.width ?? 0
+  const { dash, lineCap } = dashStyle(style?.borderPattern ?? 'solid', strokeWidth)
+  const outline = { stroke, strokeWidth, dash, lineCap, strokeEnabled: border !== null }
   const thought = style?.tailKind === 'thought'
+  // Without fill the box stays grabbable: a transparent fill still counts for hits.
+  const fill = style?.noFill ? 'transparent' : background
+  const textColor = style?.textColor ?? (style?.noFill ? (pitchColor === 'white' ? ON_WHITE_PITCH_COLOR : '#ffffff') : contrastTextColor(background))
 
   return (
     <Group rotation={rotation}>
-      {tail && !thought && <Line points={tail.points} closed fill={background} stroke={stroke} strokeWidth={strokeWidth} lineJoin="round" />}
+      {tail && !thought && (
+        <Line points={tail.points} closed={!style?.noFill} fill={fill} {...outline} lineJoin="round" />
+      )}
       <Shape
         sceneFunc={(ctx, node) => {
           ctx.beginPath()
@@ -495,15 +505,14 @@ function TextBox({ text, background, rotation, style }: { text: string; backgrou
           ctx.closePath()
           ctx.fillStrokeShape(node)
         }}
-        fill={background}
-        stroke={stroke}
-        strokeWidth={strokeWidth}
+        fill={fill}
+        {...outline}
       />
       {/* Covers the border where the speech tail joins the box */}
-      {tail && !thought && <Line points={tail.points} closed fill={background} />}
+      {tail && !thought && !style?.noFill && <Line points={tail.points} closed fill={background} />}
       {tail &&
         thought &&
-        tail.bubbles.map((b, i) => <Circle key={i} x={b.x} y={b.y} radius={b.r} fill={background} stroke={stroke} strokeWidth={strokeWidth} />)}
+        tail.bubbles.map((b, i) => <Circle key={i} x={b.x} y={b.y} radius={b.r} fill={fill} {...outline} />)}
       <MeterText
         text={text}
         x={-width / 2}
@@ -517,7 +526,7 @@ function TextBox({ text, background, rotation, style }: { text: string; backgrou
         lineHeight={1.25}
         wrap="word"
         align={round ? 'center' : 'left'}
-        fill={style?.textColor ?? contrastTextColor(background)}
+        fill={textColor}
       />
     </Group>
   )

@@ -582,10 +582,18 @@ function ItemControls({ item, part }: { item: Item; part: Part }) {
         <>
           <ColorPopover
             label="Hintergrund"
-            colors={TEXTBOX_COLORS}
-            value={item.color}
-            onSelect={(color) => setItemColor(item.id, color)}
+            colors={[...TEXTBOX_COLORS, NO_FILL_OPTION]}
+            value={item.box?.noFill ? NO_FILL_OPTION.value : item.color}
+            onSelect={(color) => {
+              if (color === NO_FILL_OPTION.value) {
+                useDrillStore.getState().setTextBoxStyle(item.id, { noFill: true })
+                return
+              }
+              if (item.box?.noFill) useDrillStore.getState().setTextBoxStyle(item.id, { noFill: undefined })
+              setItemColor(item.id, color)
+            }}
           />
+          <TextBoxFrame item={item} />
           <button
             type="button"
             className={buttonClass}
@@ -612,6 +620,68 @@ const TEXT_COLORS = [
   { value: '#f97316', name: 'Orange' },
   ...NEON_COLORS,
 ]
+
+/** Background choice "none": only the frame and the text are drawn. */
+const NO_FILL_OPTION = {
+  value: 'none',
+  name: 'Ohne (nur Rahmen)',
+  swatch: 'repeating-conic-gradient(#94a3b8 0% 25%, #e2e8f0 0% 50%) 50% / 8px 8px',
+}
+
+const BORDER_OPTIONS = [{ value: '', name: 'Schwach', swatch: 'linear-gradient(135deg, #475569 45%, #94a3b8 55%)' }, ...BORDER_COLORS, ...NEON_COLORS]
+
+/** Frame of a text box: color, thickness (or none) and pattern. */
+function TextBoxFrame({ item }: { item: Item }) {
+  const setTextBoxStyle = useDrillStore((s) => s.setTextBoxStyle)
+  const box = item.box
+  const change = (c: Partial<TextBoxStyle>) => setTextBoxStyle(item.id, c)
+  const none = box?.borderWeight === 'none'
+  const current = BORDER_OPTIONS.find((c) => c.value === (box?.border ?? ''))
+  return (
+    <Popover
+      title={`Rand: ${none ? 'kein' : (current?.name ?? box?.border ?? '')}`}
+      label={
+        <>
+          <span
+            aria-hidden
+            className="h-5 w-5 rounded-md border-[3px] bg-transparent"
+            style={{
+              borderColor: none ? 'transparent' : (box?.border ?? '#64748b'),
+              borderStyle: box?.borderPattern && box.borderPattern !== 'solid' ? 'dashed' : 'solid',
+              outline: none ? '1px dashed #64748b' : undefined,
+            }}
+          />
+          <span className="hidden sm:inline">Rand</span>
+        </>
+      }
+    >
+      <PopoverSection title="Farbe">
+        <ColorSwatches
+          label="Randfarbe"
+          colors={BORDER_OPTIONS}
+          value={box?.border ?? ''}
+          onSelect={(border) => change({ border: border || undefined, borderWeight: none ? undefined : box?.borderWeight })}
+        />
+      </PopoverSection>
+      <PopoverSection title="Stärke und Muster">
+        <button
+          type="button"
+          aria-pressed={none}
+          className={none ? buttonClass.replace('bg-slate-800', 'bg-emerald-700') : buttonClass}
+          onClick={() => change({ borderWeight: none ? undefined : 'none' })}
+        >
+          Kein Rand
+        </button>
+        <LineStylePicker
+          pattern={box?.borderPattern ?? 'solid'}
+          weight={box?.borderWeight && box.borderWeight !== 'none' ? box.borderWeight : box?.border || box?.noFill ? 'medium' : 'thin'}
+          onPattern={(pattern) => pattern !== 'auto' && change({ borderPattern: pattern, borderWeight: none ? undefined : box?.borderWeight })}
+          onWeight={(borderWeight) => change({ borderWeight })}
+        />
+      </PopoverSection>
+    </Popover>
+  )
+}
 
 /** Shape, width, font, border and tail of a text box or speech bubble. */
 function TextBoxControls({ item }: { item: Item }) {
@@ -664,12 +734,6 @@ function TextBoxControls({ item }: { item: Item }) {
       <button type="button" aria-pressed={!!box?.italic} className={`${toggle(!!box?.italic)} italic`} title="Kursiv" onClick={() => change({ italic: !box?.italic })}>
         K
       </button>
-      <ColorSwatches
-        label="Rand"
-        colors={[{ value: '', name: 'Schwach', swatch: 'linear-gradient(135deg, #475569 45%, #94a3b8 55%)' }, ...BORDER_COLORS]}
-        value={box?.border ?? ''}
-        onSelect={(border) => change({ border: border || undefined })}
-      />
       <ColorSwatches
         label="Schrift"
         colors={[{ value: '', name: 'Automatisch (schwarz oder weiß)', swatch: 'linear-gradient(135deg, #111827 50%, #ffffff 50%)' }, ...TEXT_COLORS]}

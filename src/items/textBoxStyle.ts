@@ -2,6 +2,7 @@
 // (speech point or thought bubbles) pointing in one of eight directions or dragged freely.
 
 import { isHexColor } from '../field/pitchStyle'
+import { LINE_PATTERNS, LINE_WEIGHTS, weightFactor, type LinePattern, type LineWeight } from '../lines/styles'
 
 export type TextBoxShape = 'rect' | 'rounded' | 'oval' | 'cloud'
 export type TextBoxFont = 'small' | 'medium' | 'large' | 'xlarge'
@@ -21,6 +22,12 @@ export interface TextBoxStyle {
   italic?: boolean
   /** Border color; missing = faint dark border */
   border?: string
+  /** Border thickness; 'none' = no border; missing = thin faint border, or medium with a color */
+  borderWeight?: LineWeight | 'none'
+  /** Border pattern; missing = solid */
+  borderPattern?: LinePattern
+  /** Transparent instead of filled with the item color (only the frame and the text) */
+  noFill?: boolean
   /** missing = no tail */
   tail?: TailDirection
   /** missing = speech */
@@ -98,6 +105,21 @@ export const BORDER_COLORS: { value: string; name: string }[] = [
   { value: '#facc15', name: 'Gelb' },
 ]
 
+/** Faint border of a box without own border color */
+const FAINT_BORDER = 'rgba(15,23,42,0.3)'
+/** Border of a box without fill and without own border color (stays visible on the pitch) */
+const FRAME_ONLY_BORDER = '#ffffff'
+
+/** Color and width (meters) of the border, or null for none. `fontFactor` thickens it for large fonts. */
+export function textBoxStroke(style: TextBoxStyle | undefined, fontFactor: number): { color: string; width: number } | null {
+  if (style?.borderWeight === 'none') return null
+  const color = style?.border ?? (style?.noFill ? FRAME_ONLY_BORDER : FAINT_BORDER)
+  const scale = Math.max(1, fontFactor * 0.8)
+  if (style?.borderWeight) return { color, width: 0.16 * scale * weightFactor(style.borderWeight) }
+  // Without a chosen thickness: as before, thin when faint, medium with a color.
+  return { color, width: style?.border || style?.noFill ? 0.16 * scale : 0.08 }
+}
+
 export function textBoxFontFactor(style: TextBoxStyle | undefined): number {
   return TEXTBOX_FONTS.find((f) => f.value === style?.font)?.factor ?? 1
 }
@@ -146,7 +168,16 @@ export function bubbleWidth(style: TextBoxStyle | undefined, heightAt: (width: n
 /** Applies a change; values equal to the default are left out, an empty style becomes undefined. */
 export function changeTextBoxStyle(style: TextBoxStyle | undefined, change: Partial<Record<keyof TextBoxStyle, unknown>>): TextBoxStyle | undefined {
   const next: Record<string, unknown> = { ...style, ...change }
-  const defaults: Record<string, unknown> = { shape: 'rounded', font: 'medium', width: 'normal', bold: false, italic: false, tailKind: 'speech' }
+  const defaults: Record<string, unknown> = {
+    shape: 'rounded',
+    font: 'medium',
+    width: 'normal',
+    bold: false,
+    italic: false,
+    tailKind: 'speech',
+    borderPattern: 'solid',
+    noFill: false,
+  }
   for (const key of Object.keys(next)) {
     if (next[key] === undefined || next[key] === null || next[key] === defaults[key]) delete next[key]
   }
@@ -175,6 +206,9 @@ export function parseTextBoxStyle(value: unknown): TextBoxStyle | null {
     !(value.bold === undefined || typeof value.bold === 'boolean') ||
     !(value.italic === undefined || typeof value.italic === 'boolean') ||
     !(value.border === undefined || isHexColor(value.border)) ||
+    !(value.borderWeight === undefined || value.borderWeight === 'none' || LINE_WEIGHTS.includes(value.borderWeight as LineWeight)) ||
+    !(value.borderPattern === undefined || LINE_PATTERNS.includes(value.borderPattern as LinePattern)) ||
+    !(value.noFill === undefined || typeof value.noFill === 'boolean') ||
     !(value.textColor === undefined || isHexColor(value.textColor)) ||
     !(value.w === undefined || (isFiniteNumber(value.w) && value.w >= MIN_TEXTBOX_W && value.w <= MAX_TEXTBOX_W)) ||
     !(value.h === undefined || (isFiniteNumber(value.h) && value.h >= 0 && value.h <= MAX_TEXTBOX_H)) ||
@@ -196,6 +230,9 @@ export function parseTextBoxStyle(value: unknown): TextBoxStyle | null {
     bold: value.bold,
     italic: value.italic,
     border: value.border,
+    borderWeight: value.borderWeight,
+    borderPattern: value.borderPattern,
+    noFill: value.noFill,
     tail: value.tail,
     tailKind: value.tailKind,
     textColor: value.textColor,
