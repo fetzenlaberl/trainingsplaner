@@ -102,6 +102,7 @@ export function SelectionBar() {
   const selectedCount = useDrillStore((s) => s.selectedIds.length)
   const insertCopy = useDrillStore((s) => s.insertCopy)
   const deleteElement = useDrillStore((s) => s.deleteElement)
+  const setElementsColor = useDrillStore((s) => s.setElementsColor)
 
   if (selectedCount > 1) return <MultiControls />
   if (!selected) return null
@@ -135,6 +136,16 @@ export function SelectionBar() {
         Löschen
       </button>
       <Popover label="Mehr" title="Weitere Einstellungen" align="right" width="w-96">
+        {isLine(selected) && (
+          <PopoverSection title="Farbe">
+            <ColorSwatches
+              label="Linienfarbe"
+              colors={LINE_COLORS}
+              value={selected.color}
+              onSelect={(color) => setElementsColor([selected.id], color)}
+            />
+          </PopoverSection>
+        )}
         <div className="flex flex-wrap items-center gap-1.5">{controls('more')}</div>
         <PopoverSection title="Ebene und Sichtbarkeit">
           <AlphaSlider ids={[selected.id]} value={selected.alpha ?? 1} />
@@ -817,12 +828,6 @@ function LineControls({ line, part }: { line: Line; part: Part }) {
 
   return (
     <>
-      <ColorPopover
-        label="Farbe"
-        colors={LINE_COLORS}
-        value={line.color}
-        onSelect={(color) => setElementsColor([line.id], color)}
-      />
       <div role="group" aria-label="Schritt-Nummer" className="flex items-center gap-1">
         <span className="text-sm text-slate-400">Schritt</span>
         {line.step === null ? (
@@ -857,6 +862,12 @@ function LineControls({ line, part }: { line: Line; part: Part }) {
           if (pattern !== 'auto') setLineStyle(line.id, { pattern })
         }}
         onWeight={(weight) => setLineStyle(line.id, { weight })}
+      />
+      <ColorPopover
+        label="Farbe"
+        colors={LINE_COLORS}
+        value={line.color}
+        onSelect={(color) => setElementsColor([line.id], color)}
       />
     </>
   )
