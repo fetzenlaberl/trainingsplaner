@@ -273,6 +273,9 @@ export const COLORABLE_TYPES: ItemType[] = [
   'agility',
   'coach',
   'text',
+  'goal',
+  'minigoal',
+  'rebounder',
 ]
 
 /** Item types where rotation is visible. */

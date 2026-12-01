@@ -1,4 +1,4 @@
-import { NEON_COLORS } from '../lines/styles'
+import { LINE_COLORS, NEON_COLORS } from '../lines/styles'
 import { FIGURE_POSE_NAMES, FIGURE_POSE_ORDER } from './PlayerFigures'
 import { useRef } from 'react'
 import { isFreehand } from '../lines/freehand'
@@ -237,11 +237,13 @@ function MultiControls() {
   const insertCopies = useDrillStore((s) => s.insertCopies)
   const deleteElements = useDrillStore((s) => s.deleteElements)
   const resizeItems = useDrillStore((s) => s.resizeItems)
-  const setItemsColor = useDrillStore((s) => s.setItemsColor)
+  const setElementsColor = useDrillStore((s) => s.setElementsColor)
   const select = useDrillStore((s) => s.select)
   const elements = selectedIds.map((id) => findElement(scene, id)).filter((el) => el !== undefined)
   const items = elements.filter((el): el is Item => !isLine(el) && !isZone(el))
-  const colorable = items.filter((i) => COLORABLE_TYPES.includes(i.type))
+  // Lines and zone borders take the color too (e.g. a whole fixed field picked with a frame).
+  const colorable = elements.filter((el) => isLine(el) || isZone(el) || COLORABLE_TYPES.includes(el.type))
+  const onlyItems = colorable.every((el) => !isLine(el) && !isZone(el))
   // Objects and lines have an own opacity; zones have their fill opacity instead.
   const alphaTargets = elements
 
@@ -274,9 +276,9 @@ function MultiControls() {
       {colorable.length > 0 && (
         <ColorPopover
           label="Farbe"
-          colors={PLAYER_COLORS}
-          value={colorable.every((i) => i.color === colorable[0].color) ? colorable[0].color : ''}
-          onSelect={(color) => setItemsColor(colorable.map((i) => i.id), color)}
+          colors={onlyItems ? PLAYER_COLORS : LINE_COLORS}
+          value={colorable.every((el) => el.color === colorable[0].color) ? colorable[0].color : ''}
+          onSelect={(color) => setElementsColor(colorable.map((el) => el.id), color)}
         />
       )}
       <button type="button" className={buttonClass} title="Duplizieren (Strg+D)" onClick={() => insertCopies(elements)}>
@@ -792,6 +794,7 @@ function LineControls({ line, part }: { line: Line; part: Part }) {
   const clearLineBends = useDrillStore((s) => s.clearLineBends)
   const setLineStyle = useDrillStore((s) => s.setLineStyle)
   const setLineStep = useDrillStore((s) => s.setLineStep)
+  const setElementsColor = useDrillStore((s) => s.setElementsColor)
   const sceneLines = useDrillStore((s) => currentScene(s).lines)
 
   if (part === 'more') {
@@ -814,6 +817,12 @@ function LineControls({ line, part }: { line: Line; part: Part }) {
 
   return (
     <>
+      <ColorPopover
+        label="Farbe"
+        colors={LINE_COLORS}
+        value={line.color}
+        onSelect={(color) => setElementsColor([line.id], color)}
+      />
       <div role="group" aria-label="Schritt-Nummer" className="flex items-center gap-1">
         <span className="text-sm text-slate-400">Schritt</span>
         {line.step === null ? (

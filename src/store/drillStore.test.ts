@@ -133,6 +133,21 @@ describe('lines', () => {
     expect(lines()[1].step).toBe(2)
   })
 
+  it('colors items, lines and zone borders together, also fixed ones and goals', () => {
+    const goal = store().addItem({ type: 'goal', color: '#ffffff' }, 0, 0)
+    const ball = store().addItem({ type: 'ball', color: 'training' }, 2, 2)
+    const line = store().addLine('line', { x: 0, y: 0 }, { x: 10, y: 0 }, '#fff')
+    const zone = store().addZone(RECT, 30, 20)
+    store().setLocked([goal, line, zone], true)
+    store().setElementsColor([goal, ball, line, zone], '#dc2626')
+    const scene = store().scenes[store().sceneIndex]
+    expect(scene.items.map((i) => i.color)).toEqual(['#dc2626', 'training'])
+    expect(scene.lines[0].color).toBe('#dc2626')
+    expect(scene.zones[0].color).toBe('#dc2626')
+    store().undo()
+    expect(store().scenes[store().sceneIndex].lines[0].color).toBe('#fff')
+  })
+
   it('changes pattern and weight of a line with undo', () => {
     const id = store().addLine('pass', { x: 0, y: 0 }, { x: 10, y: 0 }, '#fff')
     store().setLineStyle(id, { pattern: 'dashdot' })

@@ -108,6 +108,8 @@ export interface DrillState extends DrillContent {
   resizeItems: (ids: string[], step: number) => void
   /** Colors several items whose color can be chosen (one undo step). */
   setItemsColor: (ids: string[], color: string) => void
+  /** Color of items, lines and zone borders at once (current scene, one undo step). */
+  setElementsColor: (ids: string[], color: string) => void
   /** Fixes or frees items, lines and zones (in every scene, since they keep their id), as one undo step. */
   setLocked: (ids: string[], locked: boolean) => void
   /**
@@ -611,6 +613,20 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
         ...recorded(s),
         scenes: editScene(s, (scene) => ({
           items: scene.items.map((i) => (ids.includes(i.id) && COLORABLE_TYPES.includes(i.type) ? { ...i, color } : i)),
+        })),
+      }
+    }),
+  setElementsColor: (ids, color) =>
+    set((s) => {
+      for (const item of currentScene(s).items) {
+        if (ids.includes(item.id) && COLORABLE_TYPES.includes(item.type)) rememberStyle(item, { color })
+      }
+      return {
+        ...recorded(s),
+        scenes: editScene(s, (scene) => ({
+          items: scene.items.map((i) => (ids.includes(i.id) && COLORABLE_TYPES.includes(i.type) ? { ...i, color } : i)),
+          lines: scene.lines.map((l) => (ids.includes(l.id) ? { ...l, color } : l)),
+          zones: scene.zones.map((z) => (ids.includes(z.id) ? { ...z, color } : z)),
         })),
       }
     }),
