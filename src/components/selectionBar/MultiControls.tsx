@@ -1,0 +1,103 @@
+import { LINE_COLORS } from '../../lines/styles'
+import { COLORABLE_TYPES, ITEM_SIZE_STEP, PLAYER_COLORS, showsKit } from '../../items/palette'
+import type { Item, Line } from '../../model/types'
+import { currentScene, findElement, isLine, isZone, useDrillStore } from '../../store/drillStore'
+import { hasBallHeight } from '../../lines/ballHeight'
+import { BallHeightPicker } from '../BallHeightPicker'
+import { ColorPopover, Popover, PopoverSection } from '../Popover'
+import { buttonClass, dangerButtonClass } from '../ui'
+import { AlphaSlider } from './AlphaSlider'
+import { KitControls } from './KitControls'
+import { LockButton } from './LockButton'
+import { OrderButtons } from './OrderButtons'
+
+/** Actions for several selected elements at once. */
+export function MultiControls() {
+  const selectedIds = useDrillStore((s) => s.selectedIds)
+  const scene = useDrillStore((s) => currentScene(s))
+  const insertCopies = useDrillStore((s) => s.insertCopies)
+  const deleteElements = useDrillStore((s) => s.deleteElements)
+  const resizeItems = useDrillStore((s) => s.resizeItems)
+  const setElementsColor = useDrillStore((s) => s.setElementsColor)
+  const select = useDrillStore((s) => s.select)
+  const elements = selectedIds.map((id) => findElement(scene, id)).filter((el) => el !== undefined)
+  const items = elements.filter((el): el is Item => !isLine(el) && !isZone(el))
+  // Lines and zone borders take the color too (e.g. a whole fixed field picked with a frame).
+  const colorable = elements.filter((el) => isLine(el) || isZone(el) || COLORABLE_TYPES.includes(el.type))
+  const onlyItems = colorable.every((el) => !isLine(el) && !isZone(el))
+  const flightLines = elements.filter((el): el is Line => isLine(el) && hasBallHeight(el.type))
+  // Objects and lines have an own opacity; zones have their fill opacity instead.
+  const alphaTargets = elements
+
+  return (
+    <div role="group" aria-label="Mehrere bearbeiten" className="flex flex-wrap items-center gap-1.5">
+      <span className="rounded-md bg-sky-500/20 px-2 py-1 text-sm font-semibold text-sky-200">
+        {selectedIds.length} ausgewählt
+      </span>
+      {items.length > 0 && (
+        <div role="group" aria-label="Größe" className="flex items-center gap-1">
+          <span className="text-sm text-slate-400">Größe</span>
+          <button
+            type="button"
+            className={buttonClass}
+            aria-label="Alle kleiner"
+            onClick={() => resizeItems(items.map((i) => i.id), -ITEM_SIZE_STEP)}
+          >
+            −
+          </button>
+          <button
+            type="button"
+            className={buttonClass}
+            aria-label="Alle größer"
+            onClick={() => resizeItems(items.map((i) => i.id), ITEM_SIZE_STEP)}
+          >
+            +
+          </button>
+        </div>
+      )}
+      {colorable.length > 0 && (
+        <ColorPopover
+          label="Farbe"
+          colors={onlyItems ? PLAYER_COLORS : LINE_COLORS}
+          value={colorable.every((el) => el.color === colorable[0].color) ? colorable[0].color : ''}
+          onSelect={(color) => setElementsColor(colorable.map((el) => el.id), color)}
+        />
+      )}
+      {items.some(showsKit) && <KitControls items={items.filter(showsKit)} />}
+      <button type="button" className={buttonClass} title="Duplizieren (Strg+D)" onClick={() => insertCopies(elements)}>
+        Duplizieren
+      </button>
+      <button
+        type="button"
+        className={dangerButtonClass}
+        title="Löschen (Entf)"
+        onClick={() => deleteElements(selectedIds)}
+      >
+        Löschen
+      </button>
+      <Popover label="Mehr" title="Weitere Einstellungen" align="right">
+        {flightLines.length > 0 && (
+          <PopoverSection title="Ballhöhe (Pässe und Schüsse)">
+            <BallHeightPicker
+              value={flightLines.every((l) => (l.height ?? 'flat') === (flightLines[0].height ?? 'flat')) ? (flightLines[0].height ?? 'flat') : ''}
+              onChange={(height) => useDrillStore.getState().setLinesHeight(flightLines.map((l) => l.id), height)}
+            />
+          </PopoverSection>
+        )}
+        <PopoverSection title="Ebene und Sichtbarkeit">
+          {alphaTargets.length > 0 && (
+            <AlphaSlider
+              ids={alphaTargets.map((e) => e.id)}
+              value={alphaTargets.every((e) => (e.alpha ?? 1) === (alphaTargets[0].alpha ?? 1)) ? (alphaTargets[0].alpha ?? 1) : 1}
+            />
+          )}
+          <OrderButtons ids={selectedIds} />
+          <LockButton ids={selectedIds} locked={elements.length > 0 && elements.every((el) => el.locked === true)} />
+        </PopoverSection>
+      </Popover>
+      <button type="button" className={buttonClass} title="Auswahl aufheben (Esc)" onClick={() => select(null)}>
+        Aufheben
+      </button>
+    </div>
+  )
+}
