@@ -28,6 +28,11 @@ export const STANDING_TYPES: readonly ItemType[] = [
   'text',
   'textbox',
   'crest',
+  'targetSheet',
+  'medicineBall',
+  'ballNet',
+  'bottle',
+  'whistle',
 ]
 
 export function isStanding(type: ItemType): boolean {

@@ -22,6 +22,18 @@ import {
   SlalomShape,
   WallShape,
 } from './EquipmentShapes'
+import {
+  BallNetShape,
+  BenchShape,
+  BibsShape,
+  BottleShape,
+  FootprintsShape,
+  HurdleRowShape,
+  JumpBoxShape,
+  MedicineBallShape,
+  TargetSheetShape,
+  WhistleShape,
+} from './MoreEquipmentShapes'
 import { PitchColorContext } from './pitchColorContext'
 import { ViewRotationContext } from './viewRotationContext'
 import type { Item } from '../model/types'
@@ -262,6 +274,26 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
       )
     case 'rebounder':
       return <ReboundShape color={color} rotation={rotation} />
+    case 'targetSheet':
+      return <TargetSheetShape color={color} />
+    case 'hurdleRow':
+      return <HurdleRowShape color={color} rotation={rotation} />
+    case 'medicineBall':
+      return <MedicineBallShape color={color} />
+    case 'ballNet':
+      return <BallNetShape color={color} />
+    case 'bibs':
+      return <BibsShape color={color} />
+    case 'bottle':
+      return <BottleShape color={color} />
+    case 'bench':
+      return <BenchShape color={color} rotation={rotation} />
+    case 'jumpBox':
+      return <JumpBoxShape color={color} rotation={rotation} />
+    case 'whistle':
+      return <WhistleShape color={color} />
+    case 'footprints':
+      return <FootprintsShape color={color} rotation={rotation} />
     case 'text':
       return (
         <MeterText

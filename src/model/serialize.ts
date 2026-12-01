@@ -98,7 +98,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 35: speech bubbles with freely dragged tail tip, own size and text color.
 // Version 36: text box border thickness and pattern, text boxes without fill (frame only).
 // Version 37: day of the last change and footnote switch of the drill.
-// Version 38: line ends (arrowhead, open or slim arrowhead, dot, bar, none) at both ends of a line.
+// Version 38: line ends (arrowhead, open or slim arrowhead, dot, bar, none) at both ends of a line;
+//   more equipment (target sheet, mini hurdle row, medicine ball, ball net, bibs, bottle, bench, jump box, whistle, footprints).
 export const FILE_VERSION = 38
 const FIGURE_POSES: FigurePose[] = ['stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand']
 const POLE_LEANS: PoleLean[] = ['left', 'right', 'front', 'back']
@@ -132,6 +133,16 @@ const ITEM_TYPES: ItemType[] = [
   'disc',
   'rebounder',
   'agility',
+  'targetSheet',
+  'hurdleRow',
+  'medicineBall',
+  'ballNet',
+  'bibs',
+  'bottle',
+  'bench',
+  'jumpBox',
+  'whistle',
+  'footprints',
   'coach',
   'image',
   'crest',

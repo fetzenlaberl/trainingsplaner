@@ -62,8 +62,8 @@ export function LineShape({
   const arrowWidth = type === 'shot' ? 2 * shotGap + arrowLength * 0.8 : arrowLength * 0.8
   const endShape = { length: arrowLength, width: arrowWidth, color, strokeWidth }
   const body = trimStart(
-    trimEnd(path, endTrim(headKind, arrowLength, strokeWidth)),
-    endTrim(tailKind, arrowLength, strokeWidth),
+    trimEnd(path, endTrim(headKind, arrowLength, strokeWidth, type)),
+    endTrim(tailKind, arrowLength, strokeWidth, type),
   )
   const start = path[0]
   const { dash, lineCap } = dashStyle(pattern, strokeWidth)
@@ -118,14 +118,15 @@ export function LineShape({
 }
 
 /** How much of the line body an end shape covers (meters), so the body does not poke through the tip. */
-function endTrim(kind: LineEnd, length: number, strokeWidth: number): number {
+function endTrim(kind: LineEnd, length: number, strokeWidth: number, type: Line['type']): number {
   switch (kind) {
     case 'arrow':
       return length * 0.8
     case 'slim':
       return length * SLIM_LENGTH * 0.85
     case 'open':
-      return strokeWidth * 0.5
+      // The double line of a shot would cross the open arms, so it stops inside them.
+      return type === 'shot' ? length * 0.6 : strokeWidth * 0.5
     default:
       return 0
   }

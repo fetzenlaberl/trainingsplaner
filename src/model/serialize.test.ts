@@ -407,7 +407,10 @@ describe('serializeDrill / parseDrill', () => {
     expect(parseDrill(text).scenes[0].zones[0].goals).toBe(0)
   })
 
-  it.each(['minigoal', 'slalom', 'dummy', 'wall', 'ladder', 'hurdle', 'ring', 'flag', 'disc', 'rebounder'] as const)(
+  it.each([
+    'minigoal', 'slalom', 'dummy', 'wall', 'ladder', 'hurdle', 'ring', 'flag', 'disc', 'rebounder',
+    'targetSheet', 'hurdleRow', 'medicineBall', 'ballNet', 'bibs', 'bottle', 'bench', 'jumpBox', 'whistle', 'footprints',
+  ] as const)(
     'round-trips the %s item',
     (type) => {
       const equipment = { ...drill.scenes[0].items[1], id: 'eq', type, rotation: 45 }
