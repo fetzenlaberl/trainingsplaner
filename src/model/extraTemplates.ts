@@ -2745,6 +2745,72 @@ function phaseRetreatLine(name: string): Drill {
   })
 }
 
+function phaseBackToBack(name: string): Drill {
+  const b = builder(FULL)
+  const start = 22.5
+  const end = 82.5
+  const third = PITCH.width / 3
+  rect(b, start, 0, end, PITCH.width, { locked: true })
+  // Middle channel for the neutral players.
+  rect(b, start, third, end, 2 * third, { fillColor: WHITE, fillOpacity: 0.08, dashed: true, locked: true })
+  // Two goals back to back on the halfway line: one opens to each half.
+  addGoal(b, 'goal', HALF - 2, 34, 180)
+  addGoal(b, 'goal', HALF + 2, 34, 0)
+  keeper(b, [HALF, 28])
+  player(b, GREY, 'N', [37, 34])
+  player(b, GREY, 'N', [68, 34])
+  return pitchDrill(name, 'full', b, {
+    area: 'drill',
+    category: 'tactics',
+    players: null,
+    fieldSize: '60 m × Feldbreite',
+    description:
+      'Zwei Tore Rücken an Rücken auf der Mittellinie, ein Torwart für beide. Zwei gleich große Teams, dazu zwei neutrale Spieler im mittleren Korridor.\n' +
+      'Jedes Team greift das Tor an, das zu seiner Hälfte zeigt. Vor einem Tor muss der Ball über einen neutralen Spieler im Mittelkorridor laufen; das verteidigende Team muss drei Spieler in der Angriffshälfte lassen. Fördert Breite und Spielverlagerung.',
+  })
+}
+
+function phaseThreeTeams(name: string): Drill {
+  const b = builder(FULL)
+  keeper(b, [3, 34])
+  team(b, BLUE, [
+    ['', 12, 18],
+    ['', 12, 50],
+    ['', 22, 34],
+    ['', 28, 8],
+    ['', 28, 60],
+    ['', 36, 34],
+  ])
+  team(b, RED, [
+    ['', 19, 26],
+    ['', 19, 42],
+    ['', 30, 20],
+    ['', 30, 48],
+    ['', 41, 29],
+    ['', 44, 40],
+  ], 180)
+  team(b, GREEN, [
+    ['', 60, 14],
+    ['', 60, 34],
+    ['', 60, 54],
+    ['', 72, 24],
+    ['', 72, 44],
+    ['', 84, 34],
+  ], 180)
+  text(b, 'Blau baut auf', [18, 66])
+  text(b, 'Rot presst', [34, 2])
+  text(b, 'Grün wartet', [72, 66])
+  return pitchDrill(name, 'full', b, {
+    area: 'drill',
+    category: 'tactics',
+    players: 19,
+    fieldSize: 'Großfeld',
+    description:
+      'Ganzfeld mit drei Teams zu je sechs: Blau baut mit Torwart aus der eigenen Hälfte auf, Rot presst, Grün wartet in der anderen Hälfte.\n' +
+      'Blau muss durch, um oder über Rot hinweg einen Spieler von Grün anspielen. Gelingt es, baut Grün von der anderen Seite gegen Rot auf; gewinnt Rot den Ball, wechselt Rot mit Blau die Rolle. Realistische Abstände und viele schnelle Läufe aus den echten Positionen.',
+  })
+}
+
 // ---------------------------------------------------------------------------------------
 // Catalog
 
@@ -2778,6 +2844,8 @@ export const EXTRA_TEMPLATES: ExtraTemplate[] = [
   { key: 'phaseEndZones', group: 'phases', name: 'Endzonen mit je 3 Minitoren', hint: '60 m, Torwart in jeder Endzone', build: phaseEndZones },
   { key: 'phaseThreeQuarter', group: 'phases', name: '3/4-Feld, Strafraumbreite', hint: 'Zonen 20 / 25 / 20 m, zwei Tore', build: phaseThreeQuarterNarrow },
   { key: 'phaseGates', group: 'phases', name: 'Endzonen mit Hütchentoren', hint: 'Zwei kleine Tore außen, ein großes zentral', build: phaseEndZoneGates },
+  { key: 'phaseBackToBack', group: 'phases', name: 'Tore Rücken an Rücken', hint: 'Verlagern über den Mittelkorridor', build: phaseBackToBack },
+  { key: 'phaseThreeTeams', group: 'phases', name: 'Durchspielen in die dritte Mannschaft', hint: '6 gegen 6 + 6 auf dem Großfeld', build: phaseThreeTeams },
   { key: 'phaseRetreat', group: 'phases', name: 'Halbfeld mit Rückzugslinie', hint: '2 Minitore an der Mittellinie', build: phaseRetreatLine },
   { key: 'shuttle', group: 'running', name: 'Pendelläufe Halbfeld', hint: '3 × 135 m hohe Intensität', build: shuttleRuns },
   { key: 'boxRuns', group: 'running', name: 'Strafraum zu Strafraum (Runden)', hint: 'Sprint lang, traben kurz – 8 Runden', build: boxToBoxRuns },
