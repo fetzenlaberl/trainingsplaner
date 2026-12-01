@@ -420,13 +420,26 @@ describe('item size', () => {
     expect(items()[0].size).toBe(MAX_ITEM_SIZE)
   })
 
-  it('applies one size to all items of the current scene only', () => {
+  it('applies one size to all items in every scene', () => {
     store().addItem({ type: 'player', color: TEAM_COLORS.red }, 0, 0)
     store().addItem({ type: 'cone', color: ORANGE }, 5, 5)
     store().addScene()
     store().setAllItemSizes(2)
     expect(items().map((i) => i.size)).toEqual([2, 2])
-    expect(store().scenes[0].items.map((i) => i.size)).toEqual([DEFAULT_PLAYER_SIZE, 1])
+    expect(store().scenes[0].items.map((i) => i.size)).toEqual([2, 2])
+  })
+
+  it('keeps the size of an item the same in every scene', () => {
+    const id = store().addItem({ type: 'player', color: TEAM_COLORS.red }, 0, 0)
+    store().addScene()
+    store().addScene()
+    store().selectScene(1)
+    store().setItemSize(id, 1)
+    expect(store().scenes.map((sc) => sc.items[0].size)).toEqual([1, 1, 1])
+    store().resizeItems([id], 0.25)
+    expect(store().scenes.map((sc) => sc.items[0].size)).toEqual([1.25, 1.25, 1.25])
+    store().undo()
+    expect(store().scenes.map((sc) => sc.items[0].size)).toEqual([1, 1, 1])
   })
 
   it('starts players at 150 % and other items at 100 %', () => {

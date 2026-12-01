@@ -353,7 +353,7 @@ function ItemControls({ item, part }: { item: Item; part: Part }) {
         <button
           type="button"
           className={buttonClass}
-          title="Diese Größe für alle Objekte der aktuellen Szene übernehmen"
+          title="Diese Größe für alle Objekte in allen Szenen übernehmen"
           onClick={() => setAllItemSizes(item.size)}
         >
           Größe auf alle anwenden

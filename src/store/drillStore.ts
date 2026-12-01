@@ -355,6 +355,11 @@ function editScene(state: DrillState, change: (scene: Scene) => Partial<Scene>):
   return state.scenes.map((scene, i) => (i === state.sceneIndex ? { ...scene, ...change(scene) } : scene))
 }
 
+/** Applies the same change to every scene (e.g. a size, which should not jump between scenes). */
+function editAllScenes(state: DrillState, change: (scene: Scene) => Partial<Scene>): Scene[] {
+  return state.scenes.map((scene) => ({ ...scene, ...change(scene) }))
+}
+
 function updateItem(items: Item[], id: string, change: Partial<Item>): Item[] {
   return items.map((item) => (item.id === id ? { ...item, ...change } : item))
 }
@@ -582,12 +587,18 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
   },
   resizeItems: (ids, step) =>
     set((s) => {
-      // The next object of the same kind starts with this size.
-      for (const item of currentScene(s).items) if (ids.includes(item.id)) rememberStyle(item, { size: item.size + step })
+      // New size from the current scene; every scene gets the same size so nothing grows or
+      // shrinks during the animation. The next object of the same kind starts with this size.
+      const sizes = new Map<string, number>()
+      for (const item of currentScene(s).items) {
+        if (!ids.includes(item.id)) continue
+        sizes.set(item.id, clampItemSize(item.size + step))
+        rememberStyle(item, { size: item.size + step })
+      }
       return {
         ...recorded(s),
-        scenes: editScene(s, (scene) => ({
-          items: scene.items.map((i) => (ids.includes(i.id) ? { ...i, size: clampItemSize(i.size + step) } : i)),
+        scenes: editAllScenes(s, (scene) => ({
+          items: scene.items.map((i) => (sizes.has(i.id) ? { ...i, size: sizes.get(i.id)! } : i)),
         })),
       }
     }),
@@ -773,7 +784,8 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
       if (item) rememberStyle(item, { size })
       return {
         ...recorded(s),
-        scenes: editScene(s, (scene) => ({
+        // Same size in every scene (no growing or shrinking during the animation).
+        scenes: editAllScenes(s, (scene) => ({
           items: updateItem(scene.items, id, { size: clampItemSize(size) }),
         })),
       }
@@ -855,7 +867,7 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
   setAllItemSizes: (size) =>
     set((s) => ({
       ...recorded(s),
-      scenes: editScene(s, (scene) => ({
+      scenes: editAllScenes(s, (scene) => ({
         items: scene.items.map((item) => ({ ...item, size: clampItemSize(size) })),
       })),
     })),
