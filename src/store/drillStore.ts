@@ -78,6 +78,14 @@ export interface DrillState extends DrillContent {
   setFieldArea: (area: FieldArea | null) => void
   /** Replaces items, lines and zones of the current scene (one undo step) */
   replaceSceneContent: (content: Pick<Scene, 'items' | 'lines' | 'zones'>) => void
+  /**
+   * Replaces the current scene and puts its shared set-up elements (e.g. the drawn-in field)
+   * into every other scene that has them too, so nothing changes size between scenes. One undo step.
+   */
+  replaceSceneContentShared: (
+    content: Pick<Scene, 'items' | 'lines' | 'zones'>,
+    shared: (element: Item | Line | Zone) => boolean,
+  ) => void
   /** Shows the own grid with these column and row sizes (meters), as one undo step. */
   setCustomGrid: (grid: CustomGrid) => void
   /** Stores an imported picture (data URL) and returns its id; not part of the undo history. */
@@ -472,6 +480,28 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
     set((s) => (s.pitch.grid === grid ? {} : { ...recorded(s), pitch: { ...s.pitch, grid } })),
   replaceSceneContent: ({ items, lines, zones }) =>
     set((s) => ({ ...recorded(s), scenes: editScene(s, () => ({ items, lines, zones })), ...selection([]) })),
+  replaceSceneContentShared: (content, shared) =>
+    set((s) => {
+      const merge = <T extends Item | Line | Zone>(own: T[], from: T[]): T[] => [
+        ...from.filter(shared),
+        ...own.filter((element) => !shared(element)),
+      ]
+      return {
+        ...recorded(s),
+        scenes: s.scenes.map((scene, i) => {
+          if (i === s.sceneIndex) return { ...scene, ...content }
+          const hasShared = [...scene.items, ...scene.lines, ...scene.zones].some(shared)
+          if (!hasShared) return scene
+          return {
+            ...scene,
+            items: merge(scene.items, content.items),
+            lines: merge(scene.lines, content.lines),
+            zones: merge(scene.zones, content.zones),
+          }
+        }),
+        ...selection([]),
+      }
+    }),
   setFieldArea: (area) =>
     set((s) => {
       const pitch = { ...s.pitch }

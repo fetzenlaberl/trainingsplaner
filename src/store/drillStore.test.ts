@@ -444,6 +444,22 @@ describe('item size', () => {
     expect(store().scenes[0].items.map((i) => i.size)).toEqual([2, 2])
   })
 
+  it('puts shared set-up elements (the drawn-in field) into every scene that has them', () => {
+    const cone = store().addItem({ type: 'cone', color: ORANGE }, 5, 5)
+    const player = store().addItem({ type: 'player', color: TEAM_COLORS.red }, 0, 0)
+    store().addScene()
+    const scene = store().scenes[store().sceneIndex]
+    store().replaceSceneContentShared(
+      { items: scene.items.map((i) => (i.id === cone ? { ...i, size: 2, locked: true } : i)), lines: [], zones: [] },
+      (el) => el.id === cone,
+    )
+    expect(store().scenes.map((sc) => sc.items.find((i) => i.id === cone)?.size)).toEqual([2, 2])
+    expect(store().scenes.map((sc) => sc.items.find((i) => i.id === cone)?.locked)).toEqual([true, true])
+    expect(store().scenes.every((sc) => sc.items.some((i) => i.id === player))).toBe(true)
+    store().undo()
+    expect(store().scenes.map((sc) => sc.items.find((i) => i.id === cone)?.size)).toEqual([1, 1])
+  })
+
   it('keeps the size of an item the same in every scene', () => {
     const id = store().addItem({ type: 'player', color: TEAM_COLORS.red }, 0, 0)
     store().addScene()

@@ -254,7 +254,8 @@ export function AreaInputs() {
       ) {
         return
       }
-      state.replaceSceneContent(next)
+      // The field (outline, cones, goals …) gets the new look in every scene; players stay as they are.
+      state.replaceSceneContentShared(next, (el) => el.id.endsWith(`-${draw.suffix}`) && isFieldPart(el))
       lastDraw = { ...draw, content: next }
     }, 300)
     return () => window.clearTimeout(timer)
@@ -295,7 +296,8 @@ export function AreaInputs() {
       lines: content.lines.map(apply),
       zones: content.zones.map(apply),
     })
-    state.replaceSceneContent(applyAll(scene))
+    // Fixed or freed in every scene, not only in this one.
+    state.replaceSceneContentShared(applyAll(scene), (el) => el.id.endsWith(`-${suffix}`) && isFieldPart(el))
     if (lastDraw?.suffix === suffix) lastDraw = { ...lastDraw, content: applyAll(lastDraw.content) }
     setMessage(lock ? 'Feld fixiert: Rand, Maße, Hütchen und Tore bleiben stehen' : 'Feld gelöst: alles lässt sich wieder verschieben')
   }
