@@ -148,6 +148,18 @@ describe('lines', () => {
     expect(store().scenes[store().sceneIndex].lines[0].color).toBe('#fff')
   })
 
+  it('gives new lines the chosen ends and changes them later', () => {
+    const id = store().addLine('pass', { x: 0, y: 0 }, { x: 10, y: 0 }, '#fff', { head: 'bar', tail: 'arrow' })
+    const plain = store().addLine('pass', { x: 0, y: 0 }, { x: 10, y: 0 }, '#fff', { tail: 'none' })
+    expect([lines()[0].head, lines()[0].tail]).toEqual(['bar', 'arrow'])
+    expect('head' in lines()[1] || 'tail' in lines()[1]).toBe(false)
+    store().setLineStyle(plain, { head: 'open', tail: 'dot' })
+    expect([lines()[1].head, lines()[1].tail]).toEqual(['open', 'dot'])
+    store().undo()
+    expect(lines()[1].head).toBeUndefined()
+    expect(id).toBeTruthy()
+  })
+
   it('changes pattern and weight of a line with undo', () => {
     const id = store().addLine('pass', { x: 0, y: 0 }, { x: 10, y: 0 }, '#fff')
     store().setLineStyle(id, { pattern: 'dashdot' })

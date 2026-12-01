@@ -4,6 +4,7 @@ import { currentScene, useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { LineStylePicker } from './LineStylePicker'
+import { LineEndPicker } from './LineEndPicker'
 import { SelectionBar } from './SelectionBar'
 import { Popover, PopoverSection } from './Popover'
 
@@ -130,6 +131,10 @@ export function LineToolbar() {
   const setLinePattern = useToolStore((s) => s.setLinePattern)
   const lineWeight = useToolStore((s) => s.lineWeight)
   const setLineWeight = useToolStore((s) => s.setLineWeight)
+  const lineHead = useToolStore((s) => s.lineHead)
+  const setLineHead = useToolStore((s) => s.setLineHead)
+  const lineTail = useToolStore((s) => s.lineTail)
+  const setLineTail = useToolStore((s) => s.setLineTail)
   const numberSteps = useToolStore((s) => s.numberSteps)
   const sameStepOn = useToolStore((s) => s.sameStep)
   const setSameStep = useToolStore((s) => s.setSameStep)
@@ -202,6 +207,9 @@ export function LineToolbar() {
           </PopoverSection>
           <PopoverSection title="Art und Stärke">
             <LineStylePicker allowAuto pattern={linePattern} weight={lineWeight} onPattern={setLinePattern} onWeight={setLineWeight} />
+          </PopoverSection>
+          <PopoverSection title="Pfeilspitzen und Enden">
+            <LineEndPicker allowAuto head={lineHead} tail={lineTail} onHead={setLineHead} onTail={setLineTail} />
           </PopoverSection>
           <PopoverSection title="Schritt-Nummern">
             <button

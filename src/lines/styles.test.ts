@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dashStyle, defaultPattern, hasArrow, LINE_PATTERNS, weightFactor } from './styles'
+import { dashStyle, defaultPattern, hasArrow, LINE_PATTERNS, lineHead, lineTail, weightFactor } from './styles'
 
 describe('line styles', () => {
   it('uses dashed for runs and solid for everything else by default', () => {
@@ -11,6 +11,15 @@ describe('line styles', () => {
   it('draws no arrowhead only for plain lines', () => {
     expect(hasArrow('line')).toBe(false)
     expect(hasArrow('shot')).toBe(true)
+  })
+
+  it('uses the usual line ends unless others are chosen', () => {
+    expect(lineHead({ type: 'pass' })).toBe('arrow')
+    expect(lineHead({ type: 'line' })).toBe('none')
+    expect(lineHead({ type: 'line', head: 'bar' })).toBe('bar')
+    expect(lineHead({ type: 'pass', head: 'none' })).toBe('none')
+    expect(lineTail({})).toBe('none')
+    expect(lineTail({ tail: 'dot' })).toBe('dot')
   })
 
   it('orders the weights from thin to thick', () => {

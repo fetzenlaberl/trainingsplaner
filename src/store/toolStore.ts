@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { LinePattern, LineWeight } from '../lines/styles'
+import type { LineEnd } from '../model/types'
 import type { LineType } from '../model/types'
 
 export type Tool = 'select' | LineType
@@ -20,6 +21,10 @@ interface ToolState {
   /** Pattern for new lines; 'auto' = usual pattern of the line type */
   linePattern: LinePattern | 'auto'
   lineWeight: LineWeight
+  /** End at the last point of new lines; 'auto' = usual end of the line type */
+  lineHead: LineEnd | 'auto'
+  /** End at the first point of new lines */
+  lineTail: LineEnd
   /** New lines get the next action step number */
   numberSteps: boolean
   /** Numbered new lines get the same step as the last one (actions at the same time) */
@@ -42,6 +47,8 @@ interface ToolState {
   setLineColor: (color: string) => void
   setLinePattern: (pattern: LinePattern | 'auto') => void
   setLineWeight: (weight: LineWeight) => void
+  setLineHead: (head: LineEnd | 'auto') => void
+  setLineTail: (tail: LineEnd) => void
   setNumberSteps: (numberSteps: boolean) => void
   setSameStep: (sameStep: boolean) => void
   setMultiSelect: (multiSelect: boolean) => void
@@ -58,6 +65,8 @@ export const useToolStore = create<ToolState>((set) => ({
   lineColor: '#ffffff',
   linePattern: 'auto',
   lineWeight: 'extraThin',
+  lineHead: 'auto',
+  lineTail: 'none',
   numberSteps: false,
   sameStep: false,
   multiSelect: false,
@@ -72,6 +81,8 @@ export const useToolStore = create<ToolState>((set) => ({
   setLineColor: (lineColor) => set({ lineColor }),
   setLinePattern: (linePattern) => set({ linePattern }),
   setLineWeight: (lineWeight) => set({ lineWeight }),
+  setLineHead: (lineHead) => set({ lineHead }),
+  setLineTail: (lineTail) => set({ lineTail }),
   setNumberSteps: (numberSteps) => set({ numberSteps }),
   setSameStep: (sameStep) => set({ sameStep }),
   setMultiSelect: (multiSelect) => set({ multiSelect }),

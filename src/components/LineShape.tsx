@@ -6,7 +6,9 @@ import {
   offsetPolyline,
   polylineLength,
   samplePath,
+  startDirection,
   trimEnd,
+  trimStart,
   wavePolyline,
 } from '../lines/geometry'
 import { useContext } from 'react'
@@ -15,11 +17,11 @@ import { MeterText } from './MeterText'
 import { pointAtDistance } from '../lines/geometry'
 import { ViewRotationContext } from './viewRotationContext'
 import { displayColor } from '../field/pitchStyle'
-import { dashStyle, hasArrow, weightFactor } from '../lines/styles'
-import type { Line } from '../model/types'
+import { dashStyle, lineHead, lineTail, weightFactor } from '../lines/styles'
+import type { Line, LineEnd, Point } from '../model/types'
 import { PitchColorContext } from './pitchColorContext'
 
-type LineShapeProps = Pick<Line, 'type' | 'points' | 'smooth' | 'color' | 'pattern' | 'weight'> & {
+type LineShapeProps = Pick<Line, 'type' | 'points' | 'smooth' | 'color' | 'pattern' | 'weight' | 'head' | 'tail'> & {
   /** Action step number shown on the line */
   step?: number | null
   /** Pixels per meter, used to keep lines readable at small sizes */
@@ -35,6 +37,8 @@ export function LineShape({
   color: chosenColor,
   pattern,
   weight,
+  head,
+  tail,
   step = null,
   scale,
   opacity = 1,
@@ -47,15 +51,21 @@ export function LineShape({
   if (total === 0) return null
 
   const strokeWidth = Math.max(0.22, 2 / scale) * weightFactor(weight)
-  const arrow = hasArrow(type)
+  const headKind = lineHead({ type, head })
+  const tailKind = lineTail({ tail })
   const shotGap = Math.max(0.25, 2.5 / scale)
+  // Both ends share the line's length, so a short line with two arrowheads keeps some body.
   const arrowLength = Math.min(
     Math.max(1.2, 10 / scale) * (type === 'shot' ? 1.3 : 1) * Math.sqrt(weightFactor(weight)),
-    total * 0.5,
+    total * (tailKind === 'none' ? 0.5 : 0.3),
   )
   const arrowWidth = type === 'shot' ? 2 * shotGap + arrowLength * 0.8 : arrowLength * 0.8
-  const body = arrow ? trimEnd(path, arrowLength * 0.8) : path
-  const head = arrowHead(end, endDirection(path), arrowLength, arrowWidth)
+  const endShape = { length: arrowLength, width: arrowWidth, color, strokeWidth }
+  const body = trimStart(
+    trimEnd(path, endTrim(headKind, arrowLength, strokeWidth)),
+    endTrim(tailKind, arrowLength, strokeWidth),
+  )
+  const start = path[0]
   const { dash, lineCap } = dashStyle(pattern, strokeWidth)
 
   const stroke = {
@@ -101,11 +111,99 @@ export function LineShape({
       {step !== null && (
         <StepBadge step={step} at={pointAtDistance(path, total / 2)} radius={Math.max(0.9, 9 / scale)} rotation={upright} />
       )}
-      {arrow && (
-        <KonvaLine points={flatten(head)} closed fill={color} stroke={color} strokeWidth={strokeWidth / 2} lineJoin="round" />
-      )}
+      <EndShape kind={headKind} tip={end} dir={endDirection(path)} {...endShape} />
+      <EndShape kind={tailKind} tip={start} dir={startDirection(path)} {...endShape} />
     </Group>
   )
+}
+
+/** How much of the line body an end shape covers (meters), so the body does not poke through the tip. */
+function endTrim(kind: LineEnd, length: number, strokeWidth: number): number {
+  switch (kind) {
+    case 'arrow':
+      return length * 0.8
+    case 'slim':
+      return length * SLIM_LENGTH * 0.85
+    case 'open':
+      return strokeWidth * 0.5
+    default:
+      return 0
+  }
+}
+
+/** The slim arrowhead is longer and narrower than the usual one. */
+const SLIM_LENGTH = 1.5
+const SLIM_WIDTH = 0.55
+
+/** Shape at one end of a line, pointing out of the line along `dir`. */
+function EndShape({
+  kind,
+  tip,
+  dir,
+  length,
+  width,
+  color,
+  strokeWidth,
+}: {
+  kind: LineEnd
+  tip: Point
+  dir: Point
+  length: number
+  width: number
+  color: string
+  strokeWidth: number
+}) {
+  switch (kind) {
+    case 'arrow':
+      return (
+        <KonvaLine
+          points={flatten(arrowHead(tip, dir, length, width))}
+          closed
+          fill={color}
+          stroke={color}
+          strokeWidth={strokeWidth / 2}
+          lineJoin="round"
+        />
+      )
+    case 'slim':
+      return (
+        <KonvaLine
+          points={flatten(arrowHead(tip, dir, length * SLIM_LENGTH, width * SLIM_WIDTH))}
+          closed
+          fill={color}
+          stroke={color}
+          strokeWidth={strokeWidth / 2}
+          lineJoin="round"
+        />
+      )
+    case 'open': {
+      const [point, left, right] = arrowHead(tip, dir, length, width * 1.1)
+      return (
+        <KonvaLine
+          points={flatten([left, point, right])}
+          stroke={color}
+          strokeWidth={Math.max(strokeWidth * 1.3, length * 0.12)}
+          lineCap="round"
+          lineJoin="round"
+        />
+      )
+    }
+    case 'dot':
+      return <Circle x={tip.x} y={tip.y} radius={Math.max(strokeWidth * 1.6, length * 0.28)} fill={color} />
+    case 'bar': {
+      const half = width * 0.6
+      return (
+        <KonvaLine
+          points={[tip.x - dir.y * half, tip.y + dir.x * half, tip.x + dir.y * half, tip.y - dir.x * half]}
+          stroke={color}
+          strokeWidth={Math.max(strokeWidth * 1.4, length * 0.14)}
+          lineCap="round"
+        />
+      )
+    }
+    case 'none':
+      return null
+  }
 }
 
 /** Numbered circle marking the order of actions. */

@@ -44,7 +44,7 @@ import {
 import { legacyBendToPoints } from '../lines/geometry'
 import { clampStep } from '../lines/steps'
 import { drillInfoFromData, EMPTY_DRILL_INFO } from './drillInfo'
-import { defaultPattern, LINE_PATTERNS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
+import { defaultPattern, LINE_ENDS, LINE_PATTERNS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
 import type {
   Category,
   Drill,
@@ -52,6 +52,7 @@ import type {
   Item,
   ItemType,
   Line,
+  LineEnd,
   LineType,
   PlayerShape,
   Point,
@@ -97,7 +98,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 35: speech bubbles with freely dragged tail tip, own size and text color.
 // Version 36: text box border thickness and pattern, text boxes without fill (frame only).
 // Version 37: day of the last change and footnote switch of the drill.
-export const FILE_VERSION = 37
+// Version 38: line ends (arrowhead, open or slim arrowhead, dot, bar, none) at both ends of a line.
+export const FILE_VERSION = 38
 const FIGURE_POSES: FigurePose[] = ['stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand']
 const POLE_LEANS: PoleLean[] = ['left', 'right', 'front', 'back']
 const GOAL_VIEWS: GoalView[] = ['front', 'back', 'left', 'right']
@@ -476,7 +478,10 @@ function parseLine(value: unknown): Line {
     !(value.pattern === undefined || LINE_PATTERNS.includes(value.pattern as LinePattern)) ||
     !(value.weight === undefined || LINE_WEIGHTS.includes(value.weight as LineWeight)) ||
     // Steps were added in version 8.
-    !(value.step === undefined || value.step === null || isNumber(value.step))
+    !(value.step === undefined || value.step === null || isNumber(value.step)) ||
+    // Line ends came in version 38.
+    !(value.head === undefined || LINE_ENDS.includes(value.head as LineEnd)) ||
+    !(value.tail === undefined || LINE_ENDS.includes(value.tail as LineEnd))
   ) {
     throw corrupt()
   }
@@ -491,6 +496,8 @@ function parseLine(value: unknown): Line {
     pattern: (value.pattern as LinePattern | undefined) ?? defaultPattern(type),
     weight: (value.weight as LineWeight | undefined) ?? 'medium',
     step: typeof value.step === 'number' ? clampStep(value.step) : null,
+    ...(value.head !== undefined ? { head: value.head as LineEnd } : {}),
+    ...(value.tail !== undefined && value.tail !== 'none' ? { tail: value.tail as LineEnd } : {}),
   }
 }
 

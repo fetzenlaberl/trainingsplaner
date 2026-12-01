@@ -93,6 +93,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const lineColor = useToolStore((s) => s.lineColor)
   const linePattern = useToolStore((s) => s.linePattern)
   const lineWeight = useToolStore((s) => s.lineWeight)
+  const lineHeadChoice = useToolStore((s) => s.lineHead)
+  const lineTailChoice = useToolStore((s) => s.lineTail)
   const numberSteps = useToolStore((s) => s.numberSteps)
   const sameStepOn = useToolStore((s) => s.sameStep)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -357,6 +359,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
       weight: lineWeight,
       numbered: numberSteps,
       sameStep: sameStepOn,
+      head: lineHeadChoice === 'auto' ? undefined : lineHeadChoice,
+      tail: lineTailChoice,
     }
     const onMove = (ev: PointerEvent) => {
       if (!freehand) {
@@ -459,6 +463,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
                     smooth
                     pattern={linePattern === 'auto' ? defaultPattern(tool) : linePattern}
                     weight={lineWeight}
+                    head={lineHeadChoice === 'auto' ? undefined : lineHeadChoice}
+                    tail={lineTailChoice}
                     color={lineColor}
                     scale={layout.scale}
                     opacity={0.7}

@@ -9,7 +9,9 @@ import {
   pointOnSegment,
   polylineLength,
   samplePath,
+  startDirection,
   trimEnd,
+  trimStart,
   wavePolyline,
 } from './geometry'
 
@@ -98,6 +100,17 @@ describe('trimEnd', () => {
 
   it('collapses to the first point if trimmed more than its length', () => {
     expect(trimEnd([start, end], 20)).toEqual([start])
+  })
+})
+
+describe('trimStart / startDirection', () => {
+  it('shortens the polyline at its start and points out of the line there', () => {
+    const trimmed = trimStart(samplePath([start, end], false), 1.5)
+    expect(trimmed[0].x).toBeCloseTo(1.5)
+    expect(trimmed.at(-1)).toEqual(end)
+    const dir = startDirection(samplePath([start, end], false))
+    expect(dir.x).toBeCloseTo(-1)
+    expect(dir.y).toBeCloseTo(0)
   })
 })
 

@@ -1,4 +1,4 @@
-import { LINE_COLORS, NEON_COLORS } from '../lines/styles'
+import { LINE_COLORS, lineHead, lineTail, NEON_COLORS } from '../lines/styles'
 import { FIGURE_POSE_NAMES, FIGURE_POSE_ORDER } from './PlayerFigures'
 import { useRef } from 'react'
 import { isFreehand } from '../lines/freehand'
@@ -76,6 +76,7 @@ import {
 import { useToolStore } from '../store/toolStore'
 import { nextStep } from '../lines/steps'
 import { LineStylePicker } from './LineStylePicker'
+import { LineEndPicker } from './LineEndPicker'
 import { ColorSwatches, LabelInput } from './controls'
 import { ColorPopover, Popover, PopoverSection } from './Popover'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
@@ -809,8 +810,19 @@ function LineControls({ line, part }: { line: Line; part: Part }) {
   const sceneLines = useDrillStore((s) => currentScene(s).lines)
 
   if (part === 'more') {
+    const ends = (
+      <PopoverSection title="Pfeilspitzen und Enden">
+        <LineEndPicker
+          head={lineHead(line)}
+          tail={lineTail(line)}
+          onHead={(head) => head !== 'auto' && setLineStyle(line.id, { head })}
+          onTail={(tail) => setLineStyle(line.id, { tail })}
+        />
+      </PopoverSection>
+    )
     return line.points.length > 2 && !isFreehand(line.type) ? (
       <>
+        {ends}
         <button
           type="button"
           className={buttonClass}
@@ -823,7 +835,9 @@ function LineControls({ line, part }: { line: Line; part: Part }) {
           Alle Biegungen entfernen
         </button>
       </>
-    ) : null
+    ) : (
+      ends
+    )
   }
 
   return (

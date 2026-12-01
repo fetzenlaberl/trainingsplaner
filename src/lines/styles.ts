@@ -1,4 +1,4 @@
-import type { LineType } from '../model/types'
+import type { Line, LineEnd, LineType } from '../model/types'
 
 export type LinePattern = 'solid' | 'dashed' | 'dotted' | 'dashdot'
 export type LineWeight = 'extraThin' | 'thin' | 'medium' | 'thick' | 'extraThick'
@@ -61,6 +61,27 @@ export function weightFactor(weight: LineWeight): number {
 /** Lines without an arrowhead (plain markings). */
 export function hasArrow(type: LineType): boolean {
   return type !== 'line' && type !== 'free'
+}
+
+export const LINE_ENDS: LineEnd[] = ['arrow', 'open', 'slim', 'dot', 'bar', 'none']
+
+export const LINE_END_LABELS: Record<LineEnd, string> = {
+  arrow: 'Gefüllte Spitze',
+  open: 'Offene Spitze',
+  slim: 'Schmale Spitze',
+  dot: 'Punkt',
+  bar: 'Querstrich (bis hier)',
+  none: 'Ohne',
+}
+
+/** End at the last point: as chosen, otherwise the usual one of the line type. */
+export function lineHead(line: Pick<Line, 'type' | 'head'>): LineEnd {
+  return line.head ?? (hasArrow(line.type) ? 'arrow' : 'none')
+}
+
+/** End at the first point: as chosen, otherwise none. */
+export function lineTail(line: Pick<Line, 'tail'>): LineEnd {
+  return line.tail ?? 'none'
 }
 
 /**

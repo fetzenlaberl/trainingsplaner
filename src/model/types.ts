@@ -96,6 +96,9 @@ export interface Point {
 /** free / freeArrow: freehand stroke (finger or pen) without / with arrow head */
 export type LineType = 'pass' | 'run' | 'dribble' | 'shot' | 'line' | 'free' | 'freeArrow'
 
+/** Look of a line end: filled arrowhead, open arrowhead (V), slim long arrowhead, dot, bar ("up to here"), nothing. */
+export type LineEnd = 'arrow' | 'open' | 'slim' | 'dot' | 'bar' | 'none'
+
 export interface Line {
   id: string
   type: LineType
@@ -112,6 +115,10 @@ export interface Line {
   locked?: boolean
   /** Own opacity 0.05–1, e.g. for faint size labels (missing = fully visible) */
   alpha?: number
+  /** End at the last point (missing = usual end of the line type: arrowhead, or none for plain lines) */
+  head?: LineEnd
+  /** End at the first point (missing = none) */
+  tail?: LineEnd
 }
 
 export type ZoneShape = 'rect' | 'triangle' | 'ellipse'

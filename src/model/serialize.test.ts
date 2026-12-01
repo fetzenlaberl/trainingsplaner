@@ -327,6 +327,18 @@ describe('serializeDrill / parseDrill', () => {
     expect(parseDrill(text).scenes[0].lines[0]).toMatchObject({ type: 'line', pattern: 'dashdot' })
   })
 
+  it('round-trips line ends and rejects unknown ones', () => {
+    const text = tamper((d) => {
+      d.scenes[0].lines[0].head = 'open'
+      d.scenes[0].lines[0].tail = 'dot'
+    })
+    expect(parseDrill(text).scenes[0].lines[0]).toMatchObject({ head: 'open', tail: 'dot' })
+    const plain = parseDrill(tamper(() => {})).scenes[0].lines[0]
+    expect(plain.head).toBeUndefined()
+    expect(plain.tail).toBeUndefined()
+    expect(() => parseDrill(tamper((d) => (d.scenes[0].lines[0].head = 'star')))).toThrow()
+  })
+
   it('round-trips the own opacity of items and lines, kept between 0.05 and 1', () => {
     const text = tamper((d) => {
       d.scenes[0].items[0].alpha = 0.5

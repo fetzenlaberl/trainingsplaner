@@ -27,7 +27,7 @@ import {
 import type { DrillInfo } from '../model/drillInfo'
 import { emptyDrill } from '../model/serialize'
 import { applyDesign as applyDesignToDrill, setPlayerNames, type Design } from '../design/design'
-import type { Category, Drill, DrillArea, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineType, PlayerShape, Point, Scene, Zone } from '../model/types'
+import type { Category, Drill, DrillArea, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, PlayerShape, Point, Scene, Zone } from '../model/types'
 
 /** The undoable part of a drill, plus the scene that was shown (undo jumps back to it). */
 /** Faintest own opacity of items and lines that can be set (stays visible). */
@@ -176,20 +176,21 @@ export interface DrillState extends DrillContent {
     start: Point,
     end: Point,
     color: string,
-    style?: { pattern?: LinePattern; weight?: LineWeight; numbered?: boolean; sameStep?: boolean },
+    style?: { pattern?: LinePattern; weight?: LineWeight; numbered?: boolean; sameStep?: boolean; head?: LineEnd; tail?: LineEnd },
   ) => string
   /** Adds a freehand stroke (already simplified points, meters) and returns its id. */
   addStrokeLine: (
     type: LineType,
     points: Point[],
     color: string,
-    style?: { pattern?: LinePattern; weight?: LineWeight; numbered?: boolean; sameStep?: boolean },
+    style?: { pattern?: LinePattern; weight?: LineWeight; numbered?: boolean; sameStep?: boolean; head?: LineEnd; tail?: LineEnd },
   ) => string
   /** Sets the action step number of a line (null = none). */
   setLineStep: (id: string, step: number | null) => void
   /** Closes gaps in the step numbers of the current scene. */
   renumberLineSteps: () => void
-  setLineStyle: (id: string, style: { pattern?: LinePattern; weight?: LineWeight }) => void
+  /** Pattern, weight and ends of a line (head/tail undefined = usual end of the line type). */
+  setLineStyle: (id: string, style: { pattern?: LinePattern; weight?: LineWeight; head?: LineEnd; tail?: LineEnd }) => void
   moveLine: (id: string, dx: number, dy: number) => void
   /** Removes a bend (not the start or end point). */
   removeLinePoint: (id: string, index: number) => void
@@ -933,6 +934,8 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
       step: style.numbered
         ? (style.sameStep ? sameStep : nextStep)(currentScene(get()).lines)
         : null,
+      ...(style.head !== undefined ? { head: style.head } : {}),
+      ...(style.tail !== undefined && style.tail !== 'none' ? { tail: style.tail } : {}),
     }
     set((s) => ({
       ...recorded(s),

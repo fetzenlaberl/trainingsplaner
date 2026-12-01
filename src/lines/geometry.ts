@@ -140,6 +140,16 @@ export function endDirection(path: Point[]): Point {
   return { x: (end.x - from.x) / len, y: (end.y - from.y) / len }
 }
 
+/** Shortens the polyline at its start by `amount` meters (for an end shape at the first point). */
+export function trimStart(points: Point[], amount: number): Point[] {
+  return trimEnd([...points].reverse(), amount).reverse()
+}
+
+/** Unit direction pointing out of the line at its first point (backwards along the path). */
+export function startDirection(path: Point[]): Point {
+  return endDirection([...path].reverse())
+}
+
 /** Triangle [tip, left, right] for an arrowhead at `tip` pointing in `dir`. */
 export function arrowHead(tip: Point, dir: Point, length: number, width: number): Point[] {
   const base = { x: tip.x - dir.x * length, y: tip.y - dir.y * length }
