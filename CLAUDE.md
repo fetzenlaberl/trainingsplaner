@@ -32,7 +32,7 @@ Web-App, mit der Trainer Übungen auf einem Spielfeld zeichnen, als Szenenfolge 
 ## Funktionsumfang (Stand)
 1.–7. Spielfeld, Objekte, Linien, Bearbeiten, Export PNG/PDF, Animation mit 3D-Ansicht, Videoexport WebM/MP4 – erledigt.
 8. Erweiterungen: 8a Übungsbibliothek – erledigt; 8b Einheitenplaner – erledigt; 8c Cloud-Speicher mit Login – zurückgestellt (Version 2, braucht Backend; vorher eigenen Plan vorlegen).
-- Aus dem Marktvergleich: Teilen per Link/QR, Schiedsrichter, Trikotfarben, Haltungen, Szenentexte, B1 3D-Kamera (auch je Szene), B3 Ballhöhe – erledigt; B2 Phase-of-Play-Baukasten – offen.
+- Aus dem Marktvergleich: Teilen per Link/QR, Schiedsrichter, Trikotfarben, Haltungen, Szenentexte, B1 3D-Kamera (auch je Szene), B3 Ballhöhe – erledigt; B2 Phase-of-Play-Baukasten – Kern fertig (`src/model/phaseOfPlay.ts`, reine Funktion `phaseOfPlayDrill(options)` mit Tests), Fenster offen.
 - Vorlagen: Trainingsfelder, Feldvarianten, Y-Pass, Gruppen in `src/model/extraTemplates/` (Raumaufteilung, Phase of Play, Halle/Kinder/Jugend, Laufübungen, Rondos, Spielformen, Pressing, Taktik), Fango-Grafiken in `src/model/fangoTemplates/` (Standards, Grundordnung, Spielaufbau, Trainingsformen).
 
 ## Arbeitsregeln
