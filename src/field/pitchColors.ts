@@ -1,0 +1,336 @@
+import type { SurfaceTexture } from './surfaceTextures'
+import type { Lighting, Mowing, PitchColor, PitchStyle } from './pitchStyle'
+
+/* Color schemes of the pitch designs and how colors are drawn on them (re-exported by pitchStyle.ts). */
+
+interface ColorScheme {
+  label: string
+  base: string
+  /** Mowing stripes, or null for a plain surface */
+  stripe: string | null
+  /** How the stripes are mown (default: wide stripes) */
+  pattern?: 'stripes' | 'fineStripes' | 'check'
+  /** Texture drawn on top (grass blades, planks, grain …) */
+  texture?: SurfaceTexture
+  /** Soft floodlight: lighter in the middle, darker at the edges */
+  lighting?: boolean
+  line: string
+  grid: string
+  goalFill: string
+}
+
+export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
+  grass: {
+    label: 'Rasengrün',
+    base: '#2f7d32',
+    stripe: '#388e3c',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassFine: {
+    label: 'Rasen fein gemäht',
+    base: '#2b7631',
+    stripe: '#33833a',
+    pattern: 'fineStripes',
+    texture: 'grass',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassCheck: {
+    label: 'Rasen Karo-Muster',
+    base: '#2d7a32',
+    stripe: '#368a3c',
+    pattern: 'check',
+    texture: 'grass',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassStadium: {
+    label: 'Stadion (Flutlicht)',
+    base: '#28702e',
+    stripe: '#318037',
+    texture: 'grass',
+    lighting: true,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassPlain: {
+    label: 'Rasengrün ohne Streifen',
+    base: '#34843a',
+    stripe: null,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  darkGreen: {
+    label: 'Dunkelgrün',
+    base: '#1d5524',
+    stripe: '#22612a',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.55)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  darkGreenPlain: {
+    label: 'Dunkelgrün ohne Streifen',
+    base: '#1d5524',
+    stripe: null,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  firGreen: {
+    label: 'Tannengrün',
+    base: '#173f26',
+    stripe: null,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  forestGreen: {
+    label: 'Waldgrün',
+    base: '#256b30',
+    stripe: null,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  mossGreen: {
+    label: 'Moosgrün',
+    base: '#4d6b2c',
+    stripe: null,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  oliveGreen: {
+    label: 'Olivgrün',
+    base: '#636b2f',
+    stripe: null,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  emeraldGreen: {
+    label: 'Smaragdgrün',
+    base: '#0f7a55',
+    stripe: null,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  mintGreen: {
+    label: 'Mintgrün',
+    base: '#4fb488',
+    stripe: null,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  lightGreen: {
+    label: 'Hellgrün',
+    base: '#4caf50',
+    stripe: '#58b95c',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.7)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  blue: {
+    label: 'Blau',
+    base: '#1f5aa6',
+    stripe: '#2564b3',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grey: {
+    label: 'Grau',
+    base: '#5b6470',
+    stripe: null,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.55)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  black: {
+    label: 'Schwarz',
+    base: '#111214',
+    stripe: '#1a1c1f',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.5)',
+    goalFill: 'rgba(255,255,255,0.2)',
+  },
+  anthracite: {
+    label: 'Anthrazit',
+    base: '#30353c',
+    stripe: '#373d45',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.55)',
+    goalFill: 'rgba(255,255,255,0.22)',
+  },
+  navy: {
+    label: 'Dunkelblau',
+    base: '#152a4d',
+    stripe: '#1a3360',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.55)',
+    goalFill: 'rgba(255,255,255,0.22)',
+  },
+  purple: {
+    label: 'Violett',
+    base: '#47286f',
+    stripe: '#51307e',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.55)',
+    goalFill: 'rgba(255,255,255,0.22)',
+  },
+  tartan: {
+    label: 'Rot (Tartan)',
+    base: '#a23b2f',
+    stripe: null,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  sand: {
+    label: 'Sand',
+    base: '#cdb27e',
+    stripe: '#d4ba88',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.75)',
+    goalFill: 'rgba(255,255,255,0.3)',
+  },
+  redClay: {
+    label: 'Rote Erde (Tenne)',
+    base: '#a4502f',
+    stripe: null,
+    texture: 'clay',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.65)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  wood: {
+    label: 'Holz (Hallenboden)',
+    base: '#c99a5e',
+    stripe: null,
+    texture: 'wood',
+    line: '#1e293b',
+    grid: 'rgba(30,41,59,0.5)',
+    goalFill: 'rgba(30,41,59,0.1)',
+  },
+  asphalt: {
+    label: 'Asphalt',
+    base: '#404347',
+    stripe: null,
+    texture: 'asphalt',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.55)',
+    goalFill: 'rgba(255,255,255,0.22)',
+  },
+  concrete: {
+    label: 'Beton',
+    base: '#9b9d9a',
+    stripe: null,
+    texture: 'concrete',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.75)',
+    goalFill: 'rgba(255,255,255,0.3)',
+  },
+  white: {
+    label: 'Weiß (druckfreundlich)',
+    base: '#ffffff',
+    stripe: null,
+    line: '#374151',
+    grid: 'rgba(55,65,81,0.45)',
+    goalFill: 'rgba(55,65,81,0.08)',
+  },
+}
+
+export const PITCH_COLOR_ORDER: PitchColor[] = [
+  'grass',
+  'grassFine',
+  'grassCheck',
+  'grassStadium',
+  'grassPlain',
+  'darkGreen',
+  'darkGreenPlain',
+  'firGreen',
+  'forestGreen',
+  'mossGreen',
+  'oliveGreen',
+  'emeraldGreen',
+  'mintGreen',
+  'lightGreen',
+  'blue',
+  'navy',
+  'purple',
+  'tartan',
+  'sand',
+  'redClay',
+  'wood',
+  'asphalt',
+  'concrete',
+  'grey',
+  'anthracite',
+  'black',
+  'white',
+]
+
+/** Resolved mowing: stripe direction and how many stripes over the pitch length (across) or width (along). */
+export function resolveMowing(style: PitchStyle): { kind: 'across' | 'along' | 'check' | 'none'; count: number } {
+  const scheme = PITCH_COLORS[style.color]
+  const mowing: Mowing =
+    style.mowing ??
+    (scheme.stripe === null
+      ? 'none'
+      : scheme.pattern === 'fineStripes'
+        ? 'acrossNarrow'
+        : scheme.pattern === 'check'
+          ? 'check'
+          : 'across')
+  switch (mowing) {
+    case 'acrossNarrow':
+      return { kind: 'across', count: 28 }
+    case 'across':
+      return { kind: 'across', count: 14 }
+    case 'acrossWide':
+      return { kind: 'across', count: 8 }
+    case 'alongNarrow':
+      return { kind: 'along', count: 17 }
+    case 'along':
+      return { kind: 'along', count: 9 }
+    case 'alongWide':
+      return { kind: 'along', count: 5 }
+    case 'check':
+      return { kind: 'check', count: 14 }
+    case 'none':
+      return { kind: 'none', count: 0 }
+  }
+}
+
+export function resolveLighting(style: PitchStyle): Lighting {
+  return style.lighting ?? (PITCH_COLORS[style.color].lighting ? 'soft' : 'none')
+}
+
+/** Stripe color; designs without stripes get a slightly lighter shade of their base color. */
+export function stripeColor(color: PitchColor): string {
+  const scheme = PITCH_COLORS[color]
+  if (scheme.stripe) return scheme.stripe
+  const n = Number.parseInt(scheme.base.slice(1), 16)
+  const channel = (shift: number) => {
+    const v = (n >> shift) & 255
+    // White surfaces get a faint grey shade, all others a lighter one.
+    return Math.round(v > 240 ? v - 10 : v + (255 - v) * 0.08)
+  }
+  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`
+}
+
+/** White elements would disappear on a white pitch; they are drawn in this color there. */
+export const ON_WHITE_PITCH_COLOR = '#1f2937'
+
+/** Color to draw a user-chosen color with on the given pitch. */
+export function displayColor(color: string, pitchColor: PitchColor): string {
+  return pitchColor === 'white' && color.toLowerCase() === '#ffffff' ? ON_WHITE_PITCH_COLOR : color
+}
