@@ -856,6 +856,28 @@ describe('scenes', () => {
     expect([items()[0].x, items()[0].y]).toEqual([30, 10])
   })
 
+  it('changes colors and highlight in every scene, positions only in the current one', () => {
+    const player = store().addItem({ type: 'player', color: TEAM_COLORS.red }, 0, 0)
+    const cone = store().addItem({ type: 'cone', color: ORANGE }, 5, 5)
+    const zone = store().addZone(RECT, 20, 20)
+    store().addScene()
+    store().addScene()
+    store().selectScene(1)
+    store().setItemColor(player, '#16a34a')
+    store().setItemHighlight(player, true)
+    store().setElementsColor([cone], '#2563eb')
+    store().updateZone(zone, { color: '#dc2626', fillColor: '#facc15', x: 30 })
+    expect(store().scenes.map((sc) => sc.items[0].color)).toEqual(['#16a34a', '#16a34a', '#16a34a'])
+    expect(store().scenes.map((sc) => sc.items[0].highlight)).toEqual([true, true, true])
+    expect(store().scenes.map((sc) => sc.items[1].color)).toEqual(['#2563eb', '#2563eb', '#2563eb'])
+    expect(store().scenes.map((sc) => [sc.zones[0].color, sc.zones[0].fillColor])).toEqual([
+      ['#dc2626', '#facc15'],
+      ['#dc2626', '#facc15'],
+      ['#dc2626', '#facc15'],
+    ])
+    expect(store().scenes.map((sc) => sc.zones[0].x)).toEqual([20, 30, 20])
+  })
+
   it('edits only the current scene', () => {
     const id = store().addItem({ type: 'cone', color: ORANGE }, 5, 5)
     store().addScene()

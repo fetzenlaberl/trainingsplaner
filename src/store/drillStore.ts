@@ -641,7 +641,8 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
       }
       return {
         ...recorded(s),
-        scenes: editScene(s, (scene) => ({
+        // Same color in every scene (also for fixed elements picked with "Fixierte auswählen").
+        scenes: editAllScenes(s, (scene) => ({
           items: scene.items.map((i) => (ids.includes(i.id) && COLORABLE_TYPES.includes(i.type) ? { ...i, color } : i)),
         })),
       }
@@ -653,7 +654,7 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
       }
       return {
         ...recorded(s),
-        scenes: editScene(s, (scene) => ({
+        scenes: editAllScenes(s, (scene) => ({
           items: scene.items.map((i) => (ids.includes(i.id) && COLORABLE_TYPES.includes(i.type) ? { ...i, color } : i)),
           lines: scene.lines.map((l) => (ids.includes(l.id) ? { ...l, color } : l)),
           zones: scene.zones.map((z) => (ids.includes(z.id) ? { ...z, color } : z)),
@@ -847,7 +848,7 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
       if (item) rememberStyle(item, { color })
       return {
         ...recorded(s),
-        scenes: editScene(s, (scene) => ({ items: updateItem(scene.items, id, { color }) })),
+        scenes: editAllScenes(s, (scene) => ({ items: updateItem(scene.items, id, { color }) })),
       }
     }),
   setTextBoxStyle: (id, change) => {
@@ -908,7 +909,8 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
   setItemHighlight: (id, highlight) =>
     set((s) => ({
       ...recorded(s),
-      scenes: editScene(s, (scene) => ({ items: updateItem(scene.items, id, { highlight }) })),
+      // Highlighted in every scene, so the player keeps the glow through the whole animation.
+      scenes: editAllScenes(s, (scene) => ({ items: updateItem(scene.items, id, { highlight }) })),
     })),
   setAllItemSizes: (size) =>
     set((s) => ({
@@ -1027,10 +1029,15 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
       if (clamped.height !== undefined) clamped.height = clampZoneSize(clamped.height)
       if (clamped.rotation !== undefined) clamped.rotation = normalizeAngle(clamped.rotation)
       if (clamped.fillOpacity !== undefined) clamped.fillOpacity = clampFillOpacity(clamped.fillOpacity)
+      // Border and fill color are the same in every scene; position, size and shape stay per scene.
+      const colors: Partial<Zone> = {}
+      if (clamped.color !== undefined) colors.color = clamped.color
+      if (clamped.fillColor !== undefined) colors.fillColor = clamped.fillColor
       return {
         ...recorded(s),
-        scenes: editScene(s, (scene) => ({
-          zones: scene.zones.map((z) => (z.id === id ? { ...z, ...clamped } : z)),
+        scenes: s.scenes.map((scene, i) => ({
+          ...scene,
+          zones: scene.zones.map((z) => (z.id !== id ? z : i === s.sceneIndex ? { ...z, ...clamped } : { ...z, ...colors })),
         })),
       }
     }),
