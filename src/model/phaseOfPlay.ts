@@ -82,6 +82,8 @@ export interface PhaseTeam {
   color: string
   /** Players of a squad (names and numbers); missing = neutral players */
   team?: Team | null
+  /** Field players without the keeper (e.g. 8 for "8 gegen 6"); missing or null = all of the formation */
+  players?: number | null
 }
 
 export interface PhaseOptions {
@@ -98,7 +100,20 @@ export interface PhaseOptions {
   counterCount: number
   labels: PhaseLabels
   nameStyle: NameStyle
+  /** Neutral players (0–2) who always play with the team in possession */
+  jokers?: number
+  jokerPlace?: JokerPlace
 }
+
+export type JokerPlace = 'centre' | 'wide'
+
+export const JOKER_PLACES: { value: JokerPlace; label: string }[] = [
+  { value: 'centre', label: 'Im Zentrum' },
+  { value: 'wide', label: 'Außen an den Seitenlinien' },
+]
+
+/** Choices for the number of field players per team (null = all of the formation). */
+export const PLAYER_COUNTS: (number | null)[] = [null, 10, 9, 8, 7, 6, 5, 4, 3]
 
 export function areaInfo(area: PhaseArea): { from: number; to: number; label: string } {
   const info = PHASE_AREAS.find((a) => a.value === area) ?? PHASE_AREAS[0]
@@ -121,6 +136,8 @@ export function defaultPhaseOptions(area: PhaseArea = 'twoThirds'): PhaseOptions
     counterCount: 2,
     labels: 'positions',
     nameStyle: 'none',
+    jokers: 0,
+    jokerPlace: 'centre',
   }
 }
 
@@ -131,6 +148,7 @@ export function findFormation(key: string): Formation {
 /** How far the team in possession is spread out (x of its back line and of its front line). */
 function attackStretch(from: number, to: number): { back: number; front: number } {
   if (from === 0) return { back: 13, front: 55 }
+  if (from >= 70) return { back: 55, front: 92 }
   if (from >= L / 2) return { back: 42, front: 88 }
   if (to === L) return { back: 30, front: 78 }
   return { back: 27, front: 70 }
@@ -156,13 +174,15 @@ const ENDZONE_DEPTH = 8
 const KEEP_OUTSIDE = 7
 
 interface Placed {
-  team: 'attack' | 'defence'
+  team: 'attack' | 'defence' | 'joker'
   slot: FormationSlot
   x: number
   y: number
   rotation: number
   keeper: boolean
   index: number
+  /** How far the player's usual place lies outside the area (0 = inside) */
+  outside: number
 }
 
 const along = (depth: number, back: number, front: number) =>
@@ -182,20 +202,22 @@ function placeTeams(o: PhaseOptions, from: number, to: number): Placed[] {
   attack.slots.forEach((slot, index) => {
     const keeper = slot.position === 'TW'
     const x = keeper ? KEEPER_X : along(slot.depth, stretch.back, front)
-    placed.push({ team: 'attack', slot, x, y: SIDE_ROOM + slot.width * (W - 2 * SIDE_ROOM), rotation: 0, keeper, index })
+    placed.push({ team: 'attack', slot, x, y: SIDE_ROOM + slot.width * (W - 2 * SIDE_ROOM), rotation: 0, keeper, index, outside: 0 })
   })
   defence.slots.forEach((slot, index) => {
     const keeper = slot.position === 'TW'
     const x = keeper ? L - KEEPER_X : along(slot.depth, oppBack, oppFront)
     // The block is narrower than the pitch; seen from the attackers, its left is our right.
     const width = W / 2 + (slot.width - 0.5) * (W - 2 * SIDE_ROOM) * block.widthFactor
-    placed.push({ team: 'defence', slot, x, y: W - width, rotation: 180, keeper, index })
+    placed.push({ team: 'defence', slot, x, y: W - width, rotation: 180, keeper, index, outside: 0 })
   })
   const lo = from + AREA_MARGIN
   const hi = to - AREA_MARGIN
+  // Everybody is moved onto the area; how far he had to move decides whether he is used
+  // (see reduceTeam). Keepers only stand in their own goal at a pitch end.
   return placed
-    .filter((p) => (p.keeper ? (p.team === 'attack' ? from === 0 : to === L) : p.x >= from - KEEP_OUTSIDE && p.x <= to + KEEP_OUTSIDE))
-    .map((p) => (p.keeper ? p : { ...p, x: Math.min(hi, Math.max(lo, p.x)) }))
+    .filter((p) => !p.keeper || (p.team === 'attack' ? from === 0 : to === L))
+    .map((p) => (p.keeper ? p : { ...p, outside: Math.max(0, from - p.x, p.x - to), x: Math.min(hi, Math.max(lo, p.x)) }))
 }
 
 /** Pushes players apart (and away from fixed objects) so nothing lies on top of something else. */
@@ -291,6 +313,7 @@ function addTargets(b: Builder, kind: PhaseTarget, count: number, x: number, fac
 function labelFor(p: Placed, o: PhaseOptions, player: { number: string } | null): string {
   if (p.keeper) return o.labels === 'none' ? '' : KEEPER_LABEL
   if (o.labels === 'none') return ''
+  if (p.team === 'joker') return o.labels === 'positions' ? 'J' : ''
   if (o.labels === 'numbers') return player?.number ?? ''
   return p.slot.position
 }
@@ -309,10 +332,15 @@ const TARGET_TEXT: Record<PhaseTarget, (n: number) => string> = {
 
 const BLOCK_TEXT: Record<BlockHeight, string> = { high: 'hohen', mid: 'mittleren', low: 'tiefen' }
 
-function description(o: PhaseOptions, attack: Formation, defence: Formation, label: string): string {
+function description(o: PhaseOptions, attack: Formation, defence: Formation, label: string, players: Placed[]): string {
   const n = (k: number) => Math.min(4, Math.max(1, Math.round(k)))
+  const count = (team: Placed['team']) => players.filter((p) => p.team === team && !p.keeper).length
+  const keepers = (team: Placed['team']) => (players.some((p) => p.team === team && p.keeper) ? ' + TW' : '')
+  const jokers = count('joker')
   const lines = [
     `Phase of Play – ${label}. ${attack.name} in Ballbesitz gegen ${defence.name} im ${BLOCK_TEXT[o.block]} Block.`,
+    `Spielform: ${count('attack')}${keepers('attack')} gegen ${count('defence')}${keepers('defence')}` +
+      (jokers > 0 ? ` plus ${jokers} Joker (${o.jokerPlace === 'wide' ? 'außen an den Seitenlinien' : 'im Zentrum'}; spielen immer mit dem Team in Ballbesitz, höchstens 2 Kontakte).` : '.'),
     `Organisation: Ball beginnt beim ${BALL_STARTS.find((b) => b.value === o.ballStart)?.label ?? 'Torwart'}. Ziel für das Team in Ballbesitz: ${TARGET_TEXT[o.target](n(o.targetCount))}. Ziel nach Ballgewinn: ${TARGET_TEXT[o.counter](n(o.counterCount))}.`,
     'Punkte: 1 Punkt pro Treffer; 2 Punkte, wenn der Angriff über eine Verlagerung kam. Nach Ballgewinn 8 Sekunden Zeit für den Konter.',
     'Coaching-Punkte: Breite geben (Flügel an der Linie), Tiefe geben (Spieler hinter der Mittelfeldlinie anbieten), Dreiecke bilden, früh verlagern, wenn der Gegner auf eine Seite schiebt.',
@@ -346,24 +374,31 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
     ...addTargets(b, o.counter, o.counterCount, counterLine, 0, from === 0),
   ]
 
-  const players = placeTeams(o, from, to).filter((p) => {
+  const placed = placeTeams(o, from, to).filter((p) => {
     if (!p.keeper) return true
     // A keeper only stands in a big goal.
     return p.team === 'attack' ? o.counter === 'goal' : o.target === 'goal'
   })
+  const playTo = endZone ? to - ENDZONE_DEPTH : targetLine
+  const holder = ballHolder(placed.filter((p) => p.outside <= KEEP_OUTSIDE), o.ballStart)
+  const players = [
+    ...reduceTeam(placed, 'attack', o.attack.players, holder),
+    ...reduceTeam(placed, 'defence', o.defence.players, holder),
+    ...jokerPlayers(o.jokers ?? 0, o.jokerPlace ?? 'centre', counterLine, playTo),
+  ]
   // In front of an end zone: the players start outside it.
-  spreadOut(players, fixed, counterLine, endZone ? to - ENDZONE_DEPTH : targetLine)
+  spreadOut(players, fixed, counterLine, playTo)
 
   const lineups = {
     attack: o.attack.team ? assignLineup(o.attack.team.players, attack) : null,
     defence: o.defence.team ? assignLineup(o.defence.team.players, defence) : null,
   }
   for (const p of players) {
-    const side = o[p.team]
-    const member = lineups[p.team]?.[p.index] ?? null
+    const member = p.team === 'joker' ? null : (lineups[p.team]?.[p.index] ?? null)
     const keeper = p.keeper || (member ? isKeeper(member.position) : false)
+    const color = p.team === 'joker' ? TEAM_COLORS.neutral : o[p.team].color
     addItem(b, 'player', p.x, p.y, {
-      color: keeper ? TEAM_COLORS.keeper : side.color,
+      color: keeper ? TEAM_COLORS.keeper : color,
       label: labelFor(p, o, member),
       name: member ? nameForStyle(member.name, o.nameStyle) : '',
       size: PLAYER_SIZE * b.k,
@@ -372,7 +407,6 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
   }
 
   // Ball at the feet of the chosen player (or the deepest player of the team in possession).
-  const holder = ballHolder(players, o.ballStart)
   if (holder) {
     const spot = ballSpot(holder, players)
     addBall(b, spot.x, spot.y)
@@ -390,8 +424,46 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
     category: 'tactics',
     players: players.length,
     fieldSize: label.replace(/^.*– /, ''),
-    description: description(o, attack, defence, label),
+    description: description(o, attack, defence, label, players),
   })
+}
+
+/**
+ * Keeps `count` field players of a team (keeper and ball holder always stay). Players far from
+ * the ball (counted by lines, front to back) go first; within a line the widest ones go first,
+ * so the centre stays occupied.
+ */
+function reduceTeam(placed: Placed[], team: 'attack' | 'defence', count: number | null | undefined, holder: Placed | null): Placed[] {
+  const own = placed.filter((p) => p.team === team)
+  const field = own.filter((p) => !p.keeper)
+  // Without a number: the players whose place is in (or close to) the area.
+  if (count == null) return own.filter((p) => p.keeper || p === holder || p.outside <= KEEP_OUTSIDE)
+  const ballX = holder ? holder.x : 0
+  const keep = Math.max(1, Math.round(count))
+  // Players from the area first; if that is not enough, the nearest ones from outside join in.
+  const ranked = [...field].sort((a, c) => {
+    if (a === holder) return -1
+    if (c === holder) return 1
+    const farA = a.outside > KEEP_OUTSIDE
+    const farC = c.outside > KEEP_OUTSIDE
+    if (farA !== farC) return farA ? 1 : -1
+    if (farA && farC && a.outside !== c.outside) return a.outside - c.outside
+    const lineA = Math.round(Math.abs(a.x - ballX) / 5)
+    const lineC = Math.round(Math.abs(c.x - ballX) / 5)
+    return lineA - lineC || Math.abs(a.y - W / 2) - Math.abs(c.y - W / 2) || a.index - c.index
+  })
+  const kept = new Set(ranked.slice(0, keep))
+  return own.filter((p) => p.keeper || kept.has(p))
+}
+
+const JOKER_SLOT: FormationSlot = { position: 'ZM', depth: 0.5, width: 0.5 }
+
+/** Neutral players in the middle of the area: in the centre or on both touchlines. */
+function jokerPlayers(count: number, place: JokerPlace, from: number, to: number): Placed[] {
+  const n = Math.min(2, Math.max(0, Math.round(count)))
+  const x = (from + to) / 2
+  const ys = place === 'wide' ? [1.5, W - 1.5] : n === 1 ? [W / 2] : [W / 2 - 9, W / 2 + 9]
+  return ys.slice(0, n).map((y, index) => ({ team: 'joker', slot: JOKER_SLOT, x, y, rotation: 0, keeper: false, index, outside: 0 }))
 }
 
 /** Free place for the ball next to its holder: in front of him, else the side with most room. */

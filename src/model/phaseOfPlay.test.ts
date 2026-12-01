@@ -34,8 +34,10 @@ function variants(): { options: PhaseOptions; drill: Drill }[] {
             targetCount: 2 + (n % 3),
             counter: counter.value,
             counterCount: 2 + ((n + 1) % 3),
-            attack: { formation: FORMATION_KEYS[n % FORMATION_KEYS.length], color: TEAM_COLORS.red },
-            defence: { formation: FORMATION_KEYS[(n * 3 + 1) % FORMATION_KEYS.length], color: TEAM_COLORS.blue },
+            attack: { formation: FORMATION_KEYS[n % FORMATION_KEYS.length], color: TEAM_COLORS.red, players: [null, 8, 6, 4][n % 4] },
+            defence: { formation: FORMATION_KEYS[(n * 3 + 1) % FORMATION_KEYS.length], color: TEAM_COLORS.blue, players: [null, 6, 7, 3][(n * 3) % 4] },
+            jokers: n % 3,
+            jokerPlace: n % 2 ? 'wide' : 'centre',
           }
           result.push({ options, drill: phaseOfPlayDrill(options) })
           n++
@@ -155,6 +157,51 @@ describe('Phase-of-Play builder', () => {
     expect(six?.label).toBe('6')
     expect(six?.color).toBe('#16a34a')
     expect(players(drill).find((p) => p.name === 'Max Muster')?.color).toBe(TEAM_COLORS.keeper)
+  })
+
+  it('keeps the chosen number of field players and adds jokers', () => {
+    const drill = phaseOfPlayDrill({
+      ...defaultPhaseOptions('twoThirds'),
+      attack: { formation: '4-3-3', color: TEAM_COLORS.red, players: 8 },
+      defence: { formation: '4-4-2', color: TEAM_COLORS.blue, players: 6 },
+      jokers: 2,
+    })
+    const count = (color: string) => players(drill).filter((p) => p.color === color).length
+    expect(count(TEAM_COLORS.red)).toBe(8)
+    expect(count(TEAM_COLORS.blue)).toBe(6)
+    expect(count(TEAM_COLORS.neutral)).toBe(2)
+    expect(count(TEAM_COLORS.keeper)).toBe(1)
+    expect(drill.description).toContain('8 + TW gegen 6 plus 2 Joker')
+  })
+
+  it('fills up from outside when the area is too small for the chosen number', () => {
+    const drill = phaseOfPlayDrill({
+      ...defaultPhaseOptions('ownThird'),
+      attack: { formation: '4-2-3-1', color: TEAM_COLORS.red, players: 6 },
+      defence: { formation: '4-4-2', color: TEAM_COLORS.blue, players: 4 },
+    })
+    expect(players(drill).filter((p) => p.color === TEAM_COLORS.blue)).toHaveLength(4)
+    for (const p of players(drill)) expect(p.x).toBeLessThanOrEqual(35)
+  })
+
+  it('never removes the player with the ball', () => {
+    for (const ballStart of BALL_STARTS) {
+      const drill = phaseOfPlayDrill({
+        ...defaultPhaseOptions('twoThirds'),
+        ballStart: ballStart.value,
+        attack: { formation: '4-2-3-1', color: TEAM_COLORS.red, players: 3 },
+      })
+      const ball = drill.scenes[0].items.find((i) => i.type === 'ball')!
+      const nearest = players(drill).sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y))[0]
+      expect([TEAM_COLORS.red, TEAM_COLORS.keeper]).toContain(nearest.color)
+    }
+  })
+
+  it('puts wide jokers on the touchlines', () => {
+    const drill = phaseOfPlayDrill({ ...defaultPhaseOptions('middleThird'), jokers: 2, jokerPlace: 'wide' })
+    const jokers = players(drill).filter((p) => p.color === TEAM_COLORS.neutral)
+    expect(jokers).toHaveLength(2)
+    for (const j of jokers) expect(Math.min(j.y, 68 - j.y)).toBeLessThan(4)
   })
 
   it('writes a description with organisation, points and coaching points', () => {
