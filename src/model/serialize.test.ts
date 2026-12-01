@@ -327,6 +327,15 @@ describe('serializeDrill / parseDrill', () => {
     expect(parseDrill(text).scenes[0].lines[0]).toMatchObject({ type: 'line', pattern: 'dashdot' })
   })
 
+  it('round-trips shorts and socks colors, reads old files without them and rejects broken ones', () => {
+    const text = tamper((d) => (d.scenes[0].items[0].kit = { shorts: '#ffffff', socks: '' }))
+    expect(parseDrill(text).scenes[0].items[0].kit).toEqual({ shorts: '#ffffff' })
+    expect(parseDrill(tamper(() => {})).scenes[0].items[0].kit).toBeUndefined()
+    expect(parseDrill(tamper((d) => (d.scenes[0].items[0].kit = {}))).scenes[0].items[0].kit).toBeUndefined()
+    expect(() => parseDrill(tamper((d) => (d.scenes[0].items[0].kit = { socks: 5 })))).toThrow()
+    expect(() => parseDrill(tamper((d) => (d.scenes[0].items[0].kit = 'rot')))).toThrow()
+  })
+
   it('round-trips line ends and rejects unknown ones', () => {
     const text = tamper((d) => {
       d.scenes[0].lines[0].head = 'open'

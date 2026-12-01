@@ -11,6 +11,7 @@ import {
   clampItemSize,
   COLORABLE_TYPES,
   DEFAULT_PLAYER_SIZE,
+  KIT_TYPES,
   MARKER_LETTERS,
   MARKER_NUMBERS,
   NEXT_LETTER_LABEL,
@@ -27,7 +28,7 @@ import {
 import type { DrillInfo } from '../model/drillInfo'
 import { emptyDrill } from '../model/serialize'
 import { applyDesign as applyDesignToDrill, setPlayerNames, type Design } from '../design/design'
-import type { Category, Drill, DrillArea, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, PlayerShape, Point, Scene, Zone } from '../model/types'
+import type { Category, Drill, DrillArea, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, PlayerShape, Point, Scene, Zone } from '../model/types'
 
 /** The undoable part of a drill, plus the scene that was shown (undo jumps back to it). */
 /** Faintest own opacity of items and lines that can be set (stays visible). */
@@ -116,6 +117,8 @@ export interface DrillState extends DrillContent {
   resizeItems: (ids: string[], step: number) => void
   /** Colors several items whose color can be chosen (one undo step). */
   setItemsColor: (ids: string[], color: string) => void
+  /** Shorts or socks color of players and figures (null = usual look), in every scene, as one undo step. */
+  setItemsKit: (ids: string[], part: keyof Kit, color: string | null) => void
   /** Color of items, lines and zone borders at once (current scene, one undo step). */
   setElementsColor: (ids: string[], color: string) => void
   /** Fixes or frees items, lines and zones (in every scene, since they keep their id), as one undo step. */
@@ -648,6 +651,21 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
         })),
       }
     }),
+  setItemsKit: (ids, part, color) =>
+    set((s) => ({
+      ...recorded(s),
+      scenes: editAllScenes(s, (scene) => ({
+        items: scene.items.map((item) => {
+          if (!ids.includes(item.id) || !KIT_TYPES.includes(item.type)) return item
+          const kit: Kit = { ...item.kit }
+          if (color) kit[part] = color
+          else delete kit[part]
+          const next: Item = { ...item, kit }
+          if (Object.keys(kit).length === 0) delete next.kit
+          return next
+        }),
+      })),
+    })),
   setElementsColor: (ids, color) =>
     set((s) => {
       for (const item of currentScene(s).items) {
@@ -781,6 +799,7 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
         ...(item.lean ? { lean: item.lean } : {}),
         ...(item.view ? { view: item.view } : {}),
         ...(item.symbol ? { symbol: item.symbol } : {}),
+        ...(item.kit ? { kit: { ...item.kit } } : {}),
       }
       // Later items of the same call see the earlier ones when numbering.
       items.push(newItem)

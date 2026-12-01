@@ -2,7 +2,7 @@
 // put onto a whole drill with one click. Only the look changes, never positions or texts.
 
 import { isHexColor, PITCH_COLORS, PITCH_LINE_WIDTHS, TURQUOISE_LINE, type PitchStyle } from '../field/pitchStyle'
-import { clampItemSize } from '../items/palette'
+import { clampItemSize, KEEPER_LABEL, TEAM_COLORS } from '../items/palette'
 import { LINE_PATTERNS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
 import { parsePitchStyle } from '../model/serialize'
 import type { Drill, Item, Line, LineType, PlayerShape, SymbolStyle, Zone } from '../model/types'
@@ -52,6 +52,64 @@ export interface Design {
   lines: Record<DesignLineType, DesignLineStyle>
   /** Filled zones (zones without fill count as markings and take the pitch line color) */
   zone: { color: string; fillColor: string; fillOpacity: number }
+  /** Shorts and socks of team A and B (their shirt is the team color) and the goalkeeper's kit */
+  kits: DesignKits
+}
+
+/** Shorts and socks colors; null = keep what the player has. */
+export interface DesignKit {
+  shorts: string | null
+  socks: string | null
+}
+
+export interface DesignKits {
+  a: DesignKit
+  b: DesignKit
+  keeper: DesignKit & { shirt: string }
+}
+
+/** Kits of older designs: keep shorts and socks, goalkeepers in yellow. */
+export function defaultKits(): DesignKits {
+  return {
+    a: { shorts: null, socks: null },
+    b: { shorts: null, socks: null },
+    keeper: { shirt: TEAM_COLORS.keeper, shorts: null, socks: null },
+  }
+}
+
+/** A drill has at most two goalkeepers; more players in goalkeeper yellow are neutrals (e.g. bibs). */
+const MAX_KEEPERS = 2
+
+/**
+ * Ids of the goalkeepers of a drill: players labeled "TM" and figures in the goalkeeper pose,
+ * plus players in goalkeeper yellow (not marked "N") if there are no more than two of them.
+ * Goalkeepers get the keeper kit and do not count for the team colors.
+ */
+export function goalkeeperIds(drill: Pick<Drill, 'scenes'>): Set<string> {
+  const sure = new Set<string>()
+  const yellow = new Set<string>()
+  for (const scene of drill.scenes) {
+    for (const item of scene.items) {
+      if (item.type === 'figure' && item.pose === 'keeper') sure.add(item.id)
+      if (item.type !== 'player') continue
+      if (item.label === KEEPER_LABEL) sure.add(item.id)
+      else if (item.color.toLowerCase() === TEAM_COLORS.keeper && item.label !== 'N') yellow.add(item.id)
+    }
+  }
+  if (yellow.size <= MAX_KEEPERS) for (const id of yellow) sure.add(id)
+  return sure
+}
+
+/** Players and player figures take the team colors of a design. */
+const TEAM_TYPES = new Set<Item['type']>(['player', 'figure'])
+
+/** Puts the design's shorts and socks onto an item (null parts stay as they are). */
+function withKit(item: Item, kit: DesignKit): Item {
+  if (kit.shorts === null && kit.socks === null) return item
+  const next: Item = { ...item, kit: { ...item.kit } }
+  if (kit.shorts !== null) next.kit!.shorts = kit.shorts
+  if (kit.socks !== null) next.kit!.socks = kit.socks
+  return next
 }
 
 export type NumberMode = 'keep' | 'none'
@@ -90,8 +148,12 @@ export function markingColor(pitch: Pick<PitchStyle, 'color' | 'lineColor'>): st
 
 const BUILT_IN_TIME = 0
 
-function builtIn(id: string, name: string, design: Omit<Design, 'id' | 'name' | 'builtIn' | 'createdAt' | 'updatedAt'>): Design {
-  return { id: `design-builtin-${id}`, name, builtIn: true, createdAt: BUILT_IN_TIME, updatedAt: BUILT_IN_TIME, ...design }
+function builtIn(
+  id: string,
+  name: string,
+  design: Omit<Design, 'id' | 'name' | 'builtIn' | 'createdAt' | 'updatedAt' | 'kits'> & { kits?: DesignKits },
+): Design {
+  return { id: `design-builtin-${id}`, name, builtIn: true, createdAt: BUILT_IN_TIME, updatedAt: BUILT_IN_TIME, kits: defaultKits(), ...design }
 }
 
 function lineSet(pass: string, run: string, weight: LineWeight = 'extraThin'): Record<DesignLineType, DesignLineStyle> {
@@ -158,13 +220,13 @@ export const BUILT_IN_DESIGNS: Design[] = [
  * Player colors of a drill, most used first (ties: first seen first). Used to map them onto
  * team A, team B and the neutrals.
  */
-export function playerColorOrder(drill: Pick<Drill, 'scenes'>): string[] {
+export function playerColorOrder(drill: Pick<Drill, 'scenes'>, keepers = goalkeeperIds(drill)): string[] {
   const counts = new Map<string, number>()
   // Count each player once (by id), in the scene where it first appears.
   const seen = new Set<string>()
   for (const scene of drill.scenes) {
     for (const item of scene.items) {
-      if (item.type !== 'player' || seen.has(item.id)) continue
+      if (!TEAM_TYPES.has(item.type) || keepers.has(item.id) || seen.has(item.id)) continue
       seen.add(item.id)
       const color = item.color.toLowerCase()
       counts.set(color, (counts.get(color) ?? 0) + 1)
@@ -208,16 +270,29 @@ export function setPlayerNames<T extends Pick<Drill, 'scenes'>>(drill: T, names:
 
 /** Puts the design's look onto the whole drill (all scenes); positions and texts stay. */
 export function applyDesign(drill: Drill, design: Design): Drill {
-  const order = playerColorOrder(drill)
-  const teamColor = (color: string): string => {
+  const keepers = goalkeeperIds(drill)
+  const order = playerColorOrder(drill, keepers)
+  const teamRank = (color: string): number => {
     const rank = order.indexOf(color.toLowerCase())
-    return design.teams[Math.min(rank < 0 ? 2 : rank, 2)]
+    return Math.min(rank < 0 ? 2 : rank, 2)
+  }
+  // Team A and B wear the design's shorts and socks, neutrals keep theirs; goalkeepers get their own kit.
+  const dress = (it: Item): Item => {
+    if (keepers.has(it.id)) return withKit({ ...it, color: design.kits.keeper.shirt }, design.kits.keeper)
+    const rank = teamRank(it.color)
+    const next = { ...it, color: design.teams[rank] }
+    return rank === 0 ? withKit(next, design.kits.a) : rank === 1 ? withKit(next, design.kits.b) : next
   }
   const marking = markingColor(design.pitch)
 
   const item = (it: Item): Item => {
+    if (it.type === 'figure') {
+      const next = dress(it)
+      if (it.name) next.name = styledName(it.name, design.player.names)
+      return next
+    }
     if (it.type === 'player') {
-      const next: Item = { ...it, color: teamColor(it.color), shape: design.player.shape }
+      const next: Item = { ...dress(it), shape: design.player.shape }
       if (design.player.size !== null) next.size = clampItemSize(design.player.size)
       if (design.player.symbol) next.symbol = design.player.symbol
       else delete next.symbol
@@ -310,6 +385,23 @@ export function designFromDrill(drill: Drill, base: Design, name: string, id: st
     goalColor: goal?.color ?? base.goalColor,
     lines: lineStyles,
     zone: filled ? { color: filled.color, fillColor: filled.fillColor, fillOpacity: filled.fillOpacity } : { ...base.zone },
+    kits: kitsFromDrill(all, order, goalkeeperIds(drill), base.kits),
+  }
+}
+
+/** Shorts and socks of the first player of team A and B, and the first goalkeeper's kit. */
+function kitsFromDrill(items: Item[], order: string[], keepers: Set<string>, base: DesignKits): DesignKits {
+  const team = (rank: number): DesignKit => {
+    const found = items.find((i) => TEAM_TYPES.has(i.type) && !keepers.has(i.id) && i.kit && i.color.toLowerCase() === order[rank])
+    return found ? { shorts: found.kit?.shorts ?? null, socks: found.kit?.socks ?? null } : { ...base[rank === 0 ? 'a' : 'b'] }
+  }
+  const keeper = items.find((i) => keepers.has(i.id))
+  return {
+    a: team(0),
+    b: team(1),
+    keeper: keeper
+      ? { shirt: keeper.color, shorts: keeper.kit?.shorts ?? null, socks: keeper.kit?.socks ?? null }
+      : { ...base.keeper },
   }
 }
 
@@ -379,6 +471,9 @@ export function designFromData(value: unknown): Design | null {
   if (!isHexColor(z.color) || !isHexColor(z.fillColor) || typeof z.fillOpacity !== 'number' || z.fillOpacity < 0 || z.fillOpacity > 1) {
     return null
   }
+  // Kits came later; older designs keep shorts and socks and dress goalkeepers in yellow.
+  const kits = kitsFromData(value.kits)
+  if (!kits) return null
   const lines = {} as Record<DesignLineType, DesignLineStyle>
   for (const type of DESIGN_LINE_TYPES) {
     const style = lineStyleFromData((value.lines as Record<string, unknown>)[type])
@@ -413,5 +508,29 @@ export function designFromData(value: unknown): Design | null {
     goalColor: (value.goalColor as string | null | undefined) ?? null,
     lines,
     zone: { color: z.color, fillColor: z.fillColor, fillOpacity: z.fillOpacity },
+    kits,
   }
+}
+
+function kitPartFromData(value: unknown): string | null | undefined {
+  if (value === null || value === undefined) return null
+  return isHexColor(value) ? value : undefined
+}
+
+function kitFromData(value: unknown): DesignKit | null {
+  if (!isRecord(value)) return null
+  const shorts = kitPartFromData(value.shorts)
+  const socks = kitPartFromData(value.socks)
+  if (shorts === undefined || socks === undefined) return null
+  return { shorts, socks }
+}
+
+function kitsFromData(value: unknown): DesignKits | null {
+  if (value === undefined) return defaultKits()
+  if (!isRecord(value)) return null
+  const a = kitFromData(value.a)
+  const b = kitFromData(value.b)
+  const keeper = kitFromData(value.keeper)
+  if (!a || !b || !keeper || !isRecord(value.keeper) || !isHexColor(value.keeper.shirt)) return null
+  return { a, b, keeper: { ...keeper, shirt: value.keeper.shirt } }
 }

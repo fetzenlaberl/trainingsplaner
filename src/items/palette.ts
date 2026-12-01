@@ -2,7 +2,7 @@ import { NEON_COLORS } from '../lines/styles'
 import type { Item, ItemType, PlayerShape } from '../model/types'
 
 export type NewItem = Pick<Item, 'type' | 'color'> &
-  Partial<Pick<Item, 'label' | 'rotation' | 'size' | 'shape' | 'name' | 'highlight' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol'>>
+  Partial<Pick<Item, 'label' | 'rotation' | 'size' | 'shape' | 'name' | 'highlight' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit'>>
 
 export const PLAYER_SHAPES: PlayerShape[] = ['circle', 'triangle', 'cross', 'shirt']
 
@@ -321,6 +321,14 @@ export const COLORABLE_TYPES: ItemType[] = [
   'whistle',
   'footprints',
 ]
+
+/** Item types that can wear shorts and socks colors (players show them only in the jersey shape). */
+export const KIT_TYPES: ItemType[] = ['player', 'figure', 'refereeFigure', 'assistantFigure']
+
+/** True if the item shows the shorts and socks: figures always, players as jersey. */
+export function showsKit(item: Pick<Item, 'type' | 'shape'>): boolean {
+  return item.type === 'player' ? item.shape === 'shirt' : KIT_TYPES.includes(item.type)
+}
 
 /** Item types where rotation is visible. */
 export const ROTATABLE_TYPES: ItemType[] = [

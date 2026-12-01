@@ -472,6 +472,24 @@ describe('item size', () => {
     expect(store().scenes.map((sc) => sc.items.find((i) => i.id === cone)?.size)).toEqual([1, 1])
   })
 
+  it('colors shorts and socks of players and figures in every scene, and resets them', () => {
+    const id = store().addItem({ type: 'figure', color: TEAM_COLORS.red, pose: 'run' }, 0, 0)
+    const cone = store().addItem({ type: 'cone', color: ORANGE }, 5, 5)
+    store().addScene()
+    store().setItemsKit([id, cone], 'shorts', '#ffffff')
+    store().setItemsKit([id], 'socks', '#111827')
+    expect(store().scenes.map((sc) => sc.items[0].kit)).toEqual([
+      { shorts: '#ffffff', socks: '#111827' },
+      { shorts: '#ffffff', socks: '#111827' },
+    ])
+    expect(store().scenes[0].items[1].kit).toBeUndefined()
+    store().setItemsKit([id], 'shorts', null)
+    store().setItemsKit([id], 'socks', null)
+    expect(store().scenes[1].items[0].kit).toBeUndefined()
+    store().undo()
+    expect(store().scenes[1].items[0].kit).toEqual({ socks: '#111827' })
+  })
+
   it('keeps the size of an item the same in every scene', () => {
     const id = store().addItem({ type: 'player', color: TEAM_COLORS.red }, 0, 0)
     store().addScene()

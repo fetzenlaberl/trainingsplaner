@@ -270,6 +270,16 @@ export function DesignPreview({ design }: { design: Design }) {
   )
 }
 
+/** Row with several controls of its own (no surrounding label, so a tap on the text does not toggle one). */
+function KitRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 text-sm text-slate-300">
+      <span className="shrink-0 pt-1">{label}</span>
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-1.5">{children}</div>
+    </div>
+  )
+}
+
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex items-center justify-between gap-3 text-sm text-slate-300">
@@ -339,6 +349,36 @@ function PercentInput({ value, onChange, disabled }: { value: number | null; onC
         </span>
       )}
     </>
+  )
+}
+
+/** One part of a kit: keep it (as the player has it) or a color. */
+function KitPart({
+  caption,
+  value,
+  disabled,
+  onChange,
+}: {
+  caption: string
+  value: string | null
+  disabled: boolean
+  onChange: (value: string | null) => void
+}) {
+  return (
+    <span className="flex items-center gap-1">
+      <span className="text-xs text-slate-400">{caption}</span>
+      <label className="flex items-center gap-1 text-xs text-slate-400" title={`${caption}: so lassen, wie sie ist`}>
+        <input
+          type="checkbox"
+          className="h-4 w-4"
+          disabled={disabled}
+          checked={value === null}
+          onChange={(e) => onChange(e.target.checked ? null : '#ffffff')}
+        />
+        beibehalten
+      </label>
+      {value !== null && <ColorInput label={caption} disabled={disabled} value={value} onChange={onChange} />}
+    </span>
   )
 }
 
@@ -683,6 +723,50 @@ function DesignEditor({ design, onChange }: { design: Design; onChange: (update:
               onChange={(e) => onChange((d) => ({ ...d, player: { ...d.player, facing: e.target.checked } }))}
             />
           </Row>
+        </Section>
+
+        <Section title="Trikots">
+          {(['a', 'b'] as const).map((team, i) => (
+            <KitRow key={team} label={TEAM_LABELS[i]}>
+              <KitPart
+                caption="Hose"
+                disabled={ro}
+                value={design.kits[team].shorts}
+                onChange={(shorts) => onChange((d) => ({ ...d, kits: { ...d.kits, [team]: { ...d.kits[team], shorts } } }))}
+              />
+              <KitPart
+                caption="Stutzen"
+                disabled={ro}
+                value={design.kits[team].socks}
+                onChange={(socks) => onChange((d) => ({ ...d, kits: { ...d.kits, [team]: { ...d.kits[team], socks } } }))}
+              />
+            </KitRow>
+          ))}
+          <KitRow label="Torwart">
+            <span className="text-xs text-slate-400">Hemd</span>
+            <ColorInput
+              label="Hemd Torwart"
+              disabled={ro}
+              value={design.kits.keeper.shirt}
+              onChange={(shirt) => onChange((d) => ({ ...d, kits: { ...d.kits, keeper: { ...d.kits.keeper, shirt } } }))}
+            />
+            <KitPart
+              caption="Hose"
+              disabled={ro}
+              value={design.kits.keeper.shorts}
+              onChange={(shorts) => onChange((d) => ({ ...d, kits: { ...d.kits, keeper: { ...d.kits.keeper, shorts } } }))}
+            />
+            <KitPart
+              caption="Stutzen"
+              disabled={ro}
+              value={design.kits.keeper.socks}
+              onChange={(socks) => onChange((d) => ({ ...d, kits: { ...d.kits, keeper: { ...d.kits.keeper, socks } } }))}
+            />
+          </KitRow>
+          <p className="text-xs text-slate-500">
+            Das Hemd von Team A und B ist die Teamfarbe. Hose und Stutzen zeigen Spielerfiguren und die Trikot-Form. Torhüter
+            (Kürzel „TM“, Torwartgelb oder Figur „Torwart“) bekommen das Torwart-Trikot und zählen nicht bei den Teamfarben.
+          </p>
         </Section>
 
         <Section title="Zonen (mit Füllung)">

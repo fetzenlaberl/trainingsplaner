@@ -51,6 +51,7 @@ import type {
   DrillArea,
   Item,
   ItemType,
+  Kit,
   Line,
   LineEnd,
   LineType,
@@ -101,7 +102,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 38: line ends (arrowhead, open or slim arrowhead, dot, bar, none) at both ends of a line;
 //   more equipment (target sheet, mini hurdle row, medicine ball, ball net, bibs, bottle, bench, jump box, whistle, footprints).
 // Version 39: referee and assistant (round badge and figure seen from the side).
-export const FILE_VERSION = 39
+// Version 40: shorts and socks colors (kit) of player figures and jersey players.
+export const FILE_VERSION = 40
 const FIGURE_POSES: FigurePose[] = ['stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand']
 const POLE_LEANS: PoleLean[] = ['left', 'right', 'front', 'back']
 const GOAL_VIEWS: GoalView[] = ['front', 'back', 'left', 'right']
@@ -447,6 +449,8 @@ function parseItem(value: unknown): Item {
   if (!(value.view === undefined || GOAL_VIEWS.includes(value.view as GoalView))) throw corrupt()
   // Player symbols without border or as outline came in version 34.
   if (!(value.symbol === undefined || SYMBOL_STYLES.includes(value.symbol as SymbolStyle))) throw corrupt()
+  // Shorts and socks colors came in version 40.
+  const kit = parseKit(value.kit)
   return {
     ...alphaOf(value),
     ...lockedOf(value),
@@ -467,7 +471,22 @@ function parseItem(value: unknown): Item {
     ...(value.lean !== undefined ? { lean: value.lean as PoleLean } : {}),
     ...(value.view !== undefined && value.view !== 'front' ? { view: value.view as GoalView } : {}),
     ...(value.symbol !== undefined ? { symbol: value.symbol as SymbolStyle } : {}),
+    ...(kit ? { kit } : {}),
   }
+}
+
+/** Shorts and socks colors; empty parts are left out, an empty kit is none. */
+function parseKit(value: unknown): Kit | undefined {
+  if (value === undefined) return undefined
+  if (!isRecord(value)) throw corrupt()
+  const kit: Kit = {}
+  for (const part of ['shorts', 'socks'] as const) {
+    const color = value[part]
+    if (color === undefined) continue
+    if (typeof color !== 'string') throw corrupt()
+    if (color) kit[part] = color
+  }
+  return Object.keys(kit).length > 0 ? kit : undefined
 }
 
 /** Reads the waypoints; converts the old format (start, end, control point) on the fly. */

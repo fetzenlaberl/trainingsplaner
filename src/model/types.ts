@@ -49,6 +49,12 @@ export type ItemType =
   | 'text'
   | 'textbox'
 
+/** Colors of shorts and socks; a missing part keeps its usual look. */
+export interface Kit {
+  shorts?: string
+  socks?: string
+}
+
 /** Pose of a player figure (item type 'figure'). */
 export type FigurePose = 'stand' | 'front' | 'run' | 'sprint' | 'pass' | 'shoot' | 'keeper' | 'demand'
 
@@ -99,6 +105,8 @@ export interface Item {
   view?: GoalView
   /** Look of a player symbol, coach, cone, disc, ring or marker (missing = as usual, with border) */
   symbol?: SymbolStyle
+  /** Shorts and socks colors of player figures and jersey players (the shirt is `color`; missing = usual look) */
+  kit?: Kit
 }
 
 export interface Point {

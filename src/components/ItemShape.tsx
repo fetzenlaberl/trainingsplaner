@@ -36,7 +36,7 @@ import {
 } from './MoreEquipmentShapes'
 import { PitchColorContext } from './pitchColorContext'
 import { ViewRotationContext } from './viewRotationContext'
-import type { Item } from '../model/types'
+import type { Item, Kit } from '../model/types'
 import { textBoxStroke, type TextBoxStyle } from '../items/textBoxStyle'
 import { dashStyle } from '../lines/styles'
 import { traceTextBoxBody } from '../items/textBoxGeometry'
@@ -53,6 +53,13 @@ const SHIRT_OUTLINE = [
   -0.36, -0.74, -0.18, -1.08, -0.42, -0.78, -0.86,
 ]
 const SHIRT_COLLAR = [-0.34, -1, 0, -0.72, 0.34, -1]
+/** Jersey with shorts and socks: the jersey is drawn smaller and higher, so the whole kit keeps the size */
+const KIT_SHIRT_SCALE = 0.72
+const KIT_SHIRT_Y = -0.32
+/** Shorts below the jersey (meters), with a small slit between the legs */
+const KIT_SHORTS = [-0.5, 0.44, 0.5, 0.44, 0.55, 0.84, 0.07, 0.84, 0, 0.72, -0.07, 0.84, -0.55, 0.84]
+/** Usual dark shorts when only the socks have a color */
+export const DEFAULT_SHORTS = '#1f2937'
 /** Half side of the coach badge in meters */
 const COACH_HALF = 0.95
 /** Radius of the referee and assistant badges in meters */
@@ -66,7 +73,7 @@ const TEXT_BOX_WIDTH = 16
 const NAME_FONT_SIZE = 0.8
 const GLOW_COLOR = '#fde047'
 
-type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol'> & {
+type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit'> & {
   /** Player name tag (empty = none) */
   name?: string
   /** Highlight ring strength 0..1 */
@@ -74,7 +81,7 @@ type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' |
 }
 
 /** Draws an item centered at (0, 0) in meter units. */
-export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol }: ShapeProps) {
+export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit }: ShapeProps) {
   const pitchColor = useContext(PitchColorContext)
   const upright = -useContext(ViewRotationContext)
   const onWhite = pitchColor === 'white'
@@ -83,7 +90,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
       return (
         <Group>
           {glow > 0 && <HighlightRing strength={glow} />}
-          <PlayerShapeView color={color} label={label} rotation={rotation} shape={shape} facing={facing} symbol={symbol} />
+          <PlayerShapeView color={color} label={label} rotation={rotation} shape={shape} facing={facing} symbol={symbol} kit={kit} />
           {name && <NameTag name={name} />}
         </Group>
       )
@@ -166,7 +173,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
       return (
         <Group rotation={upright}>
           {glow > 0 && <Ellipse y={1.1} radiusX={1.1} radiusY={0.38} stroke={GLOW_COLOR} strokeWidth={0.14} opacity={glow} listening={false} />}
-          <PlayerFigureShape color={color} pose={pose ?? 'stand'} label={label} mirrored={figureMirrored(rotation - upright)} />
+          <PlayerFigureShape color={color} pose={pose ?? 'stand'} label={label} mirrored={figureMirrored(rotation - upright)} kit={kit} />
           {name && <NameTag name={name} />}
         </Group>
       )
@@ -296,6 +303,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
             label={label}
             mirrored={figureMirrored(rotation - upright)}
             official={type === 'assistantFigure' ? 'assistant' : 'referee'}
+            kit={kit}
           />
           {name && <NameTag name={name} />}
         </Group>
@@ -390,7 +398,7 @@ function FacingMarker({ color, rotation, distance }: { color: string; rotation: 
   )
 }
 
-function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol }: Omit<ShapeProps, 'type'>) {
+function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol, kit }: Omit<ShapeProps, 'type'>) {
   const upright = -useContext(ViewRotationContext)
   // Filled with a white border (usual), filled without border, or only the colored outline.
   const outline = symbol === 'outline'
@@ -452,9 +460,12 @@ function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol 
   if (shape === 'shirt') {
     // Own jersey outline (sleeves, V collar); always upright so it reads like a line-up sheet,
     // and never with a direction arrow.
+    // With shorts or socks chosen, the jersey moves up and a small kit is drawn below it.
+    const withKit = Boolean(kit?.shorts || kit?.socks)
     return (
-      <Group>
-        <Group rotation={upright}>
+      <Group rotation={upright}>
+        {withKit && <ShirtKit kit={kit ?? {}} color={color} outline={outline} flat={symbol === 'flat'} />}
+        <Group scaleX={withKit ? KIT_SHIRT_SCALE : 1} scaleY={withKit ? KIT_SHIRT_SCALE : 1} y={withKit ? KIT_SHIRT_Y : 0}>
           <Line
             points={SHIRT_OUTLINE.map((v) => v * SHIRT_SIZE)}
             closed
@@ -494,6 +505,23 @@ function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol 
         <PlayerLabel label={label} color={textColor} box={PLAYER_RADIUS * 2} outlined={outline} />
       </Group>
     </Group>
+  )
+}
+
+/** Shorts and socks below a jersey player; a part without a color takes the usual look. */
+function ShirtKit({ kit, color, outline, flat }: { kit: Kit; color: string; outline: boolean; flat: boolean }) {
+  const shorts = kit.shorts ?? DEFAULT_SHORTS
+  const socks = kit.socks ?? color
+  const edge = outline ? undefined : flat ? undefined : '#ffffff'
+  const part = (fill: string) =>
+    outline ? { fill: 'rgba(0,0,0,0)', stroke: fill, strokeWidth: 0.12 } : { fill, stroke: edge, strokeWidth: edge ? 0.08 : 0 }
+  return (
+    <>
+      <Line points={KIT_SHORTS} closed lineJoin="round" {...part(shorts)} />
+      {[-1, 1].map((side) => (
+        <Rect key={side} x={side * 0.3 - 0.12} y={0.9} width={0.24} height={0.32} cornerRadius={0.05} {...part(socks)} />
+      ))}
+    </>
   )
 }
 

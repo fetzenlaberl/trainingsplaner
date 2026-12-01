@@ -1,6 +1,6 @@
 import { Circle, Ellipse, Group, Line } from 'react-konva'
 import { contrastTextColor, shadeColor } from '../items/colors'
-import type { FigurePose } from '../model/types'
+import type { FigurePose, Kit } from '../model/types'
 import { MeterText } from './MeterText'
 
 // Player figures seen from the side (own drawings), in the style of the figure dummies.
@@ -177,6 +177,12 @@ const SHADOW = 'rgba(0,0,0,0.28)'
 const OUTLINE = 'rgba(0,0,0,0.35)'
 
 const flat = (points: P[]) => points.flatMap(([x, y]) => [x, y])
+
+/** Sock and shorts colors: own kit colors, otherwise socks in a darker shirt color and dark shorts. */
+function kitColors(color: string, kit: Kit | undefined): { sock: string; backSock: string; shorts: string } {
+  if (kit?.socks) return { sock: kit.socks, backSock: shadeColor(kit.socks, -0.25), shorts: kit.shorts ?? SHORTS }
+  return { sock: shadeColor(color, -0.15), backSock: shadeColor(color, -0.35), shorts: kit?.shorts ?? SHORTS }
+}
 const towards = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
 
 /**
@@ -189,6 +195,7 @@ export function PlayerFigureShape({
   label,
   mirrored,
   official,
+  kit,
 }: {
   color: string
   pose: FigurePose
@@ -196,11 +203,13 @@ export function PlayerFigureShape({
   mirrored: boolean
   /** Referee or assistant instead of a player (own pose; the assistant holds the flag) */
   official?: Official
+  /** Own colors of shorts and socks (missing = dark shorts, socks in the shirt color) */
+  kit?: Kit
 }) {
-  if (pose === 'front' && !official) return <FrontFigure color={color} label={label} />
+  if (pose === 'front' && !official) return <FrontFigure color={color} label={label} kit={kit} />
   const p = official ? OFFICIAL_POSES[official] : (FIGURE_POSES[pose] ?? STAND)
   const dark = shadeColor(color, -0.35)
-  const sock = shadeColor(color, -0.15)
+  const { sock, backSock, shorts } = kitColors(color, kit)
   const limb = { lineCap: 'round' as const, lineJoin: 'round' as const }
   const arm = ([shoulder, elbow, hand]: [P, P, P], key: number) => (
     <Group key={`arm-${key}`}>
@@ -213,7 +222,7 @@ export function PlayerFigureShape({
   const leg = ({ points: [hip, knee, ankle], toe }: Pose['legs'][number], key: number) => (
     <Group key={`leg-${key}`}>
       <Line points={flat([hip, knee])} stroke={SKIN} strokeWidth={0.15} {...limb} />
-      <Line points={flat([towards(knee, ankle, 0.15), ankle])} stroke={key === 0 ? dark : sock} strokeWidth={0.14} {...limb} />
+      <Line points={flat([towards(knee, ankle, 0.15), ankle])} stroke={key === 0 ? backSock : sock} strokeWidth={0.14} {...limb} />
       <Line points={flat([ankle, [ankle[0] + toe[0], ankle[1] + toe[1]]])} stroke={BOOT} strokeWidth={0.12} {...limb} />
     </Group>
   )
@@ -231,7 +240,7 @@ export function PlayerFigureShape({
         {arm(backArm, 0)}
         {leg(backLeg, 0)}
         {/* shorts */}
-        <Line points={flat([towards(p.neck, p.hip, 0.85), [p.hip[0], p.hip[1] + 0.1]])} stroke={SHORTS} strokeWidth={0.36} {...limb} />
+        <Line points={flat([towards(p.neck, p.hip, 0.85), [p.hip[0], p.hip[1] + 0.1]])} stroke={shorts} strokeWidth={0.36} {...limb} />
         {leg(frontLeg, 1)}
         {/* shirt */}
         <Line points={flat([p.neck, towards(p.neck, p.hip, 0.88)])} stroke={OUTLINE} strokeWidth={0.46} {...limb} />
@@ -263,9 +272,9 @@ export function PlayerFigureShape({
 }
 
 /** Standing player seen from the front: both arms and legs, number on the chest. */
-function FrontFigure({ color, label }: { color: string; label: string }) {
+function FrontFigure({ color, label, kit }: { color: string; label: string; kit?: Kit }) {
   const dark = shadeColor(color, -0.35)
-  const sock = shadeColor(color, -0.15)
+  const { sock, shorts } = kitColors(color, kit)
   const limb = { lineCap: 'round' as const, lineJoin: 'round' as const }
   const side = (s: 1 | -1) => (
     <Group key={s}>
@@ -284,7 +293,7 @@ function FrontFigure({ color, label }: { color: string; label: string }) {
       {side(-1)}
       {side(1)}
       {/* shorts */}
-      <Line points={[-0.24, 0.12, 0.24, 0.12, 0.26, 0.36, 0.02, 0.36, 0, 0.3, -0.02, 0.36, -0.26, 0.36]} closed fill={SHORTS} stroke={OUTLINE} strokeWidth={0.02} />
+      <Line points={[-0.24, 0.12, 0.24, 0.12, 0.26, 0.36, 0.02, 0.36, 0, 0.3, -0.02, 0.36, -0.26, 0.36]} closed fill={shorts} stroke={OUTLINE} strokeWidth={0.02} />
       {/* shirt */}
       <Line points={[-0.26, -0.46, 0.26, -0.46, 0.25, 0.16, -0.25, 0.16]} closed tension={0.08} fill={color} stroke={OUTLINE} strokeWidth={0.03} />
       <Line points={[0.16, -0.42, 0.18, 0.12]} stroke={dark} strokeWidth={0.08} opacity={0.35} {...limb} />

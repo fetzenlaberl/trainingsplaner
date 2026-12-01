@@ -4,6 +4,7 @@ import { useRef } from 'react'
 import { isFreehand } from '../lines/freehand'
 import { BALL_STYLES,
   ITEM_SIZE_STEP,
+  showsKit,
   MAX_ITEM_SIZE,
   MIN_ITEM_SIZE,
   COLORABLE_TYPES,
@@ -28,7 +29,7 @@ import {
   zoneExtent,
   zonePattern,
 } from '../items/zones'
-import type { GoalView, Item, Line, PlayerShape, PoleLean, SymbolStyle, Zone } from '../model/types'
+import type { GoalView, Item, Kit, Line, PlayerShape, PoleLean, SymbolStyle, Zone } from '../model/types'
 
 /** Objects that can be drawn with border, fully colored or as outline */
 const SYMBOL_TYPES: Item['type'][] = ['player', 'cone', 'disc', 'ring', 'marker', 'coach', 'referee', 'assistant']
@@ -296,6 +297,7 @@ function MultiControls() {
           onSelect={(color) => setElementsColor(colorable.map((el) => el.id), color)}
         />
       )}
+      {items.some(showsKit) && <KitControls items={items.filter(showsKit)} />}
       <button type="button" className={buttonClass} title="Duplizieren (Strg+D)" onClick={() => insertCopies(elements)}>
         Duplizieren
       </button>
@@ -382,12 +384,13 @@ function ItemControls({ item, part }: { item: Item; part: Part }) {
       )}
       {part === 'main' && COLORABLE_TYPES.includes(item.type) && (
         <ColorPopover
-          label="Farbe"
+          label={showsKit(item) ? 'Hemd' : 'Farbe'}
           colors={PLAYER_COLORS}
           value={item.color}
           onSelect={(color) => setItemColor(item.id, color)}
         />
       )}
+      {part === 'main' && showsKit(item) && <KitControls items={[item]} />}
 
       {part === 'more' && item.type === 'player' && (
         <div role="group" aria-label="Form" className="flex gap-1 rounded-lg bg-slate-800 p-1">
@@ -639,6 +642,28 @@ const TEXT_COLORS = [
 ]
 
 /** Background choice "none": only the frame and the text are drawn. */
+/** "Standard" = the usual look of shorts (dark) and socks (shirt color). */
+const KIT_COLORS = [
+  { value: '', name: 'Standard', swatch: 'linear-gradient(135deg, #1f2937 50%, #94a3b8 50%)' },
+  ...PLAYER_COLORS,
+]
+
+/** Shorts and socks colors of figures and jersey players (one or several). */
+function KitControls({ items }: { items: Item[] }) {
+  const setItemsKit = useDrillStore((s) => s.setItemsKit)
+  const ids = items.map((i) => i.id)
+  const common = (part: keyof Kit) => {
+    const first = items[0]?.kit?.[part] ?? ''
+    return items.every((i) => (i.kit?.[part] ?? '') === first) ? first : 'mixed'
+  }
+  return (
+    <>
+      <ColorPopover label="Hose" colors={KIT_COLORS} value={common('shorts')} onSelect={(c) => setItemsKit(ids, 'shorts', c || null)} />
+      <ColorPopover label="Stutzen" colors={KIT_COLORS} value={common('socks')} onSelect={(c) => setItemsKit(ids, 'socks', c || null)} />
+    </>
+  )
+}
+
 const NO_FILL_OPTION = {
   value: 'none',
   name: 'Ohne (nur Rahmen)',

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { fieldVariantDrill } from '../model/fieldTemplates'
 import { parseDrill, serializeDrill } from '../model/serialize'
 import { parseBackup, serializeBackup } from '../library/library'
-import { applyDesign, BUILT_IN_DESIGNS, copyDesign, designFromData, designFromDrill, markingColor, playerColorOrder, playerNameList, setPlayerNames } from './design'
+import { applyDesign, BUILT_IN_DESIGNS, copyDesign, defaultKits, designFromData, designFromDrill, goalkeeperIds, markingColor, playerColorOrder, playerNameList, setPlayerNames } from './design'
+import { emptyDrill } from '../model/serialize'
+import type { Drill, Item } from '../model/types'
 
 const navy = BUILT_IN_DESIGNS.find((d) => d.id === 'design-builtin-navy')!
 const whiteboard = BUILT_IN_DESIGNS.find((d) => d.id === 'design-builtin-whiteboard')!
@@ -119,5 +121,63 @@ describe('design templates', () => {
     expect(designFromData({ ...navy, teams: ['#fff'] })).toBeNull()
     expect(designFromData({ ...navy, pitch: { color: 'rainbow' } })).toBeNull()
     expect(designFromData(null)).toBeNull()
+  })
+})
+
+function person(id: string, color: string, label: string, extra: Partial<Item> = {}): Item {
+  return { id, type: 'player', x: 10, y: 10, rotation: 0, size: 1.5, shape: 'shirt', color, label, name: '', highlight: false, ...extra }
+}
+
+function kitDrill(items: Item[]): Drill {
+  const drill = emptyDrill()
+  drill.scenes[0].items = items
+  return drill
+}
+
+describe('kits and goalkeepers', () => {
+  it('finds goalkeepers by label, pose or yellow, but not five yellow neutrals', () => {
+    const drill = kitDrill([
+      person('a', '#dc2626', '7'),
+      person('tm', '#16a34a', 'TM'),
+      person('y', '#facc15', '1'),
+      person('n', '#facc15', 'N'),
+      { ...person('f', '#2563eb', ''), type: 'figure', pose: 'keeper' },
+    ])
+    expect([...goalkeeperIds(drill)].sort()).toEqual(['f', 'tm', 'y'])
+    const bibs = kitDrill(['1', '2', '3'].map((n) => person(`y${n}`, '#facc15', n)))
+    expect(goalkeeperIds(bibs).size).toBe(0)
+  })
+
+  it('dresses teams, figures and goalkeepers in the design kits', () => {
+    const design = {
+      ...navy,
+      kits: { a: { shorts: '#ffffff', socks: null }, b: { shorts: null, socks: '#111827' }, keeper: { shirt: '#16a34a', shorts: '#111827', socks: '#16a34a' } },
+    }
+    const drill = kitDrill([
+      person('a1', '#dc2626', '7', { kit: { socks: '#dc2626' } }),
+      person('a2', '#dc2626', '8'),
+      { ...person('fig', '#dc2626', ''), type: 'figure', pose: 'run' },
+      person('b1', '#2563eb', '9'),
+      person('tm', '#facc15', 'TM'),
+    ])
+    const items = applyDesign(drill, design).scenes[0].items
+    const byId = (id: string) => items.find((i) => i.id === id)!
+    expect(byId('a1')).toMatchObject({ color: navy.teams[0], kit: { shorts: '#ffffff', socks: '#dc2626' } })
+    expect(byId('fig')).toMatchObject({ color: navy.teams[0], kit: { shorts: '#ffffff' } })
+    expect(byId('b1')).toMatchObject({ color: navy.teams[1], kit: { socks: '#111827' } })
+    expect(byId('tm')).toMatchObject({ color: '#16a34a', kit: { shorts: '#111827', socks: '#16a34a' } })
+    // The goalkeeper does not count for the team colors.
+    expect(playerColorOrder(drill)).toEqual(['#dc2626', '#2563eb'])
+  })
+
+  it('reads older designs without kits and takes kits from a drill', () => {
+    const { kits: _kits, ...old } = navy
+    expect(designFromData(old)?.kits).toEqual(defaultKits())
+    expect(designFromData({ ...navy, kits: { ...navy.kits, keeper: { shirt: 'gelb' } } })).toBeNull()
+    const drill = kitDrill([person('a1', '#dc2626', '7', { kit: { shorts: '#ffffff' } }), person('tm', '#16a34a', 'TM', { kit: { socks: '#111827' } })])
+    const design = designFromDrill(drill, navy, 'Trikots', 'design-kits', 1)
+    expect(design.kits.a).toEqual({ shorts: '#ffffff', socks: null })
+    expect(design.kits.keeper).toEqual({ shirt: '#16a34a', shorts: null, socks: '#111827' })
+    expect(designFromData(design)).toEqual(design)
   })
 })
