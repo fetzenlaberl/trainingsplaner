@@ -19,6 +19,7 @@ Web-App, mit der Trainer Übungen auf einem Spielfeld zeichnen, als Szenenfolge 
 ## Wo steht was
 - `docs/datenmodell.md` – alle Felder von Übung, Szene, Objekt, Linie, Zone, Einheit, Mannschaft, Spielbericht, Journal, Design; Liste aller Dateiformat-Versionen. **Vor Änderungen am Datenmodell lesen.**
 - `docs/funktionen.md` – Bedienung und Funktionsumfang nach Phasen (Kopfzeile, Feld-Fenster, Seitenleiste, Werkzeuge, Auswahl-Leiste, Animation, Vorlagen, Export, Handy). **Vor Änderungen an der Oberfläche lesen.**
+- Code-Aufteilung (Abschnitt in `docs/datenmodell.md`): Übungs-Store `src/store/drillStore.ts` mit `drillHelpers.ts` und Aktionen nach Themen (`sceneActions`, `elementActions`, `styleActions`, `propertyActions`, `pitchActions`, `selectionActions`, `historyActions`); Feld-Darstellung `src/field/pitchStyle.ts` mit `pitchColors.ts` und `pitchGrid.ts`; Auswahl-Leiste `src/components/SelectionBar.tsx` mit Teilen in `src/components/selectionBar/`. Die Einstiegsdateien bleiben Sammel-Export; Importe von außen laufen über sie.
 
 ## Datenmodell (kurz)
 - `Drill` (Übung): Titel, Beschreibung, Bereich, Kategorie, Angaben (Spieler, Dauer, Feldgröße, Altersklasse), Feldtyp, Feld-Darstellung `pitch`, Kamera, Liste von `Scene`, importierte Bilder.
