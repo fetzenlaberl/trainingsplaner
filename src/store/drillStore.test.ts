@@ -1107,3 +1107,131 @@ describe('speech bubbles and the field orientation', () => {
     expect(tips()[0]).toEqual({ x: 30, y: 8 })
   })
 })
+
+describe('safety net: what applies to every scene and what only to the current one', () => {
+  const RED = TEAM_COLORS.red
+  const GREEN = '#16a34a'
+  const itemIn = (scene: number, id: string) => store().scenes[scene].items.find((i) => i.id === id)!
+
+  /** Two players and a cone in three scenes; the second scene is shown. */
+  function threeScenes() {
+    const a = store().addItem({ type: 'player', color: RED }, 10, 10)
+    const b = store().addItem({ type: 'player', color: RED }, 20, 10)
+    const cone = store().addItem({ type: 'cone', color: ORANGE }, 30, 10)
+    store().addScene()
+    store().addScene()
+    store().selectScene(1)
+    return { a, b, cone }
+  }
+
+  it('changes size, color and highlight of one player in every scene', () => {
+    const { a, b } = threeScenes()
+    store().setItemSize(a, 2)
+    store().setItemColor(a, GREEN)
+    store().setItemHighlight(a, true)
+    for (const scene of [0, 1, 2]) {
+      expect(itemIn(scene, a)).toMatchObject({ size: 2, color: GREEN, highlight: true })
+      expect(itemIn(scene, b)).toMatchObject({ size: DEFAULT_PLAYER_SIZE, color: RED, highlight: false })
+    }
+  })
+
+  it('changes size and color of several players in every scene', () => {
+    const { a, b, cone } = threeScenes()
+    store().resizeItems([a, b], 0.5)
+    store().setItemsColor([a, b], GREEN)
+    for (const scene of [0, 1, 2]) {
+      expect([itemIn(scene, a).size, itemIn(scene, b).size]).toEqual([DEFAULT_PLAYER_SIZE + 0.5, DEFAULT_PLAYER_SIZE + 0.5])
+      expect([itemIn(scene, a).color, itemIn(scene, b).color]).toEqual([GREEN, GREEN])
+      expect(itemIn(scene, cone)).toMatchObject({ size: 1, color: ORANGE })
+    }
+  })
+
+  it('changes size, color and highlight of fixed players in every scene too', () => {
+    const { a, b } = threeScenes()
+    store().setLocked([a, b], true)
+    store().setItemSize(a, 2.5)
+    store().setItemHighlight(a, true)
+    store().resizeItems([b], -0.5)
+    store().setItemsColor([a], GREEN)
+    store().setElementsColor([b], '#2563eb')
+    for (const scene of [0, 1, 2]) {
+      expect(itemIn(scene, a)).toMatchObject({ size: 2.5, color: GREEN, highlight: true, locked: true })
+      expect(itemIn(scene, b)).toMatchObject({ size: DEFAULT_PLAYER_SIZE - 0.5, color: '#2563eb', locked: true })
+    }
+  })
+
+  it('moves and turns only in the current scene', () => {
+    const { a, b, cone } = threeScenes()
+    store().moveItem(a, 40, 50)
+    store().rotateItem(b, 90)
+    store().moveElements([cone], 5, 5)
+    store().setItemRotation(cone, 45)
+    expect([itemIn(1, a).x, itemIn(1, a).y, itemIn(1, b).rotation]).toEqual([40, 50, 90])
+    expect([itemIn(1, cone).x, itemIn(1, cone).rotation]).toEqual([35, 45])
+    for (const scene of [0, 2]) {
+      expect([itemIn(scene, a).x, itemIn(scene, a).y, itemIn(scene, b).rotation]).toEqual([10, 10, 0])
+      expect([itemIn(scene, cone).x, itemIn(scene, cone).rotation]).toEqual([30, 0])
+    }
+  })
+
+  it('undoes and redoes size, color, highlight, moves and turns step by step', () => {
+    const { a, b } = threeScenes()
+    store().setItemSize(a, 2)
+    store().setItemsColor([a, b], GREEN)
+    store().setItemHighlight(b, true)
+    store().moveItem(a, 40, 40)
+    store().rotateItem(a, 180)
+
+    store().undo()
+    expect(itemIn(1, a).rotation).toBe(0)
+    store().undo()
+    expect(itemIn(1, a).x).toBe(10)
+    store().undo()
+    expect(store().scenes.every((s) => !s.items.find((i) => i.id === b)!.highlight)).toBe(true)
+    store().undo()
+    expect([0, 1, 2].map((s) => itemIn(s, a).color)).toEqual([RED, RED, RED])
+    store().undo()
+    expect([0, 1, 2].map((s) => itemIn(s, a).size)).toEqual([DEFAULT_PLAYER_SIZE, DEFAULT_PLAYER_SIZE, DEFAULT_PLAYER_SIZE])
+
+    store().redo()
+    store().redo()
+    expect([0, 1, 2].map((s) => itemIn(s, b).color)).toEqual([GREEN, GREEN, GREEN])
+    store().redo()
+    store().redo()
+    store().redo()
+    expect(itemIn(1, a)).toMatchObject({ x: 40, y: 40, rotation: 180 })
+    expect(itemIn(0, a)).toMatchObject({ x: 10, y: 10, rotation: 0, size: 2 })
+    store().redo()
+    expect(itemIn(1, a).rotation).toBe(180)
+  })
+
+  it('adds and deletes scenes, with undo and redo', () => {
+    const { a } = threeScenes()
+    expect(store().scenes).toHaveLength(3)
+    store().moveItem(a, 40, 40)
+    store().addScene()
+    expect(store().scenes).toHaveLength(4)
+    expect(store().sceneIndex).toBe(2)
+    expect(itemIn(2, a).x).toBe(40)
+    store().deleteScene()
+    expect(store().scenes).toHaveLength(3)
+    store().undo()
+    expect(store().scenes).toHaveLength(4)
+    store().redo()
+    expect(store().scenes).toHaveLength(3)
+  })
+
+  it('duplicates players with the next free numbers, in order', () => {
+    const { a, b, cone } = threeScenes()
+    expect([itemIn(1, a).label, itemIn(1, b).label]).toEqual(['2', '3'])
+    const [copyA, copyB, copyCone] = store().insertCopies([itemIn(1, a), itemIn(1, b), itemIn(1, cone)])
+    expect([itemIn(1, copyA).label, itemIn(1, copyB).label]).toEqual(['4', '5'])
+    expect(itemIn(1, copyCone)).toMatchObject({ x: 30 + COPY_OFFSET, label: '' })
+    expect(store().scenes[0].items.some((i) => i.id === copyA)).toBe(false)
+    const next = store().addItem({ type: 'player', color: RED }, 0, 0)
+    expect(itemIn(1, next).label).toBe('6')
+    store().undo()
+    store().undo()
+    expect(store().scenes[1].items).toHaveLength(3)
+  })
+})
