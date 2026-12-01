@@ -1,0 +1,101 @@
+import { MAX_AREA, MIN_AREA } from '../field/dimensions'
+import type { PitchStyle } from '../field/pitchStyle'
+import { emptyDrill } from '../model/serialize'
+import { applyDesign as applyDesignToDrill, setPlayerNames } from '../design/design'
+import { createId, turnTailTip, recorded, type SetDrill, type GetDrill } from './drillHelpers'
+import type { DrillState } from './drillStore'
+
+/** Title, description, info and the look of the field (pitch style, background, orientation, design). */
+export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchLines' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote'> {
+  return {
+  setTitle: (title) => set({ title }),
+  setDescription: (description) => set({ description }),
+  setCategory: (category) => set({ category }),
+  setInfo: (change) => set((s) => ({ info: { ...s.info, ...change } })),
+  setArea: (area) => set({ area }),
+  setFieldType: (fieldType) =>
+    set((s) => (s.fieldType === fieldType ? {} : { ...recorded(s), fieldType })),
+  setPitchColor: (color) =>
+    set((s) => {
+      if (s.pitch.color === color && !s.pitch.gradient) return {}
+      // Choosing a design ends an own color gradient.
+      const pitch = { ...s.pitch, color }
+      delete pitch.gradient
+      return { ...recorded(s), pitch }
+    }),
+  setGrid: (grid) =>
+    set((s) => (s.pitch.grid === grid ? {} : { ...recorded(s), pitch: { ...s.pitch, grid } })),
+  setFieldArea: (area) =>
+    set((s) => {
+      const pitch = { ...s.pitch }
+      if (area) {
+        const clamp = (v: number) => Math.round(Math.min(Math.max(v, MIN_AREA), MAX_AREA))
+        pitch.area = { length: clamp(area.length), width: clamp(area.width) }
+      } else {
+        if (!pitch.area) return {}
+        delete pitch.area
+      }
+      return { ...recorded(s), pitch }
+    }),
+  setCustomGrid: (customGrid) => set((s) => ({ ...recorded(s), pitch: { ...s.pitch, grid: 'custom', customGrid } })),
+  addImage: (src) => {
+    // The same picture imported twice is stored once.
+    const existing = Object.entries(get().images).find(([, value]) => value === src)
+    if (existing) return existing[0]
+    const id = createId('img')
+    set((s) => ({ images: { ...s.images, [id]: src } }))
+    return id
+  },
+  setPitchBackground: (change) =>
+    set((s) => {
+      const pitch = { ...s.pitch, ...change }
+      if (!pitch.background) {
+        delete pitch.background
+        delete pitch.backgroundOpacity
+      }
+      if (pitch.backgroundOpacity === undefined || pitch.backgroundOpacity >= 1) delete pitch.backgroundOpacity
+      return { ...recorded(s), pitch }
+    }),
+  setPitchLines: (change) =>
+    set((s) => {
+      const pitch = { ...s.pitch, ...change }
+      // Default values are left out, so files stay as before.
+      if (pitch.lineWidth === 'normal') delete pitch.lineWidth
+      if (pitch.lineColor === undefined) delete pitch.lineColor
+      if (!pitch.roundedCorners) delete pitch.roundedCorners
+      if (!pitch.retreatLines) delete pitch.retreatLines
+      if (!pitch.showNotes) delete pitch.showNotes
+      if (pitch.mowing === undefined) delete pitch.mowing
+      if (pitch.lighting === undefined) delete pitch.lighting
+      if (pitch.lightSource === undefined || pitch.lightSource === 'center') delete pitch.lightSource
+      if (pitch.lightKind === undefined || pitch.lightKind === 'spot') delete pitch.lightKind
+      if (pitch.gradient === undefined) delete pitch.gradient
+      if (pitch.gridLabelStyle === undefined) delete pitch.gridLabelStyle
+      return { ...recorded(s), pitch }
+    }),
+  applyDesign: (design, names = {}) =>
+    set((s) => {
+      if (!design && Object.keys(names).length === 0) return {}
+      const named = setPlayerNames({ ...emptyDrill(), fieldType: s.fieldType, pitch: s.pitch, scenes: s.scenes }, names)
+      const styled = design ? applyDesignToDrill(named, design) : named
+      return { ...recorded(s), pitch: styled.pitch, scenes: styled.scenes }
+    }),
+  setOrientation: (orientation) =>
+    set((s) =>
+      s.pitch.orientation === orientation
+        ? {}
+        : {
+            ...recorded(s),
+            pitch: { ...s.pitch, orientation },
+            scenes: s.scenes.map((scene) => ({ ...scene, items: scene.items.map((item) => turnTailTip(item, orientation)) })),
+          },
+    ),
+  setPitchNotesLive: (notes) =>
+    set((s) => {
+      const pitch: PitchStyle = { ...s.pitch, notes }
+      if (!notes) delete pitch.notes
+      return { pitch }
+    }),
+  setHideFootnote: (hideFootnote) => set({ hideFootnote }),
+  }
+}

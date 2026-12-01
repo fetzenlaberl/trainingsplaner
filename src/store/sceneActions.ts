@@ -1,0 +1,101 @@
+import { nextSceneFrom } from '../animation/scenes'
+import { MAX_CAPTION_LENGTH } from '../animation/caption'
+import { normalizeCamera } from '../perspective/camera'
+import type { Item, Line, Scene, Zone } from '../model/types'
+import { MIN_SCENE_DURATION_MS, MAX_SCENE_DURATION_MS, currentScene, recorded, editScene, selection, type SetDrill, type GetDrill } from './drillHelpers'
+import type { DrillState } from './drillStore'
+
+/** Scenes: choosing, adding, deleting, duration, caption, content and the camera (also per scene). */
+export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'replaceSceneContent' | 'replaceSceneContentShared' | 'selectScene' | 'addScene' | 'deleteScene' | 'setSceneCaptionLive' | 'setSceneDuration' | 'setCamera' | 'setSceneOwnCamera'> {
+  return {
+  replaceSceneContent: ({ items, lines, zones }) =>
+    set((s) => ({ ...recorded(s), scenes: editScene(s, () => ({ items, lines, zones })), ...selection([]) })),
+  replaceSceneContentShared: (content, shared) =>
+    set((s) => {
+      const merge = <T extends Item | Line | Zone>(own: T[], from: T[]): T[] => [
+        ...from.filter(shared),
+        ...own.filter((element) => !shared(element)),
+      ]
+      return {
+        ...recorded(s),
+        scenes: s.scenes.map((scene, i) => {
+          if (i === s.sceneIndex) return { ...scene, ...content }
+          const hasShared = [...scene.items, ...scene.lines, ...scene.zones].some(shared)
+          if (!hasShared) return scene
+          return {
+            ...scene,
+            items: merge(scene.items, content.items),
+            lines: merge(scene.lines, content.lines),
+            zones: merge(scene.zones, content.zones),
+          }
+        }),
+        ...selection([]),
+      }
+    }),
+  selectScene: (index) =>
+    set((s) =>
+      index < 0 || index >= s.scenes.length ? {} : { sceneIndex: index, ...selection([]) },
+    ),
+  addScene: () =>
+    set((s) => {
+      const scenes = [...s.scenes]
+      scenes.splice(s.sceneIndex + 1, 0, nextSceneFrom(currentScene(s)))
+      return { ...recorded(s), scenes, sceneIndex: s.sceneIndex + 1, ...selection([]) }
+    }),
+  deleteScene: () =>
+    set((s) => {
+      if (s.scenes.length <= 1) return {}
+      const scenes = s.scenes.filter((_, i) => i !== s.sceneIndex)
+      return {
+        ...recorded(s),
+        scenes,
+        sceneIndex: Math.min(s.sceneIndex, scenes.length - 1),
+        ...selection([]),
+      }
+    }),
+  setSceneCaptionLive: (caption) =>
+    set((s) => {
+      // Spaces are kept while typing; files store the cleaned caption.
+      const text = caption.replace(/\s+/g, ' ').slice(0, MAX_CAPTION_LENGTH)
+      return {
+        scenes: s.scenes.map((scene, i) => {
+          if (i !== s.sceneIndex) return scene
+          const next: Scene = { ...scene, caption: text }
+          if (!text.trim()) delete next.caption
+          return next
+        }),
+      }
+    }),
+  setSceneDuration: (durationMs) =>
+    set((s) => {
+      const clamped = Math.min(Math.max(durationMs, MIN_SCENE_DURATION_MS), MAX_SCENE_DURATION_MS)
+      if (currentScene(s).durationMs === clamped) return {}
+      return { ...recorded(s), scenes: editScene(s, () => ({ durationMs: clamped })) }
+    }),
+  setCamera: (change) =>
+    set((s) => {
+      const own = currentScene(s).camera
+      const before = own ?? s.camera
+      const camera = normalizeCamera({ ...before, ...change })
+      const same = camera.on === before.on && camera.tilt === before.tilt && camera.turn === before.turn
+      if (same) return {}
+      // Fine-tuning is no undo step, also for the own camera of a scene.
+      return own ? { scenes: editScene(s, () => ({ camera })) } : { camera }
+    }),
+  setSceneOwnCamera: (own) =>
+    set((s) => {
+      const scene = currentScene(s)
+      if (own === (scene.camera !== undefined)) return {}
+      return {
+        ...recorded(s),
+        scenes: s.scenes.map((sc, i) => {
+          if (i !== s.sceneIndex) return sc
+          if (own) return { ...sc, camera: { ...s.camera } }
+          const next = { ...sc }
+          delete next.camera
+          return next
+        }),
+      }
+    }),
+  }
+}
