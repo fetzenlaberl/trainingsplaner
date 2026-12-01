@@ -19,6 +19,7 @@ import { useFullscreen } from './hooks/useFullscreen'
 import { useIsPhone } from './hooks/useIsPhone'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { PhoneApp } from './phone/PhoneApp'
+import { SharedDrillGate } from './share/SharedDrillGate'
 import { UpdateBanner, useInstallPrompt } from './pwa/AppBanners'
 import { useLayoutStore } from './store/layoutStore'
 import { togglePlayback } from './store/playbackActions'
@@ -35,7 +36,12 @@ const VIEWS: { view: View; label: string }[] = [
 
 export default function App() {
   const phone = useIsPhone()
-  return phone ? <PhoneApp /> : <DesktopApp />
+  return (
+    <>
+      {phone ? <PhoneApp /> : <DesktopApp />}
+      <SharedDrillGate />
+    </>
+  )
 }
 
 function DesktopApp() {

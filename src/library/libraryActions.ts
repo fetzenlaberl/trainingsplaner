@@ -38,6 +38,13 @@ export async function saveEditorToLibrary(): Promise<LibraryEntry> {
   return entry
 }
 
+/** Saves a drill as a new library entry without touching the editor (e.g. a drill from a shared link). */
+export async function saveDrillToLibrary(drill: Drill): Promise<LibraryEntry> {
+  const entry = createEntry(drill, await createThumbnail(drill), Date.now())
+  await putEntry(entry)
+  return entry
+}
+
 /**
  * Puts a design onto a saved drill (new preview picture). If the drill is open in the editor
  * without changes, the editor shows the new look too.

@@ -18,6 +18,7 @@ import { useViewStore } from '../store/viewStore'
 import { UpdateBanner } from '../pwa/AppBanners'
 import { FieldPanel } from '../components/FieldPanel'
 import { useLayoutStore } from '../store/layoutStore'
+import { ShareDialog } from '../share/ShareDialog'
 
 type Tab = 'library' | 'sessions' | 'week' | 'journal'
 
@@ -117,6 +118,7 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
   const [saving, setSaving] = useState(false)
   const setFieldPanel = useLayoutStore((s) => s.setFieldPanel)
   const [immersive, setImmersive] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
   const [showTip, setShowTip] = useState(false)
 
   function enterImmersive() {
@@ -200,6 +202,15 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
         />
         <button
           type="button"
+          className={buttonClass}
+          title="Als Link teilen (QR-Code, Teilen, Kopieren)"
+          aria-label="Als Link teilen"
+          onClick={() => setShareOpen(true)}
+        >
+          🔗
+        </button>
+        <button
+          type="button"
           aria-pressed={fieldPanel}
           title="Feldart, Farbe, Linien, Raster und Notizen"
           className={fieldPanel ? buttonClass.replace('bg-slate-800', 'bg-emerald-700') : buttonClass}
@@ -211,6 +222,7 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
           ⤢
         </button>
       </header>
+      {shareOpen && <ShareDialog onClose={() => setShareOpen(false)} />}
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1">
           <PitchStage dropTargetRef={dropTargetRef} showTrash={false} />

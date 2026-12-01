@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState } from 'react'
+import { useFocusTrap } from '../hooks/useFocusTrap'
+import { buttonClass } from '../components/ui'
+import { isEditorDirty, saveDrillToLibrary, unlinkEditor } from '../library/libraryActions'
+import { FIELD_TYPE_LABELS } from '../field/dimensions'
+import { DrillFileError } from '../model/serialize'
+import type { Drill } from '../model/types'
+import { useDrillStore } from '../store/drillStore'
+import { usePlaybackStore } from '../store/playbackStore'
+import { useViewStore } from '../store/viewStore'
+import { decodeDrillHash, hasDrillHash } from './shareLink'
+
+const PRIMARY = buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')
+
+const DISCARD_QUESTION =
+  'Die Übung im Editor hat Änderungen, die nicht in der Bibliothek gespeichert sind. Trotzdem die geteilte Übung öffnen?'
+
+type Incoming = { drill: Drill } | { error: string }
+
+/** Reads a shared drill from the address once and removes it, so a reload does not ask again. */
+function takeSharedDrill(): Incoming | null {
+  const { hash, pathname, search } = window.location
+  if (!hasDrillHash(hash)) return null
+  window.history.replaceState(window.history.state, '', pathname + search)
+  try {
+    return { drill: decodeDrillHash(hash) }
+  } catch (err) {
+    return { error: err instanceof DrillFileError ? err.message : 'Der Link konnte nicht gelesen werden.' }
+  }
+}
+
+/**
+ * Watches the address for a shared drill ("#uebung=…"), at start and while the app is open
+ * (e.g. a link opened in the installed app), and asks whether to take it over.
+ */
+export function SharedDrillGate() {
+  const [incoming, setIncoming] = useState<Incoming | null>(() => takeSharedDrill())
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const next = takeSharedDrill()
+      if (next) setIncoming(next)
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  if (!incoming) return null
+  return <SharedDrillDialog incoming={incoming} onClose={() => setIncoming(null)} />
+}
+
+function SharedDrillDialog({ incoming, onClose }: { incoming: Incoming; onClose: () => void }) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useFocusTrap(dialogRef)
+  const onCloseRef = useRef(onClose)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  })
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseRef.current()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  function open(drill: Drill) {
+    if (isEditorDirty() && !window.confirm(DISCARD_QUESTION)) return
+    usePlaybackStore.getState().stop()
+    useDrillStore.getState().loadDrill(drill)
+    unlinkEditor(null) // not in the library yet
+    useViewStore.getState().setView('editor')
+    onClose()
+  }
+
+  async function save(drill: Drill) {
+    setBusy(true)
+    setError(null)
+    try {
+      await saveDrillToLibrary(drill)
+      useViewStore.getState().setView('library')
+      onClose()
+    } catch (err) {
+      console.error(err)
+      setError('Speichern in der Bibliothek ist fehlgeschlagen. Mit „Öffnen“ lässt sich die Übung trotzdem ansehen.')
+      setBusy(false)
+    }
+  }
+
+  const drill = 'drill' in incoming ? incoming.drill : null
+  const scenes = drill?.scenes.length ?? 0
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shared-title"
+        className="flex w-full max-w-sm flex-col gap-3 rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl outline-none"
+      >
+        <h2 id="shared-title" className="text-base font-semibold text-white">
+          {drill ? 'Übung übernehmen?' : 'Link lässt sich nicht öffnen'}
+        </h2>
+        {drill ? (
+          <>
+            <p className="text-sm text-slate-300">Jemand hat dir eine Übung geschickt:</p>
+            <div className="rounded-md bg-slate-800 p-3">
+              <p className="font-semibold text-white">{drill.title || 'Unbenannte Übung'}</p>
+              <p className="text-xs text-slate-400">
+                {FIELD_TYPE_LABELS[drill.fieldType]} · {scenes} {scenes === 1 ? 'Szene' : 'Szenen'}
+              </p>
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-slate-300">{'error' in incoming ? incoming.error : ''}</p>
+        )}
+        {error && <p className="text-sm text-red-400">{error}</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={buttonClass} onClick={onClose}>
+            {drill ? 'Abbrechen' : 'OK'}
+          </button>
+          {drill && (
+            <>
+              <button type="button" className={buttonClass} disabled={busy} onClick={() => void save(drill)}>
+                {busy ? 'Speichert …' : 'In Bibliothek speichern'}
+              </button>
+              <button type="button" className={PRIMARY} disabled={busy} onClick={() => open(drill)}>
+                Öffnen
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

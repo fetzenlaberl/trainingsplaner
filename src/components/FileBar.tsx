@@ -9,6 +9,7 @@ import { usePlaybackStore } from '../store/playbackStore'
 import { usePerspectiveStore } from '../store/perspectiveStore'
 import { templateDrill, type DrillTemplate } from '../model/templates'
 import { DetailsDialog } from './DetailsDialog'
+import { ShareDialog } from '../share/ShareDialog'
 import { FieldTemplateDialog } from './FieldTemplateDialog'
 import { DesignDialog } from './DesignDialog'
 import { applyDesign, setPlayerNames, type Design } from '../design/design'
@@ -44,6 +45,7 @@ export function FileBar() {
   const [fieldTemplatesOpen, setFieldTemplatesOpen] = useState<false | 'fields' | 'fango'>(false)
   const [templateDesign, setTemplateDesign] = useState<Drill | null>(null)
   const [designOpen, setDesignOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
   /** Drill read from a file, waiting for the design choice */
   const [opening, setOpening] = useState<Drill | null>(null)
   const [saving, setSaving] = useState(false)
@@ -190,6 +192,12 @@ export function FileBar() {
           },
           { section: 'Datei', label: 'Datei öffnen …', onSelect: () => fileInputRef.current?.click() },
           { section: 'Datei', label: 'Als Datei speichern', hint: 'JSON-Datei herunterladen', onSelect: handleSaveFile },
+          {
+            section: 'Datei',
+            label: '🔗 Als Link teilen …',
+            hint: 'QR-Code, Teilen oder Link kopieren – ohne Hochladen',
+            onSelect: () => setShareOpen(true),
+          },
           ...exportMenu.items,
           {
             section: 'Importieren',
@@ -252,6 +260,7 @@ export function FileBar() {
       </div>
       {exportMenu.dialogs}
       {detailsOpen && <DetailsDialog onClose={() => setDetailsOpen(false)} />}
+      {shareOpen && <ShareDialog onClose={() => setShareOpen(false)} />}
       {fieldTemplatesOpen && (
         <FieldTemplateDialog set={fieldTemplatesOpen} onChoose={handleFieldTemplate} onClose={() => setFieldTemplatesOpen(false)} />
       )}
