@@ -3,7 +3,6 @@ import { downloadBlob } from '../export/download'
 import { preloadImages } from '../import/imageCache'
 import { fileNameFromTitle } from '../model/serialize'
 import { useDrillStore } from '../store/drillStore'
-import { exportTilt, exportTurn } from '../store/perspectiveStore'
 import { usePlaybackStore } from '../store/playbackStore'
 import { extensionFor } from './plan'
 import { recordAnimation } from './recordAnimation'
@@ -22,7 +21,7 @@ export async function exportVideo(
   signal: AbortSignal,
 ): Promise<void> {
   // Take a copy of the drill now, so edits during the export do not affect the video.
-  const { title, fieldType, pitch, scenes, images, changedAt, hideFootnote } = useDrillStore.getState()
+  const { title, fieldType, pitch, scenes, images, changedAt, hideFootnote, camera } = useDrillStore.getState()
   await preloadImages(Object.values(images))
   const { speed } = usePlaybackStore.getState()
 
@@ -32,8 +31,7 @@ export async function exportVideo(
     scenes,
     images,
     speed,
-    tilt: exportTilt(),
-    turn: exportTurn(),
+    camera,
     footnote: currentFootnote({ changedAt, hideFootnote }),
     signal,
     onProgress: (progress) => onProgress({ phase: 'recording', progress }),

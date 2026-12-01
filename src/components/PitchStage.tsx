@@ -17,6 +17,7 @@ import type { Point } from '../model/types'
 import { frameAt } from '../animation/interpolate'
 import { currentScene, selectZones, useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
+import { cameraAt, sceneCamera } from '../perspective/camera'
 import { CAPTION_BACKGROUND, CAPTION_FONT, captionAt, captionBand, captionFontSize, type CaptionBand } from '../animation/caption'
 import { useToolStore } from '../store/toolStore'
 import { LineHandles } from './FieldLines'
@@ -87,8 +88,9 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const scenes = useDrillStore((s) => s.scenes)
   const sceneIndex = useDrillStore((s) => s.sceneIndex)
   const time = usePlaybackStore((s) => s.time)
-  const perspective = useDrillStore((s) => (s.camera.on ? s.camera.tilt : null))
-  const turn = useDrillStore((s) => s.camera.turn)
+  // Camera of the moment: of the selected scene, or gliding between scenes while playing.
+  const perspective = useDrillStore((s) => cameraAt(s.scenes, s.camera, s.sceneIndex, time).tilt)
+  const turn = useDrillStore((s) => cameraAt(s.scenes, s.camera, s.sceneIndex, time).turn)
   const tool = useToolStore((s) => s.tool)
   const lineColor = useToolStore((s) => s.lineColor)
   const linePattern = useToolStore((s) => s.linePattern)
@@ -412,7 +414,9 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
       if (ev.pointerId !== pointerId) return
       // A second finger means pinch: stop turning.
       if (touchCountRef.current > 1) return stop()
-      const { camera, setCamera } = useDrillStore.getState()
+      const state = useDrillStore.getState()
+      const camera = sceneCamera(currentScene(state), state.camera)
+      const { setCamera } = state
       setCamera({ turn: camera.turn - (ev.clientX - last.x) * ORBIT_TURN_PER_PX, tilt: camera.tilt - (ev.clientY - last.y) * ORBIT_TILT_PER_PX })
       last = { x: ev.clientX, y: ev.clientY }
     }
@@ -578,7 +582,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
           </Stage>
         </div>
       )}
-      {perspective !== null && (
+      {perspective !== null && time === null && (
         <div className="absolute inset-x-0 top-0 bottom-0 flex items-start justify-center p-3 sm:px-36">
           <span className="pointer-events-none rounded-md bg-slate-900/85 px-3 py-1 text-center text-sm text-slate-200">
             3D-Ansicht – ziehen zum Drehen und Neigen · zum Bearbeiten in der Zeitleiste ausschalten

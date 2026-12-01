@@ -42,7 +42,7 @@ export function sceneStartTime(scenes: Scene[], index: number): number {
 }
 
 /** Finds the transition that is running at `time`. */
-export function locateTime(scenes: Scene[], time: number): { index: number; progress: number } {
+export function locateTime(scenes: Pick<Scene, 'durationMs'>[], time: number): { index: number; progress: number } {
   let start = 0
   for (let i = 0; i < scenes.length - 1; i++) {
     const end = start + scenes[i].durationMs

@@ -10,18 +10,22 @@ import { groundItems, UprightItems } from '../components/UprightItems'
 import { makeProjector } from '../perspective/upright'
 import { getViewport, type FieldType } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
-import { warpedSize } from '../perspective/perspective'
 import { drawWarped } from '../perspective/warpCanvas'
 import type { PitchStyle } from '../field/pitchStyle'
-import type { Scene } from '../model/types'
+import type { Camera, Scene } from '../model/types'
+import { cameraAt, sceneCamera, viewOf } from '../perspective/camera'
 import {
   animationTimeAt,
   pickMimeType,
   recordingLength,
   VIDEO_BITRATE,
   VIDEO_FPS,
+  videoFrameSize,
   videoSize,
 } from './plan'
+
+/** Background around the pitch in 3D frames. */
+const VIDEO_BACKGROUND = '#0f172a'
 
 /** Thrown when a video cannot be created; the message is shown to the user. */
 export class VideoExportError extends Error {}
@@ -33,10 +37,8 @@ interface RecordOptions {
   /** Imported pictures of the drill */
   images: Record<string, string>
   speed: number
-  /** Perspective tilt in degrees, or null for a flat video */
-  tilt: number | null
-  /** Turn of the pitch in perspective, degrees */
-  turn?: number
+  /** Base camera of the drill; scenes with an own camera override it, the view glides between them */
+  camera: Camera
   /** Text and opacity of the footnote in the bottom right corner, or null */
   footnote?: { text: string; opacity: number } | null
   /** Called with 0..1 */
@@ -54,8 +56,7 @@ export async function recordAnimation({
   scenes,
   images,
   speed,
-  tilt,
-  turn = 0,
+  camera,
   footnote = null,
   onProgress,
   signal,
@@ -72,8 +73,8 @@ export async function recordAnimation({
   const { width, height, pxPerMeter } = videoSize(viewRect(viewport, pitch.orientation))
 
   // Recording canvas: the Konva layer is copied into it, independent of the screen's pixel ratio.
-  // In perspective the video keeps its width; the height follows the tilted pitch.
-  const outputSize = tilt === null ? { width, height } : warpedSize(width, height, tilt, turn)
+  // The size stays the same for the whole video; it fits the largest view of all scene cameras.
+  const outputSize = videoFrameSize(width, height, scenes.map((scene) => viewOf(sceneCamera(scene, camera))))
   const output = document.createElement('canvas')
   output.width = outputSize.width
   output.height = outputSize.height
@@ -88,20 +89,21 @@ export async function recordAnimation({
   const root = createRoot(container)
   let stage: Konva.Stage | null = null
   let uprightStage: Konva.Stage | null = null
-  // In perspective, standing items are drawn upright on top of the tilted ground.
-  const project =
-    tilt === null
-      ? null
-      : makeProjector(
-          { viewport, orientation: pitch.orientation, scale: pxPerMeter, offsetX: 0, offsetY: 0, width, height },
-          tilt,
-          outputSize.width,
-          outputSize.height,
-          turn,
-        )
 
   const drawFrame = (time: number) => {
     const frame = frameAt(scenes, time)
+    // Camera of this moment; in perspective, standing items are drawn upright on top of the tilted ground.
+    const { tilt, turn } = cameraAt(scenes, camera, 0, time)
+    const project =
+      tilt === null
+        ? null
+        : makeProjector(
+            { viewport, orientation: pitch.orientation, scale: pxPerMeter, offsetX: 0, offsetY: 0, width, height },
+            tilt,
+            outputSize.width,
+            outputSize.height,
+            turn,
+          )
     flushSync(() =>
       root.render(
         <>
@@ -149,11 +151,12 @@ export async function recordAnimation({
     const layer = stage?.getLayers()[0]
     if (!layer) return
     layer.draw()
+    ctx.fillStyle = VIDEO_BACKGROUND
+    ctx.fillRect(0, 0, output.width, output.height)
     if (tilt === null) {
-      ctx.drawImage(layer.getNativeCanvasElement(), 0, 0, width, height)
+      // Flat: centered in the frame (the frame may be higher when other scenes show more in 3D).
+      ctx.drawImage(layer.getNativeCanvasElement(), (output.width - width) / 2, (output.height - height) / 2, width, height)
     } else {
-      ctx.fillStyle = '#0f172a'
-      ctx.fillRect(0, 0, output.width, output.height)
       drawWarped(ctx, layer.getNativeCanvasElement(), tilt, output.width, output.height, turn)
       const upright = (uprightStage as Konva.Stage | null)?.getLayers()[0]
       if (upright) {

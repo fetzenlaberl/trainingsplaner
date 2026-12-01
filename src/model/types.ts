@@ -217,6 +217,8 @@ export interface Scene {
   zones: Zone[]
   /** Caption shown at the bottom while this scene plays, in PNG/PDF and video (missing = none) */
   caption?: string
+  /** Own camera of this scene; the view glides to it from the previous scene (missing = the drill's base camera) */
+  camera?: Camera
 }
 
 export type Category =

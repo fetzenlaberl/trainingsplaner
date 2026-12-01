@@ -109,7 +109,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 41: more figure poses (dribbling, header, sliding tackle, throw-in, goalkeeper dives, catches, throws).
 // Version 42: scene captions.
 // Version 43: saved camera (3D view on/off, tilt, turn).
-export const FILE_VERSION = 43
+// Version 44: own camera per scene.
+export const FILE_VERSION = 44
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -252,9 +253,13 @@ export function drillFromData(data: unknown): Drill {
 /** The camera came in version 43; the usual flat view is left out. */
 function parseCamera(value: unknown): { camera?: Camera } {
   if (value === undefined) return {}
-  if (!isRecord(value) || typeof value.on !== 'boolean' || !isNumber(value.tilt) || !isNumber(value.turn)) throw corrupt()
-  const camera = normalizeCamera({ on: value.on, tilt: value.tilt, turn: value.turn })
+  const camera = cameraFromData(value)
   return isDefaultCamera(camera) ? {} : { camera }
+}
+
+function cameraFromData(value: unknown): Camera {
+  if (!isRecord(value) || typeof value.on !== 'boolean' || !isNumber(value.tilt) || !isNumber(value.turn)) throw corrupt()
+  return normalizeCamera({ on: value.on, tilt: value.tilt, turn: value.turn })
 }
 
 /** Pictures were added in version 19; only data URLs of pictures are accepted. */
@@ -638,6 +643,8 @@ function parseScene(value: unknown): Scene {
     lines: value.lines.map(parseLine),
     zones: ((value.zones as unknown[] | undefined) ?? []).map(parseZone),
     ...(caption ? { caption } : {}),
+    // An own camera of the scene (version 44) is kept even when flat: it overrides a 3D base camera.
+    ...(value.camera !== undefined ? { camera: cameraFromData(value.camera) } : {}),
   }
   const ids = [...scene.items, ...scene.lines, ...scene.zones].map((e) => e.id)
   if (new Set(ids).size !== ids.length) throw corrupt()

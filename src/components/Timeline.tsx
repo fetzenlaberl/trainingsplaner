@@ -1,6 +1,6 @@
 import { locateTime, sceneStartTime, totalDuration } from '../animation/interpolate'
 import { useRef } from 'react'
-import { CAMERA_PRESETS, cameraPreset, matchingPreset } from '../perspective/camera'
+import { CAMERA_PRESETS, cameraPreset, matchingPreset, sceneCamera } from '../perspective/camera'
 import { Popover } from './Popover'
 import { cleanCaption, MAX_CAPTION_LENGTH } from '../animation/caption'
 import { currentScene, useDrillStore, type DrillContent } from '../store/drillStore'
@@ -35,10 +35,10 @@ export function Timeline() {
   const seek = usePlaybackStore((s) => s.seek)
   const stop = usePlaybackStore((s) => s.stop)
   const setSpeed = usePlaybackStore((s) => s.setSpeed)
-  // The camera belongs to the drill: it is saved with it and used by the video.
-  const perspectiveOn = useDrillStore((s) => s.camera.on)
-  const tilt = useDrillStore((s) => s.camera.tilt)
-  const turn = useDrillStore((s) => s.camera.turn)
+  // The camera belongs to the drill (or to the selected scene if it has an own one): saved with it and used by the video.
+  const perspectiveOn = useDrillStore((s) => sceneCamera(currentScene(s), s.camera).on)
+  const tilt = useDrillStore((s) => sceneCamera(currentScene(s), s.camera).tilt)
+  const turn = useDrillStore((s) => sceneCamera(currentScene(s), s.camera).turn)
   const setCamera = useDrillStore((s) => s.setCamera)
   const setPerspectiveOn = (on: boolean) => setCamera({ on })
   const setTilt = (value: number) => setCamera({ tilt: value })
@@ -186,6 +186,11 @@ export function Timeline() {
               }`}
             >
               {i + 1}
+              {scenes[i].camera && (
+                <span aria-label=" (eigene Kamera)" title="Eigene Kamera" className="ml-0.5 text-[10px] align-top">
+                  🎥
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -275,11 +280,30 @@ function CaptionInput() {
 
 /** Camera presets (from above, stand, behind the goal, low at the touchline); the camera is saved with the drill. */
 function CameraPresets() {
-  const camera = useDrillStore((s) => s.camera)
+  const camera = useDrillStore((s) => sceneCamera(currentScene(s), s.camera))
+  const ownCamera = useDrillStore((s) => currentScene(s).camera !== undefined)
+  const sceneIndex = useDrillStore((s) => s.sceneIndex)
+  const setSceneOwnCamera = useDrillStore((s) => s.setSceneOwnCamera)
   const orientation = useDrillStore((s) => s.pitch.orientation)
   const active = matchingPreset(camera, orientation)
   return (
-    <Popover label={<>🎥 Kamera</>} title="Kamera-Vorlagen – die Kamera wird mit der Übung gespeichert und im Video verwendet" width="w-72" closeOnPick>
+    <Popover label={<>🎥 Kamera</>} title="Kamera-Vorlagen – die Kamera wird mit der Übung gespeichert und im Video verwendet" width="w-72">
+      <label className="flex items-start gap-2 rounded-md bg-slate-800 p-2 text-sm text-slate-200">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4 accent-emerald-500"
+          checked={ownCamera}
+          onChange={(e) => setSceneOwnCamera(e.target.checked)}
+        />
+        <span>
+          Eigene Kamera für Szene {sceneIndex + 1}
+          <span className="block text-xs text-slate-400">
+            {ownCamera
+              ? 'Vorlagen, Neigung und Drehung gelten nur für diese Szene; beim Abspielen gleitet die Kamera hierher.'
+              : 'Aus: Die Szene folgt der Grundkamera der Übung.'}
+          </span>
+        </span>
+      </label>
       <div className="flex flex-col gap-1">
         {CAMERA_PRESETS.map((preset) => (
           <button

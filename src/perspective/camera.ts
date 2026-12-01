@@ -3,7 +3,8 @@
 // later as further optional values.
 
 import type { Orientation } from '../field/orientation'
-import type { Camera } from '../model/types'
+import type { Camera, Scene } from '../model/types'
+import { lerpAngle, locateTime } from '../animation/interpolate'
 import { DEFAULT_TILT, MAX_TILT, MIN_TILT, normalizeTurn } from './perspective'
 
 /** Flat view; the 3D values are kept for when 3D is switched on. */
@@ -58,4 +59,49 @@ export function matchingPreset(camera: Camera, orientation: Orientation): Camera
     if (camera.on && preset.on && camera.tilt === preset.tilt && camera.turn === preset.turn) return key
   }
   return null
+}
+
+// ---------------------------------------------------------------------------------------
+// Camera per scene, with smooth transitions
+
+/** What the view shows at one moment: tilt in degrees (null = flat view) and turn. */
+export interface CameraView {
+  tilt: number | null
+  turn: number
+}
+
+/** Camera of a scene: its own one, otherwise the base camera of the drill. */
+export function sceneCamera(scene: Pick<Scene, 'camera'> | undefined, base: Camera): Camera {
+  return scene?.camera ?? base
+}
+
+export function viewOf(camera: Camera): CameraView {
+  return camera.on ? { tilt: camera.tilt, turn: camera.turn } : { tilt: null, turn: camera.turn }
+}
+
+/** Starts slowly, ends slowly (like a camera operator). */
+export function easeInOut(t: number): number {
+  const c = Math.min(Math.max(t, 0), 1)
+  return c * c * (3 - 2 * c)
+}
+
+function sameCamera(a: Camera, b: Camera): boolean {
+  return a.on === b.on && (!a.on || (a.tilt === b.tilt && a.turn === b.turn))
+}
+
+/**
+ * Camera at a moment of the playback (or of the selected scene when nothing plays). Between two
+ * scenes it glides with ease-in/out: tilt evenly, turn along the shorter way; the flat view
+ * counts as tilt 0° and turn 0°, so the pitch tips smoothly in and out of 3D.
+ */
+export function cameraAt(scenes: Pick<Scene, 'camera' | 'durationMs'>[], base: Camera, sceneIndex: number, time: number | null): CameraView {
+  if (time === null) return viewOf(sceneCamera(scenes[sceneIndex], base))
+  const { index, progress } = locateTime(scenes, time)
+  const from = sceneCamera(scenes[index], base)
+  const to = index + 1 < scenes.length ? sceneCamera(scenes[index + 1], base) : from
+  if (progress <= 0 || sameCamera(from, to)) return viewOf(from)
+  const e = easeInOut(progress)
+  const a = from.on ? from : { tilt: 0, turn: 0 }
+  const b = to.on ? to : { tilt: 0, turn: 0 }
+  return { tilt: a.tilt + (b.tilt - a.tilt) * e, turn: normalizeTurn(lerpAngle(a.turn, b.turn, e)) }
 }

@@ -4,7 +4,10 @@ import { templateDrill } from '../model/templates'
 import { decodeDrillHash, encodeDrillHash } from '../share/shareLink'
 import { currentDrill, useDrillStore } from '../store/drillStore'
 import { exportTilt, exportTurn } from '../store/perspectiveStore'
-import { cameraPreset, DEFAULT_CAMERA, isDefaultCamera, matchingPreset, normalizeCamera } from './camera'
+import { cameraAt, cameraPreset, DEFAULT_CAMERA, easeInOut, isDefaultCamera, matchingPreset, normalizeCamera, sceneCamera } from './camera'
+import { videoFrameSize } from '../video/plan'
+import { warpedSize } from './perspective'
+import type { Camera, Scene } from '../model/types'
 import { MAX_TILT, MIN_TILT } from './perspective'
 
 const store = () => useDrillStore.getState()
@@ -62,5 +65,78 @@ describe('camera', () => {
     expect(templateDrill('perspective').camera?.on).toBe(true)
     const drill = { ...emptyDrill(), camera: { on: true, tilt: 30, turn: -90 } }
     expect(decodeDrillHash(encodeDrillHash(drill)).camera).toEqual({ on: true, tilt: 30, turn: -90 })
+  })
+})
+
+const scene = (camera?: Camera): Scene => ({ durationMs: 1000, items: [], lines: [], zones: [], ...(camera ? { camera } : {}) })
+const base: Camera = { on: true, tilt: 40, turn: 0 }
+
+describe('camera per scene', () => {
+  beforeEach(() => store().loadDrill(emptyDrill()))
+
+  it('uses the own camera of a scene, otherwise the base camera', () => {
+    expect(sceneCamera(scene(), base)).toBe(base)
+    expect(sceneCamera(scene({ on: false, tilt: 45, turn: 0 }), base).on).toBe(false)
+  })
+
+  it('glides between scenes with ease-in/out, turning the shorter way', () => {
+    const scenes = [scene({ on: true, tilt: 30, turn: 170 }), scene({ on: true, tilt: 50, turn: -170 })]
+    expect(cameraAt(scenes, base, 0, 0)).toEqual({ tilt: 30, turn: 170 })
+    const middle = cameraAt(scenes, base, 0, 500)
+    expect(middle.tilt).toBeCloseTo(40)
+    expect(Math.abs(middle.turn)).toBeCloseTo(180)
+    // Eased: after a quarter of the time less than a quarter of the way.
+    expect(cameraAt(scenes, base, 0, 250).tilt!).toBeLessThan(35)
+    expect(cameraAt(scenes, base, 0, 1000)).toEqual({ tilt: 50, turn: -170 })
+    expect(easeInOut(0.5)).toBeCloseTo(0.5)
+  })
+
+  it('tips smoothly from the flat view into 3D and back', () => {
+    const scenes = [scene({ on: false, tilt: 45, turn: 0 }), scene(), scene({ on: false, tilt: 45, turn: 0 })]
+    expect(cameraAt(scenes, base, 0, 0).tilt).toBeNull()
+    const rising = cameraAt(scenes, base, 0, 500).tilt!
+    expect(rising).toBeGreaterThan(0)
+    expect(rising).toBeLessThan(40)
+    expect(cameraAt(scenes, base, 0, 1000).tilt).toBe(40)
+    expect(cameraAt(scenes, base, 0, 2000).tilt).toBeNull()
+    expect(cameraAt(scenes, base, 2, null).tilt).toBeNull()
+  })
+
+  it('gives a scene its own camera as one undo step; fine-tuning changes only that scene', () => {
+    store().setCamera({ on: true, tilt: 40 })
+    store().addScene()
+    store().setSceneOwnCamera(true)
+    expect(store().scenes[1].camera).toEqual({ on: true, tilt: 40, turn: 0 })
+    const steps = store().past.length
+    store().setCamera({ turn: 90 })
+    expect(store().past.length).toBe(steps)
+    expect(store().scenes[1].camera?.turn).toBe(90)
+    expect(store().camera.turn).toBe(0)
+    expect([exportTilt(), exportTurn()]).toEqual([40, 90])
+    store().selectScene(0)
+    expect(exportTurn()).toBe(0)
+    store().selectScene(1)
+    store().setSceneOwnCamera(false)
+    expect(store().scenes[1].camera).toBeUndefined()
+    store().undo()
+    expect(store().scenes[1].camera?.turn).toBe(90)
+  })
+
+  it('keeps a flat own camera of a scene in files and rejects a broken one', () => {
+    const drill = { ...emptyDrill(), camera: base, scenes: [scene(), scene({ on: false, tilt: 45, turn: 0 })] }
+    const back = parseDrill(serializeDrill(drill))
+    expect(back.scenes[0].camera).toBeUndefined()
+    expect(back.scenes[1].camera).toEqual({ on: false, tilt: 45, turn: 0 })
+    const data = JSON.parse(serializeDrill(drill))
+    data.scenes[1].camera = { on: true }
+    expect(() => parseDrill(JSON.stringify(data))).toThrow()
+  })
+
+  it('keeps one video frame size that fits the largest view', () => {
+    expect(videoFrameSize(1280, 820, [{ tilt: null, turn: 0 }])).toEqual({ width: 1280, height: 820 })
+    const tilted = warpedSize(1280, 820, 45, 90).height
+    expect(videoFrameSize(1280, 820, [{ tilt: 45, turn: 0 }, { tilt: 45, turn: 90 }]).height).toBe(
+      Math.max(tilted, warpedSize(1280, 820, 45, 0).height),
+    )
   })
 })

@@ -238,8 +238,13 @@ export interface DrillState extends DrillContent {
   loadDrill: (drill: Drill) => void
   newDrill: () => void
   setHideFootnote: (hide: boolean) => void
-  /** Changes the camera (3D on/off, tilt, turn); marks the drill as changed, no undo step. */
+  /**
+   * Changes the camera (3D on/off, tilt, turn): the own camera of the current scene if it has one,
+   * otherwise the base camera of the drill. Marks the drill as changed, no undo step.
+   */
   setCamera: (change: Partial<Camera>) => void
+  /** Gives the current scene its own camera (starting from what it shows now) or lets it follow the base camera again; one undo step. */
+  setSceneOwnCamera: (own: boolean) => void
 }
 
 let idCounter = 0
@@ -1173,9 +1178,28 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
   setHideFootnote: (hideFootnote) => set({ hideFootnote }),
   setCamera: (change) =>
     set((s) => {
-      const camera = normalizeCamera({ ...s.camera, ...change })
-      const same = camera.on === s.camera.on && camera.tilt === s.camera.tilt && camera.turn === s.camera.turn
-      return same ? {} : { camera }
+      const own = currentScene(s).camera
+      const before = own ?? s.camera
+      const camera = normalizeCamera({ ...before, ...change })
+      const same = camera.on === before.on && camera.tilt === before.tilt && camera.turn === before.turn
+      if (same) return {}
+      // Fine-tuning is no undo step, also for the own camera of a scene.
+      return own ? { scenes: editScene(s, () => ({ camera })) } : { camera }
+    }),
+  setSceneOwnCamera: (own) =>
+    set((s) => {
+      const scene = currentScene(s)
+      if (own === (scene.camera !== undefined)) return {}
+      return {
+        ...recorded(s),
+        scenes: s.scenes.map((sc, i) => {
+          if (i !== s.sceneIndex) return sc
+          if (own) return { ...sc, camera: { ...s.camera } }
+          const next = { ...sc }
+          delete next.camera
+          return next
+        }),
+      }
     }),
   }
 })

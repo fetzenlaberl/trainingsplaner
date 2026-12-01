@@ -1,4 +1,6 @@
 import type { Rect } from '../field/dimensions'
+import type { CameraView } from '../perspective/camera'
+import { warpedSize } from '../perspective/perspective'
 
 export const VIDEO_WIDTH = 1280
 export const VIDEO_FPS = 30
@@ -54,4 +56,17 @@ export function mp4ConversionArgs(input: string, output: string): string[] {
     '-an',
     output,
   ]
+}
+
+/**
+ * One frame size for the whole video: the flat size, or larger where a 3D view of a scene needs
+ * more height. All views keep the video width, so only the height can grow.
+ */
+export function videoFrameSize(width: number, height: number, views: CameraView[]): { width: number; height: number } {
+  let frameHeight = 0
+  for (const view of views) {
+    const h = view.tilt === null ? height : warpedSize(width, height, view.tilt, view.turn).height
+    frameHeight = Math.max(frameHeight, h)
+  }
+  return { width, height: frameHeight || height }
 }
