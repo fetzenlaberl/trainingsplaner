@@ -6,6 +6,7 @@ import { MAX_AREA, MIN_AREA, type FieldArea, type FieldType } from '../field/dim
 import { fromView, toView, type Orientation } from '../field/orientation'
 import { defaultPattern, type LinePattern, type LineWeight } from '../lines/styles'
 import { MAX_CAPTION_LENGTH } from '../animation/caption'
+import { hasBallHeight } from '../lines/ballHeight'
 import { DEFAULT_CAMERA, isDefaultCamera, normalizeCamera } from '../perspective/camera'
 import { clampStep, nextStep, renumberSteps, sameStep } from '../lines/steps'
 import type { CustomGrid, GridType, PitchColor, PitchStyle } from '../field/pitchStyle'
@@ -30,7 +31,7 @@ import {
 import type { DrillInfo } from '../model/drillInfo'
 import { emptyDrill } from '../model/serialize'
 import { applyDesign as applyDesignToDrill, setPlayerNames, type Design } from '../design/design'
-import type { Camera, Category, Drill, DrillArea, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, PlayerShape, Point, Scene, Zone } from '../model/types'
+import type { Camera, Category, Drill, DrillArea, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, BallHeight, PlayerShape, Point, Scene, Zone } from '../model/types'
 
 /** The undoable part of a drill, plus the scene that was shown (undo jumps back to it). */
 /** Faintest own opacity of items and lines that can be set (stays visible). */
@@ -185,14 +186,14 @@ export interface DrillState extends DrillContent {
     start: Point,
     end: Point,
     color: string,
-    style?: { pattern?: LinePattern; weight?: LineWeight; numbered?: boolean; sameStep?: boolean; head?: LineEnd; tail?: LineEnd },
+    style?: { pattern?: LinePattern; weight?: LineWeight; numbered?: boolean; sameStep?: boolean; head?: LineEnd; tail?: LineEnd; height?: BallHeight },
   ) => string
   /** Adds a freehand stroke (already simplified points, meters) and returns its id. */
   addStrokeLine: (
     type: LineType,
     points: Point[],
     color: string,
-    style?: { pattern?: LinePattern; weight?: LineWeight; numbered?: boolean; sameStep?: boolean; head?: LineEnd; tail?: LineEnd },
+    style?: { pattern?: LinePattern; weight?: LineWeight; numbered?: boolean; sameStep?: boolean; head?: LineEnd; tail?: LineEnd; height?: BallHeight },
   ) => string
   /** Sets the action step number of a line (null = none). */
   setLineStep: (id: string, step: number | null) => void
@@ -200,6 +201,8 @@ export interface DrillState extends DrillContent {
   renumberLineSteps: () => void
   /** Pattern, weight and ends of a line (head/tail undefined = usual end of the line type). */
   setLineStyle: (id: string, style: { pattern?: LinePattern; weight?: LineWeight; head?: LineEnd; tail?: LineEnd }) => void
+  /** Ball flight height of pass and shot lines (others stay as they are), as one undo step. */
+  setLinesHeight: (ids: string[], height: BallHeight) => void
   moveLine: (id: string, dx: number, dy: number) => void
   /** Removes a bend (not the start or end point). */
   removeLinePoint: (id: string, index: number) => void
@@ -984,6 +987,7 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
         : null,
       ...(style.head !== undefined ? { head: style.head } : {}),
       ...(style.tail !== undefined && style.tail !== 'none' ? { tail: style.tail } : {}),
+      ...(style.height && style.height !== 'flat' && hasBallHeight(type) ? { height: style.height } : {}),
     }
     set((s) => ({
       ...recorded(s),
@@ -1043,6 +1047,18 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
       ...recorded(s),
       scenes: editScene(s, (scene) => ({
         lines: updateLine(scene.lines, id, (l) => ({ ...l, ...style })),
+      })),
+    })),
+  setLinesHeight: (ids, height) =>
+    set((s) => ({
+      ...recorded(s),
+      scenes: editScene(s, (scene) => ({
+        lines: scene.lines.map((line) => {
+          if (!ids.includes(line.id) || !hasBallHeight(line.type)) return line
+          const next: Line = { ...line, height }
+          if (height === 'flat') delete next.height
+          return next
+        }),
       })),
     })),
   setLineSmooth: (id, smooth) =>

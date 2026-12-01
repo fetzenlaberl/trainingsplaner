@@ -143,6 +143,9 @@ export interface Point {
 /** free / freeArrow: freehand stroke (finger or pen) without / with arrow head */
 export type LineType = 'pass' | 'run' | 'dribble' | 'shot' | 'line' | 'free' | 'freeArrow'
 
+/** Flight height of the ball along a pass or shot line. */
+export type BallHeight = 'flat' | 'mid' | 'high'
+
 /** Look of a line end: filled arrowhead, open arrowhead (V), slim long arrowhead, dot, bar ("up to here"), nothing. */
 export type LineEnd = 'arrow' | 'open' | 'slim' | 'dot' | 'bar' | 'none'
 
@@ -166,6 +169,8 @@ export interface Line {
   head?: LineEnd
   /** End at the first point (missing = none) */
   tail?: LineEnd
+  /** Ball flight height of a pass or shot (missing = flat, on the ground) */
+  height?: BallHeight
 }
 
 export type ZoneShape = 'rect' | 'triangle' | 'ellipse'

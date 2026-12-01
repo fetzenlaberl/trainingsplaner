@@ -18,10 +18,11 @@ import { pointAtDistance } from '../lines/geometry'
 import { ViewRotationContext } from './viewRotationContext'
 import { displayColor } from '../field/pitchStyle'
 import { dashStyle, lineHead, lineTail, weightFactor } from '../lines/styles'
-import type { Line, LineEnd, Point } from '../model/types'
+import type { BallHeight, Line, LineEnd, Point } from '../model/types'
+import { ballHeightAt, hasBallHeight } from '../lines/ballHeight'
 import { PitchColorContext } from './pitchColorContext'
 
-type LineShapeProps = Pick<Line, 'type' | 'points' | 'smooth' | 'color' | 'pattern' | 'weight' | 'head' | 'tail'> & {
+type LineShapeProps = Pick<Line, 'type' | 'points' | 'smooth' | 'color' | 'pattern' | 'weight' | 'head' | 'tail' | 'height'> & {
   /** Action step number shown on the line */
   step?: number | null
   /** Pixels per meter, used to keep lines readable at small sizes */
@@ -39,6 +40,7 @@ export function LineShape({
   weight,
   head,
   tail,
+  height,
   step = null,
   scale,
   opacity = 1,
@@ -111,10 +113,35 @@ export function LineShape({
       {step !== null && (
         <StepBadge step={step} at={pointAtDistance(path, total / 2)} radius={Math.max(0.9, 9 / scale)} rotation={upright} />
       )}
+      {height && height !== 'flat' && hasBallHeight(type) && (
+        <KonvaLine points={flatten(flightArc(path, total, height, upright))} stroke={color} strokeWidth={strokeWidth * 0.7} opacity={0.8} lineCap="round" lineJoin="round" />
+      )}
       <EndShape kind={headKind} tip={end} dir={endDirection(path)} {...endShape} />
       <EndShape kind={tailKind} tip={start} dir={startDirection(path)} {...endShape} />
     </Group>
   )
+}
+
+/** On screen the flight arc is drawn a bit lower than the real height, so it stays close to its line. */
+const ARC_SCALE = 0.8
+
+/**
+ * Arc above a pass or shot through the air: follows the line and rises to its top in the middle,
+ * always towards the top of the screen (`upright` turns "up" for portrait views).
+ */
+function flightArc(path: Point[], total: number, height: BallHeight, upright: number): Point[] {
+  const rad = (upright * Math.PI) / 180
+  // Screen "up" (0, -1) in the coordinates of the pitch
+  const up = { x: Math.sin(rad), y: -Math.cos(rad) }
+  const steps = 24
+  const arc: Point[] = []
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const p = pointAtDistance(path, t * total)
+    const lift = ballHeightAt(height, total, t) * ARC_SCALE
+    arc.push({ x: p.x + up.x * lift, y: p.y + up.y * lift })
+  }
+  return arc
 }
 
 /** How much of the line body an end shape covers (meters), so the body does not poke through the tip. */

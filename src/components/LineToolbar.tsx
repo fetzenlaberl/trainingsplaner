@@ -5,6 +5,9 @@ import { usePlaybackStore } from '../store/playbackStore'
 import { useToolStore, type Tool } from '../store/toolStore'
 import { LineStylePicker } from './LineStylePicker'
 import { LineEndPicker } from './LineEndPicker'
+import { BallHeightPicker } from './BallHeightPicker'
+import { hasBallHeight } from '../lines/ballHeight'
+import type { LineType } from '../model/types'
 import { SelectionBar } from './SelectionBar'
 import { Popover, PopoverSection } from './Popover'
 
@@ -135,6 +138,8 @@ export function LineToolbar() {
   const setLineHead = useToolStore((s) => s.setLineHead)
   const lineTail = useToolStore((s) => s.lineTail)
   const setLineTail = useToolStore((s) => s.setLineTail)
+  const lineHeight = useToolStore((s) => s.lineHeight)
+  const setLineHeight = useToolStore((s) => s.setLineHeight)
   const numberSteps = useToolStore((s) => s.numberSteps)
   const sameStepOn = useToolStore((s) => s.sameStep)
   const setSameStep = useToolStore((s) => s.setSameStep)
@@ -211,6 +216,11 @@ export function LineToolbar() {
           <PopoverSection title="Pfeilspitzen und Enden">
             <LineEndPicker allowAuto head={lineHead} tail={lineTail} onHead={setLineHead} onTail={setLineTail} />
           </PopoverSection>
+          {hasBallHeight(tool as LineType) && (
+            <PopoverSection title="Ballhöhe (Pass und Schuss)">
+              <BallHeightPicker value={lineHeight} onChange={setLineHeight} />
+            </PopoverSection>
+          )}
           <PopoverSection title="Schritt-Nummern">
             <button
               type="button"

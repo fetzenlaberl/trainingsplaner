@@ -1,4 +1,4 @@
-import { Group } from 'react-konva'
+import { Ellipse, Group } from 'react-konva'
 import { viewRotation, type Orientation } from '../field/orientation'
 import type { PitchColor } from '../field/pitchStyle'
 import type { Item } from '../model/types'
@@ -13,7 +13,7 @@ const NO_IMAGES: Record<string, string> = {}
 const OWN_ROTATION = new Set(['text', 'textbox', 'crest'])
 
 interface UprightItemsProps {
-  items: (Item & { opacity?: number; glow?: number })[]
+  items: (Item & { opacity?: number; glow?: number; lift?: number })[]
   project: FieldProjector
   pitchColor: PitchColor
   /** Orientation of the flat field, which the freely dragged tails of speech bubbles refer to */
@@ -38,10 +38,22 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
         <ViewRotationContext.Provider value={0}>
           <Group listening={false}>
             {placed.map(({ item, at }) => (
+              <Group key={item.id}>
+              {item.lift ? (
+                // Shadow on the ground below a ball in the air
+                <Ellipse
+                  x={at.x}
+                  y={at.y}
+                  radiusX={0.9 * at.scale * item.size}
+                  radiusY={0.35 * at.scale * item.size}
+                  fill="rgba(0,0,0,0.5)"
+                  opacity={item.opacity ?? 1}
+                />
+              ) : null}
               <Group
-                key={item.id}
+                // The real height in the same scale as the standing players.
                 x={at.x}
-                y={at.y}
+                y={at.y - (item.lift ?? 0) * at.scale}
                 scaleX={at.scale * item.size}
                 scaleY={at.scale * item.size}
                 opacity={(item.opacity ?? 1) * (item.alpha ?? 1)}
@@ -68,6 +80,7 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
                   name={item.name}
                   glow={item.glow ?? (item.highlight ? 1 : 0)}
                 />
+              </Group>
               </Group>
             ))}
           </Group>

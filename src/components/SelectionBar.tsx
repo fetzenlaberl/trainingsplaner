@@ -81,6 +81,8 @@ import { useToolStore } from '../store/toolStore'
 import { nextStep } from '../lines/steps'
 import { LineStylePicker } from './LineStylePicker'
 import { LineEndPicker } from './LineEndPicker'
+import { BallHeightPicker } from './BallHeightPicker'
+import { hasBallHeight } from '../lines/ballHeight'
 import { ColorSwatches, LabelInput } from './controls'
 import { ColorPopover, Popover, PopoverSection } from './Popover'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
@@ -260,6 +262,7 @@ function MultiControls() {
   // Lines and zone borders take the color too (e.g. a whole fixed field picked with a frame).
   const colorable = elements.filter((el) => isLine(el) || isZone(el) || COLORABLE_TYPES.includes(el.type))
   const onlyItems = colorable.every((el) => !isLine(el) && !isZone(el))
+  const flightLines = elements.filter((el): el is Line => isLine(el) && hasBallHeight(el.type))
   // Objects and lines have an own opacity; zones have their fill opacity instead.
   const alphaTargets = elements
 
@@ -310,6 +313,14 @@ function MultiControls() {
         Löschen
       </button>
       <Popover label="Mehr" title="Weitere Einstellungen" align="right">
+        {flightLines.length > 0 && (
+          <PopoverSection title="Ballhöhe (Pässe und Schüsse)">
+            <BallHeightPicker
+              value={flightLines.every((l) => (l.height ?? 'flat') === (flightLines[0].height ?? 'flat')) ? (flightLines[0].height ?? 'flat') : ''}
+              onChange={(height) => useDrillStore.getState().setLinesHeight(flightLines.map((l) => l.id), height)}
+            />
+          </PopoverSection>
+        )}
         <PopoverSection title="Ebene und Sichtbarkeit">
           {alphaTargets.length > 0 && (
             <AlphaSlider
@@ -839,14 +850,21 @@ function LineControls({ line, part }: { line: Line; part: Part }) {
 
   if (part === 'more') {
     const ends = (
-      <PopoverSection title="Pfeilspitzen und Enden">
-        <LineEndPicker
-          head={lineHead(line)}
-          tail={lineTail(line)}
-          onHead={(head) => head !== 'auto' && setLineStyle(line.id, { head })}
-          onTail={(tail) => setLineStyle(line.id, { tail })}
-        />
-      </PopoverSection>
+      <>
+        {hasBallHeight(line.type) && (
+          <PopoverSection title="Ballhöhe">
+            <BallHeightPicker value={line.height ?? 'flat'} onChange={(height) => useDrillStore.getState().setLinesHeight([line.id], height)} />
+          </PopoverSection>
+        )}
+        <PopoverSection title="Pfeilspitzen und Enden">
+          <LineEndPicker
+            head={lineHead(line)}
+            tail={lineTail(line)}
+            onHead={(head) => head !== 'auto' && setLineStyle(line.id, { head })}
+            onTail={(tail) => setLineStyle(line.id, { tail })}
+          />
+        </PopoverSection>
+      </>
     )
     return line.points.length > 2 && !isFreehand(line.type) ? (
       <>

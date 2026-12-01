@@ -18,6 +18,7 @@ import { frameAt } from '../animation/interpolate'
 import { currentScene, selectZones, useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
 import { cameraAt, sceneCamera } from '../perspective/camera'
+import { hasBallHeight } from '../lines/ballHeight'
 import { CAPTION_BACKGROUND, CAPTION_FONT, captionAt, captionBand, captionFontSize, type CaptionBand } from '../animation/caption'
 import { useToolStore } from '../store/toolStore'
 import { LineHandles } from './FieldLines'
@@ -97,6 +98,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const lineWeight = useToolStore((s) => s.lineWeight)
   const lineHeadChoice = useToolStore((s) => s.lineHead)
   const lineTailChoice = useToolStore((s) => s.lineTail)
+  const lineHeightChoice = useToolStore((s) => s.lineHeight)
   const numberSteps = useToolStore((s) => s.numberSteps)
   const sameStepOn = useToolStore((s) => s.sameStep)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -364,6 +366,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
       sameStep: sameStepOn,
       head: lineHeadChoice === 'auto' ? undefined : lineHeadChoice,
       tail: lineTailChoice,
+      height: lineHeightChoice,
     }
     const onMove = (ev: PointerEvent) => {
       if (!freehand) {
@@ -482,6 +485,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
                     weight={lineWeight}
                     head={lineHeadChoice === 'auto' ? undefined : lineHeadChoice}
                     tail={lineTailChoice}
+                    height={hasBallHeight(tool) ? lineHeightChoice : undefined}
                     color={lineColor}
                     scale={layout.scale}
                     opacity={0.7}

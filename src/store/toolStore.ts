@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { LinePattern, LineWeight } from '../lines/styles'
-import type { LineEnd } from '../model/types'
+import type { BallHeight, LineEnd } from '../model/types'
 import type { LineType } from '../model/types'
 
 export type Tool = 'select' | LineType
@@ -25,6 +25,8 @@ interface ToolState {
   lineHead: LineEnd | 'auto'
   /** End at the first point of new lines */
   lineTail: LineEnd
+  /** Ball flight height of new passes and shots */
+  lineHeight: BallHeight
   /** New lines get the next action step number */
   numberSteps: boolean
   /** Numbered new lines get the same step as the last one (actions at the same time) */
@@ -49,6 +51,7 @@ interface ToolState {
   setLineWeight: (weight: LineWeight) => void
   setLineHead: (head: LineEnd | 'auto') => void
   setLineTail: (tail: LineEnd) => void
+  setLineHeight: (height: BallHeight) => void
   setNumberSteps: (numberSteps: boolean) => void
   setSameStep: (sameStep: boolean) => void
   setMultiSelect: (multiSelect: boolean) => void
@@ -67,6 +70,7 @@ export const useToolStore = create<ToolState>((set) => ({
   lineWeight: 'extraThin',
   lineHead: 'auto',
   lineTail: 'none',
+  lineHeight: 'flat',
   numberSteps: false,
   sameStep: false,
   multiSelect: false,
@@ -83,6 +87,7 @@ export const useToolStore = create<ToolState>((set) => ({
   setLineWeight: (lineWeight) => set({ lineWeight }),
   setLineHead: (lineHead) => set({ lineHead }),
   setLineTail: (lineTail) => set({ lineTail }),
+  setLineHeight: (lineHeight) => set({ lineHeight }),
   setNumberSteps: (numberSteps) => set({ numberSteps }),
   setSameStep: (sameStep) => set({ sameStep }),
   setMultiSelect: (multiSelect) => set({ multiSelect }),

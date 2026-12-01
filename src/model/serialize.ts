@@ -43,6 +43,7 @@ import {
 } from '../items/zones'
 import { legacyBendToPoints } from '../lines/geometry'
 import { cleanCaption } from '../animation/caption'
+import { BALL_HEIGHTS } from '../lines/ballHeight'
 import { isDefaultCamera, normalizeCamera } from '../perspective/camera'
 import { clampStep } from '../lines/steps'
 import { drillInfoFromData, EMPTY_DRILL_INFO } from './drillInfo'
@@ -56,6 +57,7 @@ import type {
   ItemType,
   Kit,
   Line,
+  BallHeight,
   LineEnd,
   LineType,
   PlayerShape,
@@ -110,7 +112,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 42: scene captions.
 // Version 43: saved camera (3D view on/off, tilt, turn).
 // Version 44: own camera per scene.
-export const FILE_VERSION = 44
+// Version 45: ball flight height of pass and shot lines.
+export const FILE_VERSION = 45
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -539,7 +542,9 @@ function parseLine(value: unknown): Line {
     !(value.step === undefined || value.step === null || isNumber(value.step)) ||
     // Line ends came in version 38.
     !(value.head === undefined || LINE_ENDS.includes(value.head as LineEnd)) ||
-    !(value.tail === undefined || LINE_ENDS.includes(value.tail as LineEnd))
+    !(value.tail === undefined || LINE_ENDS.includes(value.tail as LineEnd)) ||
+    // Ball flight height came in version 45.
+    !(value.height === undefined || BALL_HEIGHTS.includes(value.height as BallHeight))
   ) {
     throw corrupt()
   }
@@ -556,6 +561,7 @@ function parseLine(value: unknown): Line {
     step: typeof value.step === 'number' ? clampStep(value.step) : null,
     ...(value.head !== undefined ? { head: value.head as LineEnd } : {}),
     ...(value.tail !== undefined && value.tail !== 'none' ? { tail: value.tail as LineEnd } : {}),
+    ...(value.height !== undefined && value.height !== 'flat' ? { height: value.height as BallHeight } : {}),
   }
 }
 

@@ -1,9 +1,11 @@
 import { dropOnTrash } from './trashDrop'
-import { useRef } from 'react'
-import { Circle, Group, Line } from 'react-konva'
+import { useContext, useRef } from 'react'
+import { Circle, Ellipse, Group, Line } from 'react-konva'
 import type { Rect as ViewRect } from '../field/dimensions'
 import { clampToRect } from '../field/layout'
 import { ITEM_EXTENT, ROTATABLE_TYPES } from '../items/palette'
+import { ballLiftScale } from '../lines/ballHeight'
+import { ViewRotationContext } from './viewRotationContext'
 import type { Item } from '../model/types'
 import { useDrillStore, type DrillContent } from '../store/drillStore'
 import { useToolStore } from '../store/toolStore'
@@ -22,12 +24,19 @@ const ROTATION_SNAP_TOLERANCE = 4
 
 interface FieldItemsProps {
   /** Items to draw; opacity is used while fading in or out during the animation */
-  items: (Item & { opacity?: number; glow?: number })[]
+  items: (Item & { opacity?: number; glow?: number; lift?: number })[]
   viewport: ViewRect
   /** Pixels per meter */
   scale: number
   /** When false (e.g. while a line tool is active), items cannot be selected or dragged. */
   interactive: boolean
+}
+
+/** In the flat view a ball in the air is drawn above its shadow (half its height, towards the top of the screen). */
+function liftedBall(lift: number, upright: number): { x: number; y: number } {
+  if (lift <= 0) return { x: 0, y: 0 }
+  const rad = (upright * Math.PI) / 180
+  return { x: Math.sin(rad) * lift * 0.5, y: -Math.cos(rad) * lift * 0.5 }
 }
 
 function snapAngle(degrees: number): number {
@@ -37,6 +46,7 @@ function snapAngle(degrees: number): number {
 
 /** All placed items; they can be selected, dragged and rotated. */
 export function FieldItems({ items, viewport, scale, interactive }: FieldItemsProps) {
+  const upright = -useContext(ViewRotationContext)
   const showLocked = useToolStore((s) => s.showLocked)
   const selectedId = useDrillStore((s) => s.selectedId)
   const selectedIds = useDrillStore((s) => s.selectedIds)
@@ -111,7 +121,16 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
                 listening={false}
               />
             )}
-            <Group scaleX={item.size} scaleY={item.size} opacity={item.alpha ?? 1}>
+            {item.lift ? (
+              // Shadow on the ground (the line) below a ball in the air
+              <Ellipse radiusX={0.75 * item.size} radiusY={0.45 * item.size} fill="rgba(0,0,0,0.45)" listening={false} />
+            ) : null}
+            <Group
+              {...liftedBall(item.lift ?? 0, upright)}
+              scaleX={item.size * ballLiftScale(item.lift ?? 0)}
+              scaleY={item.size * ballLiftScale(item.lift ?? 0)}
+              opacity={item.alpha ?? 1}
+            >
               <ItemShape
                 type={item.type}
                 color={item.color}
