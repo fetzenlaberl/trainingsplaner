@@ -48,6 +48,8 @@ export const COACH_ROLES: { label: string; name: string }[] = [
   { label: 'TT', name: 'Tormanntrainer' },
 ]
 export const COACH_COLOR = '#111827'
+/** Usual kit color of referee and assistants (easy to tell apart from the dark coaches). */
+export const REFEREE_COLOR = '#facc15'
 
 /** Ball designs; "training" is a white ball with colored segments. */
 export const TRAINING_BALL = 'training'
@@ -172,6 +174,10 @@ export const ITEM_TEMPLATES: ItemTemplate[] = [
     name: role.name,
     item: { type: 'coach' as const, color: COACH_COLOR, label: role.label, size: DEFAULT_PLAYER_SIZE },
   })),
+  { key: 'referee', name: 'Schiedsrichter', item: { type: 'referee', color: REFEREE_COLOR, label: 'SR', size: DEFAULT_PLAYER_SIZE } },
+  { key: 'assistant', name: 'Assistent mit Fahne', item: { type: 'assistant', color: REFEREE_COLOR, label: 'SA', size: DEFAULT_PLAYER_SIZE } },
+  { key: 'referee-figure', name: 'Schiedsrichter (Figur)', item: { type: 'refereeFigure', color: REFEREE_COLOR, label: '', size: 1.6 } },
+  { key: 'assistant-figure', name: 'Assistent mit Fahne (Figur)', item: { type: 'assistantFigure', color: REFEREE_COLOR, label: '', size: 1.6 } },
   { key: 'ball', name: 'Ball', item: { type: 'ball', color: '#ffffff' } },
   { key: 'ball-training', name: 'Trainingsball', item: { type: 'ball', color: TRAINING_BALL } },
   { key: 'cone', name: 'Hütchen', item: { type: 'cone', color: '#f97316' } },
@@ -263,6 +269,10 @@ export const ITEM_EXTENT: Record<ItemType, number> = {
   whistle: 1.3,
   footprints: 2.4,
   coach: 3,
+  referee: 3,
+  assistant: 3.4,
+  refereeFigure: 2.8,
+  assistantFigure: 2.8,
   image: 20,
   crest: 8,
   text: 6,
@@ -292,6 +302,10 @@ export const COLORABLE_TYPES: ItemType[] = [
   'disc',
   'agility',
   'coach',
+  'referee',
+  'assistant',
+  'refereeFigure',
+  'assistantFigure',
   'text',
   'goal',
   'minigoal',
@@ -312,6 +326,8 @@ export const COLORABLE_TYPES: ItemType[] = [
 export const ROTATABLE_TYPES: ItemType[] = [
   'player',
   'figure',
+  'refereeFigure',
+  'assistantFigure',
   'goal',
   'minigoal',
   'slalom',

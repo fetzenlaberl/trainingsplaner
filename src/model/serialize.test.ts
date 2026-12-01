@@ -410,6 +410,7 @@ describe('serializeDrill / parseDrill', () => {
   it.each([
     'minigoal', 'slalom', 'dummy', 'wall', 'ladder', 'hurdle', 'ring', 'flag', 'disc', 'rebounder',
     'targetSheet', 'hurdleRow', 'medicineBall', 'ballNet', 'bibs', 'bottle', 'bench', 'jumpBox', 'whistle', 'footprints',
+    'referee', 'assistant', 'refereeFigure', 'assistantFigure',
   ] as const)(
     'round-trips the %s item',
     (type) => {
@@ -520,7 +521,7 @@ describe('parseDrill rejects invalid files', () => {
     ['unknown field type', (d) => (d.fieldType = 'beach')],
     ['no scenes', (d) => (d.scenes = [])],
     ['zero duration', (d) => (d.scenes[0].durationMs = 0)],
-    ['unknown item type', (d) => (d.scenes[0].items[0].type = 'referee')],
+    ['unknown item type', (d) => (d.scenes[0].items[0].type = 'spaceship')],
     ['position not a number', (d) => (d.scenes[0].items[0].x = '30')],
     ['missing rotation', (d) => delete d.scenes[0].items[0].rotation],
     ['size not a number', (d) => (d.scenes[0].items[0].size = 'groß')],

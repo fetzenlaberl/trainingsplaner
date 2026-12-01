@@ -23,6 +23,10 @@ export const DEFAULT_OPEN_GROUPS: PaletteGroup[] = ['players', 'goals', 'equipme
 const GROUP_OF_TYPE: Record<ItemType, PaletteGroup> = {
   player: 'players',
   coach: 'coaches',
+  referee: 'coaches',
+  assistant: 'coaches',
+  refereeFigure: 'coaches',
+  assistantFigure: 'coaches',
   ball: 'goals',
   goal: 'goals',
   minigoal: 'goals',

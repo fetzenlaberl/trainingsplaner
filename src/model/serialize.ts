@@ -100,7 +100,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 37: day of the last change and footnote switch of the drill.
 // Version 38: line ends (arrowhead, open or slim arrowhead, dot, bar, none) at both ends of a line;
 //   more equipment (target sheet, mini hurdle row, medicine ball, ball net, bibs, bottle, bench, jump box, whistle, footprints).
-export const FILE_VERSION = 38
+// Version 39: referee and assistant (round badge and figure seen from the side).
+export const FILE_VERSION = 39
 const FIGURE_POSES: FigurePose[] = ['stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand']
 const POLE_LEANS: PoleLean[] = ['left', 'right', 'front', 'back']
 const GOAL_VIEWS: GoalView[] = ['front', 'back', 'left', 'right']
@@ -144,6 +145,10 @@ const ITEM_TYPES: ItemType[] = [
   'whistle',
   'footprints',
   'coach',
+  'referee',
+  'assistant',
+  'refereeFigure',
+  'assistantFigure',
   'image',
   'crest',
   'text',

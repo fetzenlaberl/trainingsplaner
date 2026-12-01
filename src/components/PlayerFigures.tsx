@@ -122,6 +122,52 @@ export const FIGURE_POSE_NAMES: Record<FigurePose, string> = {
   demand: 'Ball fordernd',
 }
 
+/** Match officials seen from the side: the referee points with the arm, the assistant raises the flag. */
+export type Official = 'referee' | 'assistant'
+
+const OFFICIAL_POSES: Record<Official, Pose> = {
+  referee: {
+    ...STAND,
+    arms: [
+      [[-0.04, -0.42], [-0.08, -0.05], [-0.05, 0.25]],
+      [[0.04, -0.42], [0.3, -0.47], [0.58, -0.5]],
+    ],
+  },
+  assistant: {
+    ...STAND,
+    arms: [
+      [[-0.04, -0.42], [-0.08, -0.05], [-0.05, 0.25]],
+      [[0.04, -0.44], [0.12, -0.78], [0.14, -1.06]],
+    ],
+  },
+}
+
+const FLAG_RED = '#dc2626'
+const FLAG_YELLOW = '#facc15'
+
+/** Assistant's flag: short pole in the hand, red and yellow checks at the top, pointing forward. */
+export function OfficialFlag({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
+  const w = 0.21 * scale
+  const h = 0.15 * scale
+  const top = y - 0.42 * scale
+  return (
+    <Group>
+      <Line points={[x, y + 0.2 * scale, x, top]} stroke="#e5e7eb" strokeWidth={0.05 * scale} lineCap="round" />
+      {[0, 1].map((col) =>
+        [0, 1].map((row) => (
+          <Line
+            key={`${col}${row}`}
+            points={[x + col * w, top + row * h, x + (col + 1) * w, top + row * h, x + (col + 1) * w, top + (row + 1) * h, x + col * w, top + (row + 1) * h]}
+            closed
+            fill={(col + row) % 2 === 0 ? FLAG_RED : FLAG_YELLOW}
+          />
+        )),
+      )}
+      <Line points={[x, top, x + 2 * w, top, x + 2 * w, top + 2 * h, x, top + 2 * h]} closed stroke={OUTLINE} strokeWidth={0.02 * scale} />
+    </Group>
+  )
+}
+
 const SKIN = '#c98e64'
 const HAIR = '#3f2a1d'
 const SHORTS = '#1f2937'
@@ -142,14 +188,17 @@ export function PlayerFigureShape({
   pose,
   label,
   mirrored,
+  official,
 }: {
   color: string
   pose: FigurePose
   label: string
   mirrored: boolean
+  /** Referee or assistant instead of a player (own pose; the assistant holds the flag) */
+  official?: Official
 }) {
-  if (pose === 'front') return <FrontFigure color={color} label={label} />
-  const p = FIGURE_POSES[pose] ?? STAND
+  if (pose === 'front' && !official) return <FrontFigure color={color} label={label} />
+  const p = official ? OFFICIAL_POSES[official] : (FIGURE_POSES[pose] ?? STAND)
   const dark = shadeColor(color, -0.35)
   const sock = shadeColor(color, -0.15)
   const limb = { lineCap: 'round' as const, lineJoin: 'round' as const }
@@ -191,6 +240,7 @@ export function PlayerFigureShape({
         {/* head with hair */}
         <Circle x={p.neck[0] + 0.03} y={p.neck[1] - 0.26} radius={0.2} fill={SKIN} stroke={OUTLINE} strokeWidth={0.03} />
         <Ellipse x={p.neck[0] - 0.02} y={p.neck[1] - 0.36} radiusX={0.19} radiusY={0.11} fill={HAIR} />
+        {official === 'assistant' && <OfficialFlag x={frontArm[2][0]} y={frontArm[2][1]} />}
         {arm(frontArm, 1)}
       </Group>
       {label && (

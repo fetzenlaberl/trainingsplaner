@@ -3,7 +3,7 @@ import { Circle, Ellipse, Group, Line, Rect, RegularPolygon, Shape, Wedge } from
 import { MeterText } from './MeterText'
 import { FigureDummyShape, PoleDummyShape } from './PerspectiveDummies'
 import { BIG_GOAL, DiscPoleShape, FlagPoleShape, GoalPerspectiveShape, MINI_GOAL } from './PerspectiveEquipment'
-import { figureMirrored, PlayerFigureShape } from './PlayerFigures'
+import { figureMirrored, OfficialFlag, PlayerFigureShape } from './PlayerFigures'
 import { CrestItem, PictureItem } from './PictureShapes'
 import { displayColor, ON_WHITE_PITCH_COLOR } from '../field/pitchStyle'
 import { contrastTextColor, outlineTextColor } from '../items/colors'
@@ -55,6 +55,8 @@ const SHIRT_OUTLINE = [
 const SHIRT_COLLAR = [-0.34, -1, 0, -0.72, 0.34, -1]
 /** Half side of the coach badge in meters */
 const COACH_HALF = 0.95
+/** Radius of the referee and assistant badges in meters */
+const OFFICIAL_RADIUS = 0.95
 const BALL_RADIUS = 0.55
 const CONE_RADIUS = 0.5
 const GOAL_WIDTH = 5
@@ -272,6 +274,32 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
           {name && <NameTag name={name} />}
         </Group>
       )
+    case 'referee':
+    case 'assistant':
+      return (
+        <Group>
+          {glow > 0 && <HighlightRing strength={glow} />}
+          <Group rotation={upright}>
+            <OfficialSymbol color={color} label={label} symbol={symbol} flag={type === 'assistant'} />
+          </Group>
+          {name && <NameTag name={name} />}
+        </Group>
+      )
+    case 'refereeFigure':
+    case 'assistantFigure':
+      return (
+        <Group rotation={upright}>
+          {glow > 0 && <Ellipse y={1.1} radiusX={1.1} radiusY={0.38} stroke={GLOW_COLOR} strokeWidth={0.14} opacity={glow} listening={false} />}
+          <PlayerFigureShape
+            color={color}
+            pose="stand"
+            label={label}
+            mirrored={figureMirrored(rotation - upright)}
+            official={type === 'assistantFigure' ? 'assistant' : 'referee'}
+          />
+          {name && <NameTag name={name} />}
+        </Group>
+      )
     case 'rebounder':
       return <ReboundShape color={color} rotation={rotation} />
     case 'targetSheet':
@@ -312,6 +340,37 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
         />
       )
   }
+}
+
+/** Referee or assistant as a round badge with the short name; the assistant carries a flag. */
+function OfficialSymbol({ color, label, symbol, flag }: { color: string; label: string; symbol?: Item['symbol']; flag: boolean }) {
+  return (
+    <>
+      <Circle
+        radius={OFFICIAL_RADIUS}
+        // With white border (usual), fully colored, or only the colored outline
+        {...(symbol === 'outline'
+          ? { fill: 'rgba(0,0,0,0)', stroke: color, strokeWidth: 0.2 }
+          : symbol === 'flat'
+            ? { fill: color }
+            : { fill: color, stroke: '#ffffff', strokeWidth: 0.15 })}
+      />
+      <MeterText
+        text={label}
+        width={OFFICIAL_RADIUS * 2}
+        height={OFFICIAL_RADIUS * 2}
+        offsetX={OFFICIAL_RADIUS}
+        offsetY={OFFICIAL_RADIUS}
+        align="center"
+        verticalAlign="middle"
+        fontSize={0.8}
+        fontStyle="bold"
+        fill={symbol === 'outline' ? outlineTextColor(color) : contrastTextColor(color)}
+        {...(symbol === 'outline' ? { stroke: 'rgba(15,23,42,0.75)', strokeWidth: 0.1, fillAfterStrokeEnabled: true } : {})}
+      />
+      {flag && <OfficialFlag x={OFFICIAL_RADIUS * 0.72} y={-OFFICIAL_RADIUS * 0.3} scale={2.2} />}
+    </>
+  )
 }
 
 /** Facing marker in front of a circle or cross player (rotation 0 = facing right). */

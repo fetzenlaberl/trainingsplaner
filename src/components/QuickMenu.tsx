@@ -65,7 +65,7 @@ export function QuickMenu() {
       className="fixed z-50 flex max-h-[calc(100dvh-1rem)] flex-col gap-2 overflow-y-auto rounded-xl border border-slate-600 bg-slate-900/95 p-3 shadow-2xl"
       style={{ left: Math.max(8, left), top: Math.max(8, top), width: MENU_WIDTH }}
     >
-      {item.type === 'coach' && (
+      {(item.type === 'coach' || item.type === 'referee' || item.type === 'assistant') && (
         <LabelInput caption="Kürzel" value={item.label} onChange={(label) => setItemLabel(item.id, label)} />
       )}
       {item.type === 'player' && (

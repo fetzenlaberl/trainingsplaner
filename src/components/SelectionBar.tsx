@@ -31,7 +31,10 @@ import {
 import type { GoalView, Item, Line, PlayerShape, PoleLean, SymbolStyle, Zone } from '../model/types'
 
 /** Objects that can be drawn with border, fully colored or as outline */
-const SYMBOL_TYPES: Item['type'][] = ['player', 'cone', 'disc', 'ring', 'marker', 'coach']
+const SYMBOL_TYPES: Item['type'][] = ['player', 'cone', 'disc', 'ring', 'marker', 'coach', 'referee', 'assistant']
+
+/** Coaches and match officials carry a short name (TR, SR, SA …) instead of a number. */
+const SHORT_NAME_TYPES: Item['type'][] = ['coach', 'referee', 'assistant', 'refereeFigure', 'assistantFigure']
 
 const SYMBOL_STYLES: { value: SymbolStyle | null; label: string }[] = [
   { value: null, label: 'Mit Rand' },
@@ -543,9 +546,9 @@ function ItemControls({ item, part }: { item: Item; part: Part }) {
         </div>
       )}
 
-      {part === 'main' && (item.type === 'player' || item.type === 'figure' || item.type === 'text' || item.type === 'coach') && (
+      {part === 'main' && (item.type === 'player' || item.type === 'figure' || item.type === 'text' || SHORT_NAME_TYPES.includes(item.type)) && (
         <LabelInput
-          caption={item.type === 'player' || item.type === 'figure' ? 'Nummer' : item.type === 'coach' ? 'Kürzel' : 'Beschriftung'}
+          caption={item.type === 'player' || item.type === 'figure' ? 'Nummer' : SHORT_NAME_TYPES.includes(item.type) ? 'Kürzel' : 'Beschriftung'}
           value={item.label}
           onChange={(label) => setItemLabel(item.id, label)}
         />

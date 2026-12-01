@@ -12,6 +12,10 @@ import { fitProjected, projectPointScaled, type Point2 } from './perspective'
 export const STANDING_TYPES: readonly ItemType[] = [
   'player',
   'coach',
+  'referee',
+  'assistant',
+  'refereeFigure',
+  'assistantFigure',
   'ball',
   'cone',
   'pole',
@@ -131,7 +135,7 @@ export interface ScreenCircle {
 }
 
 /** Radius (meters at size 1) around the number or label of an item, also covering figures' shirts. */
-const LABEL_RADIUS: Partial<Record<ItemType, number>> = { player: 1.15, figure: 1.2, coach: 1.15, marker: 0.85 }
+const LABEL_RADIUS: Partial<Record<ItemType, number>> = { player: 1.15, figure: 1.2, coach: 1.15, referee: 1.15, assistant: 1.15, refereeFigure: 1.2, assistantFigure: 1.2, marker: 0.85 }
 
 /** Screen circle around the number of a player, figure, coach or marker; null for other items. */
 export function labelCircle(project: FieldProjector, item: Pick<Item, 'type' | 'x' | 'y' | 'size'>): ScreenCircle | null {
