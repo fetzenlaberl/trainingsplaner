@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ITEM_TEMPLATES } from '../items/palette'
+import { ITEM_TEMPLATES, KEEPER_POSES, TEAM_COLORS } from '../items/palette'
+import { FIGURE_POSE_ORDER } from '../components/PlayerFigures'
 import { isStanding } from '../perspective/upright'
 import { emptyDrill, parseDrill, serializeDrill } from './serialize'
 import type { Item } from './types'
@@ -32,10 +33,17 @@ describe('player figures', () => {
     expect(() => parseDrill(serializeDrill(drill))).toThrow()
   })
 
-  it('come in eight poses in the sidebar and stand upright in 3D', () => {
-    const poses = ITEM_TEMPLATES.filter((t) => t.item.type === 'figure').map((t) => t.item.pose)
-    expect(poses).toEqual(['stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand'])
+  it('come in fifteen poses in the sidebar, goalkeepers in yellow, and stand upright in 3D', () => {
+    const figures = ITEM_TEMPLATES.filter((t) => t.item.type === 'figure')
+    expect(figures.map((t) => t.item.pose)).toEqual(FIGURE_POSE_ORDER)
+    for (const t of figures) expect(t.item.color === TEAM_COLORS.keeper).toBe(KEEPER_POSES.includes(t.item.pose!))
     expect(isStanding('figure')).toBe(true)
+  })
+
+  it('save every pose', () => {
+    const drill = emptyDrill()
+    drill.scenes[0].items = FIGURE_POSE_ORDER.map((pose, i) => ({ ...figure, id: `f${i}`, pose }))
+    expect(parseDrill(serializeDrill(drill)).scenes[0].items.map((i) => i.pose)).toEqual(FIGURE_POSE_ORDER)
   })
 
   it('saves flag poles, leaning poles on discs and the goal seen from the front', () => {

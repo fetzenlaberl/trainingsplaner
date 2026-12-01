@@ -17,6 +17,14 @@ interface Pose {
   legs: { points: [P, P, P]; toe: P }[]
   /** Gloves on the hands (goalkeeper) */
   gloves?: boolean
+  /** Head center when the body is not upright (lying, diving); usually just above the neck */
+  head?: P
+  /** Turn of the head in degrees (the hair follows), for lying and diving bodies */
+  tilt?: number
+  /** Height of the ground below a jumping or diving body (for the shadow); usually below the feet */
+  ground?: number
+  /** Ball held in the hands (throw-in, catch, keeper throw) */
+  ball?: P
 }
 
 const STAND: Pose = {
@@ -107,9 +115,131 @@ export const FIGURE_POSES: Record<FigurePose, Pose> = {
       [[0.04, -0.44], [0.14, -0.8], [0.18, -1.12]],
     ],
   },
+  // Dribbling: slight forward lean, short steps, the front foot close to the ball, arms out for balance.
+  dribble: {
+    neck: [0.1, -0.48],
+    hip: [0, 0.2],
+    arms: [
+      [[0.06, -0.4], [-0.16, -0.22], [-0.34, -0.12]],
+      [[0.1, -0.4], [0.28, -0.2], [0.36, 0.02]],
+    ],
+    legs: [
+      { points: [[-0.02, 0.24], [-0.08, 0.62], [-0.18, 0.98]], toe: [0.14, 0.02] },
+      { points: [[0.02, 0.24], [0.24, 0.56], [0.3, 0.94]], toe: [0.16, 0] },
+    ],
+  },
+  // Header: jumping, body arched back, head forward, arms up for the take-off.
+  header: {
+    neck: [0.06, -0.62],
+    hip: [-0.04, 0.08],
+    head: [0.17, -0.85],
+    tilt: 18,
+    ground: 1.12,
+    arms: [
+      [[0, -0.54], [-0.3, -0.62], [-0.5, -0.78]],
+      [[0.04, -0.54], [0.3, -0.56], [0.44, -0.74]],
+    ],
+    legs: [
+      { points: [[-0.06, 0.12], [-0.22, 0.46], [-0.46, 0.6]], toe: [0.04, 0.15] },
+      { points: [[-0.02, 0.12], [0.14, 0.46], [-0.02, 0.76]], toe: [0.15, 0.04] },
+    ],
+  },
+  // Sliding tackle: leaning far back, the front leg stretched along the ground, the back leg bent under.
+  tackle: {
+    neck: [-0.38, 0.18],
+    hip: [-0.1, 0.78],
+    head: [-0.49, -0.05],
+    tilt: -25,
+    ground: 1.04,
+    arms: [
+      [[-0.36, 0.24], [-0.56, 0.5], [-0.7, 0.86]],
+      [[-0.34, 0.24], [-0.1, 0.06], [0.12, -0.1]],
+    ],
+    legs: [
+      { points: [[-0.12, 0.8], [0.12, 0.9], [-0.18, 0.97]], toe: [0.06, 0.04] },
+      { points: [[-0.06, 0.78], [0.32, 0.86], [0.72, 0.92]], toe: [0.12, -0.06] },
+    ],
+  },
+  // Throw-in: both arms behind the head with the ball, feet on the ground.
+  throwIn: {
+    neck: [-0.06, -0.5],
+    hip: [0, 0.22],
+    ball: [-0.22, -1.14],
+    arms: [
+      [[-0.08, -0.42], [-0.34, -0.66], [-0.3, -1.02]],
+      [[-0.04, -0.42], [0.16, -0.74], [-0.12, -1.04]],
+    ],
+    legs: [
+      { points: [[-0.04, 0.25], [-0.1, 0.62], [-0.14, 1]], toe: [0.16, 0] },
+      { points: [[0.04, 0.25], [0.12, 0.62], [0.16, 1]], toe: [0.16, 0] },
+    ],
+  },
+  // Goalkeeper dives: body flat in the air, arms stretched out ahead, legs trailing.
+  keeperDive: {
+    neck: [0.32, -0.08],
+    hip: [-0.3, 0.1],
+    head: [0.56, -0.16],
+    tilt: 75,
+    ground: 1.05,
+    gloves: true,
+    arms: [
+      [[0.28, -0.12], [0.56, -0.24], [0.84, -0.3]],
+      [[0.3, -0.06], [0.6, -0.1], [0.88, -0.12]],
+    ],
+    legs: [
+      { points: [[-0.32, 0.08], [-0.68, 0.02], [-1.02, 0.04]], toe: [-0.04, -0.14] },
+      { points: [[-0.28, 0.14], [-0.62, 0.22], [-0.94, 0.3]], toe: [-0.02, -0.14] },
+    ],
+  },
+  // Goalkeeper catches: knees slightly bent, the ball held in both hands in front of the chest.
+  keeperCatch: {
+    neck: [0.06, -0.46],
+    hip: [0, 0.24],
+    gloves: true,
+    ball: [0.47, -0.34],
+    arms: [
+      [[0.02, -0.38], [0.2, -0.3], [0.38, -0.36]],
+      [[0.06, -0.38], [0.26, -0.26], [0.42, -0.3]],
+    ],
+    legs: [
+      { points: [[-0.04, 0.27], [-0.1, 0.62], [-0.12, 1]], toe: [0.16, 0] },
+      { points: [[0.04, 0.27], [0.16, 0.62], [0.14, 1]], toe: [0.16, 0] },
+    ],
+  },
+  // Goalkeeper throws the ball out overarm: ball high behind, the other arm pointing the way, stepping forward.
+  keeperThrow: {
+    neck: [0.04, -0.5],
+    hip: [0, 0.2],
+    gloves: true,
+    ball: [-0.34, -1.08],
+    arms: [
+      [[0, -0.42], [-0.32, -0.6], [-0.32, -0.96]],
+      [[0.06, -0.42], [0.3, -0.48], [0.54, -0.56]],
+    ],
+    legs: [
+      { points: [[-0.02, 0.24], [-0.2, 0.6], [-0.4, 0.96]], toe: [0.12, 0.05] },
+      { points: [[0.02, 0.24], [0.26, 0.58], [0.34, 0.98]], toe: [0.16, 0] },
+    ],
+  },
 }
 
-export const FIGURE_POSE_ORDER: FigurePose[] = ['stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand']
+export const FIGURE_POSE_ORDER: FigurePose[] = [
+  'stand',
+  'front',
+  'run',
+  'sprint',
+  'dribble',
+  'pass',
+  'shoot',
+  'header',
+  'tackle',
+  'throwIn',
+  'demand',
+  'keeper',
+  'keeperDive',
+  'keeperCatch',
+  'keeperThrow',
+]
 
 export const FIGURE_POSE_NAMES: Record<FigurePose, string> = {
   stand: 'stehend',
@@ -120,6 +250,13 @@ export const FIGURE_POSE_NAMES: Record<FigurePose, string> = {
   shoot: 'schießend',
   keeper: 'Torwart',
   demand: 'Ball fordernd',
+  dribble: 'dribbelnd',
+  header: 'Kopfball',
+  tackle: 'Grätsche',
+  throwIn: 'Einwurf',
+  keeperDive: 'Torwart hechtet',
+  keeperCatch: 'Torwart fängt',
+  keeperThrow: 'Torwart wirft ab',
 }
 
 /** Match officials seen from the side: the referee points with the arm, the assistant raises the flag. */
@@ -231,7 +368,12 @@ export function PlayerFigureShape({
   const chest = towards(p.neck, p.hip, 0.4)
   // Mirroring flips the drawing, but the number must not be shown backwards.
   const numberX = mirrored ? -chest[0] : chest[0]
-  const feetY = Math.max(...p.legs.map((l) => l.points[2][1])) + 0.06
+  const feetY = p.ground ?? Math.max(...p.legs.map((l) => l.points[2][1])) + 0.06
+  const head: P = p.head ?? [p.neck[0] + 0.03, p.neck[1] - 0.26]
+  const tilt = p.tilt ?? 0
+  // The hair sits on top of the head and turns with it.
+  const rad = (tilt * Math.PI) / 180
+  const hair: P = [head[0] - 0.05 * Math.cos(rad) + 0.1 * Math.sin(rad), head[1] - 0.05 * Math.sin(rad) - 0.1 * Math.cos(rad)]
 
   return (
     <Group>
@@ -247,10 +389,11 @@ export function PlayerFigureShape({
         <Line points={flat([p.neck, towards(p.neck, p.hip, 0.88)])} stroke={color} strokeWidth={0.42} {...limb} />
         <Line points={flat([[p.neck[0] + 0.1, p.neck[1] + 0.05], [p.hip[0] + 0.1, p.hip[1] - 0.12]])} stroke={dark} strokeWidth={0.1} opacity={0.5} {...limb} />
         {/* head with hair */}
-        <Circle x={p.neck[0] + 0.03} y={p.neck[1] - 0.26} radius={0.2} fill={SKIN} stroke={OUTLINE} strokeWidth={0.03} />
-        <Ellipse x={p.neck[0] - 0.02} y={p.neck[1] - 0.36} radiusX={0.19} radiusY={0.11} fill={HAIR} />
+        <Circle x={head[0]} y={head[1]} radius={0.2} fill={SKIN} stroke={OUTLINE} strokeWidth={0.03} />
+        <Ellipse x={hair[0]} y={hair[1]} radiusX={0.19} radiusY={0.11} rotation={tilt} fill={HAIR} />
         {official === 'assistant' && <OfficialFlag x={frontArm[2][0]} y={frontArm[2][1]} />}
         {arm(frontArm, 1)}
+        {p.ball && <Circle x={p.ball[0]} y={p.ball[1]} radius={0.12} fill="#ffffff" stroke="#111827" strokeWidth={0.03} />}
       </Group>
       {label && (
         <MeterText

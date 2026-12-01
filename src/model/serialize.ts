@@ -103,8 +103,12 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 //   more equipment (target sheet, mini hurdle row, medicine ball, ball net, bibs, bottle, bench, jump box, whistle, footprints).
 // Version 39: referee and assistant (round badge and figure seen from the side).
 // Version 40: shorts and socks colors (kit) of player figures and jersey players.
-export const FILE_VERSION = 40
-const FIGURE_POSES: FigurePose[] = ['stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand']
+// Version 41: more figure poses (dribbling, header, sliding tackle, throw-in, goalkeeper dives, catches, throws).
+export const FILE_VERSION = 41
+const FIGURE_POSES: FigurePose[] = [
+  'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
+  'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
+]
 const POLE_LEANS: PoleLean[] = ['left', 'right', 'front', 'back']
 const GOAL_VIEWS: GoalView[] = ['front', 'back', 'left', 'right']
 const SYMBOL_STYLES: SymbolStyle[] = ['flat', 'outline']

@@ -142,8 +142,10 @@ describe('kits and goalkeepers', () => {
       person('y', '#facc15', '1'),
       person('n', '#facc15', 'N'),
       { ...person('f', '#2563eb', ''), type: 'figure', pose: 'keeper' },
+      { ...person('d', '#2563eb', ''), type: 'figure', pose: 'keeperDive' },
+      { ...person('h', '#2563eb', ''), type: 'figure', pose: 'header' },
     ])
-    expect([...goalkeeperIds(drill)].sort()).toEqual(['f', 'tm', 'y'])
+    expect([...goalkeeperIds(drill)].sort()).toEqual(['d', 'f', 'tm', 'y'])
     const bibs = kitDrill(['1', '2', '3'].map((n) => person(`y${n}`, '#facc15', n)))
     expect(goalkeeperIds(bibs).size).toBe(0)
   })

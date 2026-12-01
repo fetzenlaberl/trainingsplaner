@@ -56,7 +56,22 @@ export interface Kit {
 }
 
 /** Pose of a player figure (item type 'figure'). */
-export type FigurePose = 'stand' | 'front' | 'run' | 'sprint' | 'pass' | 'shoot' | 'keeper' | 'demand'
+export type FigurePose =
+  | 'stand'
+  | 'front'
+  | 'run'
+  | 'sprint'
+  | 'pass'
+  | 'shoot'
+  | 'keeper'
+  | 'demand'
+  | 'dribble'
+  | 'header'
+  | 'tackle'
+  | 'throwIn'
+  | 'keeperDive'
+  | 'keeperCatch'
+  | 'keeperThrow'
 
 /** Direction a pole on a disc leans to (only type 'discPole'; front = towards the viewer). */
 export type PoleLean = 'left' | 'right' | 'front' | 'back'

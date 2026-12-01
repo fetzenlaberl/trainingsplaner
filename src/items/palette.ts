@@ -1,5 +1,5 @@
 import { NEON_COLORS } from '../lines/styles'
-import type { Item, ItemType, PlayerShape } from '../model/types'
+import type { FigurePose, Item, ItemType, PlayerShape } from '../model/types'
 
 export type NewItem = Pick<Item, 'type' | 'color'> &
   Partial<Pick<Item, 'label' | 'rotation' | 'size' | 'shape' | 'name' | 'highlight' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit'>>
@@ -124,21 +124,31 @@ function player(color: string, shape: PlayerShape): NewItem {
   return { type: 'player', color, shape, size: DEFAULT_PLAYER_SIZE }
 }
 
+/** Goalkeeper poses of the player figure: they start yellow and count as goalkeeper in designs. */
+export const KEEPER_POSES: FigurePose[] = ['keeper', 'keeperDive', 'keeperCatch', 'keeperThrow']
+
 /** Player figures (seen from the side); the color is free, the keeper starts yellow. */
 const FIGURE_NAMES = {
   stand: 'stehend',
   front: 'stehend von vorne',
   run: 'laufend',
   sprint: 'sprintend',
+  dribble: 'dribbelnd',
   pass: 'passend',
   shoot: 'schießend',
-  keeper: 'Torwart',
+  header: 'Kopfball',
+  tackle: 'Grätsche',
+  throwIn: 'Einwurf',
   demand: 'Ball fordernd',
+  keeper: 'Torwart',
+  keeperDive: 'Torwart hechtet',
+  keeperCatch: 'Torwart fängt',
+  keeperThrow: 'Torwart wirft ab',
 } as const
 const FIGURE_TEMPLATES: ItemTemplate[] = (Object.keys(FIGURE_NAMES) as (keyof typeof FIGURE_NAMES)[]).map((pose) => ({
   key: `figure-${pose}`,
   name: `Spielerfigur ${FIGURE_NAMES[pose]}`,
-  item: { type: 'figure' as const, color: pose === 'keeper' ? TEAM_COLORS.keeper : TEAM_COLORS.red, size: 1.6, label: '', pose },
+  item: { type: 'figure' as const, color: KEEPER_POSES.includes(pose) ? TEAM_COLORS.keeper : TEAM_COLORS.red, size: 1.6, label: '', pose },
 }))
 
 export const ITEM_TEMPLATES: ItemTemplate[] = [

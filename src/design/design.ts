@@ -2,7 +2,7 @@
 // put onto a whole drill with one click. Only the look changes, never positions or texts.
 
 import { isHexColor, PITCH_COLORS, PITCH_LINE_WIDTHS, TURQUOISE_LINE, type PitchStyle } from '../field/pitchStyle'
-import { clampItemSize, KEEPER_LABEL, TEAM_COLORS } from '../items/palette'
+import { clampItemSize, KEEPER_LABEL, KEEPER_POSES, TEAM_COLORS } from '../items/palette'
 import { LINE_PATTERNS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
 import { parsePitchStyle } from '../model/serialize'
 import type { Drill, Item, Line, LineType, PlayerShape, SymbolStyle, Zone } from '../model/types'
@@ -90,7 +90,7 @@ export function goalkeeperIds(drill: Pick<Drill, 'scenes'>): Set<string> {
   const yellow = new Set<string>()
   for (const scene of drill.scenes) {
     for (const item of scene.items) {
-      if (item.type === 'figure' && item.pose === 'keeper') sure.add(item.id)
+      if (item.type === 'figure' && item.pose && KEEPER_POSES.includes(item.pose)) sure.add(item.id)
       if (item.type !== 'player') continue
       if (item.label === KEEPER_LABEL) sure.add(item.id)
       else if (item.color.toLowerCase() === TEAM_COLORS.keeper && item.label !== 'N') yellow.add(item.id)
