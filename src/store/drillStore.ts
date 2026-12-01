@@ -5,6 +5,7 @@ import { nextSceneFrom } from '../animation/scenes'
 import { MAX_AREA, MIN_AREA, type FieldArea, type FieldType } from '../field/dimensions'
 import { fromView, toView, type Orientation } from '../field/orientation'
 import { defaultPattern, type LinePattern, type LineWeight } from '../lines/styles'
+import { MAX_CAPTION_LENGTH } from '../animation/caption'
 import { clampStep, nextStep, renumberSteps, sameStep } from '../lines/steps'
 import type { CustomGrid, GridType, PitchColor, PitchStyle } from '../field/pitchStyle'
 import {
@@ -139,6 +140,8 @@ export interface DrillState extends DrillContent {
   addScene: () => void
   deleteScene: () => void
   setSceneDuration: (durationMs: number) => void
+  /** Caption of the current scene while typing (no undo step of its own: snapshot() before, pushHistory after). */
+  setSceneCaptionLive: (caption: string) => void
 
   // The following act on the current scene.
   /** Adds an item at the given position (meters) and returns its id. */
@@ -759,6 +762,19 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
         scenes,
         sceneIndex: Math.min(s.sceneIndex, scenes.length - 1),
         ...selection([]),
+      }
+    }),
+  setSceneCaptionLive: (caption) =>
+    set((s) => {
+      // Spaces are kept while typing; files store the cleaned caption.
+      const text = caption.replace(/\s+/g, ' ').slice(0, MAX_CAPTION_LENGTH)
+      return {
+        scenes: s.scenes.map((scene, i) => {
+          if (i !== s.sceneIndex) return scene
+          const next: Scene = { ...scene, caption: text }
+          if (!text.trim()) delete next.caption
+          return next
+        }),
       }
     }),
   setSceneDuration: (durationMs) =>

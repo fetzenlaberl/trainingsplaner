@@ -205,6 +205,8 @@ export interface Scene {
   items: Item[]
   lines: Line[]
   zones: Zone[]
+  /** Caption shown at the bottom while this scene plays, in PNG/PDF and video (missing = none) */
+  caption?: string
 }
 
 export type Category =

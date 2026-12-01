@@ -8,6 +8,7 @@ import { pdfLayout } from './layout'
 import { exportTilt, exportTurn } from '../store/perspectiveStore'
 import { appendNotes } from './notesImage'
 import { currentFootnote, stampFootnote } from '../settings/footnote'
+import { stampCaption } from '../animation/caption'
 import { renderDrillToCanvas, renderScenePerspective } from './renderDrill'
 
 /** The drill as shown in the editor: flat, or in perspective when the 3D view is on. */
@@ -18,12 +19,15 @@ async function renderForExport(background: string | null): Promise<HTMLCanvasEle
   return renderScenePerspective(state.fieldType, state.pitch, currentScene(state), tilt, background, undefined, state.images, exportTurn())
 }
 
-/** Writes the footnote (author and date) into the bottom right corner of the image. */
+/** Writes the caption of the current scene along the bottom and the footnote (author and date) above it. */
 function withFootnote(canvas: HTMLCanvasElement): HTMLCanvasElement {
   const state = useDrillStore.getState()
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return canvas
+  const caption = currentScene(state).caption ?? ''
+  const band = caption ? stampCaption(ctx, canvas.width, canvas.height, caption) : 0
   const footnote = currentFootnote(state)
-  const ctx = footnote ? canvas.getContext('2d') : null
-  if (footnote && ctx) stampFootnote(ctx, canvas.width, canvas.height, footnote.text, footnote.opacity, state.pitch.color === 'white')
+  if (footnote) stampFootnote(ctx, canvas.width, canvas.height, footnote.text, footnote.opacity, state.pitch.color === 'white', band)
   return canvas
 }
 

@@ -95,6 +95,8 @@ export function stampFootnote(
   text: string,
   opacity: number,
   onWhitePitch: boolean,
+  /** Height of a caption band at the bottom (px); the footnote sits above it */
+  bottomOffset = 0,
 ): void {
   if (!text) return
   const fontSize = footnoteFontSize(width, height)
@@ -105,7 +107,7 @@ export function stampFootnote(
   ctx.font = `${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`
   ctx.textAlign = 'right'
   ctx.textBaseline = 'bottom'
-  ctx.fillText(text, width - margin, height - margin)
+  ctx.fillText(text, width - margin, height - margin - bottomOffset)
   ctx.restore()
 }
 

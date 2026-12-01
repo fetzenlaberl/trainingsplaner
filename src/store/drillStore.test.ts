@@ -908,6 +908,20 @@ describe('scenes', () => {
     expect(store().scenes.map((sc) => sc.zones[0].x)).toEqual([20, 30, 20])
   })
 
+  it('sets the caption of the current scene; a new scene starts without one', () => {
+    const before = store().snapshot()
+    store().setSceneCaptionLive('Aufbau  über außen')
+    store().pushHistory(before)
+    expect(store().scenes[0].caption).toBe('Aufbau über außen')
+    store().addScene()
+    expect(store().scenes[1].caption).toBeUndefined()
+    store().selectScene(0)
+    store().setSceneCaptionLive('   ')
+    expect(store().scenes[0].caption).toBeUndefined()
+    store().undo()
+    expect(store().scenes[0].caption).toBe('Aufbau über außen')
+  })
+
   it('edits only the current scene', () => {
     const id = store().addItem({ type: 'cone', color: ORANGE }, 5, 5)
     store().addScene()

@@ -1,5 +1,7 @@
 import { locateTime, sceneStartTime, totalDuration } from '../animation/interpolate'
-import { currentScene, useDrillStore } from '../store/drillStore'
+import { useRef } from 'react'
+import { cleanCaption, MAX_CAPTION_LENGTH } from '../animation/caption'
+import { currentScene, useDrillStore, type DrillContent } from '../store/drillStore'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
 import { togglePlayback } from '../store/playbackActions'
 import { DEFAULT_TILT, MAX_TILT, MAX_TURN, MIN_TILT, MIN_TURN } from '../perspective/perspective'
@@ -225,7 +227,44 @@ export function Timeline() {
             ))}
           </select>
         </label>
+        <CaptionInput />
       </div>
     </div>
+  )
+}
+
+/** Caption of the selected scene; typing is one undo step (taken when the field is left). */
+function CaptionInput() {
+  const caption = useDrillStore((s) => currentScene(s).caption ?? '')
+  const sceneIndex = useDrillStore((s) => s.sceneIndex)
+  const setCaption = useDrillStore((s) => s.setSceneCaptionLive)
+  const beforeRef = useRef<DrillContent | null>(null)
+  const finish = () => {
+    const state = useDrillStore.getState()
+    const raw = currentScene(state).caption ?? ''
+    if (raw !== cleanCaption(raw)) setCaption(cleanCaption(raw))
+    if (beforeRef.current) state.pushHistory(beforeRef.current)
+    beforeRef.current = null
+  }
+  return (
+    <input
+      type="text"
+      className={`${inputClass} min-w-40 flex-1 basis-56`}
+      aria-label={`Bildunterschrift der Szene ${sceneIndex + 1}`}
+      placeholder={`Bildunterschrift Szene ${sceneIndex + 1} (optional)`}
+      title="Erscheint unten im Bild, solange diese Szene läuft – auch im Video, PNG und PDF"
+      maxLength={MAX_CAPTION_LENGTH}
+      value={caption}
+      onChange={(e) => {
+        beforeRef.current ??= useDrillStore.getState().snapshot()
+        setCaption(e.target.value)
+      }}
+      onBlur={finish}
+      onKeyDown={(e) => {
+        // Enter or Escape ends the input; the keys do not reach the pitch shortcuts.
+        if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
+        e.stopPropagation()
+      }}
+    />
   )
 }

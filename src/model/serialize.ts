@@ -42,6 +42,7 @@ import {
   ZONE_SHAPES,
 } from '../items/zones'
 import { legacyBendToPoints } from '../lines/geometry'
+import { cleanCaption } from '../animation/caption'
 import { clampStep } from '../lines/steps'
 import { drillInfoFromData, EMPTY_DRILL_INFO } from './drillInfo'
 import { defaultPattern, LINE_ENDS, LINE_PATTERNS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
@@ -104,7 +105,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 39: referee and assistant (round badge and figure seen from the side).
 // Version 40: shorts and socks colors (kit) of player figures and jersey players.
 // Version 41: more figure poses (dribbling, header, sliding tackle, throw-in, goalkeeper dives, catches, throws).
-export const FILE_VERSION = 41
+// Version 42: scene captions.
+export const FILE_VERSION = 42
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -611,15 +613,19 @@ function parseScene(value: unknown): Scene {
     !Array.isArray(value.items) ||
     !Array.isArray(value.lines) ||
     // Zones were added in version 3.
-    !(value.zones === undefined || Array.isArray(value.zones))
+    !(value.zones === undefined || Array.isArray(value.zones)) ||
+    // Captions came in version 42.
+    !(value.caption === undefined || typeof value.caption === 'string')
   ) {
     throw corrupt()
   }
+  const caption = typeof value.caption === 'string' ? cleanCaption(value.caption) : ''
   const scene: Scene = {
     durationMs: value.durationMs,
     items: value.items.map(parseItem),
     lines: value.lines.map(parseLine),
     zones: ((value.zones as unknown[] | undefined) ?? []).map(parseZone),
+    ...(caption ? { caption } : {}),
   }
   const ids = [...scene.items, ...scene.lines, ...scene.zones].map((e) => e.id)
   if (new Set(ids).size !== ids.length) throw corrupt()

@@ -18,6 +18,7 @@ import type { Point } from '../model/types'
 import { frameAt } from '../animation/interpolate'
 import { currentScene, selectZones, useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
+import { CAPTION_BACKGROUND, CAPTION_FONT, captionAt, captionBand, captionFontSize, type CaptionBand } from '../animation/caption'
 import { useToolStore } from '../store/toolStore'
 import { LineHandles } from './FieldLines'
 import { ZoneCornerHandles } from './FieldZones'
@@ -151,6 +152,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const zoomByButton = (factor: number) =>
     setView(zoomAround(view, zoomCtx, factor, size.width / 2, size.height / 2))
   const animating = time !== null
+  const caption = useDrillStore((s) => captionAt(s.scenes, s.sceneIndex, time))
   // The 3D view is for watching and presenting only; editing happens in the flat view.
   const locked = animating || perspective !== null
   const drawing = tool !== 'select' && !animating
@@ -426,6 +428,19 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
     window.addEventListener('pointercancel', stop)
   }
 
+  // The caption band lies along the bottom edge of the pitch (in 3D: of the whole view, like in the video).
+  const captionBox: CaptionBox | null = (() => {
+    if (!caption || size.width <= 0 || layout.scale <= 0) return null
+    const left = perspective !== null ? 0 : Math.max(0, layout.offsetX)
+    const right = perspective !== null ? size.width : Math.min(size.width, layout.offsetX + vr.width * layout.scale)
+    const bottom = perspective !== null ? size.height : Math.min(size.height, layout.offsetY + vr.height * layout.scale)
+    const fieldWidth = perspective !== null ? size.width : vr.width * layout.scale
+    const fieldHeight = perspective !== null ? size.height : vr.height * layout.scale
+    // Font sized like in an exported picture of the whole pitch, lines broken for the visible width (zoom).
+    const band = captionBand(caption, right - left, fieldHeight, measureCaption, captionFontSize(fieldWidth, fieldHeight))
+    return band ? { left, right, bottom, band } : null
+  })()
+
   return (
     <div
       ref={containerRef}
@@ -572,8 +587,12 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
           </span>
         </div>
       )}
+      {size.width > 0 && layout.scale > 0 && captionBox && (
+        <CaptionOverlay text={caption} box={captionBox} containerWidth={size.width} containerHeight={size.height} />
+      )}
       {size.width > 0 && layout.scale > 0 && (
         <FootnoteOverlay
+          lift={captionBox?.band.height ?? 0}
           // In 3D the footnote stays upright in the corner of the view, like in the export.
           right={perspective !== null ? size.width : Math.min(size.width, layout.offsetX + vr.width * layout.scale)}
           bottom={perspective !== null ? size.height : Math.min(size.height, layout.offsetY + vr.height * layout.scale)}
@@ -628,6 +647,62 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
 /** Room the zoom buttons take at the bottom right of the pitch area (px). */
 const ZOOM_BAR_ROOM = 56
 
+/** Where the caption band lies on screen (container pixels) and how it is broken into lines. */
+interface CaptionBox {
+  left: number
+  right: number
+  bottom: number
+  band: CaptionBand
+}
+
+let measureContext: CanvasRenderingContext2D | null = null
+
+/** Text width in pixels for the caption font (the same measure as in exported pictures). */
+function measureCaption(text: string, fontSize: number): number {
+  measureContext ??= document.createElement('canvas').getContext('2d')
+  if (!measureContext) return text.length * fontSize * 0.55
+  measureContext.font = `600 ${fontSize}px ${CAPTION_FONT}`
+  return measureContext.measureText(text).width
+}
+
+/** The caption band along the bottom edge of the pitch, like in the video and the exported pictures. */
+function CaptionOverlay({
+  text,
+  box,
+  containerWidth,
+  containerHeight,
+}: {
+  text: string
+  box: CaptionBox
+  containerWidth: number
+  containerHeight: number
+}) {
+  const { band } = box
+  return (
+    <div
+      role="note"
+      aria-label={`Bildunterschrift: ${text}`}
+      className="pointer-events-none absolute flex flex-col justify-center overflow-hidden text-center font-semibold text-white select-none"
+      style={{
+        left: box.left,
+        right: containerWidth - box.right,
+        bottom: containerHeight - box.bottom,
+        height: band.height,
+        padding: `0 ${band.padding * 2}px`,
+        fontSize: band.fontSize,
+        lineHeight: 1.25,
+        background: CAPTION_BACKGROUND,
+      }}
+    >
+      {band.lines.map((line, i) => (
+        <span key={i} className="whitespace-nowrap">
+          {line}
+        </span>
+      ))}
+    </div>
+  )
+}
+
 /**
  * Footnote (e.g. "jfangm 29.11.2026") at the bottom right of the pitch, sized like in the
  * export. It is drawn into exported images separately; here it is only shown.
@@ -640,7 +715,10 @@ function FootnoteOverlay({
   containerWidth,
   containerHeight,
   onWhitePitch,
+  lift = 0,
 }: {
+  /** Height of the caption band below the footnote (px); the footnote sits above it */
+  lift?: number
   right: number
   bottom: number
   fieldWidth: number
@@ -662,8 +740,8 @@ function FootnoteOverlay({
       className="pointer-events-none absolute whitespace-nowrap leading-none select-none"
       style={{
         right: containerWidth - right + margin,
-        // Keeps clear of the zoom buttons in the corner.
-        bottom: Math.max(containerHeight - bottom, ZOOM_BAR_ROOM) + margin,
+        // Keeps clear of the zoom buttons in the corner and sits above the caption band.
+        bottom: Math.max(containerHeight - bottom + lift, ZOOM_BAR_ROOM) + margin,
         fontSize,
         color: footnoteColor(onWhitePitch),
         opacity: settings.opacity,

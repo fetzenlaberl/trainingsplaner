@@ -1,4 +1,5 @@
 import { stampFootnote } from '../settings/footnote'
+import { captionAt, stampCaption } from '../animation/caption'
 import type Konva from 'konva'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -160,7 +161,10 @@ export async function recordAnimation({
         ctx.drawImage(upright.getNativeCanvasElement(), 0, 0, output.width, output.height)
       }
     }
-    if (footnote) stampFootnote(ctx, output.width, output.height, footnote.text, footnote.opacity, pitch.color === 'white')
+    // The caption changes with the scenes; the footnote sits above its band.
+    const caption = captionAt(scenes, 0, time)
+    const band = caption ? stampCaption(ctx, output.width, output.height, caption) : 0
+    if (footnote) stampFootnote(ctx, output.width, output.height, footnote.text, footnote.opacity, pitch.color === 'white', band)
   }
 
   const stream = output.captureStream(VIDEO_FPS)
