@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useRef, useState, type ChangeEvent } from 'react'
 import { importFile, type ImportTarget } from '../import/importActions'
 import { downloadBlob } from '../export/download'
 import { isEditorDirty, saveToLibraryWithFeedback, unlinkEditor } from '../library/libraryActions'
@@ -10,6 +10,8 @@ import { templateDrill, type DrillTemplate } from '../model/templates'
 import { DetailsDialog } from './DetailsDialog'
 import { ShareDialog } from '../share/ShareDialog'
 import { FieldTemplateDialog } from './FieldTemplateDialog'
+import { PhaseOfPlayDialog } from './PhaseOfPlayDialog'
+import { NoticeBanner } from './NoticeBanner'
 import { DesignDialog } from './DesignDialog'
 import { applyDesign, setPlayerNames, type Design } from '../design/design'
 import type { Drill } from '../model/types'
@@ -43,6 +45,9 @@ export function FileBar() {
   const [detailsOpen, setDetailsOpen] = useState(false)
   const [fieldTemplatesOpen, setFieldTemplatesOpen] = useState<false | 'fields' | 'fango'>(false)
   const [templateDesign, setTemplateDesign] = useState<Drill | null>(null)
+  const [phaseOfPlayOpen, setPhaseOfPlayOpen] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const closeNotice = useCallback(() => setNotice(null), [])
   const [designOpen, setDesignOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   /** Drill read from a file, waiting for the design choice */
@@ -72,6 +77,13 @@ export function FileBar() {
     // Fango templates first offer a design for the pitch and the players.
     if (fango) setTemplateDesign(drill)
     else loadTemplate(drill)
+  }
+
+  function handlePhaseOfPlay(drill: Drill) {
+    if (isEditorDirty() && !window.confirm(DISCARD_QUESTION)) return
+    setPhaseOfPlayOpen(false)
+    loadTemplate(drill)
+    setNotice('Weitere Szene: Mannschaft → Auf System ausrichten')
   }
 
   function loadTemplate(drill: Drill) {
@@ -177,6 +189,12 @@ export function FileBar() {
           },
           {
             section: 'Neu aus Vorlage',
+            label: 'Phase of Play …',
+            hint: 'Beide Teams aufgestellt: Feldteil, Systeme, Blockhöhe, Ziele',
+            onSelect: () => setPhaseOfPlayOpen(true),
+          },
+          {
+            section: 'Neu aus Vorlage',
             label: 'Perspektive leer',
             hint: 'Ganzfeld hochkant mit Korridoren, 3D-Ansicht an',
             onSelect: () => handleTemplate('perspective'),
@@ -261,6 +279,8 @@ export function FileBar() {
       {fieldTemplatesOpen && (
         <FieldTemplateDialog set={fieldTemplatesOpen} onChoose={handleFieldTemplate} onClose={() => setFieldTemplatesOpen(false)} />
       )}
+      {phaseOfPlayOpen && <PhaseOfPlayDialog onChoose={handlePhaseOfPlay} onClose={() => setPhaseOfPlayOpen(false)} />}
+      {notice && <NoticeBanner text={notice} onClose={closeNotice} />}
       {designOpen && (
         <DesignDialog
           mode="apply"
