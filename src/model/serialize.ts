@@ -43,10 +43,12 @@ import {
 } from '../items/zones'
 import { legacyBendToPoints } from '../lines/geometry'
 import { cleanCaption } from '../animation/caption'
+import { isDefaultCamera, normalizeCamera } from '../perspective/camera'
 import { clampStep } from '../lines/steps'
 import { drillInfoFromData, EMPTY_DRILL_INFO } from './drillInfo'
 import { defaultPattern, LINE_ENDS, LINE_PATTERNS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
 import type {
+  Camera,
   Category,
   Drill,
   DrillArea,
@@ -106,7 +108,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 40: shorts and socks colors (kit) of player figures and jersey players.
 // Version 41: more figure poses (dribbling, header, sliding tackle, throw-in, goalkeeper dives, catches, throws).
 // Version 42: scene captions.
-export const FILE_VERSION = 42
+// Version 43: saved camera (3D view on/off, tilt, turn).
+export const FILE_VERSION = 43
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -242,7 +245,16 @@ export function drillFromData(data: unknown): Drill {
     // Day of the last change and the footnote switch were added in version 37.
     ...(typeof data.changedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.changedAt) ? { changedAt: data.changedAt } : {}),
     ...(data.hideFootnote === true ? { hideFootnote: true } : {}),
+    ...parseCamera(data.camera),
   }
+}
+
+/** The camera came in version 43; the usual flat view is left out. */
+function parseCamera(value: unknown): { camera?: Camera } {
+  if (value === undefined) return {}
+  if (!isRecord(value) || typeof value.on !== 'boolean' || !isNumber(value.tilt) || !isNumber(value.turn)) throw corrupt()
+  const camera = normalizeCamera({ on: value.on, tilt: value.tilt, turn: value.turn })
+  return isDefaultCamera(camera) ? {} : { camera }
 }
 
 /** Pictures were added in version 19; only data URLs of pictures are accepted. */

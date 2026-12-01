@@ -6,7 +6,6 @@ import { getViewport } from '../field/dimensions'
 import { clampToRect, fitViewport, isInsideRect, pixelsToMeters } from '../field/layout'
 import { fromView, viewRect, viewRotation } from '../field/orientation'
 import { cameraDistance, fitProjected } from '../perspective/perspective'
-import { usePerspectiveStore } from '../store/perspectiveStore'
 import { defaultView, panBy, zoomAround, zoomedLayout, zoomToRect, type ViewState, type ZoomContext } from '../field/zoom'
 import { spaceKey } from '../hooks/spaceKey'
 import { useViewGestures, type ViewGestureState } from '../hooks/useViewGestures'
@@ -88,8 +87,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const scenes = useDrillStore((s) => s.scenes)
   const sceneIndex = useDrillStore((s) => s.sceneIndex)
   const time = usePlaybackStore((s) => s.time)
-  const perspective = usePerspectiveStore((s) => (s.enabled ? s.tilt : null))
-  const turn = usePerspectiveStore((s) => s.turn)
+  const perspective = useDrillStore((s) => (s.camera.on ? s.camera.tilt : null))
+  const turn = useDrillStore((s) => s.camera.turn)
   const tool = useToolStore((s) => s.tool)
   const lineColor = useToolStore((s) => s.lineColor)
   const linePattern = useToolStore((s) => s.linePattern)
@@ -413,9 +412,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
       if (ev.pointerId !== pointerId) return
       // A second finger means pinch: stop turning.
       if (touchCountRef.current > 1) return stop()
-      const { turn: currentTurn, tilt: currentTilt, setTurn, setTilt } = usePerspectiveStore.getState()
-      setTurn(currentTurn - (ev.clientX - last.x) * ORBIT_TURN_PER_PX)
-      setTilt(currentTilt - (ev.clientY - last.y) * ORBIT_TILT_PER_PX)
+      const { camera, setCamera } = useDrillStore.getState()
+      setCamera({ turn: camera.turn - (ev.clientX - last.x) * ORBIT_TURN_PER_PX, tilt: camera.tilt - (ev.clientY - last.y) * ORBIT_TILT_PER_PX })
       last = { x: ev.clientX, y: ev.clientY }
     }
     const stop = () => {

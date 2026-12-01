@@ -1,5 +1,6 @@
 // Ready-made starting points for a new drill.
 
+import { DEFAULT_TILT } from '../perspective/perspective'
 import { PITCH } from '../field/dimensions'
 import type { Item } from './types'
 import type { Drill } from './types'
@@ -57,5 +58,7 @@ export function templateDrill(template: DrillTemplate): Drill {
     fieldType: 'full',
     pitch: { ...drill.pitch, orientation: 'portrait', grid: 'lanesCross' },
     scenes: [{ ...drill.scenes[0], items: withDummies ? opponentDummies() : [] }],
+    // Opens in the 3D view (the camera is saved with the drill).
+    camera: { on: true, tilt: DEFAULT_TILT, turn: 0 },
   }
 }

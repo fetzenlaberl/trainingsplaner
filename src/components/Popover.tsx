@@ -26,8 +26,8 @@ export function Popover({ label, title, children, align = 'left', closeOnPick = 
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
-  /** Sideways shift and height that keep the panel on screen; null until measured */
-  const [place, setPlace] = useState<{ shift: number; maxHeight: number } | null>(null)
+  /** Sideways shift, height and side (above/below the button) that keep the panel on screen; null until measured */
+  const [place, setPlace] = useState<{ shift: number; maxHeight: number; up: boolean } | null>(null)
 
   useLayoutEffect(() => {
     if (!open) {
@@ -42,8 +42,12 @@ export function Popover({ label, title, children, align = 'left', closeOnPick = 
       const width = panelRef.current.offsetWidth
       const left = align === 'right' ? button.right - width : button.left
       const wanted = Math.max(margin, Math.min(left, viewWidth - margin - width))
-      const room = window.innerHeight - button.bottom - PANEL_GAP - margin
-      setPlace({ shift: wanted - left, maxHeight: Math.max(MIN_PANEL_HEIGHT, Math.min(window.innerHeight * 0.7, room)) })
+      const below = window.innerHeight - button.bottom - PANEL_GAP - margin
+      const above = button.top - PANEL_GAP - margin
+      // Opens upwards when it does not fit below and there is more room above (e.g. in the timeline).
+      const up = below < panelRef.current.scrollHeight && above > below
+      const room = up ? above : below
+      setPlace({ shift: wanted - left, maxHeight: Math.max(MIN_PANEL_HEIGHT, Math.min(window.innerHeight * 0.7, room)), up })
     }
     measure()
     window.addEventListener('resize', measure)
@@ -91,7 +95,7 @@ export function Popover({ label, title, children, align = 'left', closeOnPick = 
           onClick={(e) => {
             if (closeOnPick && (e.target as HTMLElement).closest('button')) setOpen(false)
           }}
-          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} z-40 mt-1 flex max-h-[70vh] scheme-dark ${width} max-w-[calc(100vw-1rem)] flex-col gap-3 overflow-y-auto overscroll-contain rounded-xl border border-slate-600 bg-slate-900 p-3 shadow-2xl`}
+          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} ${place?.up ? 'bottom-full mb-1' : 'mt-1'} z-40 flex max-h-[70vh] scheme-dark ${width} max-w-[calc(100vw-1rem)] flex-col gap-3 overflow-y-auto overscroll-contain rounded-xl border border-slate-600 bg-slate-900 p-3 shadow-2xl`}
         >
           {children}
         </div>

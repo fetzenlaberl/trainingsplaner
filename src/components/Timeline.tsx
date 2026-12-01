@@ -1,11 +1,12 @@
 import { locateTime, sceneStartTime, totalDuration } from '../animation/interpolate'
 import { useRef } from 'react'
+import { CAMERA_PRESETS, cameraPreset, matchingPreset } from '../perspective/camera'
+import { Popover } from './Popover'
 import { cleanCaption, MAX_CAPTION_LENGTH } from '../animation/caption'
 import { currentScene, useDrillStore, type DrillContent } from '../store/drillStore'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
 import { togglePlayback } from '../store/playbackActions'
 import { DEFAULT_TILT, MAX_TILT, MAX_TURN, MIN_TILT, MIN_TURN } from '../perspective/perspective'
-import { usePerspectiveStore } from '../store/perspectiveStore'
 import { SPEEDS, usePlaybackStore } from '../store/playbackStore'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
@@ -34,12 +35,14 @@ export function Timeline() {
   const seek = usePlaybackStore((s) => s.seek)
   const stop = usePlaybackStore((s) => s.stop)
   const setSpeed = usePlaybackStore((s) => s.setSpeed)
-  const perspectiveOn = usePerspectiveStore((s) => s.enabled)
-  const tilt = usePerspectiveStore((s) => s.tilt)
-  const setPerspectiveOn = usePerspectiveStore((s) => s.setEnabled)
-  const setTilt = usePerspectiveStore((s) => s.setTilt)
-  const turn = usePerspectiveStore((s) => s.turn)
-  const setTurn = usePerspectiveStore((s) => s.setTurn)
+  // The camera belongs to the drill: it is saved with it and used by the video.
+  const perspectiveOn = useDrillStore((s) => s.camera.on)
+  const tilt = useDrillStore((s) => s.camera.tilt)
+  const turn = useDrillStore((s) => s.camera.turn)
+  const setCamera = useDrillStore((s) => s.setCamera)
+  const setPerspectiveOn = (on: boolean) => setCamera({ on })
+  const setTilt = (value: number) => setCamera({ tilt: value })
+  const setTurn = (value: number) => setCamera({ turn: value })
   usePlaybackLoop()
 
   const total = totalDuration(scenes)
@@ -108,10 +111,11 @@ export function Timeline() {
             useDrillStore.getState().select(null)
             setPerspectiveOn(!perspectiveOn)
           }}
-          className={`${buttonClass} ${perspectiveOn ? 'bg-emerald-600 text-white hover:bg-emerald-500' : ''}`}
+          className={perspectiveOn ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
         >
           3D-Ansicht
         </button>
+        <CameraPresets />
         {perspectiveOn && (
           <label className="flex items-center gap-1.5 text-sm text-slate-400">
             Neigung
@@ -266,5 +270,36 @@ function CaptionInput() {
         e.stopPropagation()
       }}
     />
+  )
+}
+
+/** Camera presets (from above, stand, behind the goal, low at the touchline); the camera is saved with the drill. */
+function CameraPresets() {
+  const camera = useDrillStore((s) => s.camera)
+  const orientation = useDrillStore((s) => s.pitch.orientation)
+  const active = matchingPreset(camera, orientation)
+  return (
+    <Popover label={<>🎥 Kamera</>} title="Kamera-Vorlagen – die Kamera wird mit der Übung gespeichert und im Video verwendet" width="w-72" closeOnPick>
+      <div className="flex flex-col gap-1">
+        {CAMERA_PRESETS.map((preset) => (
+          <button
+            key={preset.key}
+            type="button"
+            aria-pressed={active === preset.key}
+            onClick={() => {
+              useDrillStore.getState().select(null)
+              useDrillStore.getState().setCamera(cameraPreset(preset.key, orientation))
+            }}
+            className={`flex flex-col items-start rounded-md px-3 py-2 text-left ${
+              active === preset.key ? 'bg-emerald-600 text-white' : 'text-slate-200 hover:bg-slate-700'
+            }`}
+          >
+            <span className="text-sm font-semibold">{preset.name}</span>
+            <span className={`text-xs ${active === preset.key ? 'text-emerald-100' : 'text-slate-400'}`}>{preset.hint}</span>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-slate-500">Danach mit Neigung, Drehung oder Ziehen auf dem Feld feinjustieren.</p>
+    </Popover>
   )
 }

@@ -6,7 +6,6 @@ import { useLibraryLink } from '../library/libraryStore'
 import { DrillFileError, fileNameFromTitle, parseDrill, serializeDrill } from '../model/serialize'
 import { currentDrill, useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
-import { usePerspectiveStore } from '../store/perspectiveStore'
 import { templateDrill, type DrillTemplate } from '../model/templates'
 import { DetailsDialog } from './DetailsDialog'
 import { ShareDialog } from '../share/ShareDialog'
@@ -63,7 +62,6 @@ export function FileBar() {
     if (isEditorDirty() && !window.confirm(DISCARD_QUESTION)) return
     usePlaybackStore.getState().stop()
     useDrillStore.getState().loadDrill(templateDrill(template))
-    usePerspectiveStore.getState().setEnabled(true)
     unlinkEditor(null)
   }
 
@@ -80,7 +78,6 @@ export function FileBar() {
     setTemplateDesign(null)
     usePlaybackStore.getState().stop()
     useDrillStore.getState().loadDrill(drill)
-    usePerspectiveStore.getState().setEnabled(false)
     unlinkEditor(null)
   }
 

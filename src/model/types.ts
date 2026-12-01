@@ -49,6 +49,16 @@ export type ItemType =
   | 'text'
   | 'textbox'
 
+/** Camera of a drill; zoom and point of view may follow later as optional values. */
+export interface Camera {
+  /** 3D view on (otherwise the flat view from above) */
+  on: boolean
+  /** Tilt of the pitch in degrees (15–65) */
+  tilt: number
+  /** Turn of the pitch in degrees (−180…180), 0 = seen as on screen */
+  turn: number
+}
+
 /** Colors of shorts and socks; a missing part keeps its usual look. */
 export interface Kit {
   shorts?: string
@@ -234,6 +244,8 @@ export interface Drill {
   scenes: Scene[]
   /** Imported pictures (id → data URL), used by picture items (id in the label) and the background */
   images?: Record<string, string>
+  /** Saved camera: 3D view on/off, tilt and turn (missing = flat view) */
+  camera?: Camera
   /** Day of the last change (YYYY-MM-DD), shown in the footnote; missing in older drills */
   changedAt?: string
   /** No footnote on this drill's graphics */

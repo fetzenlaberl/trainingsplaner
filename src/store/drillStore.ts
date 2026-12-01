@@ -6,6 +6,7 @@ import { MAX_AREA, MIN_AREA, type FieldArea, type FieldType } from '../field/dim
 import { fromView, toView, type Orientation } from '../field/orientation'
 import { defaultPattern, type LinePattern, type LineWeight } from '../lines/styles'
 import { MAX_CAPTION_LENGTH } from '../animation/caption'
+import { DEFAULT_CAMERA, isDefaultCamera, normalizeCamera } from '../perspective/camera'
 import { clampStep, nextStep, renumberSteps, sameStep } from '../lines/steps'
 import type { CustomGrid, GridType, PitchColor, PitchStyle } from '../field/pitchStyle'
 import {
@@ -29,7 +30,7 @@ import {
 import type { DrillInfo } from '../model/drillInfo'
 import { emptyDrill } from '../model/serialize'
 import { applyDesign as applyDesignToDrill, setPlayerNames, type Design } from '../design/design'
-import type { Category, Drill, DrillArea, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, PlayerShape, Point, Scene, Zone } from '../model/types'
+import type { Camera, Category, Drill, DrillArea, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, PlayerShape, Point, Scene, Zone } from '../model/types'
 
 /** The undoable part of a drill, plus the scene that was shown (undo jumps back to it). */
 /** Faintest own opacity of items and lines that can be set (stays visible). */
@@ -49,6 +50,8 @@ export const MIN_SCENE_DURATION_MS = 200
 export const MAX_SCENE_DURATION_MS = 60_000
 
 export interface DrillState extends DrillContent {
+  /** Camera (3D view, tilt, turn): saved with the drill, but not part of the undo history */
+  camera: Camera
   title: string
   description: string
   category: Category | null
@@ -235,6 +238,8 @@ export interface DrillState extends DrillContent {
   loadDrill: (drill: Drill) => void
   newDrill: () => void
   setHideFootnote: (hide: boolean) => void
+  /** Changes the camera (3D on/off, tilt, turn); marks the drill as changed, no undo step. */
+  setCamera: (change: Partial<Camera>) => void
 }
 
 let idCounter = 0
@@ -313,7 +318,7 @@ export function findElement(
 /** Builds the drill (as saved to a file) from the current state. */
 export function currentDrill(
   state: Pick<DrillState, 'title' | 'description' | 'category' | 'area' | 'info' | 'fieldType' | 'pitch' | 'scenes'> &
-    Partial<Pick<DrillState, 'images' | 'changedAt' | 'hideFootnote'>>,
+    Partial<Pick<DrillState, 'images' | 'changedAt' | 'hideFootnote' | 'camera'>>,
 ): Drill {
   const images = usedImages(state.images ?? {}, state.pitch, state.scenes)
   return {
@@ -328,6 +333,8 @@ export function currentDrill(
     ...(images ? { images } : {}),
     ...(state.changedAt ? { changedAt: state.changedAt } : {}),
     ...(state.hideFootnote ? { hideFootnote: true } : {}),
+    // The usual flat view is not written, so older drills stay exactly as they were.
+    ...(state.camera && !isDefaultCamera(state.camera) ? { camera: state.camera } : {}),
   }
 }
 
@@ -435,6 +442,7 @@ function stateFromDrill(drill: Drill) {
     images: drill.images ?? {},
     changedAt: drill.changedAt,
     hideFootnote: drill.hideFootnote === true,
+    camera: drill.camera ? normalizeCamera(drill.camera) : { ...DEFAULT_CAMERA },
     sceneIndex: 0,
     selectedId: null,
     selectedIds: [],
@@ -444,7 +452,7 @@ function stateFromDrill(drill: Drill) {
 }
 
 /** Parts of the state that belong to the drill itself; changing one of them is a change of the drill. */
-const DRILL_KEYS: (keyof DrillState)[] = ['title', 'description', 'category', 'area', 'info', 'fieldType', 'pitch', 'scenes', 'images', 'hideFootnote']
+const DRILL_KEYS: (keyof DrillState)[] = ['title', 'description', 'category', 'area', 'info', 'fieldType', 'pitch', 'scenes', 'images', 'hideFootnote', 'camera']
 
 /** Today as YYYY-MM-DD (local time). */
 export function todayIso(now = new Date()): string {
@@ -1163,5 +1171,11 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
   loadDrill: (drill) => rawSet(stateFromDrill(drill)),
   newDrill: () => rawSet({ ...stateFromDrill(emptyDrill()), changedAt: todayIso() }),
   setHideFootnote: (hideFootnote) => set({ hideFootnote }),
+  setCamera: (change) =>
+    set((s) => {
+      const camera = normalizeCamera({ ...s.camera, ...change })
+      const same = camera.on === s.camera.on && camera.tilt === s.camera.tilt && camera.turn === s.camera.turn
+      return same ? {} : { camera }
+    }),
   }
 })
