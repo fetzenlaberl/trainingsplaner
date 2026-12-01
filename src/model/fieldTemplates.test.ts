@@ -57,6 +57,9 @@ describe('field templates', () => {
     const endZones = extraTemplateDrill('phaseEndZones').scenes[0].items
     expect(endZones.filter((i) => i.type === 'minigoal')).toHaveLength(6)
     expect(extraTemplateDrill('phaseRetreat').fieldType).toBe('half')
+    expect(EXTRA_TEMPLATES.filter((t) => t.group === 'youth')).toHaveLength(5)
+    expect(extraTemplateDrill('hallHandball').pitch.area).toEqual({ length: 40, width: 20 })
+    expect(extraTemplateDrill('funino').scenes[0].items.filter((i) => i.type === 'minigoal')).toHaveLength(4)
     expect(extraTemplateDrill('phaseThreeTeams').scenes[0].items.filter((i) => i.type === 'player')).toHaveLength(19)
     expect(extraTemplateDrill('structure325').pitch.color).toBe('black')
   })
