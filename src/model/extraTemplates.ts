@@ -2596,12 +2596,163 @@ function blockTheLine(name: string): Drill {
 }
 
 // ---------------------------------------------------------------------------------------
+// Phase of Play: pitch layouts for game situations with real positions (fields only, so
+// teams can be lined up with the formations). Common set-ups from coaching sessions.
+
+/** Outline of the playing area on the big pitch (from the own goal line to `end`). */
+function playArea(b: Builder, end: number, y0 = 0, y1: number = PITCH.width): void {
+  rect(b, 0, y0, end, y1, { locked: true })
+}
+
+function keeper(b: Builder, [x, y]: Pt, rotation = 0): void {
+  player(b, YELLOW, 'TW', [x, y], { rotation })
+}
+
+const PHASE_MINI_GOALS = [14, 34, 54]
+
+function phaseTwoThirds(name: string): Drill {
+  const b = builder(FULL)
+  const end = 70
+  playArea(b, end)
+  mark(b, [[35, 0], [35, PITCH.width]])
+  for (const y of PHASE_MINI_GOALS) addGoal(b, 'minigoal', end, y, 180, 2.5)
+  keeper(b, [3, 34])
+  return pitchDrill(name, 'full', b, {
+    area: 'drill',
+    category: 'tactics',
+    players: null,
+    fieldSize: '70 m × Feldbreite (2/3)',
+    description:
+      'Phase of Play auf zwei Dritteln des Feldes: großes Tor mit Torwart gegen drei Minitore an der 70-m-Linie.\n' +
+      'Das Team am großen Tor baut aus dem Torwart auf und trifft in eines der Minitore; der Gegner presst und kontert aufs große Tor.\n' +
+      'Mannschaften über „Aufstellen“ in ihre Formationen stellen.',
+  })
+}
+
+function phaseFiveLanes(name: string): Drill {
+  const b = builder(FULL)
+  const end = 60
+  playArea(b, end)
+  for (const y of [SIDE_L, LANE_L, LANE_R, SIDE_R]) mark(b, [[0, y], [end, y]])
+  for (const y of PHASE_MINI_GOALS) addGoal(b, 'minigoal', end, y, 180, 2.5)
+  keeper(b, [3, 34])
+  return pitchDrill(name, 'full', b, {
+    area: 'drill',
+    category: 'tactics',
+    players: null,
+    fieldSize: '60 m × Feldbreite',
+    description:
+      'Etwas mehr als ein Halbfeld: großes Tor an einem Ende, drei Minitore am anderen, fünf Korridore der Länge nach (Flügel, Halbräume, Zentrum).\n' +
+      'Für Spielaufbau mit Breite und Tiefe: Regeln je Korridor möglich (z. B. höchstens zwei Spieler in einem Korridor).',
+  })
+}
+
+function phaseEndZones(name: string): Drill {
+  const b = builder(FULL)
+  const start = 22.5
+  const end = 82.5
+  const zone = 9
+  rect(b, start, 0, end, PITCH.width, { locked: true })
+  for (const [x0, x1] of [
+    [start, start + zone],
+    [end - zone, end],
+  ]) {
+    rect(b, x0, 0, x1, PITCH.width, { fillColor: YELLOW, fillOpacity: 0.15, dashed: true, locked: true })
+  }
+  for (const y of PHASE_MINI_GOALS) {
+    addGoal(b, 'minigoal', start, y, 0, 2.5)
+    addGoal(b, 'minigoal', end, y, 180, 2.5)
+  }
+  keeper(b, [start + 4, 34])
+  keeper(b, [end - 4, 34], 180)
+  return pitchDrill(name, 'full', b, {
+    area: 'drill',
+    category: 'tactics',
+    players: null,
+    fieldSize: '60 m × Feldbreite, Endzonen 9 m',
+    description:
+      'Etwas mehr als ein Halbfeld mit 9 m tiefen Endzonen und je drei Minitoren an beiden Enden. In jeder Endzone ein Torwart, der alle drei Tore schützt.\n' +
+      'Die Linie zur Endzone ist die Abseitslinie. Zwei Teams in Grundordnung; z. B. erst nach 8 Pässen auf die Tore spielen.',
+  })
+}
+
+function phaseThreeQuarterNarrow(name: string): Drill {
+  const b = builder(FULL)
+  const end = 79
+  playArea(b, end, SIDE_L, SIDE_R)
+  for (const x of [20, 45, 65]) mark(b, [[x, SIDE_L], [x, SIDE_R]])
+  addGoal(b, 'goal', end, 34, 180)
+  keeper(b, [3, 34])
+  keeper(b, [end - 3, 34], 180)
+  const zoneLabels: [number, string][] = [
+    [10, '20 m'],
+    [32.5, '25 m'],
+    [55, '20 m'],
+  ]
+  for (const [x, label] of zoneLabels) text(b, label, [x, SIDE_L - 2])
+  return pitchDrill(name, 'full', b, {
+    area: 'drill',
+    category: 'tactics',
+    players: null,
+    fieldSize: '79 m × 40 m (Strafraumbreite)',
+    description:
+      'Drei Viertel der Feldlänge, aber nur so breit wie der Strafraum (40 m); Zonen nach 20 m, 25 m und 20 m. Tor mit Torwart an beiden Enden.\n' +
+      'Für Spielaufbau über Torwart und Abwehr durch ein enges Zentrum; die Zonen legen fest, wer wo anfangs steht.',
+  })
+}
+
+function phaseEndZoneGates(name: string): Drill {
+  const b = builder(FULL)
+  const zone = 5.5
+  for (const [x0, x1] of [
+    [0, zone],
+    [PITCH.length - zone, PITCH.length],
+  ]) {
+    rect(b, x0, 0, x1, PITCH.width, { fillColor: YELLOW, fillOpacity: 0.15, dashed: true, locked: true })
+  }
+  // Own end: one big gate as wide as the penalty area.
+  cone(b, [zone, SIDE_L])
+  cone(b, [zone, SIDE_R])
+  // Far end: two small gates beside the penalty area.
+  for (const y of [5, 11, 57, 63]) cone(b, [PITCH.length - zone, y])
+  return pitchDrill(name, 'full', b, {
+    area: 'drill',
+    category: 'tactics',
+    players: null,
+    fieldSize: 'Großfeld, Endzonen 5,5 m',
+    description:
+      'Großfeld mit 5,5 m tiefen Endzonen an beiden Enden. Vorne führen zwei kleine Hütchentore neben dem Strafraum in die Endzone, hinten ein großes Tor so breit wie der Strafraum.\n' +
+      'Gepunktet wird, wenn der Ball durch ein Tor gedribbelt oder gepasst und in der Endzone gestoppt wird. Die kleinen Tore belohnen Angriffe über außen, das große den Weg durchs Zentrum.',
+  })
+}
+
+function phaseRetreatLine(name: string): Drill {
+  const b = builder(FULL)
+  // A little in front of the halfway line, so the goals stay on the half pitch.
+  const goalLine = 50
+  for (const y of [17, 51]) addGoal(b, 'minigoal', goalLine, y, 180, 2.5)
+  mark(b, [[goalLine - 4.5, 0], [goalLine - 4.5, PITCH.width]])
+  text(b, 'Rückzugslinie', [goalLine - 6.5, 34])
+  keeper(b, [3, 34])
+  return pitchDrill(name, 'half', b, {
+    area: 'drill',
+    category: 'tactics',
+    players: null,
+    fieldSize: 'Halbfeld',
+    description:
+      'Halbfeld mit zwei Minitoren kurz vor der Mittellinie und einer Rückzugslinie etwa 4,5 m davor.\n' +
+      'Das verteidigende Team (mit Torwart) spielt nach Ballgewinn aus der Abwehr heraus auf die Minitore; die Angreifer müssen sich nach Ballverlust erst hinter die Rückzugslinie zurückziehen, bevor sie wieder pressen.',
+  })
+}
+
+// ---------------------------------------------------------------------------------------
 // Catalog
 
-export type ExtraGroup = 'zoning' | 'running' | 'rondos' | 'games' | 'pressing' | 'tactics'
+export type ExtraGroup = 'zoning' | 'phases' | 'running' | 'rondos' | 'games' | 'pressing' | 'tactics'
 
 export const EXTRA_GROUPS: { group: ExtraGroup; title: string }[] = [
   { group: 'zoning', title: 'Raumaufteilung Großfeld' },
+  { group: 'phases', title: 'Phase of Play – Spielfelder' },
   { group: 'running', title: 'Laufübungen' },
   { group: 'rondos', title: 'Rondos und Positionsspiel' },
   { group: 'games', title: 'Spielformen' },
@@ -2622,6 +2773,12 @@ export const EXTRA_TEMPLATES: ExtraTemplate[] = [
   { key: 'lanesBoxes', group: 'zoning', name: 'Korridore mit Flügelkästen', hint: '5 Korridore zwischen den Strafräumen', build: lanesWithBoxes },
   { key: 'diagonal', group: 'zoning', name: 'Zonen mit Schräglinien zum Tor', hint: 'Gefährliche Räume vor dem Tor', build: diagonalZones },
   { key: 'middleBlock', group: 'zoning', name: 'Mittlerer Block', hint: 'Kompakt verteidigen, verschieben', build: middleBlock },
+  { key: 'phaseTwoThirds', group: 'phases', name: '2/3-Feld: Tor gegen 3 Minitore', hint: 'Aufbau vom Torwart, 70 m', build: phaseTwoThirds },
+  { key: 'phaseFiveLanes', group: 'phases', name: 'Tor gegen 3 Minitore, 5 Korridore', hint: '60 m, Flügel, Halbräume, Zentrum', build: phaseFiveLanes },
+  { key: 'phaseEndZones', group: 'phases', name: 'Endzonen mit je 3 Minitoren', hint: '60 m, Torwart in jeder Endzone', build: phaseEndZones },
+  { key: 'phaseThreeQuarter', group: 'phases', name: '3/4-Feld, Strafraumbreite', hint: 'Zonen 20 / 25 / 20 m, zwei Tore', build: phaseThreeQuarterNarrow },
+  { key: 'phaseGates', group: 'phases', name: 'Endzonen mit Hütchentoren', hint: 'Zwei kleine Tore außen, ein großes zentral', build: phaseEndZoneGates },
+  { key: 'phaseRetreat', group: 'phases', name: 'Halbfeld mit Rückzugslinie', hint: '2 Minitore an der Mittellinie', build: phaseRetreatLine },
   { key: 'shuttle', group: 'running', name: 'Pendelläufe Halbfeld', hint: '3 × 135 m hohe Intensität', build: shuttleRuns },
   { key: 'boxRuns', group: 'running', name: 'Strafraum zu Strafraum (Runden)', hint: 'Sprint lang, traben kurz – 8 Runden', build: boxToBoxRuns },
   { key: 'boxSprints', group: 'running', name: 'Box-to-Box-Sprints', hint: '6 Sprints hin und zurück', build: boxToBoxSprints },

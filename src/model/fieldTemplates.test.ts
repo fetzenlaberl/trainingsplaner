@@ -53,6 +53,10 @@ describe('field templates', () => {
     expect(sixGoals.filter((i) => i.type === 'minigoal')).toHaveLength(6)
     expect(sixGoals.filter((i) => i.type === 'player')).toHaveLength(18)
     expect(extraTemplateDrill('plusOne').fieldType).toBe('half')
+    expect(EXTRA_TEMPLATES.filter((t) => t.group === 'phases')).toHaveLength(6)
+    const endZones = extraTemplateDrill('phaseEndZones').scenes[0].items
+    expect(endZones.filter((i) => i.type === 'minigoal')).toHaveLength(6)
+    expect(extraTemplateDrill('phaseRetreat').fieldType).toBe('half')
     expect(extraTemplateDrill('structure325').pitch.color).toBe('black')
   })
 
