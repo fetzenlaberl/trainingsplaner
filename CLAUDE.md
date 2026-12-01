@@ -32,7 +32,7 @@ Web-App, mit der Trainer Übungen auf einem Spielfeld zeichnen, als Szenenfolge 
 1.–7. Spielfeld, Objekte, Linien, Bearbeiten, Export PNG/PDF, Animation mit 3D-Ansicht, Videoexport WebM/MP4 – erledigt.
 8. Erweiterungen: 8a Übungsbibliothek – erledigt; 8b Einheitenplaner – erledigt; 8c Cloud-Speicher mit Login – zurückgestellt (Version 2, braucht Backend; vorher eigenen Plan vorlegen).
 - Aus dem Marktvergleich: Teilen per Link/QR, Schiedsrichter, Trikotfarben, Haltungen, Szenentexte, B1 3D-Kamera (auch je Szene), B3 Ballhöhe – erledigt; B2 Phase-of-Play-Baukasten – offen.
-- Vorlagen: Trainingsfelder, Feldvarianten, Y-Pass, Gruppen in `src/model/extraTemplates/` (Raumaufteilung, Phase of Play, Halle/Kinder/Jugend, Laufübungen, Rondos, Spielformen, Pressing, Taktik), Fango-Grafiken.
+- Vorlagen: Trainingsfelder, Feldvarianten, Y-Pass, Gruppen in `src/model/extraTemplates/` (Raumaufteilung, Phase of Play, Halle/Kinder/Jugend, Laufübungen, Rondos, Spielformen, Pressing, Taktik), Fango-Grafiken in `src/model/fangoTemplates/` (Standards, Grundordnung, Spielaufbau, Trainingsformen).
 
 ## Arbeitsregeln
 - Immer nur die aktuell beauftragte Phase umsetzen, nichts vorwegnehmen.
@@ -42,6 +42,7 @@ Web-App, mit der Trainer Übungen auf einem Spielfeld zeichnen, als Szenenfolge 
 - Bedienung muss mit Maus und Touch (Tablet) funktionieren.
 - Handy (schmaler Bildschirm): eigene, abgespeckte Ansicht (`src/phone/PhoneApp.tsx`) mit Bibliothek, Einheiten, Woche, Journal und Übungsansicht mit Abspielen; Zeichenwerkzeuge nur auf Tablet/PC. Zusatz-Bedienelemente sind dort mit `PhoneFold` klappbar (Bibliothek: „Filter“ mit Anzahl aktiver Filter und „Sicherung“; Journal: „Schlagwörter“); Einheiten ohne eigene Liste/Woche-Umschaltung (die Leiste unten hat beides). Speichern-Knopf (`SaveButton.tsx`: grün „Speichern“ bei Änderungen, sonst „✓ Gespeichert“, antippen speichert sofort) in der Übungsansicht (in die Bibliothek), bei Einheiten und im Journal; derselbe Knopf steht auch auf Tablet/PC bei Einheiten, Journal, Mannschaft (Kader) und beim Bearbeiten eines Spielberichts (alle speichern ohnehin automatisch; die Kopfzeile bleibt dort beim Scrollen stehen; nach einem Fehler schreibt Antippen noch einmal); „⚽ Feld“ öffnet das Feld-Fenster als Blatt unten (60 % Höhe), das Feld darüber wird kleiner und bleibt ganz sichtbar.
 - Alle Grafiken (Spieler, Ball, Hütchen, Tore) selbst als SVG/Konva-Formen erzeugen. Keine Grafiken, Figuren oder Layouts fremder Produkte übernehmen.
+- Vorlagen: Neue Zeichnung in die Datei ihrer Gruppe (`src/model/extraTemplates/<gruppe>.ts` bzw. `src/model/fangoTemplates/<gruppe>.ts`), gemeinsame Helfer in `helpers.ts` daneben, den Katalog-Eintrag in `extraTemplates.ts` bzw. `fangoTemplates.ts`. Diese beiden Dateien bleiben Katalog und Sammel-Export; Importe von außen laufen weiter über sie. Keine Gruppen-Datei über ca. 1.000 Zeilen wachsen lassen – dann nach Themen teilen.
 - Ausführliche Beschreibungen gehören nach `docs/` (Datenmodell: `docs/datenmodell.md`, Funktionen: `docs/funktionen.md`); die CLAUDE.md bleibt eine kurze Übersicht. Bei jeder Änderung die passende Datei in `docs/` mitpflegen.
 
 ## Befehle
