@@ -4,6 +4,7 @@ import { renderSceneToCanvas } from '../export/renderDrill'
 import { PLAYER_COLORS } from '../items/palette'
 import {
   ATTACK_TARGETS,
+  BALL_SIDES,
   BALL_STARTS,
   BLOCK_HEIGHTS,
   COUNTER_TARGETS,
@@ -13,6 +14,7 @@ import {
   PHASE_AREAS,
   PLAYER_COUNTS,
   phaseOfPlayDrill,
+  type BallSide,
   type BallStart,
   type BlockHeight,
   type JokerPlace,
@@ -356,6 +358,7 @@ export function PhaseOfPlayDialog({ onChoose, onClose }: { onChoose: (drill: Dri
                   ))}
                 </select>
               </Field>
+              <Choice<BallSide> label="Ballseite" options={BALL_SIDES} value={options.ballSide ?? 'centre'} onChange={(ballSide) => change({ ballSide })} />
               <TargetFields
                 label="Ziel"
                 options={ATTACK_TARGETS}

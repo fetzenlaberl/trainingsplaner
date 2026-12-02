@@ -38,6 +38,7 @@ function variants(): { options: PhaseOptions; drill: Drill }[] {
             defence: { formation: FORMATION_KEYS[(n * 3 + 1) % FORMATION_KEYS.length], color: TEAM_COLORS.blue, players: [null, 6, 7, 3][(n * 3) % 4] },
             jokers: n % 3,
             jokerPlace: n % 2 ? 'wide' : 'centre',
+            ballSide: (['left', 'centre', 'right'] as const)[Math.floor(n / 3) % 3],
           }
           result.push({ options, drill: phaseOfPlayDrill(options) })
           n++
@@ -202,6 +203,30 @@ describe('Phase-of-Play builder', () => {
     const jokers = players(drill).filter((p) => p.color === TEAM_COLORS.neutral)
     expect(jokers).toHaveLength(2)
     for (const j of jokers) expect(Math.min(j.y, 68 - j.y)).toBeLessThan(4)
+  })
+
+  it('moves the opponent block over to the ball side', () => {
+    const centreOf = (side: 'left' | 'centre' | 'right') => {
+      const drill = phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), ballSide: side, ballStart: 'centreBack' })
+      const blue = players(drill).filter((p) => p.color === TEAM_COLORS.blue)
+      return blue.reduce((sum, p) => sum + p.y, 0) / blue.length
+    }
+    expect(centreOf('left')).toBeLessThan(centreOf('centre') - 6)
+    expect(centreOf('right')).toBeGreaterThan(centreOf('centre') + 6)
+  })
+
+  it('gives the ball to the player on the ball side', () => {
+    for (const ballStart of ['centreBack', 'fullback'] as const) {
+      const ballY = (side: 'left' | 'right') =>
+        phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), ballSide: side, ballStart }).scenes[0].items.find((i) => i.type === 'ball')!.y
+      expect(ballY('left')).toBeLessThan(34)
+      expect(ballY('right')).toBeGreaterThan(34)
+    }
+  })
+
+  it('explains the ball side in the description', () => {
+    expect(phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), ballSide: 'left' }).description).toContain('linken Seite')
+    expect(phaseOfPlayDrill(defaultPhaseOptions('twoThirds')).description).not.toContain('Ballseite')
   })
 
   it('writes a description with organisation, points and coaching points', () => {

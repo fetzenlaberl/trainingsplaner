@@ -46,6 +46,19 @@ export const BLOCK_HEIGHTS: { value: BlockHeight; label: string }[] = [
   { value: 'low', label: 'Tief' },
 ]
 
+/** Side of the ball, seen from the team in possession (left = its left back's side). */
+export type BallSide = 'left' | 'centre' | 'right'
+
+export const BALL_SIDES: { value: BallSide; label: string }[] = [
+  { value: 'left', label: 'Links' },
+  { value: 'centre', label: 'Mitte' },
+  { value: 'right', label: 'Rechts' },
+]
+
+/** How far the opponent's block moves towards the ball side, and how much narrower it gets. */
+const SIDE_SHIFT = 11
+const SIDE_SQUEEZE = 0.85
+
 export type BallStart = 'keeper' | 'centreBack' | 'fullback' | 'six' | 'ten'
 
 export const BALL_STARTS: { value: BallStart; label: string }[] = [
@@ -103,6 +116,8 @@ export interface PhaseOptions {
   /** Neutral players (0–2) who always play with the team in possession */
   jokers?: number
   jokerPlace?: JokerPlace
+  /** Where the ball is: the opponent moves over to that side; missing = centre */
+  ballSide?: BallSide
 }
 
 export type JokerPlace = 'centre' | 'wide'
@@ -138,6 +153,7 @@ export function defaultPhaseOptions(area: PhaseArea = 'twoThirds'): PhaseOptions
     nameStyle: 'none',
     jokers: 0,
     jokerPlace: 'centre',
+    ballSide: 'centre',
   }
 }
 
@@ -204,12 +220,17 @@ function placeTeams(o: PhaseOptions, from: number, to: number): Placed[] {
     const x = keeper ? KEEPER_X : along(slot.depth, stretch.back, front)
     placed.push({ team: 'attack', slot, x, y: SIDE_ROOM + slot.width * (W - 2 * SIDE_ROOM), rotation: 0, keeper, index, outside: 0 })
   })
+  // Ball on one side: the whole block moves over and closes up (the far side stays open).
+  const side = o.ballSide ?? 'centre'
+  const shift = side === 'left' ? -SIDE_SHIFT : side === 'right' ? SIDE_SHIFT : 0
+  const squeeze = side === 'centre' ? 1 : SIDE_SQUEEZE
   defence.slots.forEach((slot, index) => {
     const keeper = slot.position === 'TW'
     const x = keeper ? L - KEEPER_X : along(slot.depth, oppBack, oppFront)
     // The block is narrower than the pitch; seen from the attackers, its left is our right.
-    const width = W / 2 + (slot.width - 0.5) * (W - 2 * SIDE_ROOM) * block.widthFactor
-    placed.push({ team: 'defence', slot, x, y: W - width, rotation: 180, keeper, index, outside: 0 })
+    const width = W / 2 + (slot.width - 0.5) * (W - 2 * SIDE_ROOM) * block.widthFactor * squeeze
+    const y = keeper ? W / 2 + shift * 0.25 : Math.min(W - 1.5, Math.max(1.5, W - width + shift))
+    placed.push({ team: 'defence', slot, x, y, rotation: 180, keeper, index, outside: 0 })
   })
   const lo = from + AREA_MARGIN
   const hi = to - AREA_MARGIN
@@ -342,6 +363,9 @@ function description(o: PhaseOptions, attack: Formation, defence: Formation, lab
     `Spielform: ${count('attack')}${keepers('attack')} gegen ${count('defence')}${keepers('defence')}` +
       (jokers > 0 ? ` plus ${jokers} Joker (${o.jokerPlace === 'wide' ? 'außen an den Seitenlinien' : 'im Zentrum'}; spielen immer mit dem Team in Ballbesitz, höchstens 2 Kontakte).` : '.'),
     `Organisation: Ball beginnt beim ${BALL_STARTS.find((b) => b.value === o.ballStart)?.label ?? 'Torwart'}. Ziel für das Team in Ballbesitz: ${TARGET_TEXT[o.target](n(o.targetCount))}. Ziel nach Ballgewinn: ${TARGET_TEXT[o.counter](n(o.counterCount))}.`,
+    ...(o.ballSide && o.ballSide !== 'centre'
+      ? [`Ball auf der ${o.ballSide === 'left' ? 'linken' : 'rechten'} Seite: Der Gegner schiebt zur Ballseite und macht sie eng – die andere Seite ist offen. Spieler auf der ballfernen Seite bleiben breit, die Verlagerung ist das Ziel.`]
+      : []),
     'Punkte: 1 Punkt pro Treffer; 2 Punkte, wenn der Angriff über eine Verlagerung kam. Nach Ballgewinn 8 Sekunden Zeit für den Konter.',
     'Coaching-Punkte: Breite geben (Flügel an der Linie), Tiefe geben (Spieler hinter der Mittelfeldlinie anbieten), Dreiecke bilden, früh verlagern, wenn der Gegner auf eine Seite schiebt.',
   ]
@@ -380,7 +404,7 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
     return p.team === 'attack' ? o.counter === 'goal' : o.target === 'goal'
   })
   const playTo = endZone ? to - ENDZONE_DEPTH : targetLine
-  const holder = ballHolder(placed.filter((p) => p.outside <= KEEP_OUTSIDE), o.ballStart)
+  const holder = ballHolder(placed.filter((p) => p.outside <= KEEP_OUTSIDE), o.ballStart, o.ballSide)
   const players = [
     ...reduceTeam(placed, 'attack', o.attack.players, holder),
     ...reduceTeam(placed, 'defence', o.defence.players, holder),
@@ -479,7 +503,7 @@ function ballSpot(holder: Placed, players: Placed[]): { x: number; y: number } {
   return candidates.find((c) => c.room >= 1.6) ?? candidates.sort((a, c) => c.room - a.room)[0]
 }
 
-function ballHolder(players: Placed[], start: BallStart): Placed | null {
+function ballHolder(players: Placed[], start: BallStart, side: BallSide = 'centre'): Placed | null {
   const own = players.filter((p) => p.team === 'attack')
   if (own.length === 0) return null
   const wanted: Record<BallStart, (p: Placed) => boolean> = {
@@ -496,6 +520,9 @@ function ballHolder(players: Placed[], start: BallStart): Placed | null {
     six: (p) => p.slot.position === 'ZM',
     ten: (p) => p.slot.position === 'ZM' || p.slot.position === 'ST',
   }
-  const pick = own.find(wanted[start]) ?? own.find(fallback[start])
+  // On a ball side: the candidate nearest to that touchline.
+  const sideY = side === 'left' ? 0 : side === 'right' ? W : W / 2
+  const nearest = (list: Placed[]) => [...list].sort((a, b) => Math.abs(a.y - sideY) - Math.abs(b.y - sideY) || a.index - b.index)[0]
+  const pick = nearest(own.filter(wanted[start])) ?? nearest(own.filter(fallback[start]))
   return pick ?? [...own].sort((a, b) => a.x - b.x)[0]
 }
