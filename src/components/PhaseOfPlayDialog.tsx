@@ -8,17 +8,21 @@ import {
   BLOCK_HEIGHTS,
   COUNTER_TARGETS,
   defaultPhaseOptions,
+  findFormation,
+  JOKER_PLACES,
   PHASE_AREAS,
+  PLAYER_COUNTS,
   phaseOfPlayDrill,
   type BallStart,
   type BlockHeight,
+  type JokerPlace,
   type PhaseArea,
   type PhaseLabels,
   type PhaseOptions,
   type PhaseTarget,
   type PhaseTeam,
 } from '../model/phaseOfPlay'
-import { changePhaseArea, clampTargetCount, MAX_TARGET_COUNT, MIN_TARGET_COUNT, targetHasCount } from '../model/phaseOfPlayForm'
+import { changePhaseArea, clampTargetCount, gameFormLine, MAX_TARGET_COUNT, MIN_TARGET_COUNT, targetHasCount } from '../model/phaseOfPlayForm'
 import type { Drill } from '../model/types'
 import { FORMATION_GROUPS, FORMATIONS } from '../teams/formations'
 import type { NameStyle, Team } from '../teams/team'
@@ -41,6 +45,12 @@ const NAME_CHOICES: { value: NameStyle; label: string }[] = [
   { value: 'none', label: 'Keine' },
   { value: 'initials', label: 'Initialen' },
   { value: 'full', label: 'Voll' },
+]
+
+const JOKER_COUNTS: { value: '0' | '1' | '2'; label: string }[] = [
+  { value: '0', label: 'Keine' },
+  { value: '1', label: '1' },
+  { value: '2', label: '2' },
 ]
 
 const primaryClass = buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')
@@ -136,6 +146,21 @@ function TeamFields({ label, team, teams, onChange }: { label: string; team: Pha
           ))}
         </select>
       </Field>
+      <Field label="Spieler">
+        <select
+          className={inputClass}
+          aria-label={`${label}: Spieler`}
+          title="Feldspieler ohne Torwart"
+          value={team.players ?? ''}
+          onChange={(e) => onChange({ ...team, players: e.target.value === '' ? null : Number(e.target.value) })}
+        >
+          {PLAYER_COUNTS.map((n) => (
+            <option key={n ?? 'all'} value={n ?? ''}>
+              {n === null ? 'Alle der Formation' : `${n} Feldspieler`}
+            </option>
+          ))}
+        </select>
+      </Field>
       <ColorSwatches label="Farbe" colors={PLAYER_COLORS} value={team.color} onSelect={(color) => onChange({ ...team, color })} />
     </>
   )
@@ -196,14 +221,15 @@ function Preview({ drill }: { drill: Drill }) {
       window.clearTimeout(timer)
     }
   }, [drill])
-  const players = drill.scenes[0].items.filter((i) => i.type === 'player').length
+  const gameForm = gameFormLine(drill.description)
   return (
     <figure className="flex flex-col gap-1.5">
       <div className="flex aspect-[105/68] w-full items-center justify-center overflow-hidden rounded-lg bg-slate-950">
         {src ? <img src={src} alt="Vorschau der Übung" className="h-full w-full object-contain" /> : <span className="text-sm text-slate-500">Vorschau …</span>}
       </div>
-      <figcaption className="text-xs text-slate-400">
-        {players} Spieler auf dem Feld · Alles lässt sich nach dem Öffnen verschieben und ändern.
+      <figcaption className="flex flex-col gap-0.5">
+        {gameForm && <span className="text-sm font-medium text-slate-100">{gameForm}</span>}
+        <span className="text-xs text-slate-400">Alles lässt sich nach dem Erstellen verschieben und ändern.</span>
       </figcaption>
     </figure>
   )
@@ -277,7 +303,7 @@ export function PhaseOfPlayDialog({ onChoose, onClose }: { onChoose: (drill: Dri
                   Abbrechen
                 </button>
                 <button type="button" className={primaryClass} onClick={() => onChoose(drill)}>
-                  Übung öffnen
+                  Übung erstellen
                 </button>
               </div>
             </div>
@@ -306,6 +332,18 @@ export function PhaseOfPlayDialog({ onChoose, onClose }: { onChoose: (drill: Dri
             <Section title="Gegner">
               <TeamFields label="Gegner" team={options.defence} teams={teams} onChange={(defence) => change({ defence })} />
               <Choice<BlockHeight> label="Blockhöhe" options={BLOCK_HEIGHTS} value={options.block} onChange={(block) => change({ block })} />
+            </Section>
+
+            <Section title="Joker (spielen mit dem Team in Ballbesitz)">
+              <Choice<'0' | '1' | '2'>
+                label="Joker"
+                options={JOKER_COUNTS}
+                value={String(options.jokers ?? 0) as '0' | '1' | '2'}
+                onChange={(n) => change({ jokers: Number(n) })}
+              />
+              {(options.jokers ?? 0) > 0 && (
+                <Choice<JokerPlace> label="Platz" options={JOKER_PLACES} value={options.jokerPlace ?? 'centre'} onChange={(jokerPlace) => change({ jokerPlace })} />
+              )}
             </Section>
 
             <Section title="Spielidee">
@@ -340,6 +378,17 @@ export function PhaseOfPlayDialog({ onChoose, onClose }: { onChoose: (drill: Dri
               <Choice<PhaseLabels> label="Spieler" options={LABEL_CHOICES} value={options.labels} onChange={(labels) => change({ labels })} />
               <Choice<NameStyle> label="Namen" options={NAME_CHOICES} value={options.nameStyle} onChange={(nameStyle) => change({ nameStyle })} disabled={!anySquad} />
               {!anySquad && <p className="text-xs text-slate-500">Namen gibt es, wenn oben eine Mannschaft gewählt ist.</p>}
+            </Section>
+
+            <Section title="Titel (optional)">
+              <input
+                className={inputClass}
+                aria-label="Titel"
+                maxLength={120}
+                placeholder={`Phase of Play – ${findFormation(options.attack.formation).name} gegen ${findFormation(options.defence.formation).name}`}
+                value={options.title ?? ''}
+                onChange={(e) => change({ title: e.target.value })}
+              />
             </Section>
           </div>
         </div>
