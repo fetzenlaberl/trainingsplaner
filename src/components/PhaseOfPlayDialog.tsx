@@ -318,7 +318,8 @@ export function PhaseOfPlayDialog({ onChoose, onClose }: { onChoose: (drill: Dri
               <select
                 className={inputClass}
                 aria-label="Feldteil"
-                value={options.area}
+                value={options.sequence ? 'full' : options.area}
+                disabled={options.sequence === true}
                 onChange={(e) => setOptions((o) => changePhaseArea(o, e.target.value as PhaseArea))}
               >
                 {PHASE_AREAS.map((a) => (
@@ -327,6 +328,18 @@ export function PhaseOfPlayDialog({ onChoose, onClose }: { onChoose: (drill: Dri
                   </option>
                 ))}
               </select>
+              <label className="flex items-center gap-2 text-sm text-slate-400">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={options.sequence === true}
+                  onChange={(e) => change({ sequence: e.target.checked })}
+                />
+                Als Szenenfolge: 3 Phasen auf dem ganzen Feld (Aufbau → Vorwärtsspiel → letztes Drittel)
+              </label>
+              {options.sequence && (
+                <p className="text-xs text-slate-500">Der Gegner fällt von hoch über mittel nach tief zurück. Die Vorschau zeigt Szene 1, die Animation alle drei.</p>
+              )}
             </Section>
 
             <Section title="Team in Ballbesitz">
@@ -349,7 +362,13 @@ export function PhaseOfPlayDialog({ onChoose, onClose }: { onChoose: (drill: Dri
 
             <Section title="Gegner">
               <TeamFields label="Gegner" team={options.defence} teams={teams} onChange={(defence) => change({ defence })} />
-              <Choice<BlockHeight> label="Blockhöhe" options={BLOCK_HEIGHTS} value={options.block} onChange={(block) => change({ block })} />
+              <Choice<BlockHeight>
+                label="Blockhöhe"
+                options={BLOCK_HEIGHTS}
+                value={options.block}
+                onChange={(block) => change({ block })}
+                disabled={options.sequence === true}
+              />
             </Section>
 
             <Section title="Joker (spielen mit dem Team in Ballbesitz)">

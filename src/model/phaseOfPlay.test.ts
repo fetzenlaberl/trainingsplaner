@@ -237,3 +237,57 @@ describe('Phase-of-Play builder', () => {
     expect(drill.category).toBe('tactics')
   })
 })
+
+describe('Phase-of-Play scene sequence', () => {
+  const sequence = (extra: Partial<PhaseOptions> = {}) =>
+    phaseOfPlayDrill({ ...defaultPhaseOptions('ownThird'), sequence: true, target: 'goal', counter: 'goal', ...extra })
+
+  it('makes three scenes on the full pitch with captions', () => {
+    const drill = sequence()
+    expect(drill.fieldType).toBe('full')
+    expect(drill.scenes).toHaveLength(3)
+    expect(drill.scenes.map((s) => s.caption?.slice(0, 1))).toEqual(['1', '2', '3'])
+    expect(parseDrill(serializeDrill(drill))).toEqual(drill)
+  })
+
+  it('keeps the same items in every scene (so the animation moves them) and the set-up in place', () => {
+    const drill = sequence({ jokers: 2 })
+    const ids = drill.scenes.map((s) => s.items.map((i) => i.id))
+    expect(ids[1]).toEqual(ids[0])
+    expect(ids[2]).toEqual(ids[0])
+    for (const scene of drill.scenes) {
+      for (const item of scene.items.filter((i) => i.locked)) {
+        const start = drill.scenes[0].items.find((i) => i.id === item.id)!
+        expect([item.x, item.y]).toEqual([start.x, start.y])
+      }
+    }
+  })
+
+  it('moves the ball forward and the opponent back from scene to scene', () => {
+    for (const formation of ['4-2-3-1', '3-5-2', '4-4-2']) {
+      const drill = sequence({ attack: { formation, color: TEAM_COLORS.red, players: 7 }, defence: { formation: '4-4-2', color: TEAM_COLORS.blue, players: 6 } })
+      const ballX = drill.scenes.map((s) => s.items.find((i) => i.type === 'ball')!.x)
+      expect(ballX[1]).toBeGreaterThan(ballX[0])
+      expect(ballX[2]).toBeGreaterThan(ballX[1])
+      const lastDefender = drill.scenes.map((s) => Math.max(...s.items.filter((i) => i.type === 'player' && i.color === TEAM_COLORS.blue).map((p) => p.x)))
+      expect(lastDefender[1]).toBeGreaterThanOrEqual(lastDefender[0])
+      expect(lastDefender[2]).toBeGreaterThanOrEqual(lastDefender[1])
+    }
+  })
+
+  it('has no overlaps and the ball at a player in possession in every scene', () => {
+    const drill = sequence({ attack: { formation: '4-3-3', color: TEAM_COLORS.red, players: 8 }, jokers: 1, buildUp: 'sixDrops' })
+    for (const scene of drill.scenes) {
+      const list = scene.items.filter((i) => i.type === 'player')
+      for (let i = 0; i < list.length; i++)
+        for (let j = i + 1; j < list.length; j++) expect(Math.hypot(list[i].x - list[j].x, list[i].y - list[j].y)).toBeGreaterThanOrEqual(2.3)
+      const ball = scene.items.find((i) => i.type === 'ball')!
+      const nearest = [...list].sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y))[0]
+      expect([TEAM_COLORS.red, TEAM_COLORS.keeper]).toContain(nearest.color)
+    }
+  })
+
+  it('describes the three phases', () => {
+    expect(sequence().description).toContain('Ablauf in 3 Szenen')
+  })
+})
