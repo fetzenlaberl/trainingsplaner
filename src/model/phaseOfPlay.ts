@@ -11,6 +11,7 @@ import { KEEPER_LABEL, TEAM_COLORS } from '../items/palette'
 import { assignLineup, FORMATIONS, type Formation, type FormationSlot } from '../teams/formations'
 import { isKeeper, nameForStyle, type NameStyle, type Team } from '../teams/team'
 import { mark, pitchDrill, rect, YELLOW } from './extraTemplates/helpers'
+import { applyBuildUp, buildUpFits, buildUpText, type BuildUpShape } from './phaseOfPlayShapes'
 import { addBall, addGoal, addItem, builder, type Builder } from './fieldTemplates'
 import type { Drill, Item } from './types'
 
@@ -118,6 +119,8 @@ export interface PhaseOptions {
   jokerPlace?: JokerPlace
   /** Where the ball is: the opponent moves over to that side; missing = centre */
   ballSide?: BallSide
+  /** How the team in possession arranges itself in the build-up; missing = its formation */
+  buildUp?: BuildUpShape
 }
 
 export type JokerPlace = 'centre' | 'wide'
@@ -154,7 +157,14 @@ export function defaultPhaseOptions(area: PhaseArea = 'twoThirds'): PhaseOptions
     jokers: 0,
     jokerPlace: 'centre',
     ballSide: 'centre',
+    buildUp: 'none',
   }
+}
+
+/** The chosen build-up structure if it suits the formation of the team in possession, else "none". */
+export function effectiveBuildUp(o: PhaseOptions): BuildUpShape {
+  const shape = o.buildUp ?? 'none'
+  return buildUpFits(findFormation(o.attack.formation).slots, shape) ? shape : 'none'
 }
 
 export function findFormation(key: string): Formation {
@@ -215,7 +225,7 @@ function placeTeams(o: PhaseOptions, from: number, to: number): Placed[] {
   const oppFront = oppBack - block.depth
   const front = Math.min(stretch.front, oppBack - 2)
   const placed: Placed[] = []
-  attack.slots.forEach((slot, index) => {
+  applyBuildUp(attack.slots, effectiveBuildUp(o)).forEach((slot, index) => {
     const keeper = slot.position === 'TW'
     const x = keeper ? KEEPER_X : along(slot.depth, stretch.back, front)
     placed.push({ team: 'attack', slot, x, y: SIDE_ROOM + slot.width * (W - 2 * SIDE_ROOM), rotation: 0, keeper, index, outside: 0 })
@@ -363,6 +373,7 @@ function description(o: PhaseOptions, attack: Formation, defence: Formation, lab
     `Spielform: ${count('attack')}${keepers('attack')} gegen ${count('defence')}${keepers('defence')}` +
       (jokers > 0 ? ` plus ${jokers} Joker (${o.jokerPlace === 'wide' ? 'außen an den Seitenlinien' : 'im Zentrum'}; spielen immer mit dem Team in Ballbesitz, höchstens 2 Kontakte).` : '.'),
     `Organisation: Ball beginnt beim ${BALL_STARTS.find((b) => b.value === o.ballStart)?.label ?? 'Torwart'}. Ziel für das Team in Ballbesitz: ${TARGET_TEXT[o.target](n(o.targetCount))}. Ziel nach Ballgewinn: ${TARGET_TEXT[o.counter](n(o.counterCount))}.`,
+    ...(buildUpText(effectiveBuildUp(o)) ? [buildUpText(effectiveBuildUp(o))] : []),
     ...(o.ballSide && o.ballSide !== 'centre'
       ? [`Ball auf der ${o.ballSide === 'left' ? 'linken' : 'rechten'} Seite: Der Gegner schiebt zur Ballseite und macht sie eng – die andere Seite ist offen. Spieler auf der ballfernen Seite bleiben breit, die Verlagerung ist das Ziel.`]
       : []),

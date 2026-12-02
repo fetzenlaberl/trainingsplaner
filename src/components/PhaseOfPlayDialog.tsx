@@ -9,6 +9,7 @@ import {
   BLOCK_HEIGHTS,
   COUNTER_TARGETS,
   defaultPhaseOptions,
+  effectiveBuildUp,
   findFormation,
   JOKER_PLACES,
   PHASE_AREAS,
@@ -24,6 +25,7 @@ import {
   type PhaseTarget,
   type PhaseTeam,
 } from '../model/phaseOfPlay'
+import { buildUpsFor, type BuildUpShape } from '../model/phaseOfPlayShapes'
 import { changePhaseArea, clampTargetCount, gameFormLine, MAX_TARGET_COUNT, MIN_TARGET_COUNT, targetHasCount } from '../model/phaseOfPlayForm'
 import type { Drill } from '../model/types'
 import { FORMATION_GROUPS, FORMATIONS } from '../teams/formations'
@@ -329,6 +331,20 @@ export function PhaseOfPlayDialog({ onChoose, onClose }: { onChoose: (drill: Dri
 
             <Section title="Team in Ballbesitz">
               <TeamFields label="Team in Ballbesitz" team={options.attack} teams={teams} onChange={(attack) => change({ attack })} />
+              <Field label="Aufbau-Struktur">
+                <select
+                  className={inputClass}
+                  aria-label="Aufbau-Struktur"
+                  value={effectiveBuildUp(options)}
+                  onChange={(e) => change({ buildUp: e.target.value as BuildUpShape })}
+                >
+                  {buildUpsFor(findFormation(options.attack.formation).slots).map((b) => (
+                    <option key={b.value} value={b.value}>
+                      {b.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
             </Section>
 
             <Section title="Gegner">

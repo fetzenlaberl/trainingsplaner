@@ -19,6 +19,7 @@ export function changePhaseArea(options: PhaseOptions, area: PhaseArea): PhaseOp
     jokers: options.jokers,
     jokerPlace: options.jokerPlace,
     ballSide: options.ballSide,
+    buildUp: options.buildUp,
   }
 }
 
