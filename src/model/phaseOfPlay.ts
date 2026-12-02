@@ -230,6 +230,8 @@ const KEEPER_X = 4
 /** Player size 1 = 1 m radius (half the usual template size, as the coach prefers smaller objects). */
 const PLAYER_SIZE = 1
 const MIN_GAP = 2.4
+/** Ball at the feet: player radius + ball radius (0.55 m at size 1) + a little room, so they do not overlap. */
+const BALL_GAP = PLAYER_SIZE + 0.55 + 0.08
 const AREA_MARGIN = 1.5
 const ENDZONE_DEPTH = 8
 /** Players this far outside the area are left out; closer ones are moved onto its edge. */
@@ -641,12 +643,12 @@ function ballSpot(holder: Placed, players: Placed[]): { x: number; y: number } {
   const others = players.filter((p) => p !== holder)
   const candidates = [0, 35, -35, 70, -70, 110, -110].map((deg) => {
     const rad = (deg * Math.PI) / 180
-    const x = holder.x + Math.cos(rad) * 1.3
-    const y = Math.min(W - 0.5, Math.max(0.5, holder.y + Math.sin(rad) * 1.3))
+    const x = holder.x + Math.cos(rad) * BALL_GAP
+    const y = Math.min(W - 0.5, Math.max(0.5, holder.y + Math.sin(rad) * BALL_GAP))
     const room = Math.min(99, ...others.map((p) => Math.hypot(p.x - x, p.y - y)))
     return { x, y, room }
   })
-  return candidates.find((c) => c.room >= 1.6) ?? candidates.sort((a, c) => c.room - a.room)[0]
+  return candidates.find((c) => c.room >= BALL_GAP + 0.15) ?? candidates.sort((a, c) => c.room - a.room)[0]
 }
 
 function ballHolder(players: Placed[], start: BallStart, side: BallSide = 'centre'): Placed | null {

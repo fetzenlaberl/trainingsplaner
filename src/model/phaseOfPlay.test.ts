@@ -95,7 +95,9 @@ describe('Phase-of-Play builder', () => {
       const distances = players(drill)
         .map((p) => ({ p, d: Math.hypot(p.x - balls[0].x, p.y - balls[0].y) }))
         .sort((a, b) => a.d - b.d)
-      expect(distances[0].d).toBeLessThan(1.5)
+      expect(distances[0].d).toBeLessThan(1.7)
+      // ball and holder do not overlap (player radius 1 m, ball radius 0.55 m)
+      expect(distances[0].d).toBeGreaterThanOrEqual(1.55)
       expect([options.attack.color, TEAM_COLORS.keeper]).toContain(distances[0].p.color)
       expect(distances[1].d).toBeGreaterThanOrEqual(1.55)
     }
