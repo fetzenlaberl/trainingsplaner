@@ -26,6 +26,7 @@ import {
   type PhaseTeam,
 } from '../model/phaseOfPlay'
 import { buildUpsFor, type BuildUpShape } from '../model/phaseOfPlayShapes'
+import { DEFAULT_RULES, PHASE_RULES, ZONE_MARKINGS, type PhaseRule, type ZoneMarking } from '../model/phaseOfPlayRules'
 import { changePhaseArea, clampTargetCount, gameFormLine, MAX_TARGET_COUNT, MIN_TARGET_COUNT, targetHasCount } from '../model/phaseOfPlayForm'
 import type { Drill } from '../model/types'
 import { FORMATION_GROUPS, FORMATIONS } from '../teams/formations'
@@ -381,6 +382,32 @@ export function PhaseOfPlayDialog({ onChoose, onClose }: { onChoose: (drill: Dri
               {(options.jokers ?? 0) > 0 && (
                 <Choice<JokerPlace> label="Platz" options={JOKER_PLACES} value={options.jokerPlace ?? 'centre'} onChange={(jokerPlace) => change({ jokerPlace })} />
               )}
+            </Section>
+
+            <Section title="Regeln und Zonen">
+              <Choice<ZoneMarking> label="Zonen" options={ZONE_MARKINGS} value={options.zones ?? 'none'} onChange={(zones) => change({ zones })} />
+              <div role="group" aria-label="Regeln" className="grid grid-cols-1 gap-1 text-sm text-slate-400 sm:grid-cols-2">
+                {PHASE_RULES.map((rule) => {
+                  const rules = options.rules ?? DEFAULT_RULES
+                  return (
+                    <label key={rule.value} className="flex items-center gap-2" title={rule.text}>
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4"
+                        checked={rules.includes(rule.value)}
+                        onChange={(e) =>
+                          change({
+                            rules: e.target.checked
+                              ? PHASE_RULES.map((r) => r.value).filter((v): v is PhaseRule => v === rule.value || rules.includes(v))
+                              : rules.filter((v) => v !== rule.value),
+                          })
+                        }
+                      />
+                      {rule.label}
+                    </label>
+                  )
+                })}
+              </div>
             </Section>
 
             <Section title="Spielidee">

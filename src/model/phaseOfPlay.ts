@@ -12,8 +12,18 @@ import { assignLineup, FORMATIONS, type Formation, type FormationSlot } from '..
 import { isKeeper, nameForStyle, type NameStyle, type Team } from '../teams/team'
 import { mark, pitchDrill, rect, YELLOW } from './extraTemplates/helpers'
 import { applyBuildUp, buildUpFits, buildUpText, type BuildUpShape } from './phaseOfPlayShapes'
+import {
+  addZoneMarkings,
+  coachingText,
+  DEFAULT_RULES,
+  materialText,
+  pointsText,
+  zoneText,
+  type PhaseRule,
+  type ZoneMarking,
+} from './phaseOfPlayRules'
 import { addBall, addGoal, addItem, builder, type Builder } from './fieldTemplates'
-import type { Drill, Item } from './types'
+import type { Drill, Item, Line, Zone } from './types'
 
 const L = PITCH.length
 const W = PITCH.width
@@ -123,6 +133,10 @@ export interface PhaseOptions {
   buildUp?: BuildUpShape
   /** Three scenes instead of one: build-up, progression, final third (always on the full pitch) */
   sequence?: boolean
+  /** Scoring and playing rules (missing = switch bonus and 8-second counter) */
+  rules?: PhaseRule[]
+  /** Lines drawn into the area with their rule (thirds, 5 corridors, offside lines) */
+  zones?: ZoneMarking
 }
 
 /** One phase of the scene sequence: how far the team in possession has come and how deep the opponent stands. */
@@ -178,6 +192,8 @@ export function defaultPhaseOptions(area: PhaseArea = 'twoThirds'): PhaseOptions
     ballSide: 'centre',
     buildUp: 'none',
     sequence: false,
+    rules: [...DEFAULT_RULES],
+    zones: 'none',
   }
 }
 
@@ -272,7 +288,16 @@ function placeTeams(o: PhaseOptions, from: number, to: number, step?: PhaseStep)
 }
 
 /** Pushes players apart (and away from fixed objects) so nothing lies on top of something else. */
-function spreadOut(players: Placed[], fixed: { x: number; y: number }[], from: number, to: number): void {
+/** Marking lines players should not stand on: x of vertical lines, y of lines along the pitch. */
+interface MarkLines {
+  xs: number[]
+  ys: number[]
+}
+
+/** Keeps a player's centre this far from a marking line (player radius plus a little). */
+const LINE_GAP = 1.25
+
+function spreadOut(players: Placed[], fixed: { x: number; y: number }[], from: number, to: number, lines: MarkLines = { xs: [], ys: [] }): void {
   for (let round = 0; round < 200; round++) {
     let moved = false
     for (let i = 0; i < players.length; i++) {
@@ -307,6 +332,20 @@ function spreadOut(players: Placed[], fixed: { x: number; y: number }[], from: n
         // Always away from the goal line, into the area.
         p.x += (f.x > (from + to) / 2 ? -1 : 1) * (MIN_GAP + 0.5 - d)
         moved = true
+      }
+      if (!p.keeper) {
+        for (const lx of lines.xs) {
+          if (Math.abs(p.x - lx) < LINE_GAP) {
+            p.x = lx + (p.x >= lx ? LINE_GAP : -LINE_GAP)
+            moved = true
+          }
+        }
+        for (const ly of lines.ys) {
+          if (Math.abs(p.y - ly) < LINE_GAP) {
+            p.y = ly + (p.y >= ly ? LINE_GAP : -LINE_GAP)
+            moved = true
+          }
+        }
       }
       const y = Math.min(W - 1.5, Math.max(1.5, p.y))
       const x = p.keeper ? p.x : Math.min(to - 1, Math.max(from + 1, p.x))
@@ -383,7 +422,15 @@ const TARGET_TEXT: Record<PhaseTarget, (n: number) => string> = {
 
 const BLOCK_TEXT: Record<BlockHeight, string> = { high: 'hohen', mid: 'mittleren', low: 'tiefen' }
 
-function description(o: PhaseOptions, attack: Formation, defence: Formation, label: string, players: Placed[], sequence: boolean): string {
+function description(
+  o: PhaseOptions,
+  attack: Formation,
+  defence: Formation,
+  label: string,
+  players: Placed[],
+  sequence: boolean,
+  drawn: { items: Item[]; lines: Line[]; zones: Zone[] },
+): string {
   const n = (k: number) => Math.min(4, Math.max(1, Math.round(k)))
   const count = (team: Placed['team']) => players.filter((p) => p.team === team && !p.keeper).length
   const keepers = (team: Placed['team']) => (players.some((p) => p.team === team && p.keeper) ? ' + TW' : '')
@@ -402,8 +449,10 @@ function description(o: PhaseOptions, attack: Formation, defence: Formation, lab
     ...(o.ballSide && o.ballSide !== 'centre'
       ? [`Ball auf der ${o.ballSide === 'left' ? 'linken' : 'rechten'} Seite: Der Gegner schiebt zur Ballseite und macht sie eng – die andere Seite ist offen. Spieler auf der ballfernen Seite bleiben breit, die Verlagerung ist das Ziel.`]
       : []),
-    'Punkte: 1 Punkt pro Treffer; 2 Punkte, wenn der Angriff über eine Verlagerung kam. Nach Ballgewinn 8 Sekunden Zeit für den Konter.',
-    'Coaching-Punkte: Breite geben (Flügel an der Linie), Tiefe geben (Spieler hinter der Mittelfeldlinie anbieten), Dreiecke bilden, früh verlagern, wenn der Gegner auf eine Seite schiebt.',
+    ...(zoneText(o.zones) ? [zoneText(o.zones)] : []),
+    pointsText(o.rules),
+    coachingText({ block: o.block, sequence, jokers }),
+    materialText(drawn.items, drawn.lines, drawn.zones),
   ]
   return lines.join('\n')
 }
@@ -423,9 +472,11 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
   const fieldFrom = mirrored ? L / 2 : 0
   const fieldTo = half && !mirrored ? L / 2 : L
   if (from !== fieldFrom || to !== fieldTo) rect(b, from, 0, to, W, { locked: true })
-  if (area === 'full' || area === 'twoThirds' || area === 'attackTwoThirds') {
+  const zones = o.zones ?? 'none'
+  if (zones !== 'thirds' && (area === 'full' || area === 'twoThirds' || area === 'attackTwoThirds')) {
     for (const x of [35, 70]) if (x > from && x < to) mark(b, [[x, 0], [x, W]])
   }
+  addZoneMarkings(b, zones, from, to, o.target === 'goal', o.counter === 'goal')
 
   // On the halfway line of a half-pitch view the goals stand a little inside, so they stay visible.
   const targetLine = half && !mirrored && to === L / 2 ? to - 2 : to
@@ -437,6 +488,11 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
   ]
   const playTo = endZone ? to - ENDZONE_DEPTH : targetLine
 
+  // Fixed marking lines inside the area: players do not stand on them.
+  const markLines: MarkLines = {
+    xs: b.lines.filter((l) => l.locked && l.points[0].x === l.points[1].x).map((l) => l.points[0].x),
+    ys: b.lines.filter((l) => l.locked && l.points[0].y === l.points[1].y).map((l) => l.points[0].y),
+  }
   const steps: (PhaseStep | undefined)[] = sequence ? sequenceSteps(o.ballStart) : [undefined]
   const placedFor = (step: PhaseStep | undefined) =>
     placeTeams(o, from, to, step).filter((p) => {
@@ -467,7 +523,9 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
     const jokerTo = step ? step.stretch.front : playTo
     const players = [...own, ...jokerPlayers(o.jokers ?? 0, o.jokerPlace ?? 'centre', jokerFrom, jokerTo)]
     // In front of an end zone: the players start outside it.
-    spreadOut(players, fixed, counterLine, playTo)
+    spreadOut(players, fixed, counterLine, playTo, markLines)
+    // Distance between players comes first: a last pass without the marking lines.
+    if (markLines.xs.length + markLines.ys.length > 0) spreadOut(players, fixed, counterLine, playTo)
     return { players, holder }
   })
 
@@ -524,7 +582,7 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
     category: 'tactics',
     players: first.players.length,
     fieldSize: sequence ? 'ganzes Feld, 3 Phasen' : label.replace(/^.*– /, ''),
-    description: description(o, attack, defence, label, first.players, sequence),
+    description: description(o, attack, defence, label, first.players, sequence, { items: b.items, lines: b.lines, zones: b.zones }),
   })
   if (!sequence) return drill
   const base = drill.scenes[0]

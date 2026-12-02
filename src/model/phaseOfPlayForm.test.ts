@@ -14,6 +14,8 @@ describe('Phase-of-Play dialog rules', () => {
       ballSide: 'right' as const,
       buildUp: 'box' as const,
       sequence: true,
+      rules: ['twoTouch' as const],
+      zones: 'lanes' as const,
       labels: 'numbers' as const,
       nameStyle: 'initials' as const,
       block: 'low' as const,
@@ -25,7 +27,7 @@ describe('Phase-of-Play dialog rules', () => {
     expect(next.attack).toBe(chosen.attack)
     expect(next.defence).toBe(chosen.defence)
     expect([next.labels, next.nameStyle]).toEqual(['numbers', 'initials'])
-    expect([next.title, next.jokers, next.jokerPlace, next.ballSide, next.buildUp, next.sequence]).toEqual(['Mein Aufbau', 2, 'wide', 'right', 'box', true])
+    expect([next.title, next.jokers, next.jokerPlace, next.ballSide, next.buildUp, next.sequence, next.rules, next.zones]).toEqual(['Mein Aufbau', 2, 'wide', 'right', 'box', true, ['twoTouch'], 'lanes'])
   })
 
   it('offers a number only for mini goals and cone goals, from 2 to 4', () => {
