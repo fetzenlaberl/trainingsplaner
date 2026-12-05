@@ -8,5 +8,52 @@ body,
 
 body {
   margin: 0;
-  background: #0f172a;
+  background: var(--color-slate-900);
+}
+
+/*
+ * App look "Hell" / "Mittel" (src/settings/uiTheme.ts sets data-ui on <html>; "Dunkel" is the
+ * plain Tailwind look). The bars, menus and dialogs are built from the slate scale, so swapping
+ * that scale changes the whole app at once. The pitch is drawn with its own colors (Konva) and
+ * stays the same, also in every export.
+ */
+:root[data-ui='medium'] {
+  --color-slate-950: #1e293b;
+  --color-slate-900: #334155;
+  --color-slate-800: #475569;
+  --color-slate-700: #556479;
+  --color-slate-600: #64748b;
+  --color-slate-500: #a3b1c4;
+  --color-slate-400: #cbd5e1;
+  --color-slate-300: #e2e8f0;
+  --color-slate-200: #f1f5f9;
+  --color-slate-100: #f8fafc;
+  --color-slate-50: #ffffff;
+}
+
+:root[data-ui='light'] {
+  color-scheme: light;
+  --color-slate-950: #ffffff;
+  --color-slate-900: #f8fafc;
+  --color-slate-800: #e2e8f0;
+  --color-slate-700: #cbd5e1;
+  --color-slate-600: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-400: #475569;
+  --color-slate-300: #334155;
+  --color-slate-200: #1e293b;
+  --color-slate-100: #0f172a;
+  --color-slate-50: #020617;
+}
+
+:root:not([data-ui='light']) {
+  color-scheme: dark;
+}
+
+/*
+ * White text on a slate (or no) background would vanish in the light look, so it turns dark;
+ * white text on colored buttons (green, blue, amber, red …) stays white.
+ */
+:root[data-ui='light'] :is(.text-white, .hover\:text-white:hover):is(:not([class*='bg-']), [class*='bg-slate-']) {
+  color: var(--color-slate-100);
 }

@@ -7,6 +7,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Fußballübungen zeichnen, animieren, planen und exportieren" />
     <meta name="theme-color" content="#0f172a" />
+    <script>
+      // App look (Hell/Mittel/Dunkel) before the first paint, so nothing flashes dark.
+      try {
+        var ui = localStorage.getItem('trainingsplaner.uiTheme')
+        if (ui === 'light' || ui === 'medium') document.documentElement.dataset.ui = ui
+      } catch (e) {}
+    </script>
     <!-- Start without browser bars when added to the iPad/iPhone home screen -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Trainingsplaner" />

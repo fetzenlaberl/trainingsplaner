@@ -183,7 +183,7 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany }:
                 Intensität
                 <select
                   className="min-h-9 rounded-md border border-slate-600 px-1 text-sm font-semibold text-white"
-                  style={{ backgroundColor: intensity === null ? '#1e293b' : intensityColor(intensity) }}
+                  style={{ backgroundColor: intensity === null ? 'var(--color-slate-800)' : intensityColor(intensity) }}
                   value={intensity ?? ''}
                   onChange={(e) => changeIntensity(date, e.target.value === '' ? null : Number(e.target.value))}
                 >

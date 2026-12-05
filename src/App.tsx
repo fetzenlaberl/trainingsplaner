@@ -22,6 +22,7 @@ import { PhoneApp } from './phone/PhoneApp'
 import { SharedDrillGate } from './share/SharedDrillGate'
 import { UpdateBanner, useInstallPrompt } from './pwa/AppBanners'
 import { useLayoutStore } from './store/layoutStore'
+import { UI_THEMES, useUiTheme } from './settings/uiTheme'
 import { togglePlayback } from './store/playbackActions'
 import { usePlaybackStore } from './store/playbackStore'
 import { useViewStore, type View } from './store/viewStore'
@@ -55,6 +56,8 @@ function DesktopApp() {
   const editor = view === 'editor'
   const fieldPanel = useLayoutStore((s) => s.fieldPanel)
   const setFieldPanel = useLayoutStore((s) => s.setFieldPanel)
+  const uiTheme = useUiTheme((s) => s.theme)
+  const setUiTheme = useUiTheme((s) => s.setTheme)
   const fieldType = useDrillStore((s) => s.fieldType)
   const install = useInstallPrompt()
 
@@ -118,6 +121,12 @@ function DesktopApp() {
                 ...(editor
                   ? [{ label: 'Leisten einklappen', hint: 'Nur noch das Feld zeigen', onSelect: () => useLayoutStore.getState().toggleAll() }]
                   : []),
+                ...UI_THEMES.map(({ value, label }) => ({
+                  label,
+                  section: 'Darstellung',
+                  checked: uiTheme === value,
+                  onSelect: () => setUiTheme(value),
+                })),
               ]}
             />
             {editor && <CollapseButton bar="header" label="Menü" />}

@@ -3,9 +3,11 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { isPhoneScreen } from './hooks/useIsPhone'
+import { applyUiTheme, useUiTheme } from './settings/uiTheme'
 import { restoreDrill, startAutosave } from './store/persistence'
 import { useViewStore } from './store/viewStore'
 
+applyUiTheme(useUiTheme.getState().theme)
 restoreDrill()
 startAutosave()
 
