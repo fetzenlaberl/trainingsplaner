@@ -8,6 +8,7 @@ import { ColorPopover, Popover, PopoverSection } from '../Popover'
 import { buttonClass, dangerButtonClass } from '../ui'
 import { AlphaSlider } from './AlphaSlider'
 import { KitControls } from './KitControls'
+import { AllScenesButton } from './AllScenesButton'
 import { LockButton } from './LockButton'
 import { OrderButtons } from './OrderButtons'
 
@@ -93,6 +94,7 @@ export function MultiControls() {
           )}
           <OrderButtons ids={selectedIds} />
           <LockButton ids={selectedIds} locked={elements.length > 0 && elements.every((el) => el.locked === true)} />
+          <AllScenesButton ids={selectedIds} />
         </PopoverSection>
       </Popover>
       <button type="button" className={buttonClass} title="Auswahl aufheben (Esc)" onClick={() => select(null)}>

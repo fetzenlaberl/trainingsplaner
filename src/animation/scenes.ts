@@ -32,7 +32,8 @@ function nearestItem(items: Item[], type: ItemType, point: Point, exclude: Set<s
 }
 
 /**
- * Creates the scene that follows `scene`: same items (same ids), no lines, and every
+ * Creates the scene that follows `scene`: same items (same ids), only the fixed lines
+ * (markings, same ids), and every
  * ball/player standing at the start of a matching line moved to that line's end.
  */
 export function nextSceneFrom(scene: Scene): Scene {
@@ -49,7 +50,7 @@ export function nextSceneFrom(scene: Scene): Scene {
       const target = targets.get(item.id)
       return target ? { ...item, x: target.x, y: target.y } : item
     }),
-    lines: [],
+    lines: scene.lines.filter((line) => line.locked === true),
     zones: scene.zones,
   }
 }

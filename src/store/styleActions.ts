@@ -1,3 +1,4 @@
+import { applyLookToAllScenes } from '../animation/allScenes'
 import { changeTextBoxStyle } from '../items/textBoxStyle'
 import { rememberStyle } from '../items/rememberedStyle'
 import { clampItemSize, COLORABLE_TYPES, KIT_TYPES } from '../items/palette'
@@ -6,7 +7,7 @@ import { MIN_ALPHA, currentScene, contentOf, recorded, editAllScenes, updateItem
 import type { DrillState } from './drillStore'
 
 /** Size, color, kit, highlight, opacity and fixing: everything that applies in every scene. */
-export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'resizeItems' | 'setItemsColor' | 'setItemsKit' | 'setElementsColor' | 'setLocked' | 'setAlphaLive' | 'setItemSize' | 'setItemColor' | 'setTextBoxStyle' | 'setTextBoxStyleLive' | 'setItemHighlight' | 'setAllItemSizes'> {
+export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'resizeItems' | 'setItemsColor' | 'setItemsKit' | 'setElementsColor' | 'setLocked' | 'applyToAllScenes' | 'setAlphaLive' | 'setItemSize' | 'setItemColor' | 'setTextBoxStyle' | 'setTextBoxStyleLive' | 'setItemHighlight' | 'setAllItemSizes'> {
   return {
   resizeItems: (ids, step) =>
     set((s) => {
@@ -85,6 +86,12 @@ export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 're
           zones: scene.zones.map(change),
         })),
       }
+    }),
+  applyToAllScenes: (ids) =>
+    set((s) => {
+      const scenes = applyLookToAllScenes(s.scenes, s.sceneIndex, ids)
+      const changed = scenes.some((scene, i) => JSON.stringify(scene) !== JSON.stringify(s.scenes[i]))
+      return changed ? { ...recorded(s), scenes } : {}
     }),
   setAlphaLive: (ids, alpha) =>
     set((s) => {

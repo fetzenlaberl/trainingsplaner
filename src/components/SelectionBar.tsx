@@ -3,6 +3,7 @@ import { currentScene, findElement, isLine, isZone, useDrillStore } from '../sto
 import { ColorSwatches } from './controls'
 import { Popover, PopoverSection } from './Popover'
 import { buttonClass, dangerButtonClass } from './ui'
+import { AllScenesButton } from './selectionBar/AllScenesButton'
 import { AlphaSlider } from './selectionBar/AlphaSlider'
 import { ItemControls } from './selectionBar/ItemControls'
 import { LineControls } from './selectionBar/LineControls'
@@ -67,6 +68,7 @@ export function SelectionBar() {
           <AlphaSlider ids={[selected.id]} value={selected.alpha ?? 1} />
           <OrderButtons ids={[selected.id]} />
           <LockButton ids={[selected.id]} locked={selected.locked === true} />
+          <AllScenesButton ids={[selected.id]} />
         </PopoverSection>
       </Popover>
     </div>

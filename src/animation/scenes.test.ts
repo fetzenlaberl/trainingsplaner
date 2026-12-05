@@ -49,7 +49,7 @@ describe('nextSceneFrom', () => {
     expect(nextSceneFrom(scene).zones).toEqual([zone])
   })
 
-  it('keeps items and ids, drops lines and keeps the duration', () => {
+  it('keeps items and ids, drops free lines and keeps the duration', () => {
     const scene: Scene = {
       durationMs: 3000,
       items: [item('c', 'cone', 1, 1)],
@@ -60,6 +60,12 @@ describe('nextSceneFrom', () => {
     expect(next.items).toEqual(scene.items)
     expect(next.lines).toEqual([])
     expect(next.durationMs).toBe(3000)
+  })
+
+  it('keeps fixed lines (markings) with their ids', () => {
+    const fixed = { ...line('m', 'line', 0, 0, 10, 0), locked: true }
+    const scene: Scene = { durationMs: 2000, items: [], lines: [fixed, line('l', 'run', 50, 50, 60, 60)], zones: [] }
+    expect(nextSceneFrom(scene).lines).toEqual([fixed])
   })
 
   it('moves the ball to the end of a pass, but not the player', () => {

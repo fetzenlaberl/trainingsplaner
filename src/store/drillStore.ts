@@ -128,6 +128,11 @@ export interface DrillState extends DrillContent {
   /** Fixes or frees items, lines and zones (in every scene, since they keep their id), as one undo step. */
   setLocked: (ids: string[], locked: boolean) => void
   /**
+   * Copies the look of the elements in the current scene to the same elements in all other
+   * scenes (free ones keep their place per scene, fixed ones are copied completely), one undo step.
+   */
+  applyToAllScenes: (ids: string[]) => void
+  /**
    * Brings elements to the front or sends them to the back among their kind (zones always lie
    * under lines, lines under items), in every scene, as one undo step.
    */
