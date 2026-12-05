@@ -1,4 +1,5 @@
 import { useGhostStore } from '../store/ghostStore'
+import { useFollowStore } from '../store/followStore'
 import { locateTime, sceneStartTime, totalDuration } from '../animation/interpolate'
 import { useRef } from 'react'
 import { CAMERA_PRESETS, cameraPreset, matchingPreset, sceneCamera } from '../perspective/camera'
@@ -117,6 +118,7 @@ export function Timeline() {
           3D-Ansicht
         </button>
         <GhostButton />
+        <FollowButton />
         <CameraPresets />
         {perspectiveOn && (
           <label className="flex items-center gap-1.5 text-sm text-slate-400">
@@ -344,6 +346,24 @@ function GhostButton() {
       className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
     >
       👻<span className="hidden lg:inline">Vorherige Szenen</span>
+    </button>
+  )
+}
+
+/** "🔗 Mitziehen": moving a player also moves him in the following scenes where he had not moved yet. */
+function FollowButton() {
+  const on = useFollowStore((s) => s.on)
+  const toggle = useFollowStore((s) => s.toggle)
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label="In den folgenden Szenen mitziehen"
+      title="Verschiebst du einen Spieler, wandert er in den folgenden Szenen mit, solange er dort noch an der alten Stelle stand. Mit gedrückter Alt-Taste nur in dieser Szene."
+      onClick={toggle}
+      className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+    >
+      🔗<span className="hidden lg:inline">Mitziehen</span>
     </button>
   )
 }

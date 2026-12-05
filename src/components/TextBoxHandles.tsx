@@ -5,9 +5,10 @@ import { textAreaFromCorner } from '../items/textBoxGeometry'
 import { MAX_TAIL_TIP, MAX_TEXTBOX_H, MAX_TEXTBOX_W, MIN_TEXTBOX_W, type TextBoxStyle } from '../items/textBoxStyle'
 import type { Item } from '../model/types'
 import { currentScene, useDrillStore, type DrillContent } from '../store/drillStore'
-import { SELECTION_COLOR, setCursor } from './konvaUtils'
+import { setCursor } from './konvaUtils'
 import { textBoxLayout } from './textBoxLayout'
 import { ViewRotationContext } from './viewRotationContext'
+import { useSelectionStyle } from '../settings/selectionLook'
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
@@ -16,6 +17,7 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
  * the round handle at the tip of the tail moves the tip freely (e.g. onto a player).
  */
 export function TextBoxHandles({ item, scale }: { item: Item; scale: number }) {
+  const selection = useSelectionStyle()
   const setTextBoxStyleLive = useDrillStore((s) => s.setTextBoxStyleLive)
   const snapshot = useDrillStore((s) => s.snapshot)
   const pushHistory = useDrillStore((s) => s.pushHistory)
@@ -63,7 +65,7 @@ export function TextBoxHandles({ item, scale }: { item: Item; scale: number }) {
         offsetY={radius * 0.85}
         rotation={(angle * 180) / Math.PI}
         fill="#ffffff"
-        stroke={SELECTION_COLOR}
+        stroke={selection.color}
         strokeWidth={strokeWidth * 1.5}
         hitStrokeWidth={radius * 2}
         draggable
@@ -82,7 +84,7 @@ export function TextBoxHandles({ item, scale }: { item: Item; scale: number }) {
       />
       {tip && (
         <>
-          <Line points={[item.x, item.y, tip.x, tip.y]} stroke={SELECTION_COLOR} strokeWidth={strokeWidth} dash={[0.4, 0.3]} listening={false} />
+          <Line points={[item.x, item.y, tip.x, tip.y]} stroke={selection.color} strokeWidth={strokeWidth} dash={[0.4, 0.3]} listening={false} />
           <Circle
             x={tip.x}
             y={tip.y}

@@ -1160,11 +1160,11 @@ describe('safety net: what applies to every scene and what only to the current o
     }
   })
 
-  it('moves and turns only in the current scene', () => {
+  it('moves and turns only in the current scene (with "Mitziehen" off)', () => {
     const { a, b, cone } = threeScenes()
-    store().moveItem(a, 40, 50)
+    store().moveItem(a, 40, 50, false)
     store().rotateItem(b, 90)
-    store().moveElements([cone], 5, 5)
+    store().moveElements([cone], 5, 5, false)
     store().setItemRotation(cone, 45)
     expect([itemIn(1, a).x, itemIn(1, a).y, itemIn(1, b).rotation]).toEqual([40, 50, 90])
     expect([itemIn(1, cone).x, itemIn(1, cone).rotation]).toEqual([35, 45])
@@ -1233,5 +1233,58 @@ describe('safety net: what applies to every scene and what only to the current o
     store().undo()
     store().undo()
     expect(store().scenes[1].items).toHaveLength(3)
+  })
+})
+
+describe('Mitziehen – moves carry into the following scenes', () => {
+  const setup = () => {
+    const id = store().addItem({ type: 'player', color: TEAM_COLORS.red }, 10, 10)
+    store().addScene()
+    store().addScene()
+    store().addScene()
+    store().selectScene(0)
+    return id
+  }
+  const at = (scene: number, id: string) => {
+    const item = store().scenes[scene].items.find((i) => i.id === id)!
+    return [item.x, item.y]
+  }
+
+  it('moves the item in later scenes where it still stood at its old place', () => {
+    const id = setup()
+    store().moveItem(id, 20, 15, true)
+    for (const scene of [0, 1, 2, 3]) expect(at(scene, id)).toEqual([20, 15])
+  })
+
+  it('stops at the first later scene where the item was moved on its own', () => {
+    const id = setup()
+    store().selectScene(2)
+    store().moveItem(id, 30, 30, false)
+    store().selectScene(0)
+    store().moveItem(id, 20, 15, true)
+    expect([at(0, id), at(1, id), at(2, id), at(3, id)]).toEqual([[20, 15], [20, 15], [30, 30], [10, 10]])
+  })
+
+  it('never changes earlier scenes', () => {
+    const id = setup()
+    store().selectScene(2)
+    store().moveItem(id, 25, 25, true)
+    expect([at(0, id), at(1, id), at(2, id), at(3, id)]).toEqual([[10, 10], [10, 10], [25, 25], [25, 25]])
+  })
+
+  it('works for group moves, but only for items (lines stay per scene)', () => {
+    const id = setup()
+    const lineId = store().addLine('pass', { x: 0, y: 0 }, { x: 5, y: 0 }, '#ffffff')
+    store().moveElements([id, lineId], 2, 3, true)
+    expect(at(1, id)).toEqual([12, 13])
+    expect(store().scenes[1].lines.find((l) => l.id === lineId)).toBeUndefined()
+    expect(store().scenes[0].lines.find((l) => l.id === lineId)!.points[0]).toEqual({ x: 2, y: 3 })
+  })
+
+  it('is one undo step for all scenes', () => {
+    const id = setup()
+    store().moveItem(id, 20, 15, true)
+    store().undo()
+    for (const scene of [0, 1, 2, 3]) expect(at(scene, id)).toEqual([10, 10])
   })
 })

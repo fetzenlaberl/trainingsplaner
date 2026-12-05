@@ -112,8 +112,11 @@ export interface DrillState extends DrillContent {
   selectMany: (ids: string[]) => void
   /** Adds the element to the selection or removes it again. */
   toggleSelect: (id: string) => void
-  /** Moves several elements together (one undo step). */
-  moveElements: (ids: string[], dx: number, dy: number) => void
+  /**
+   * Moves several elements together (one undo step). With `follow` (default: the "Mitziehen"
+   * switch) items also move in later scenes where they still stood at their old place.
+   */
+  moveElements: (ids: string[], dx: number, dy: number, follow?: boolean) => void
   deleteElements: (ids: string[]) => void
   /** Offset copies of several elements, which become the new selection; returns their ids. */
   insertCopies: (elements: Element[]) => string[]
@@ -157,7 +160,8 @@ export interface DrillState extends DrillContent {
   /** Adds several items at once (e.g. a line-up) as one undo step; returns their ids. */
   /** Adds items in one undo step; items with the ids in `replaceIds` are removed first. */
   addItems: (entries: { item: NewItem; x: number; y: number }[], replaceIds?: string[]) => string[]
-  moveItem: (id: string, x: number, y: number) => void
+  /** Moves an item; `follow` as in moveElements. */
+  moveItem: (id: string, x: number, y: number, follow?: boolean) => void
   /**
    * Puts several items on new places and turns them (one undo step). With newScene the
    * moves happen in a new scene after the current one, so playback shows the change.

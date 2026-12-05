@@ -21,3 +21,10 @@ Aus der CLAUDE.md ausgelagert, damit sie kurz bleibt. Bei neuen oder geänderten
    - 8a Übungsbibliothek (IndexedDB, Suche, Kategorien, Sicherung als Datei) – erledigt
    - 8b Einheitenplaner (Blöcke aus der Bibliothek, Zeiten, PDF der Einheit) – erledigt
    - 8c Cloud-Speicher mit Login – zurückgestellt. Braucht einen externen Anbieter (z. B. Supabase mit EU-Servern), ein vom Nutzer angelegtes Projekt und Klärung von Datenschutz (DSGVO) und Kosten. Beginnt Version 2 (mit Backend); vorher eigenen Plan vorlegen.
+
+## Taktiktafel-Bedienung (nach dem Prototyp „Taktiktafel“)
+- Auswahl in zwei Darstellungen, wählbar im Menü „⋯“ → Auswahl (`src/settings/selectionLook.ts`, je Gerät gemerkt, Standard Taktiktafel): „Taktiktafel“ – durchgezogener oranger Ring (#ff7a1a), eine ausgewählte Linie wird selbst orange gezeichnet (mit Pfeil), dahinter ein blasser Schein; „Klassisch“ – hellblauer, gestrichelter Ring (#38bdf8) und hellblauer Schein hinter der Linie wie früher. Gilt auch für Anfasser von Textfeldern, Zonen und Drehgriff; Exporte zeigen keine Auswahl.
+- Mauszeiger: Greifhand über Objekten, beim Ziehen „grabbing“; Zeigehand über Linien.
+- Wegspur: ab Szene 2 zeigt eine gestrichelte Linie, woher ein bewegtes Objekt aus der vorigen Szene kommt, mit einem blassen Kreis an der alten Stelle (Kreis entfällt, wenn „👻 Vorherige Szenen“ an ist). Nur im Editor, nicht im Export oder in der Animation (`trailsFor` in `src/animation/ghosts.ts`).
+- Linien andocken: Wer ein Linienwerkzeug auf einem freien Objekt ansetzt, beginnt die Linie genau in dessen Mitte (`snapToItem` in `src/model/snap.ts`).
+- „🔗 Mitziehen“ in der Zeitleiste (Standard an): siehe CLAUDE.md, Datenmodell.

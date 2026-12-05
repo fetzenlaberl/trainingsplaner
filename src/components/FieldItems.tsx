@@ -14,10 +14,12 @@ import { ItemShape } from './ItemShape'
 import { TextBoxHandles } from './TextBoxHandles'
 import { cancelLongPress, startLongPress } from './longPress'
 import { startRightPress } from './rightPress'
-import { SELECTION_COLOR, setCursor } from './konvaUtils'
+import { setCursor } from './konvaUtils'
+import { useFollowStore } from '../store/followStore'
+import { useSelectionStyle } from '../settings/selectionLook'
 
 /** Minimum grab radius in pixels so small items stay easy to touch. */
-const MIN_HIT_RADIUS_PX = 18
+export const MIN_HIT_RADIUS_PX = 18
 /** Rotation snaps to multiples of this angle when close to it. */
 const ROTATION_SNAP = 15
 const ROTATION_SNAP_TOLERANCE = 4
@@ -46,6 +48,7 @@ function snapAngle(degrees: number): number {
 
 /** All placed items; they can be selected, dragged and rotated. */
 export function FieldItems({ items, viewport, scale, interactive }: FieldItemsProps) {
+  const selection = useSelectionStyle()
   const upright = -useContext(ViewRotationContext)
   const showLocked = useToolStore((s) => s.showLocked)
   const selectedId = useDrillStore((s) => s.selectedId)
@@ -94,6 +97,7 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
             onMouseLeave={(e) => setCursor(e, '')}
             onDragStart={(e) => {
               cancelLongPress()
+              setCursor(e, 'grabbing')
               if (!useDrillStore.getState().selectedIds.includes(item.id)) select(item.id)
               setDraggingId(item.id)
               beginGroupDrag(e.target, item.id)
@@ -101,11 +105,13 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
             onDragMove={(e) => updateGroupDrag(e.target)}
             onDragEnd={(e) => {
               setDraggingId(null)
+              setCursor(e, 'grab')
               if (dropOnTrash(e.target, item.id)) return
               if (endGroupDrag(e.target)) return
               const pos = clampToRect(viewport, e.target.x(), e.target.y())
               e.target.position(pos)
-              moveItem(item.id, pos.x, pos.y)
+              // Alt while dragging: only this scene, even with "Mitziehen" on.
+              moveItem(item.id, pos.x, pos.y, useFollowStore.getState().on && !e.evt.altKey)
             }}
           >
             <Circle
@@ -114,10 +120,10 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
             />
             {selected && (
               <Circle
-                radius={extent / 2 + 0.3}
-                stroke={SELECTION_COLOR}
-                strokeWidth={Math.max(0.12, 2 / scale)}
-                dash={[0.5, 0.35]}
+                radius={extent / 2 + (selection.dashed ? 0.3 : 0.45)}
+                stroke={selection.color}
+                strokeWidth={selection.dashed ? Math.max(0.12, 2 / scale) : Math.max(0.15, 2.5 / scale)}
+                dash={selection.dashed ? [0.5, 0.35] : undefined}
                 listening={false}
               />
             )}
@@ -166,6 +172,7 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
 
 /** A handle in the item's facing direction; dragging it around the item rotates it. */
 function RotationHandle({ item, scale }: { item: Item; scale: number }) {
+  const selection = useSelectionStyle()
   const setItemRotation = useDrillStore((s) => s.setItemRotation)
   const snapshot = useDrillStore((s) => s.snapshot)
   const pushHistory = useDrillStore((s) => s.pushHistory)
@@ -182,7 +189,7 @@ function RotationHandle({ item, scale }: { item: Item; scale: number }) {
     <Group>
       <Line
         points={[item.x, item.y, hx, hy]}
-        stroke={SELECTION_COLOR}
+        stroke={selection.color}
         strokeWidth={strokeWidth}
         listening={false}
       />
@@ -191,7 +198,7 @@ function RotationHandle({ item, scale }: { item: Item; scale: number }) {
         y={hy}
         radius={radius}
         fill="#ffffff"
-        stroke={SELECTION_COLOR}
+        stroke={selection.color}
         strokeWidth={strokeWidth * 1.5}
         hitStrokeWidth={radius * 2}
         draggable

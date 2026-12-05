@@ -4,24 +4,26 @@ import { nextStep, sameStep } from '../lines/steps'
 import { clampItemSize, DEFAULT_PLAYER_SIZE, MARKER_LETTERS, MARKER_NUMBERS, NEXT_LETTER_LABEL, NEXT_NUMBER_LABEL } from '../items/palette'
 import { clampZoneSize, DEFAULT_ZONE_COLOR, DEFAULT_ZONE_FILL_OPACITY } from '../items/zones'
 import type { Item, Line, Scene, Zone } from '../model/types'
-import { createId, nextPlayerNumber, nextMarkerValue, nextPlayerLetter, isLine, isZone, currentScene, findElement, normalizeAngle, recorded, editScene, updateItem, updateLine, shift, selection, copyOf, type SetDrill, type GetDrill } from './drillHelpers'
+import { createId, nextPlayerNumber, nextMarkerValue, nextPlayerLetter, isLine, isZone, currentScene, findElement, normalizeAngle, recorded, editScene, updateItem, updateLine, shift, selection, copyOf, followMoves, type ItemMove, type SetDrill, type GetDrill } from './drillHelpers'
+import { useFollowStore } from './followStore'
 import type { DrillState } from './drillStore'
 
 /** Inserting, deleting, moving, turning, duplicating and ordering items, lines and zones. */
 export function elementActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'moveElements' | 'deleteElements' | 'insertCopies' | 'reorder' | 'addItem' | 'addItems' | 'placeItems' | 'moveItem' | 'rotateItem' | 'addLine' | 'addStrokeLine' | 'moveLine' | 'addZone' | 'insertCopy' | 'deleteElement' | 'setItemRotation'> {
   return {
-  moveElements: (ids, dx, dy) =>
+  moveElements: (ids, dx, dy, follow = useFollowStore.getState().on) =>
     set((s) => {
       if (ids.length === 0 || (dx === 0 && dy === 0)) return {}
       const moved = new Set(ids)
-      return {
-        ...recorded(s),
-        scenes: editScene(s, (scene) => ({
-          items: scene.items.map((i) => (moved.has(i.id) ? { ...i, x: i.x + dx, y: i.y + dy } : i)),
-          lines: scene.lines.map((l) => (moved.has(l.id) ? { ...l, points: l.points.map((p) => shift(p, dx, dy)) } : l)),
-          zones: scene.zones.map((z) => (moved.has(z.id) ? { ...z, x: z.x + dx, y: z.y + dy } : z)),
-        })),
-      }
+      const scenes = editScene(s, (scene) => ({
+        items: scene.items.map((i) => (moved.has(i.id) ? { ...i, x: i.x + dx, y: i.y + dy } : i)),
+        lines: scene.lines.map((l) => (moved.has(l.id) ? { ...l, points: l.points.map((p) => shift(p, dx, dy)) } : l)),
+        zones: scene.zones.map((z) => (moved.has(z.id) ? { ...z, x: z.x + dx, y: z.y + dy } : z)),
+      }))
+      const moves: ItemMove[] = follow
+        ? currentScene(s).items.filter((i) => moved.has(i.id)).map((i) => ({ id: i.id, from: { x: i.x, y: i.y }, to: { x: i.x + dx, y: i.y + dy } }))
+        : []
+      return { ...recorded(s), scenes: followMoves(scenes, s.sceneIndex, moves) }
     }),
   deleteElements: (ids) =>
     set((s) => {
@@ -138,11 +140,13 @@ export function elementActions(set: SetDrill, get: GetDrill): Pick<DrillState, '
       scenes.splice(s.sceneIndex + 1, 0, moved({ durationMs: current.durationMs, items: current.items, lines: [], zones: current.zones }))
       return { ...recorded(s), scenes, sceneIndex: s.sceneIndex + 1, ...selection([]) }
     }),
-  moveItem: (id, x, y) =>
-    set((s) => ({
-      ...recorded(s),
-      scenes: editScene(s, (scene) => ({ items: updateItem(scene.items, id, { x, y }) })),
-    })),
+  moveItem: (id, x, y, follow = useFollowStore.getState().on) =>
+    set((s) => {
+      const old = currentScene(s).items.find((i) => i.id === id)
+      const scenes = editScene(s, (scene) => ({ items: updateItem(scene.items, id, { x, y }) }))
+      const moves: ItemMove[] = follow && old ? [{ id, from: { x: old.x, y: old.y }, to: { x, y } }] : []
+      return { ...recorded(s), scenes: followMoves(scenes, s.sceneIndex, moves) }
+    }),
   rotateItem: (id, rotation) =>
     set((s) => ({
       ...recorded(s),

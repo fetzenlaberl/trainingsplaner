@@ -154,6 +154,33 @@ export function editAllScenes(state: DrillState, change: (scene: Scene) => Parti
   return state.scenes.map((scene) => ({ ...scene, ...change(scene) }))
 }
 
+/** An item move in the current scene: old and new position. */
+export interface ItemMove {
+  id: string
+  from: Point
+  to: Point
+}
+
+const SAME_PLACE = 0.001
+
+/**
+ * Carries item moves of scene `index` into the following scenes: an item moves along in every
+ * later scene where it still stands at its old place, until the first scene where it was moved
+ * on its own ("Mitziehen", like a magnetic board: what has not moved yet stays with you).
+ */
+export function followMoves(scenes: Scene[], index: number, moves: ItemMove[]): Scene[] {
+  if (moves.length === 0) return scenes
+  const result = scenes.slice()
+  for (const move of moves) {
+    for (let j = index + 1; j < result.length; j++) {
+      const item = result[j].items.find((i) => i.id === move.id)
+      if (!item || Math.abs(item.x - move.from.x) > SAME_PLACE || Math.abs(item.y - move.from.y) > SAME_PLACE) break
+      result[j] = { ...result[j], items: updateItem(result[j].items, move.id, { x: move.to.x, y: move.to.y }) }
+    }
+  }
+  return result
+}
+
 export function updateItem(items: Item[], id: string, change: Partial<Item>): Item[] {
   return items.map((item) => (item.id === id ? { ...item, ...change } : item))
 }

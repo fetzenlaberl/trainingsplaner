@@ -15,7 +15,10 @@ import { distance } from '../lines/geometry'
 import { defaultPattern } from '../lines/styles'
 import type { Point } from '../model/types'
 import { frameAt } from '../animation/interpolate'
-import { ghostsFor } from '../animation/ghosts'
+import { ghostsFor, trailsFor } from '../animation/ghosts'
+import { snapToItem } from '../model/snap'
+import { ITEM_EXTENT } from '../items/palette'
+import { MIN_HIT_RADIUS_PX } from './FieldItems'
 import { useGhostStore } from '../store/ghostStore'
 import { currentScene, selectZones, useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
@@ -27,7 +30,6 @@ import { LineHandles } from './FieldLines'
 import { ZoneCornerHandles } from './FieldZones'
 import { hasDirectCorners } from '../items/zones'
 import { FieldView } from './FieldView'
-import { SELECTION_COLOR } from './konvaUtils'
 import { LineShape } from './LineShape'
 import { QuickMenu } from './QuickMenu'
 import { CrestDialog } from './CrestDialog'
@@ -39,6 +41,7 @@ import { makeProjector } from '../perspective/upright'
 import { ZoomControls } from './ZoomControls'
 import { footnoteColor, footnoteFontSize, footnoteText, useFootnoteStore } from '../settings/footnote'
 import { addStrokePoint, isFreehand, simplifyPath, strokeLength } from '../lines/freehand'
+import { useSelectionStyle } from '../settings/selectionLook'
 
 const PADDING = 12
 /** Shorter strokes (meters) are treated as accidental taps. */
@@ -78,6 +81,7 @@ function perspectiveStyle(width: number, height: number, tilt: number | null, tu
 
 /** Konva stage that fills its container and scales the pitch to fit. */
 export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps) {
+  const selection = useSelectionStyle()
   const fieldType = useDrillStore((s) => s.fieldType)
   const pitch = useDrillStore((s) => s.pitch)
   const addLine = useDrillStore((s) => s.addLine)
@@ -169,6 +173,12 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const ghostsOn = useGhostStore((s) => s.on)
   const showGhosts = ghostsOn && !animating && perspective === null && sceneIndex > 0
   const ghosts = useMemo(() => (showGhosts ? ghostsFor(scenes, sceneIndex) : undefined), [showGhosts, scenes, sceneIndex])
+  // Where moved players came from in the previous scene (dashed trail), while editing.
+  const showTrails = !animating && perspective === null && sceneIndex > 0
+  const trails = useMemo(
+    () => (showTrails ? trailsFor(scenes, sceneIndex, (item) => ITEM_EXTENT[item.type] * item.size) : undefined),
+    [showTrails, scenes, sceneIndex],
+  )
   const selectedZone =
     tool === 'select' && !animating ? sceneZones.find((z) => z.id === selectedId) : undefined
   // A fixed zone gets no resize/rotate handles.
@@ -353,8 +363,13 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
       startPan(e)
       return
     }
-    const start = clientToMeters(e.evt.clientX, e.evt.clientY)
-    if (!start || !isInsideRect(viewport, start.x, start.y)) return
+    const pointer = clientToMeters(e.evt.clientX, e.evt.clientY)
+    if (!pointer || !isInsideRect(viewport, pointer.x, pointer.y)) return
+    // Starting on a player: the line starts at his centre (like on the tactics board).
+    const start =
+      snapToItem(scenes[sceneIndex].items, pointer, (item) =>
+        Math.max((ITEM_EXTENT[item.type] * item.size) / 2, MIN_HIT_RADIUS_PX / layout.scale),
+      ) ?? pointer
     const lineType = tool
     const freehand = isFreehand(lineType)
     cleanupRef.current?.()
@@ -482,6 +497,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
                 interactive={tool === 'select' && !locked && !zoomAreaMode}
                 images={images}
                 ghosts={ghosts}
+                trails={trails}
               >
                 {draft && tool !== 'select' && (
                   <LineShape
@@ -523,8 +539,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
                 rotateAnchorOffset={28}
                 rotationSnaps={[0, 45, 90, 135, 180, 225, 270, 315]}
                 rotationSnapTolerance={6}
-                borderStroke={SELECTION_COLOR}
-                anchorStroke={SELECTION_COLOR}
+                borderStroke={selection.color}
+                anchorStroke={selection.color}
                 boundBoxFunc={(oldBox, newBox) =>
                   Math.abs(newBox.width) < MIN_ZONE_SIZE * layout.scale ||
                   Math.abs(newBox.height) < MIN_ZONE_SIZE * layout.scale

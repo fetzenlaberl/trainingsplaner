@@ -45,3 +45,32 @@ export function ghostsFor(scenes: Scene[], current: number): Ghosts {
   }
   return { items, lines }
 }
+
+/** Where an item came from in the previous scene: a dashed trail to its current place. */
+export interface Trail {
+  id: string
+  from: { x: number; y: number }
+  to: { x: number; y: number }
+  /** Radius of the item in meters (for the faint marker at the old place) */
+  radius: number
+}
+
+/** Shorter moves get no trail (the marker would sit under the item anyway). */
+const MIN_TRAIL = 0.3
+
+/**
+ * Trails from the previous scene to the current one, for free items that moved – like the
+ * tactics board: a faint circle where the player stood, a dashed line to where he stands now.
+ */
+export function trailsFor(scenes: Scene[], current: number, extent: (item: Item) => number): Trail[] {
+  if (current <= 0 || current >= scenes.length) return []
+  const before = new Map(scenes[current - 1].items.map((item) => [item.id, item]))
+  const trails: Trail[] = []
+  for (const item of scenes[current].items) {
+    const old = before.get(item.id)
+    if (!old || item.locked) continue
+    if (Math.hypot(item.x - old.x, item.y - old.y) < MIN_TRAIL) continue
+    trails.push({ id: item.id, from: { x: old.x, y: old.y }, to: { x: item.x, y: item.y }, radius: extent(old) / 2 })
+  }
+  return trails
+}

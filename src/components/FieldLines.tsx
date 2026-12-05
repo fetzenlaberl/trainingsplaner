@@ -7,9 +7,10 @@ import { distance, flatten, pointOnSegment, samplePath } from '../lines/geometry
 import type { Line, Point } from '../model/types'
 import { selectLines, useDrillStore, type DrillContent } from '../store/drillStore'
 import { useToolStore } from '../store/toolStore'
-import { SELECTION_COLOR, setCursor } from './konvaUtils'
+import { setCursor } from './konvaUtils'
 import { beginGroupDrag, endGroupDrag, selectOnClick, selectOnPointerDown, updateGroupDrag } from './groupDrag'
 import { LineShape } from './LineShape'
+import { useSelectionStyle } from '../settings/selectionLook'
 
 /** Segments shorter than this on screen get no "+" handle (it would cover the waypoints). */
 const MIN_SEGMENT_PX_FOR_PLUS = 40
@@ -24,6 +25,7 @@ interface FieldLinesProps {
 
 /** All drawn lines; in select mode they can be selected and dragged as a whole. */
 export function FieldLines({ lines, scale, interactive }: FieldLinesProps) {
+  const selection = useSelectionStyle()
   const showLocked = useToolStore((s) => s.showLocked)
   const selectedIds = useDrillStore((s) => s.selectedIds)
   const select = useDrillStore((s) => s.select)
@@ -46,7 +48,7 @@ export function FieldLines({ lines, scale, interactive }: FieldLinesProps) {
             onPointerDown={(e) => selectOnPointerDown(e, line.id)}
             onClick={(e) => selectOnClick(e, line.id)}
             onTap={(e) => selectOnClick(e, line.id)}
-            onMouseEnter={(e) => setCursor(e, 'grab')}
+            onMouseEnter={(e) => setCursor(e, 'pointer')}
             onMouseLeave={(e) => setCursor(e, '')}
             onDragStart={(e) => {
               if (!useDrillStore.getState().selectedIds.includes(line.id)) select(line.id)
@@ -68,15 +70,16 @@ export function FieldLines({ lines, scale, interactive }: FieldLinesProps) {
             {selected && (
               <KonvaLine
                 points={path}
-                stroke={SELECTION_COLOR}
-                opacity={0.45}
+                stroke={selection.color}
+                opacity={selection.glow}
                 strokeWidth={Math.max(0.8, 8 / scale)}
                 lineCap="round"
                 lineJoin="round"
                 listening={false}
               />
             )}
-            <LineShape {...line} scale={scale} opacity={line.alpha ?? 1} />
+            {/* Tactics-board look: a selected line is drawn in the selection colour itself (arrow included). */}
+            <LineShape {...line} color={selected && selection.recolorLine ? selection.color : line.color} scale={scale} opacity={line.alpha ?? 1} />
           </Group>
         )
       })}
@@ -94,6 +97,7 @@ export function LineHandles({ scale }: { scale: number }) {
 }
 
 function SelectedLineHandles({ line, scale }: { line: Line; scale: number }) {
+  const selection = useSelectionStyle()
   const setLinePoint = useDrillStore((s) => s.setLinePoint)
   const insertLinePoint = useDrillStore((s) => s.insertLinePoint)
   const removeLinePoint = useDrillStore((s) => s.removeLinePoint)
@@ -150,7 +154,7 @@ function SelectedLineHandles({ line, scale }: { line: Line; scale: number }) {
             setInsertingSegment(null)
           }}
         >
-          <Circle radius={size * 0.75} fill={SELECTION_COLOR} opacity={0.85} hitStrokeWidth={size} stroke="#0f172a" strokeWidth={strokeWidth * 0.6} />
+          <Circle radius={size * 0.75} fill={selection.color} opacity={0.85} hitStrokeWidth={size} stroke="#0f172a" strokeWidth={strokeWidth * 0.6} />
           {insertingSegment === null && (
             <KonvaLine
               points={[-size * 0.4, 0, size * 0.4, 0, 0, 0, 0, -size * 0.4, 0, size * 0.4]}

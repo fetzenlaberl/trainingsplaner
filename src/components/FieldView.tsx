@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { ImagesContext } from './imagesContext'
-import { Group } from 'react-konva'
+import { Circle, Group, Line as KonvaLine } from 'react-konva'
 import type { FieldType, Rect as ViewRect } from '../field/dimensions'
 import { viewRect, viewRotation } from '../field/orientation'
 import type { PitchStyle } from '../field/pitchStyle'
-import type { Ghosts } from '../animation/ghosts'
+import type { Ghosts, Trail } from '../animation/ghosts'
 import type { Item, Line, Zone } from '../model/types'
 import { FieldItems } from './FieldItems'
 import { FieldLines } from './FieldLines'
@@ -35,6 +35,8 @@ interface FieldViewProps {
   images?: Record<string, string>
   /** Faded start positions and paths of earlier scenes, under the current ones (never interactive) */
   ghosts?: Ghosts
+  /** Dashed trails from the previous scene's places (editor only, never interactive) */
+  trails?: Trail[]
 }
 
 /** Pitch, lines and items, converted from meters to pixels. Used on screen and for export. */
@@ -52,6 +54,7 @@ export function FieldView({
   children,
   images = NO_IMAGES,
   ghosts,
+  trails,
 }: FieldViewProps) {
   // In portrait the field is drawn rotated; positions are fitted in view coordinates.
   const vr = viewRect(viewport, pitch.orientation)
@@ -79,12 +82,37 @@ export function FieldView({
               <FieldItems items={ghosts.items} viewport={viewport} scale={scale} interactive={false} />
             </Group>
           )}
+          {trails && trails.length > 0 && <Trails trails={trails} scale={scale} markers={!ghosts} />}
           <FieldLines lines={lines} scale={scale} interactive={interactive} />
           <FieldItems items={items} viewport={viewport} scale={scale} interactive={interactive} />
           {children}
         </ViewRotationContext.Provider>
       </PitchColorContext.Provider>
       </ImagesContext.Provider>
+    </Group>
+  )
+}
+
+/** Faint circle at the previous place and a dashed line to the current one (tactics-board look). */
+function Trails({ trails, scale, markers }: { trails: Trail[]; scale: number; markers: boolean }) {
+  const width = Math.max(0.12, 1.4 / scale)
+  return (
+    <Group listening={false}>
+      {trails.map((t) => (
+        <Group key={t.id}>
+          <KonvaLine
+            points={[t.from.x, t.from.y, t.to.x, t.to.y]}
+            stroke="#ffffff"
+            opacity={0.4}
+            strokeWidth={width}
+            dash={[width * 2.5, width * 3]}
+            lineCap="round"
+          />
+          {markers && (
+            <Circle x={t.from.x} y={t.from.y} radius={t.radius} fill="#ffffff" opacity={0.16} stroke="#ffffff" strokeWidth={width * 0.8} />
+          )}
+        </Group>
+      ))}
     </Group>
   )
 }

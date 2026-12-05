@@ -7,9 +7,10 @@ import { edgeMidpoints, hasDirectCorners, insertCorner, MAX_CORNERS, MIN_CORNERS
 import type { Point, Zone } from '../model/types'
 import { useDrillStore, type DrillContent } from '../store/drillStore'
 import { useToolStore } from '../store/toolStore'
-import { SELECTION_COLOR, setCursor } from './konvaUtils'
+import { setCursor } from './konvaUtils'
 import { beginGroupDrag, endGroupDrag, selectOnClick, selectOnPointerDown, updateGroupDrag } from './groupDrag'
 import { ZoneShape } from './ZoneShape'
+import { useSelectionStyle } from '../settings/selectionLook'
 
 interface FieldZonesProps {
   /** Zones to draw; opacity is used while fading in or out during the animation */
@@ -26,6 +27,7 @@ interface FieldZonesProps {
  * so the editor can attach its resize/rotate handles to it.
  */
 export function FieldZones({ zones, viewport, scale, interactive }: FieldZonesProps) {
+  const selection = useSelectionStyle()
   const showLocked = useToolStore((s) => s.showLocked)
   const select = useDrillStore((s) => s.select)
   const selectedIds = useDrillStore((s) => s.selectedIds)
@@ -83,7 +85,7 @@ export function FieldZones({ zones, viewport, scale, interactive }: FieldZonesPr
           {interactive && selectedIds.includes(zone.id) && (selectedIds.length > 1 || zone.locked) && (
             <ZoneShape
               {...zone}
-              color={SELECTION_COLOR}
+              color={selection.color}
               fillOpacity={0}
               dashed
               pattern="dashed"
@@ -105,6 +107,7 @@ export function FieldZones({ zones, viewport, scale, interactive }: FieldZonesPr
  * follow its position and rotation.
  */
 function DirectCornerHandles({ zone, scale }: { zone: Zone; scale: number }) {
+  const selection = useSelectionStyle()
   const setZoneLive = useDrillStore((s) => s.setZoneLive)
   const snapshot = useDrillStore((s) => s.snapshot)
   const pushHistory = useDrillStore((s) => s.pushHistory)
@@ -120,7 +123,7 @@ function DirectCornerHandles({ zone, scale }: { zone: Zone; scale: number }) {
           y={corner.y}
           radius={radius}
           fill="#ffffff"
-          stroke={SELECTION_COLOR}
+          stroke={selection.color}
           strokeWidth={radius * 0.3}
           hitStrokeWidth={radius}
           draggable
@@ -159,6 +162,7 @@ function rotate(p: Point, degrees: number): Point {
  * every edge (drag to add a corner there), for rhombus, trapezoid or any other outline.
  */
 export function ZoneCornerHandles({ zone, scale }: { zone: Zone; scale: number }) {
+  const selection = useSelectionStyle()
   const setZoneLive = useDrillStore((s) => s.setZoneLive)
   const snapshot = useDrillStore((s) => s.snapshot)
   const pushHistory = useDrillStore((s) => s.pushHistory)
@@ -215,7 +219,7 @@ export function ZoneCornerHandles({ zone, scale }: { zone: Zone; scale: number }
           >
             <Circle
               radius={radius * 0.75}
-              fill={SELECTION_COLOR}
+              fill={selection.color}
               opacity={0.85}
               stroke="#0f172a"
               strokeWidth={radius * 0.12}
@@ -249,7 +253,7 @@ export function ZoneCornerHandles({ zone, scale }: { zone: Zone; scale: number }
             y={zone.y + world.y}
             radius={radius}
             fill="#ffffff"
-            stroke={SELECTION_COLOR}
+            stroke={selection.color}
             strokeWidth={radius * 0.3}
             hitStrokeWidth={radius}
             draggable
