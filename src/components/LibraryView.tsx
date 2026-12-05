@@ -1,4 +1,6 @@
 import { PhoneFold } from './PhoneFold'
+import { UiThemePicker } from './UiThemePicker'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { listMatches, putMatches } from '../teams/matchDb'
 import { listJournal, putJournalEntries } from '../journal/journalDb'
 import { listOwnDesigns, putDesigns } from '../design/designDb'
@@ -47,6 +49,7 @@ function todayStamp(): string {
 
 /** Overview of all saved drills with search, categories and backup. */
 export function LibraryView() {
+  const phone = useIsPhone()
   const [entries, setEntries] = useState<LibraryEntry[] | null>(null)
   /** Entry whose design is being chosen */
   const [designFor, setDesignFor] = useState<LibraryEntry | null>(null)
@@ -286,6 +289,11 @@ export function LibraryView() {
           />
         </div>
         </PhoneFold>
+        {phone && (
+          <PhoneFold label="Darstellung">
+            <UiThemePicker />
+          </PhoneFold>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
