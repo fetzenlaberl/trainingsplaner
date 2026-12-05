@@ -1,3 +1,4 @@
+import { useGhostStore } from '../store/ghostStore'
 import { locateTime, sceneStartTime, totalDuration } from '../animation/interpolate'
 import { useRef } from 'react'
 import { CAMERA_PRESETS, cameraPreset, matchingPreset, sceneCamera } from '../perspective/camera'
@@ -115,6 +116,7 @@ export function Timeline() {
         >
           3D-Ansicht
         </button>
+        <GhostButton />
         <CameraPresets />
         {perspectiveOn && (
           <label className="flex items-center gap-1.5 text-sm text-slate-400">
@@ -325,5 +327,23 @@ function CameraPresets() {
       </div>
       <p className="text-xs text-slate-500">Danach mit Neigung, Drehung oder Ziehen auf dem Feld feinjustieren.</p>
     </Popover>
+  )
+}
+
+/** "👻 Vorherige Szenen": earlier scenes faded under the current one (also in PNG/PDF). */
+function GhostButton() {
+  const on = useGhostStore((s) => s.on)
+  const toggle = useGhostStore((s) => s.toggle)
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label="Vorherige Szenen blass zeigen"
+      title="Ausgangspositionen und Laufwege der vorherigen Szenen blass zeigen (je weiter zurück, desto blasser; auch im PNG/PDF, nicht im Video)"
+      onClick={toggle}
+      className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+    >
+      👻<span className="hidden lg:inline">Vorherige Szenen</span>
+    </button>
   )
 }

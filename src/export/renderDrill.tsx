@@ -10,14 +10,17 @@ import { getViewport, type FieldType } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
 import type { PitchStyle } from '../field/pitchStyle'
 import type { Scene } from '../model/types'
+import { ghostsFor, type Ghosts } from '../animation/ghosts'
 import { currentScene, useDrillStore } from '../store/drillStore'
+import { useGhostStore } from '../store/ghostStore'
 import { preloadImages } from '../import/imageCache'
 import { EXPORT_SCALE, exportSize } from './layout'
 
-/** Renders the scene shown in the editor (see renderSceneToCanvas). */
+/** Renders the scene shown in the editor (see renderSceneToCanvas), with earlier scenes faded when switched on. */
 export function renderDrillToCanvas(pxPerMeter = EXPORT_SCALE): Promise<HTMLCanvasElement> {
   const state = useDrillStore.getState()
-  return renderSceneToCanvas(state.fieldType, state.pitch, currentScene(state), pxPerMeter, state.images)
+  const ghosts = useGhostStore.getState().on ? ghostsFor(state.scenes, state.sceneIndex) : undefined
+  return renderSceneToCanvas(state.fieldType, state.pitch, currentScene(state), pxPerMeter, state.images, false, ghosts)
 }
 
 /**
@@ -32,6 +35,8 @@ export async function renderSceneToCanvas(
   images: Record<string, string> = {},
   /** Only items lying on the ground (the perspective export draws the others upright) */
   groundOnly = false,
+  /** Faded earlier scenes ("👻 Vorherige Szenen") */
+  ghosts?: Ghosts,
 ): Promise<HTMLCanvasElement> {
   // Pictures must be loaded before drawing, or they would be missing in the export.
   await preloadImages(Object.values(images))
@@ -69,6 +74,7 @@ export async function renderSceneToCanvas(
               offsetY={0}
               interactive={false}
               images={images}
+              ghosts={ghosts}
             />
           </Layer>
         </Stage>,

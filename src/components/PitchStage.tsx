@@ -1,6 +1,6 @@
 import type Konva from 'konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { Layer, Stage, Transformer } from 'react-konva'
 import { getViewport } from '../field/dimensions'
 import { clampToRect, fitViewport, isInsideRect, pixelsToMeters } from '../field/layout'
@@ -15,6 +15,8 @@ import { distance } from '../lines/geometry'
 import { defaultPattern } from '../lines/styles'
 import type { Point } from '../model/types'
 import { frameAt } from '../animation/interpolate'
+import { ghostsFor } from '../animation/ghosts'
+import { useGhostStore } from '../store/ghostStore'
 import { currentScene, selectZones, useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
 import { cameraAt, sceneCamera } from '../perspective/camera'
@@ -163,6 +165,10 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const items = frame ? frame.items : scenes[sceneIndex].items
   const lines = frame ? frame.lines : scenes[sceneIndex].lines
   const zones = frame ? frame.zones : scenes[sceneIndex].zones
+  // "👻 Vorherige Szenen": earlier scenes faded underneath, only while editing in the flat view.
+  const ghostsOn = useGhostStore((s) => s.on)
+  const showGhosts = ghostsOn && !animating && perspective === null && sceneIndex > 0
+  const ghosts = useMemo(() => (showGhosts ? ghostsFor(scenes, sceneIndex) : undefined), [showGhosts, scenes, sceneIndex])
   const selectedZone =
     tool === 'select' && !animating ? sceneZones.find((z) => z.id === selectedId) : undefined
   // A fixed zone gets no resize/rotate handles.
@@ -475,6 +481,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
                 offsetY={layout.offsetY}
                 interactive={tool === 'select' && !locked && !zoomAreaMode}
                 images={images}
+                ghosts={ghosts}
               >
                 {draft && tool !== 'select' && (
                   <LineShape
