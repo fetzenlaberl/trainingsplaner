@@ -68,8 +68,8 @@ export const MAX_POLYGON_CORNERS = 24
  * starting with a corner at the top.
  */
 export function regularPolygon(n: number, width: number, height: number): Point[] {
-  // Plain numbers here: the templates above call this before the constants are defined.
-  const count = Math.round(Math.min(Math.max(n, 3), 12))
+  // Plain numbers here (= MIN/MAX_POLYGON_CORNERS): the templates above call this before the constants are defined.
+  const count = Math.round(Math.min(Math.max(n, 3), 24))
   return Array.from({ length: count }, (_, i) => {
     const angle = -Math.PI / 2 + (i * 2 * Math.PI) / count
     // Rounded to centimeters so files stay readable.
