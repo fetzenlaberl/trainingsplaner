@@ -56,7 +56,9 @@ describe('field templates', () => {
     const endZones = extraTemplateDrill('phaseEndZones').scenes[0].items
     expect(endZones.filter((i) => i.type === 'minigoal')).toHaveLength(6)
     expect(extraTemplateDrill('phaseRetreat').fieldType).toBe('half')
-    expect(EXTRA_TEMPLATES.filter((t) => t.group === 'youth')).toHaveLength(5)
+    expect(EXTRA_TEMPLATES.filter((t) => t.group === 'youth')).toHaveLength(7)
+    expect(extraTemplateDrill('twoPitches').scenes[0].items.filter((i) => i.type === 'goal')).toHaveLength(4)
+    expect(extraTemplateDrill('fourPitches').scenes[0].items.filter((i) => i.type === 'goal')).toHaveLength(8)
     expect(extraTemplateDrill('hallHandball').pitch.area).toEqual({ length: 40, width: 20 })
     expect(extraTemplateDrill('funino').scenes[0].items.filter((i) => i.type === 'minigoal')).toHaveLength(4)
     expect(extraTemplateDrill('phaseThreeTeams').scenes[0].items.filter((i) => i.type === 'player')).toHaveLength(19)
@@ -91,7 +93,8 @@ describe('field templates', () => {
       }
     }
     expect(fangoTemplateDrill('rondo7out3in').scenes[0].items.filter((i) => i.type === 'player')).toHaveLength(19)
-    expect(fangoTemplateDrill('yCircuit').scenes[0].lines.filter((l) => l.step !== null).map((l) => l.step)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+    expect(fangoTemplateDrill('yCircuit').scenes[0].lines.filter((l) => l.step !== null).map((l) => l.step)).toEqual([1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+    expect(fangoTemplateDrill('yCircuit').scenes[0].items.filter((i) => i.type === 'goal')).toHaveLength(2)
   })
 
   it('shows the pressing lines as three scenes with the same players moving', () => {

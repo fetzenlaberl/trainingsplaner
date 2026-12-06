@@ -8,6 +8,7 @@ import {
   mark,
   pass,
   player,
+  pts,
   type Pt,
   RED,
   run,
@@ -16,7 +17,7 @@ import {
   WHITE,
   YELLOW,
 } from '../extraTemplates'
-import { addBall, addGoal, addItem, builder, type Builder } from '../fieldTemplates'
+import { addBall, addGoal, addItem, addLine, builder, type Builder } from '../fieldTemplates'
 import type { Drill } from '../types'
 import { areaDrill, coach, dribble, flight, full, GRASS, half, keeper, marker, MID_Y, note, numbered, shot, SKY_LINE, W } from './helpers'
 
@@ -297,54 +298,69 @@ export function sidelineDiagonal(name: string): Drill {
 // Passing patterns ("Passformen")
 
 const DARK_RED = '#991b1b'
+const PINK = '#ff2bd6'
 
 export function yCircuit(name: string): Drill {
-  const area = { length: 50, width: 39 }
+  const area = { length: 48, width: 40 }
   const b = builder(area)
+  addGoal(b, 'goal', 35.4, 4, 90)
+  addGoal(b, 'goal', 10.9, 36.2, 270)
   for (const [x, y, color] of [
-    [24, 26.2, RED],
-    [34.8, 20.4, DARK_RED],
-    [21, 14.8, RED],
-    [12.2, 7.6, RED],
-    [7.2, 20, DARK_RED],
+    [28.2, 10.8, RED],
+    [14.7, 11.4, RED],
+    [21.3, 16.8, RED],
+    [21.8, 27.8, RED],
+    [31.5, 20.9, PINK],
+    [11, 20.6, PINK],
   ] as const)
     addItem(b, 'cone', x, y, { color, size: 0.9 })
-  team(b, GREEN, [
-    ['', 22.5, 24.4],
-    ['', 20.8, 25.6],
-    ['', 19.1, 26.8],
-    ['ZIV', 33.3, 18.9],
+  player(b, BLUE, 'ZIV', [22, 29.4], { highlight: true })
+  team(b, BLUE, [
+    ['', 19.6, 31.4],
+    ['', 21.4, 33.2],
+    ['', 23.6, 32.6],
   ])
-  player(b, RED, 'ST', [29.7, 7.3])
-  team(b, GREEN, [
-    ['', 21.4, 12.9],
-    ['', 12.8, 5.6],
-    ['', 7, 17.8],
+  player(b, YELLOW, 'RF', [30.4, 21.6])
+  player(b, GREEN, 'ST', [27.5, 12])
+  team(b, BLUE, [
+    ['6', 22.9, 16.6],
+    ['10', 14.7, 9.1],
+    ['ST', 10.3, 18.7],
   ])
-  player(b, GREY, 'ROV', [38.6, 13.7])
-  addBall(b, 23.6, 25)
-  numbered(b, 'pass', [[23.4, 23.8], [32.4, 19.4]], 1)
-  numbered(b, 'dribble', [[32.6, 18.4], [28.4, 19.4]], 2)
-  numbered(b, 'pass', [[27.6, 18.7], [28.9, 8.4]], 3)
-  numbered(b, 'pass', [[29, 18.4], [37.6, 14.2]], null, GREY, 'dashed')
-  numbered(b, 'pass', [[30.3, 8.3], [29.2, 17.9]], 4)
-  numbered(b, 'pass', [[27.6, 18.9], [22.2, 13.6]], 5)
-  numbered(b, 'pass', [[22.2, 12.4], [28.8, 7.8]], 6)
-  numbered(b, 'pass', [[28.7, 7], [13.9, 5.7]], 7)
-  numbered(b, 'pass', [[13.6, 6.3], [20.6, 12.4]], 8)
-  numbered(b, 'pass', [[20.6, 13.5], [8, 17.6]], 9)
-  numbered(b, 'dribble', [[7.2, 18.8], [8.4, 27.4]], 10)
-  numbered(b, 'pass', [[9.2, 27.6], [18.2, 27]], 11)
-  note(b, 'Linienbrecher vom ZIV auf den ST (3) – Variante: auf den ROV', [38, 31])
+  addBall(b, 23.4, 27.3)
+  numbered(b, 'pass', [[23.4, 26.9], [29.7, 22.3]], 1, WHITE)
+  numbered(b, 'run', [[22.8, 26.9], [25.6, 20.9]], null)
+  numbered(b, 'pass', [[29.6, 21.6], [27.1, 21.7]], 2, WHITE)
+  numbered(b, 'pass', [[27.3, 20.3], [28.6, 12.3]], 3, WHITE)
+  numbered(b, 'pass', [[27.8, 19.7], [33.5, 16.3]], 3, WHITE)
+  addLine(b, 'run', pts([[32, 21.8], [33.5, 20.3], [34.2, 16.8]]), { color: WHITE, pattern: 'dashed', smooth: true })
+  dribble(b, [[34.5, 15.8], [34.8, 10.1]])
+  shot(b, [34.9, 9.8], [37.8, 4.3])
+  numbered(b, 'pass', [[27.5, 13.6], [25.9, 21]], 4, WHITE)
+  numbered(b, 'pass', [[25.3, 20.9], [24.2, 17.5]], 5, WHITE)
+  numbered(b, 'pass', [[23.7, 15.5], [26.5, 12.5]], 6, WHITE)
+  numbered(b, 'pass', [[26.1, 10.8], [16.1, 9.9]], 7, WHITE)
+  numbered(b, 'pass', [[15.8, 10.4], [20.9, 14.9]], 8, WHITE)
+  numbered(b, 'pass', [[20.9, 15.8], [11.6, 18.7]], 9, WHITE)
+  numbered(b, 'run', [[13.6, 10.1], [10.9, 16.8]], null)
+  numbered(b, 'dribble', [[9.8, 20.3], [11.7, 25.9]], 10)
+  numbered(b, 'pass', [[12.7, 26.9], [19.3, 29.1]], 11, WHITE)
+  numbered(b, 'run', [[12, 26.9], [13.6, 30.7]], null)
+  numbered(b, 'pass', [[19, 29.7], [14.2, 30.9]], null, WHITE)
+  shot(b, [13.6, 31], [9.6, 35.4])
+  note(b, 'Linienbrecher vom ZIV auf den ST (3) – Variante: auf den RF', [40.5, 25.3])
+  // Players a bit smaller than usual, as in the drawing (many stations close together).
+  for (const item of b.items) if (item.type === 'player') item.size = 1.1
   return areaDrill(name, area, b, {
     area: 'drill',
     category: 'passing',
     players: 9,
     pitch: GRASS,
+    outline: false,
     description:
-      'Kreisel aus der Y-Passform: Der Ball läuft in 11 Aktionen einmal rundherum. Start mit dem Pass auf den Innenverteidiger (ZIV), der andribbelt und mit dem „Linienbrecher“ den Stürmer (ST) anspielt – Variante: auf den rechten Außenverteidiger (ROV).\n' +
-      'Der Stürmer lässt klatschen, danach über die Mitte, die Spitze, links vorne und links hinten zurück zum Start.\n' +
-      'Jeder läuft seinem Pass nach auf die nächste Station. Coaching: offene Stellung, Passschärfe, Timing zwischen Andribbeln und Linienbrecher.',
+      'Kreisel aus der Y-Passform mit zwei Toren: Der Innenverteidiger (ZIV) spielt den Rechtsaußen (RF) an (1) und startet in den Halbraum, RF legt ab (2). ZIV spielt den „Linienbrecher“ auf den Stürmer (ST, 3) – Variante: in den Lauf des RF, der andribbelt und aufs obere Tor abschließt.\n' +
+      'Der Stürmer lässt klatschen (4), über den Sechser (5, 6) zurück zum Stürmer, weiter auf den Zehner (7), wieder zum Sechser (8) und links raus (9). Der Zehner rückt auf die linke Position nach.\n' +
+      'Links wird angedribbelt (10) und zurück zur Startgruppe gespielt (11); nach dem Rückpass Abschluss aufs untere Tor. Jeder läuft seinem Pass nach auf die nächste Station. Coaching: offene Stellung, Passschärfe, Timing zwischen Andribbeln und Linienbrecher.',
   })
 }
 

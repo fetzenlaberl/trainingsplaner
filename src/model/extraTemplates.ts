@@ -86,6 +86,8 @@ import {
   nineAside,
   sevenAside,
   twoVsTwoField,
+  twoPitches,
+  fourPitches,
 } from './extraTemplates/youth'
 import { diagonalZones, lanesWithBoxes, middleBlock, zonesGrid } from './extraTemplates/zoning'
 import type { Drill } from './types'
@@ -138,6 +140,8 @@ export const EXTRA_TEMPLATES: ExtraTemplate[] = [
   { key: 'twoVsTwo', group: 'youth', name: '2 gegen 2 (G-Jugend)', hint: 'ca. 16 × 20 m, 4 Minitore', build: twoVsTwoField },
   { key: 'sevenAside', group: 'youth', name: 'Kleinfeld 7 gegen 7', hint: 'ca. 55 × 35 m, Jugendtore 5 × 2 m', build: sevenAside },
   { key: 'nineAside', group: 'youth', name: 'Feld 9 gegen 9 (D-Jugend)', hint: 'ca. 70 × 50 m, Strafraum 12 m', build: nineAside },
+  { key: 'twoPitches', group: 'youth', name: '2 Spielfelder nebeneinander', hint: 'je ca. 70 × 50 m, alle Linien', build: twoPitches },
+  { key: 'fourPitches', group: 'youth', name: '4 Spielfelder', hint: 'je ca. 55 × 40 m, zwei Reihen', build: fourPitches },
   { key: 'shuttle', group: 'running', name: 'Pendelläufe Halbfeld', hint: '3 × 135 m hohe Intensität', build: shuttleRuns },
   { key: 'boxRuns', group: 'running', name: 'Strafraum zu Strafraum (Runden)', hint: 'Sprint lang, traben kurz – 8 Runden', build: boxToBoxRuns },
   { key: 'boxSprints', group: 'running', name: 'Box-to-Box-Sprints', hint: '6 Sprints hin und zurück', build: boxToBoxSprints },

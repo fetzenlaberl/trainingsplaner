@@ -131,7 +131,7 @@ export const FANGO_TEMPLATES: FangoTemplate[] = [
   { key: 'buildUp433', group: 'buildUp', name: 'Spieleröffnung 4-3-3', hint: 'TW → IV → AV → Achter', build: buildUp433 },
   { key: 'fangoBuildUp4231', group: 'buildUp', name: 'Spieleröffnung 4-2-3-1 gegen 4-4-2', hint: 'Laufweg, Passweg, neue Situation', build: buildUp4231 },
   { key: 'fangoBuildUpPress', group: 'buildUp', name: 'Spielaufbau 6:6 gegen Mittelfeldpressing', hint: 'Punkte über die Trainer', build: buildUpVsMidPress },
-  { key: 'yCircuit', group: 'buildUp', name: 'Kreisel aus der Y-Passform', hint: 'Linienbrecher auf den Stürmer, 11 Aktionen', build: yCircuit },
+  { key: 'yCircuit', group: 'buildUp', name: 'Kreisel aus der Y-Passform', hint: 'Linienbrecher auf den Stürmer, 11 Aktionen, zwei Tore', build: yCircuit },
   { key: 'yPassMini12', group: 'buildUp', name: 'Y-Passform auf Minitore: Variante 1/2', hint: 'Ablage, Diagonalpass, Dribbling, Abschluss', build: yPassMini12 },
   { key: 'yPassMini3', group: 'buildUp', name: 'Y-Passform auf Minitore: Variante 3', hint: 'Mit dem Zehner im Mittelkreis', build: yPassMini3 },
   { key: 'yPassMini5', group: 'buildUp', name: 'Y-Passform auf Minitore: Variante 5', hint: 'Über rechts, Verlagerung, Abschluss links', build: yPassMini5 },

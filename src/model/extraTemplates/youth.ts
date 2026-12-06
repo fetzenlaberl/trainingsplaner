@@ -156,3 +156,81 @@ export function nineAside(name: string): Drill {
       'Die genauen Maße regeln die Landesverbände unterschiedlich – vor Ort prüfen.',
   })
 }
+
+interface PitchMarks {
+  /** Penalty area: depth from the goal line and width */
+  box: [number, number]
+  /** Goal area: depth and width */
+  goalArea: [number, number]
+  /** Penalty spot distance and radius of the arc outside the penalty area */
+  spot: number
+  arc: number
+  /** Radius of the center circle */
+  circle: number
+}
+
+/** A whole pitch with all markings, goals on the left and right, top left corner at (x0, y0). */
+function markedPitch(b: Builder, x0: number, y0: number, length: number, width: number, m: PitchMarks): void {
+  const at = (list: Pt[]): Pt[] => list.map(([x, y]) => [x0 + x, y0 + y])
+  const mid = width / 2
+  rect(b, x0, y0, x0 + length, y0 + width, { locked: true })
+  mark(b, at([[length / 2, 0], [length / 2, width]]), 'solid')
+  mark(b, at(arc(length / 2, mid, m.circle, 0, 360, 36)), 'solid')
+  const spots: Pt[] = [[length / 2, mid], [m.spot, mid], [length - m.spot, mid]]
+  for (const [x, y] of at(spots)) addItem(b, 'marker', x, y, { label: '', size: 0.5, color: WHITE, symbol: 'flat', locked: true })
+  for (const [depth, w] of [m.box, m.goalArea]) {
+    const left: Pt[] = [[0, mid - w / 2], [depth, mid - w / 2], [depth, mid + w / 2], [0, mid + w / 2]]
+    mark(b, at(left), 'solid')
+    mark(b, at(mirrorX(length, left)), 'solid')
+  }
+  // Arc of the penalty spot outside the penalty area.
+  const open = (Math.acos(Math.min(1, (m.box[0] - m.spot) / m.arc)) * 180) / Math.PI
+  const spotArc = arc(m.spot, mid, m.arc, -open, open, 10)
+  mark(b, at(spotArc), 'solid')
+  mark(b, at(mirrorX(length, spotArc)), 'solid')
+  // Corner arcs (1 m).
+  for (const [cx, cy, from] of [[0, 0, 0], [length, 0, 90], [length, width, 180], [0, width, 270]] as const) {
+    mark(b, at(arc(cx, cy, 1, from, from + 90, 4)), 'solid')
+  }
+  addGoal(b, 'goal', x0, y0 + mid, 0, 0.68)
+  addGoal(b, 'goal', x0 + length, y0 + mid, 180, 0.68)
+}
+
+const NINE_MARKS: PitchMarks = { box: [12, 29], goalArea: [4, 13], spot: 9, arc: 6, circle: 7 }
+const SEVEN_MARKS: PitchMarks = { box: [9, 24], goalArea: [3, 10], spot: 6, arc: 5, circle: 5 }
+
+/** Two pitches 70 × 50 m next to each other, shown upright. */
+export function twoPitches(name: string): Drill {
+  const area = { length: 70, width: 105 }
+  const b = builder(area)
+  markedPitch(b, 0, 0, 70, 50, NINE_MARKS)
+  markedPitch(b, 0, 55, 70, 50, NINE_MARKS)
+  return areaDrill(name, area, b, {
+    area: 'drill',
+    category: 'game',
+    players: 36,
+    orientation: 'portrait',
+    pitch: { color: 'grass', lineWidth: 'thin' },
+    fieldSize: '2 Felder je ca. 70 × 50 m',
+    description:
+      'Zwei Spielfelder nebeneinander, je ca. 70 × 50 m (wie 9 gegen 9) mit Strafraum 12 × 29 m, Torraum 4 × 13 m, Mittelkreis und Jugendtoren, 5 m Abstand.\n' +
+      'Zum Beispiel für zwei Spiele gleichzeitig oder eine Aufteilung des Trainingsplatzes.',
+  })
+}
+
+/** Four pitches 55 × 40 m in two rows. */
+export function fourPitches(name: string): Drill {
+  const area = { length: 115, width: 85 }
+  const b = builder(area)
+  for (const [x, y] of [[0, 0], [60, 0], [0, 45], [60, 45]] as const) markedPitch(b, x, y, 55, 40, SEVEN_MARKS)
+  return areaDrill(name, area, b, {
+    area: 'drill',
+    category: 'game',
+    players: 56,
+    pitch: { color: 'grass', lineWidth: 'thin' },
+    fieldSize: '4 Felder je ca. 55 × 40 m',
+    description:
+      'Vier Spielfelder in zwei Reihen, je ca. 55 × 40 m (wie 7 gegen 7) mit Strafraum, Torraum, Mittelkreis und Jugendtoren, 5 m Abstand.\n' +
+      'Zum Beispiel für ein Turnier oder mehrere Spielformen gleichzeitig.',
+  })
+}
