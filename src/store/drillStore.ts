@@ -222,6 +222,8 @@ export interface DrillState extends DrillContent {
   /** Closes gaps in the step numbers of the current scene. */
   renumberLineSteps: () => void
   /** Pattern, weight and ends of a line (head/tail undefined = usual end of the line type). */
+  /** Turns lines of the current scene into another kind (e.g. pass into run), one undo step. */
+  setLinesType: (ids: string[], type: LineType) => void
   setLineStyle: (id: string, style: { pattern?: LinePattern; weight?: LineWeight; head?: LineEnd; tail?: LineEnd }) => void
   /** Ball flight height of pass and shot lines (others stay as they are), as one undo step. */
   setLinesHeight: (ids: string[], height: BallHeight) => void

@@ -870,6 +870,18 @@ describe('helpers', () => {
     expect(byId(cone).shape).toBe('circle')
   })
 
+  it('turns a pass into a run and back, one undo step each', () => {
+    const id = store().addLine('pass', { x: 0, y: 0 }, { x: 10, y: 0 }, '#fff')
+    const steps = store().past.length
+    store().setLinesType([id], 'run')
+    expect(lines()[0]).toMatchObject({ type: 'run', pattern: 'dashed' })
+    expect(store().past.length).toBe(steps + 1)
+    store().setLinesType([id], 'run')
+    expect(store().past.length).toBe(steps + 1)
+    store().undo()
+    expect(lines()[0]).toMatchObject({ type: 'pass', pattern: 'solid' })
+  })
+
   it('keeps only pictures that are still used when saving', () => {
     const a = store().addImage('data:image/png;base64,AAA')
     const b = store().addImage('data:image/png;base64,BBB')

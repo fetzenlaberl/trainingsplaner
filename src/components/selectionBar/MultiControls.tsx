@@ -10,6 +10,8 @@ import { AlphaSlider } from './AlphaSlider'
 import { KitControls } from './KitControls'
 import { AllScenesButton } from './AllScenesButton'
 import { LockButton } from './LockButton'
+import { LineTypeSelect } from './LineTypeSelect'
+import { canChangeType } from '../../lines/lineType'
 import { FacingButton, HighlightButton, PosePicker, ShapePicker, SymbolPicker } from './LookPickers'
 import { OrderButtons } from './OrderButtons'
 
@@ -33,6 +35,7 @@ export function MultiControls() {
   // Lines and zone borders take the color too (e.g. a whole fixed field picked with a frame).
   const colorable = elements.filter((el) => isLine(el) || isZone(el) || COLORABLE_TYPES.includes(el.type))
   const onlyItems = colorable.every((el) => !isLine(el) && !isZone(el))
+  const typeLines = elements.filter((el): el is Line => isLine(el) && canChangeType(el))
   const flightLines = elements.filter((el): el is Line => isLine(el) && hasBallHeight(el.type))
   // Objects and lines have an own opacity; zones have their fill opacity instead.
   const alphaTargets = elements
@@ -79,6 +82,7 @@ export function MultiControls() {
           onSelect={(color) => setElementsColor(colorable.map((el) => el.id), color)}
         />
       )}
+      {typeLines.length > 0 && <LineTypeSelect lines={typeLines} />}
       {items.some(showsKit) && <KitControls items={items.filter(showsKit)} />}
       <button type="button" className={buttonClass} title="Duplizieren (Strg+D)" onClick={() => insertCopies(elements)}>
         Duplizieren

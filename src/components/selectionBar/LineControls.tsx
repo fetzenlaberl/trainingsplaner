@@ -10,6 +10,8 @@ import { hasBallHeight } from '../../lines/ballHeight'
 import { ColorPopover, PopoverSection } from '../Popover'
 import { buttonClass } from '../ui'
 import type { Part } from './options'
+import { canChangeType } from '../../lines/lineType'
+import { LineTypeSelect } from './LineTypeSelect'
 
 export function LineControls({ line, part }: { line: Line; part: Part }) {
   const setLineSmooth = useDrillStore((s) => s.setLineSmooth)
@@ -59,6 +61,7 @@ export function LineControls({ line, part }: { line: Line; part: Part }) {
 
   return (
     <>
+      {canChangeType(line) && <LineTypeSelect lines={[line]} />}
       <div role="group" aria-label="Schritt-Nummer" className="flex items-center gap-1">
         <span className="text-sm text-slate-400">Schritt</span>
         {line.step === null ? (
