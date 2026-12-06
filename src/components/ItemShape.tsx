@@ -164,8 +164,9 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
       )
     case 'goalFront':
     case 'minigoalFront':
+      // Upright on screen like a picture, plus its own rotation (e.g. a goal standing at an angle).
       return (
-        <Group rotation={upright}>
+        <Group rotation={rotation + upright}>
           <GoalPerspectiveShape color={color} view={view ?? 'front'} dims={type === 'goalFront' ? BIG_GOAL : MINI_GOAL} />
         </Group>
       )

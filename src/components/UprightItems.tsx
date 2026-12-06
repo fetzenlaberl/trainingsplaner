@@ -11,6 +11,8 @@ import { ViewRotationContext } from './viewRotationContext'
 const NO_IMAGES: Record<string, string> = {}
 /** Signs (text, crest) keep their own rotation; everything else turns with the tilted field. */
 const OWN_ROTATION = new Set(['text', 'textbox', 'crest'])
+/** Goals drawn in perspective already show their view; standing, they do not tilt on screen. */
+const NO_ROTATION = new Set(['goalFront', 'minigoalFront'])
 
 interface UprightItemsProps {
   items: (Item & { opacity?: number; glow?: number; lift?: number })[]
@@ -63,7 +65,11 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
                   color={item.color}
                   label={item.label}
                   rotation={
-                    OWN_ROTATION.has(item.type) ? item.rotation : projectedRotation(project, item.x, item.y, item.rotation)
+                    NO_ROTATION.has(item.type)
+                      ? 0
+                      : OWN_ROTATION.has(item.type)
+                        ? item.rotation
+                        : projectedRotation(project, item.x, item.y, item.rotation)
                   }
                   shape={item.shape}
                   facing={item.facing}

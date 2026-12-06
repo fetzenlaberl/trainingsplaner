@@ -348,6 +348,8 @@ export const ROTATABLE_TYPES: ItemType[] = [
   'assistantFigure',
   'goal',
   'minigoal',
+  'goalFront',
+  'minigoalFront',
   'slalom',
   'dummy',
   'wall',
