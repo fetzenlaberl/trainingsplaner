@@ -61,7 +61,7 @@ export const ZONE_TEMPLATES: ZoneTemplate[] = [
 
 /** Corner counts offered for the polygon zone */
 export const MIN_POLYGON_CORNERS = 3
-export const MAX_POLYGON_CORNERS = 12
+export const MAX_POLYGON_CORNERS = 24
 
 /**
  * Regular polygon with n corners fitted into width × height (relative to the centre),
@@ -130,7 +130,7 @@ export function zoneExtent(zone: Pick<Zone, 'shape' | 'width' | 'height' | 'corn
 
 /** Smallest and largest number of corners a zone outline may have. */
 export const MIN_CORNERS = 3
-export const MAX_CORNERS = 32
+export const MAX_CORNERS = 64
 
 /** Inserts a corner after corner `afterIndex` (the last edge closes back to the first corner). */
 export function insertCorner(corners: Point[], afterIndex: number, point: Point): Point[] {

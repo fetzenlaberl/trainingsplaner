@@ -113,7 +113,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 43: saved camera (3D view on/off, tilt, turn).
 // Version 44: own camera per scene.
 // Version 45: ball flight height of pass and shot lines.
-// Version 46: border color of players and number/letter markers, color of the highlight glow.
+// Version 46: border color of players and number/letter markers, color of the highlight glow,
+//   zones with up to 64 corners (before 32).
 export const FILE_VERSION = 46
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',

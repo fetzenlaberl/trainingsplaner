@@ -136,7 +136,9 @@ describe('regularPolygon', () => {
     expect(hexagon[0]).toEqual({ x: 0, y: -5 })
     expect(Math.max(...hexagon.map((p) => p.x))).toBeLessThanOrEqual(10)
     expect(regularPolygon(1, 10, 10)).toHaveLength(MIN_POLYGON_CORNERS)
-    expect(regularPolygon(50, 10, 10)).toHaveLength(MAX_POLYGON_CORNERS)
+    expect(regularPolygon(100, 10, 10)).toHaveLength(MAX_POLYGON_CORNERS)
+    expect(MAX_POLYGON_CORNERS).toBe(24)
+    expect(MAX_CORNERS).toBe(64)
   })
 
   it('offers a polygon zone template', () => {
