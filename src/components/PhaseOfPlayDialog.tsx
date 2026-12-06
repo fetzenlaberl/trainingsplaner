@@ -7,14 +7,17 @@ import {
   BALL_SIDES,
   BALL_STARTS,
   BLOCK_HEIGHTS,
+  clampPhases,
   COUNTER_TARGETS,
   defaultPhaseOptions,
   effectiveBuildUp,
   findFormation,
   JOKER_PLACES,
   PHASE_AREAS,
+  PHASE_COUNTS,
   PLAYER_COUNTS,
   phaseOfPlayDrill,
+  sequenceSteps,
   type BallSide,
   type BallStart,
   type BlockHeight,
@@ -336,10 +339,28 @@ export function PhaseOfPlayDialog({ onChoose, onClose }: { onChoose: (drill: Dri
                   checked={options.sequence === true}
                   onChange={(e) => change({ sequence: e.target.checked })}
                 />
-                Als Szenenfolge: 3 Phasen auf dem ganzen Feld (Aufbau → Vorwärtsspiel → letztes Drittel)
+                Als Szenenfolge auf dem ganzen Feld (Phase für Phase nach vorne)
               </label>
               {options.sequence && (
-                <p className="text-xs text-slate-500">Der Gegner fällt von hoch über mittel nach tief zurück. Die Vorschau zeigt Szene 1, die Animation alle drei.</p>
+                <>
+                  <Field label="Phasen">
+                    <select
+                      className={inputClass}
+                      aria-label="Anzahl der Phasen"
+                      value={clampPhases(options.phases)}
+                      onChange={(e) => change({ phases: Number(e.target.value) })}
+                    >
+                      {PHASE_COUNTS.map((n) => (
+                        <option key={n} value={n}>
+                          {PHASE_COUNT_LABELS[n]}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <p className="text-xs text-slate-500">
+                    {sequenceSteps(options.ballStart, options.phases).map((step) => step.caption).join(' → ')}. Der Gegner fällt von hoch nach tief zurück. Die Vorschau zeigt Szene 1, die Animation alle.
+                  </p>
+                </>
               )}
             </Section>
 
@@ -460,4 +481,12 @@ export function PhaseOfPlayDialog({ onChoose, onClose }: { onChoose: (drill: Dri
       </div>
     </div>
   )
+}
+
+/** Short description of each choice in the "Phasen" list. */
+const PHASE_COUNT_LABELS: Record<number, string> = {
+  3: '3 Phasen – Aufbau, Vorwärtsspiel, letztes Drittel',
+  4: '4 Phasen – mit Spieleröffnung in die 2. Linie',
+  5: '5 Phasen – dazu Abschluss',
+  6: '6 Phasen – dazu Umschalten nach Ballverlust',
 }

@@ -64,5 +64,8 @@ describe('Phase-of-Play rules, zones, material and coaching', () => {
     expect(low).toContain('gegen tiefen Block')
     const sequence = phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), sequence: true, jokers: 1 }).description
     for (const text of ['gegen hohen Block', 'gegen mittleren Block', 'gegen tiefen Block', 'Joker aktiv']) expect(sequence).toContain(text)
+    expect(sequence).not.toContain('Gegenpressing')
+    const six = phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), sequence: true, phases: 6 }).description
+    for (const text of ['Spieleröffnung:', 'Abschluss:', 'Umschalten nach Ballverlust:']) expect(six).toContain(text)
   })
 })

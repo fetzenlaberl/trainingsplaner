@@ -72,6 +72,8 @@ export function zoneText(kind: ZoneMarking | undefined): string {
 export interface CoachingSituation {
   block: 'high' | 'mid' | 'low'
   sequence: boolean
+  /** Number of phases of the sequence (missing = 3) */
+  phases?: number
   jokers: number
 }
 
@@ -85,6 +87,10 @@ const BLOCK_COACHING: Record<'high' | 'mid' | 'low', string> = {
 export function coachingText(s: CoachingSituation): string {
   const blocks = s.sequence ? (['high', 'mid', 'low'] as const) : [s.block]
   const parts = blocks.map((b) => BLOCK_COACHING[b])
+  const phases = s.sequence ? (s.phases ?? 3) : 0
+  if (phases >= 4) parts.push('Spieleröffnung: Außenverteidiger breit und hoch, zwischen den Linien aufdrehen, sobald das Mittelfeldpressing anläuft')
+  if (phases >= 5) parts.push('Abschluss: Strafraum mit drei Spielern besetzen (erster Pfosten, zweiter Pfosten, Elfmeterpunkt), Rückraum sichern, flach und scharf vor das Tor')
+  if (phases >= 6) parts.push('Umschalten nach Ballverlust: sofort anlaufen (5 Sekunden), Passwege zumachen, der Rest sichert ab; geht der Ball durch, schnell hinter den Ball')
   if (s.jokers > 0) parts.push('Joker aktiv einbinden, um im Zentrum Überzahl zu schaffen')
   return `Coaching-Punkte – ${parts.join('; ')}.`
 }

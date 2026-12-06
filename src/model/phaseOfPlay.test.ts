@@ -292,4 +292,50 @@ describe('Phase-of-Play scene sequence', () => {
   it('describes the three phases', () => {
     expect(sequence().description).toContain('Ablauf in 3 Szenen')
   })
+
+  it('makes 4 to 6 phases with numbered captions, same items and the ball moving on', () => {
+    for (const phases of [4, 5, 6]) {
+      const drill = sequence({ phases, jokers: 1 })
+      expect(drill.scenes).toHaveLength(phases)
+      expect(drill.scenes.map((s) => s.caption?.split(' · ')[0])).toEqual(Array.from({ length: phases }, (_, i) => String(i + 1)))
+      expect(drill.scenes[1].caption).toContain('Spieleröffnung')
+      expect(drill.info?.fieldSize).toBe(`ganzes Feld, ${phases} Phasen`)
+      expect(drill.description).toContain(`Ablauf in ${phases} Szenen`)
+      const ids = drill.scenes[0].items.map((i) => i.id)
+      for (const scene of drill.scenes) expect(scene.items.map((i) => i.id)).toEqual(ids)
+      expect(parseDrill(serializeDrill(drill))).toEqual(drill)
+      // In possession (all but a transition scene) the ball goes forward from scene to scene.
+      const ballX = drill.scenes.slice(0, Math.min(phases, 5)).map((s) => s.items.find((i) => i.type === 'ball')!.x)
+      for (let i = 1; i < ballX.length; i++) expect(ballX[i]).toBeGreaterThan(ballX[i - 1])
+    }
+  })
+
+  it('ends with the finish at a winger (5) and counter-pressing after losing the ball (6)', () => {
+    for (const formation of ['4-3-3', '4-4-2', '3-5-2']) {
+      const drill = sequence({ phases: 6, attack: { formation, color: TEAM_COLORS.red, players: null } })
+      const nearest = (scene: (typeof drill.scenes)[number], count: number) => {
+        const ball = scene.items.find((i) => i.type === 'ball')!
+        return scene.items
+          .filter((i) => i.type === 'player')
+          .sort((a, b) => Math.hypot(a.x - ball.x, a.y - ball.y) - Math.hypot(b.x - ball.x, b.y - ball.y))
+          .slice(0, count)
+      }
+      expect(drill.scenes[4].caption).toContain('Abschluss')
+      expect(['LA', 'RA', 'LM', 'RM']).toContain(nearest(drill.scenes[4], 1)[0].label)
+      expect(drill.scenes[5].caption).toContain('Gegenpressing')
+      const [holder, ...pressers] = nearest(drill.scenes[5], 4)
+      expect(holder.color).toBe(TEAM_COLORS.blue)
+      // Three players of the team that lost the ball are close to the ball.
+      for (const p of pressers) expect(p.color).toBe(TEAM_COLORS.red)
+      for (const p of pressers) expect(Math.hypot(p.x - holder.x, p.y - holder.y)).toBeLessThan(7)
+      const players = drill.scenes[5].items.filter((i) => i.type === 'player')
+      for (let i = 0; i < players.length; i++)
+        for (let j = i + 1; j < players.length; j++) expect(Math.hypot(players[i].x - players[j].x, players[i].y - players[j].y)).toBeGreaterThanOrEqual(2.3)
+    }
+  })
+
+  it('keeps the number of phases between 3 and 6', () => {
+    expect(sequence({ phases: 9 }).scenes).toHaveLength(6)
+    expect(sequence({ phases: 1 }).scenes).toHaveLength(3)
+  })
 })

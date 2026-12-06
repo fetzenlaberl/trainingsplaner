@@ -131,29 +131,94 @@ export interface PhaseOptions {
   ballSide?: BallSide
   /** How the team in possession arranges itself in the build-up; missing = its formation */
   buildUp?: BuildUpShape
-  /** Three scenes instead of one: build-up, progression, final third (always on the full pitch) */
+  /** A scene sequence instead of one scene: the phases one after another (always on the full pitch) */
   sequence?: boolean
+  /** Number of phases of the sequence, 3–6 (missing = 3) */
+  phases?: number
   /** Scoring and playing rules (missing = switch bonus and 8-second counter) */
   rules?: PhaseRule[]
   /** Lines drawn into the area with their rule (thirds, 5 corridors, offside lines) */
   zones?: ZoneMarking
 }
 
+/** Who has the ball in a phase: a player of the team in possession, a winger, or (after losing it) a centre back of the opponent. */
+type StepBall = BallStart | 'wing'
+
+interface BlockShape {
+  backDistance: number
+  depth: number
+  widthFactor: number
+}
+
 /** One phase of the scene sequence: how far the team in possession has come and how deep the opponent stands. */
 interface PhaseStep {
   stretch: { back: number; front: number }
   block: BlockHeight
-  ballStart: BallStart
+  /** Own block shape instead of the usual one of `block` (e.g. pressing in midfield, block in the box) */
+  shape?: BlockShape
+  ballStart: StepBall
+  /** 'defence': the opponent has won the ball, the team counter-presses (missing = team in possession) */
+  possession?: 'attack' | 'defence'
   caption: string
 }
 
-/** The three scenes of the sequence; the first one starts with the chosen player on the ball. */
-export function sequenceSteps(firstBall: BallStart): PhaseStep[] {
-  return [
-    { stretch: { back: 13, front: 55 }, block: 'high', ballStart: firstBall, caption: '1 · Spielaufbau gegen hohen Block' },
-    { stretch: { back: 30, front: 78 }, block: 'mid', ballStart: 'six', caption: '2 · Vorwärtsspiel gegen mittleren Block' },
-    { stretch: { back: 55, front: 92 }, block: 'low', ballStart: 'ten', caption: '3 · Letztes Drittel gegen tiefen Block' },
-  ]
+export const MIN_PHASES = 3
+export const MAX_PHASES = 6
+export const PHASE_COUNTS = [3, 4, 5, 6]
+
+export function clampPhases(count: number | undefined): number {
+  return Math.min(MAX_PHASES, Math.max(MIN_PHASES, Math.round(count ?? MIN_PHASES)))
+}
+
+/**
+ * The scenes of the sequence; the first one starts with the chosen player on the ball.
+ * 3 phases: build-up, progression, final third. From 4 on the opening into the second line
+ * comes in between, 5 adds the finish (cross or breakthrough), 6 the transition after losing
+ * the ball (counter-pressing).
+ */
+export function sequenceSteps(firstBall: BallStart, count = MIN_PHASES): PhaseStep[] {
+  const n = clampPhases(count)
+  const buildUp = { stretch: { back: 13, front: 55 }, block: 'high' as const, ballStart: firstBall, caption: 'Spielaufbau gegen hohen Block' }
+  const progression = { stretch: { back: 30, front: 78 }, block: 'mid' as const, ballStart: 'six' as const, caption: 'Vorwärtsspiel gegen mittleren Block' }
+  const finalThird = { stretch: { back: 55, front: 92 }, block: 'low' as const, ballStart: 'ten' as const, caption: 'Letztes Drittel gegen tiefen Block' }
+  const steps: PhaseStep[] =
+    n === 3
+      ? [buildUp, progression, finalThird]
+      : [
+          buildUp,
+          {
+            stretch: { back: 22, front: 66 },
+            block: 'mid',
+            shape: { backDistance: 40, depth: 30, widthFactor: 0.82 },
+            ballStart: 'fullback',
+            caption: 'Spieleröffnung in die 2. Linie gegen Mittelfeldpressing',
+          },
+          progression,
+          finalThird,
+          ...(n >= 5
+            ? [
+                {
+                  stretch: { back: 62, front: 95 },
+                  block: 'low' as const,
+                  shape: { backDistance: 10, depth: 20, widthFactor: 0.6 },
+                  ballStart: 'wing' as const,
+                  caption: 'Abschluss: Flanke oder Durchbruch gegen den Block im Strafraum',
+                },
+              ]
+            : []),
+          ...(n >= 6
+            ? [
+                {
+                  stretch: { back: 55, front: 92 },
+                  block: 'low' as const,
+                  ballStart: 'centreBack' as const,
+                  possession: 'defence' as const,
+                  caption: 'Umschalten nach Ballverlust: Gegenpressing',
+                },
+              ]
+            : []),
+        ]
+  return steps.map((step, index) => ({ ...step, caption: `${index + 1} · ${step.caption}` }))
 }
 
 export type JokerPlace = 'centre' | 'wide'
@@ -217,7 +282,7 @@ function attackStretch(from: number, to: number): { back: number; front: number 
 }
 
 /** Distance of the opponent's back line from its own goal line and depth of the block. */
-const BLOCKS: Record<BlockHeight, { backDistance: number; depth: number; widthFactor: number }> = {
+const BLOCKS: Record<BlockHeight, BlockShape> = {
   high: { backDistance: 45, depth: 33, widthFactor: 0.9 },
   mid: { backDistance: 32, depth: 28, widthFactor: 0.75 },
   low: { backDistance: 17, depth: 24, widthFactor: 0.65 },
@@ -255,7 +320,7 @@ const along = (depth: number, back: number, front: number) =>
 function placeTeams(o: PhaseOptions, from: number, to: number, step?: PhaseStep): Placed[] {
   const attack = findFormation(o.attack.formation)
   const defence = findFormation(o.defence.formation)
-  const block = BLOCKS[step?.block ?? o.block]
+  const block = step?.shape ?? BLOCKS[step?.block ?? o.block]
   const stretch = step?.stretch ?? attackStretch(from, to)
   // The opponent's last line stands just in front of the attackers' front line at the latest
   // (no offside position); deep in its own half even a "high" block has to drop back.
@@ -430,7 +495,8 @@ function description(
   defence: Formation,
   label: string,
   players: Placed[],
-  sequence: boolean,
+  /** Captions of the phases of a scene sequence (null = one scene) */
+  phases: string[] | null,
   drawn: { items: Item[]; lines: Line[]; zones: Zone[] },
 ): string {
   const n = (k: number) => Math.min(4, Math.max(1, Math.round(k)))
@@ -438,14 +504,21 @@ function description(
   const keepers = (team: Placed['team']) => (players.some((p) => p.team === team && p.keeper) ? ' + TW' : '')
   const jokers = count('joker')
   const lines = [
-    sequence
-      ? `Phase of Play – ganzes Feld, drei Phasen. ${attack.name} in Ballbesitz gegen ${defence.name}, dessen Block von hoch nach tief zurückfällt.`
+    phases
+      ? `Phase of Play – ganzes Feld, ${phases.length} Phasen. ${attack.name} in Ballbesitz gegen ${defence.name}, dessen Block von hoch nach tief zurückfällt.`
       : `Phase of Play – ${label}. ${attack.name} in Ballbesitz gegen ${defence.name} im ${BLOCK_TEXT[o.block]} Block.`,
     `Spielform: ${count('attack')}${keepers('attack')} gegen ${count('defence')}${keepers('defence')}` +
       (jokers > 0 ? ` plus ${jokers} Joker (${o.jokerPlace === 'wide' ? 'außen an den Seitenlinien' : 'im Zentrum'}; spielen immer mit dem Team in Ballbesitz, höchstens 2 Kontakte).` : '.'),
     `Organisation: Ball beginnt beim ${BALL_STARTS.find((b) => b.value === o.ballStart)?.label ?? 'Torwart'}. Ziel für das Team in Ballbesitz: ${TARGET_TEXT[o.target](n(o.targetCount))}. Ziel nach Ballgewinn: ${TARGET_TEXT[o.counter](n(o.counterCount))}.`,
-    ...(sequence
-      ? ['Ablauf in 3 Szenen: 1 Spielaufbau gegen hohen Block, 2 Vorwärtsspiel gegen mittleren Block, 3 letztes Drittel gegen tiefen Block. Die Animation zeigt, wie beide Teams mit dem Ball nach vorne schieben; der Ball wandert vom Aufbauspieler über den Sechser zum Zehner.']
+    ...(phases
+      ? [
+          `Ablauf in ${phases.length} Szenen: ${phases.map((c) => c.replace(' · ', ' ')).join(', ')}. ` +
+            'Die Animation zeigt, wie beide Teams mit dem Ball nach vorne schieben; der Ball wandert vom Aufbauspieler über ' +
+            (phases.length >= 4 ? 'den Außenverteidiger und den Sechser zum Zehner' : 'den Sechser zum Zehner') +
+            (phases.length >= 5 ? ' und weiter zum Flügel' : '') +
+            '.' +
+            (phases.length >= 6 ? ' In der letzten Szene erobert der Gegner den Ball: Die nächsten Spieler laufen sofort an (Gegenpressing), die anderen sichern ab.' : ''),
+        ]
       : []),
     ...(buildUpText(effectiveBuildUp(o)) ? [buildUpText(effectiveBuildUp(o))] : []),
     ...(o.ballSide && o.ballSide !== 'centre'
@@ -453,13 +526,13 @@ function description(
       : []),
     ...(zoneText(o.zones) ? [zoneText(o.zones)] : []),
     pointsText(o.rules),
-    coachingText({ block: o.block, sequence, jokers }),
+    coachingText({ block: o.block, sequence: phases !== null, phases: phases?.length, jokers }),
     materialText(drawn.items, drawn.lines, drawn.zones),
   ]
   return lines.join('\n')
 }
 
-/** The Phase-of-Play scene as a ready drill (set-up fixed, players movable); with `sequence` three scenes. */
+/** The Phase-of-Play scene as a ready drill (set-up fixed, players movable); with `sequence` 3–6 scenes (`phases`). */
 export function phaseOfPlayDrill(o: PhaseOptions): Drill {
   const sequence = o.sequence === true
   const area: PhaseArea = sequence ? 'full' : o.area
@@ -495,7 +568,8 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
     xs: b.lines.filter((l) => l.locked && l.points[0].x === l.points[1].x).map((l) => l.points[0].x),
     ys: b.lines.filter((l) => l.locked && l.points[0].y === l.points[1].y).map((l) => l.points[0].y),
   }
-  const steps: (PhaseStep | undefined)[] = sequence ? sequenceSteps(o.ballStart) : [undefined]
+  const phases = clampPhases(o.phases)
+  const steps: (PhaseStep | undefined)[] = sequence ? sequenceSteps(o.ballStart, phases) : [undefined]
   const placedFor = (step: PhaseStep | undefined) =>
     placeTeams(o, from, to, step).filter((p) => {
       if (!p.keeper) return true
@@ -503,7 +577,8 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
       return p.team === 'attack' ? o.counter === 'goal' : o.target === 'goal'
     })
   const inReach = (list: Placed[]) => list.filter((p) => p.outside <= KEEP_OUTSIDE)
-  const ballStartOf = (step: PhaseStep | undefined) => step?.ballStart ?? o.ballStart
+  const ballStartOf = (step: PhaseStep | undefined): StepBall => step?.ballStart ?? o.ballStart
+  const possessionOf = (step: PhaseStep | undefined) => step?.possession ?? 'attack'
 
   // Who plays is decided once (in the middle scene of a sequence), so every scene has the same players.
   const reference = sequence ? 1 : 0
@@ -520,10 +595,12 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
   const scenes = steps.map((step, index) => {
     const placed = index === reference ? referencePlaced : placedFor(step)
     const own = placed.filter((p) => kept.has(key(p)))
-    const holder = index === reference ? referenceHolder : ballHolder(own, ballStartOf(step), o.ballSide)
+    const holder = index === reference ? referenceHolder : ballHolder(own, ballStartOf(step), o.ballSide, possessionOf(step))
     const jokerFrom = step ? step.stretch.back : counterLine
     const jokerTo = step ? step.stretch.front : playTo
     const players = [...own, ...jokerPlayers(o.jokers ?? 0, o.jokerPlace ?? 'centre', jokerFrom, jokerTo)]
+    // After losing the ball the nearest players rush to the ball (counter-pressing).
+    if (holder && possessionOf(step) === 'defence') counterPress(players, holder)
     // In front of an end zone: the players start outside it.
     spreadOut(players, fixed, counterLine, playTo, markLines)
     // Distance between players comes first: a last pass without the marking lines.
@@ -583,8 +660,8 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
     area: 'drill',
     category: 'tactics',
     players: first.players.length,
-    fieldSize: sequence ? 'ganzes Feld, 3 Phasen' : label.replace(/^.*– /, ''),
-    description: description(o, attack, defence, label, first.players, sequence, { items: b.items, lines: b.lines, zones: b.zones }),
+    fieldSize: sequence ? `ganzes Feld, ${phases} Phasen` : label.replace(/^.*– /, ''),
+    description: description(o, attack, defence, label, first.players, sequence ? steps.map((step) => step!.caption) : null, { items: b.items, lines: b.lines, zones: b.zones }),
   })
   if (!sequence) return drill
   const base = drill.scenes[0]
@@ -641,6 +718,8 @@ function jokerPlayers(count: number, place: JokerPlace, from: number, to: number
 /** Free place for the ball next to its holder: in front of him, else the side with most room. */
 function ballSpot(holder: Placed, players: Placed[]): { x: number; y: number } {
   const others = players.filter((p) => p !== holder)
+  // Towards +x: in front of a player of the team in possession; an opponent who has just won
+  // the ball shields it there from the players pressing him (they come from -x).
   const candidates = [0, 35, -35, 70, -70, 110, -110].map((deg) => {
     const rad = (deg * Math.PI) / 180
     const x = holder.x + Math.cos(rad) * BALL_GAP
@@ -651,9 +730,11 @@ function ballSpot(holder: Placed, players: Placed[]): { x: number; y: number } {
   return candidates.find((c) => c.room >= BALL_GAP + 0.15) ?? candidates.sort((a, c) => c.room - a.room)[0]
 }
 
-function ballHolder(players: Placed[], start: BallStart, side: BallSide = 'centre'): Placed | null {
+function ballHolder(players: Placed[], start: StepBall, side: BallSide = 'centre', possession: 'attack' | 'defence' = 'attack'): Placed | null {
+  if (possession === 'defence') return opponentHolder(players, side)
   const own = players.filter((p) => p.team === 'attack')
   if (own.length === 0) return null
+  if (start === 'wing') return wingHolder(own, side)
   const wanted: Record<BallStart, (p: Placed) => boolean> = {
     keeper: (p) => p.keeper,
     centreBack: (p) => p.slot.position === 'IV',
@@ -683,4 +764,47 @@ function ballHolder(players: Placed[], start: BallStart, side: BallSide = 'centr
   const field = own.filter((p) => !p.keeper)
   if (start === 'ten' && field.length > 0) return [...field].sort((a, b) => b.x - a.x)[0]
   return [...own].sort((a, b) => a.x - b.x)[0]
+}
+
+/** The winger on the ball side (centre: the left one), else the most advanced wide player, else the most advanced player. */
+function wingHolder(own: Placed[], side: BallSide): Placed | null {
+  const field = own.filter((p) => !p.keeper)
+  if (field.length === 0) return own[0] ?? null
+  const sideY = side === 'right' ? W : 0
+  const wide = field.filter((p) => ['LA', 'RA', 'LM', 'RM'].includes(p.slot.position))
+  const byWing = (list: Placed[]) => [...list].sort((a, b) => Math.abs(a.y - sideY) - Math.abs(b.y - sideY) || b.x - a.x || a.index - b.index)[0]
+  const winger = byWing(wide.filter((p) => p.slot.position === 'LA' || p.slot.position === 'RA')) ?? byWing(wide)
+  if (winger) return winger
+  // No winger: the full back on that side, else the field player nearest to the touchline in the front half.
+  return byWing(field.filter((p) => p.slot.position === 'LV' || p.slot.position === 'RV')) ?? byWing(field.filter((p) => p.x >= L / 2)) ?? byWing(field)
+}
+
+/** After losing the ball: a centre back of the opponent on the ball side has it, else its deepest field player. */
+function opponentHolder(players: Placed[], side: BallSide): Placed | null {
+  const field = players.filter((p) => p.team === 'defence' && !p.keeper)
+  if (field.length === 0) return null
+  const sideY = side === 'left' ? 0 : side === 'right' ? W : W / 2
+  const backs = field.filter((p) => p.slot.position === 'IV')
+  const list = backs.length > 0 ? backs : [[...field].sort((a, b) => b.x - a.x)[0]]
+  return [...list].sort((a, b) => Math.abs(a.y - sideY) - Math.abs(b.y - sideY) || a.index - b.index)[0]
+}
+
+/** Players rushing to the ball after losing it, and how close they get (metres). */
+const PRESS_RADII = [3.2, 4.6, 4.6]
+const PRESS_ANGLES = [180, 135, 225]
+
+/**
+ * Counter-pressing: the three nearest field players of the team that lost the ball move close
+ * to the new ball holder, from in front and from both sides (the rest stays as cover).
+ */
+function counterPress(players: Placed[], holder: Placed): void {
+  const pressers = players
+    .filter((p) => (p.team === 'attack' || p.team === 'joker') && !p.keeper)
+    .sort((a, b) => Math.hypot(a.x - holder.x, a.y - holder.y) - Math.hypot(b.x - holder.x, b.y - holder.y))
+    .slice(0, PRESS_RADII.length)
+  pressers.forEach((p, i) => {
+    const rad = (PRESS_ANGLES[i] * Math.PI) / 180
+    p.x = Math.min(L - 1.5, Math.max(1.5, holder.x + Math.cos(rad) * PRESS_RADII[i]))
+    p.y = Math.min(W - 1.5, Math.max(1.5, holder.y + Math.sin(rad) * PRESS_RADII[i]))
+  })
 }
