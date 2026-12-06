@@ -379,3 +379,6 @@ export const TEXTBOX_COLORS: { value: string; name: string }[] = [
 
 /** Crest pictures fit into a square of this size (meters) at size 1 */
 export const CREST_SIZE = 8
+
+/** Objects that can be drawn with border, fully colored or as outline */
+export const SYMBOL_TYPES: Item['type'][] = ['player', 'cone', 'disc', 'ring', 'marker', 'coach', 'referee', 'assistant']

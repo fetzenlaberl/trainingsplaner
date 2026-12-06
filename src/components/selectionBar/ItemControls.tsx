@@ -1,4 +1,3 @@
-import { FIGURE_POSE_NAMES, FIGURE_POSE_ORDER } from '../PlayerFigures'
 import {
   BALL_STYLES,
   COLORABLE_TYPES,
@@ -9,7 +8,6 @@ import {
   MIN_ITEM_SIZE,
   markerValues,
   PLAYER_COLORS,
-  PLAYER_SHAPES,
   ROTATABLE_TYPES,
   showsKit,
   stepMarker,
@@ -22,7 +20,8 @@ import { LabelInput } from '../controls'
 import { ColorPopover } from '../Popover'
 import { buttonClass, inputClass } from '../ui'
 import { KitControls } from './KitControls'
-import { GOAL_VIEWS, NO_FILL_OPTION, POLE_LEANS, ROTATE_STEP, SHAPE_LABELS, SHORT_NAME_TYPES, SYMBOL_STYLES, SYMBOL_TYPES, type Part } from './options'
+import { FacingButton, HighlightButton, PosePicker, ShapePicker, SymbolPicker } from './LookPickers'
+import { GOAL_VIEWS, NO_FILL_OPTION, POLE_LEANS, ROTATE_STEP, SHORT_NAME_TYPES, SYMBOL_TYPES, type Part } from './options'
 import { TextBoxControls, TextBoxFrame } from './TextBoxControls'
 
 export function ItemControls({ item, part }: { item: Item; part: Part }) {
@@ -89,60 +88,14 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
       )}
       {part === 'main' && showsKit(item) && <KitControls items={[item]} />}
 
-      {part === 'more' && item.type === 'player' && (
-        <div role="group" aria-label="Form" className="flex gap-1 rounded-lg bg-slate-800 p-1">
-          {PLAYER_SHAPES.map((shape) => (
-            <button
-              key={shape}
-              type="button"
-              title={SHAPE_LABELS[shape].name}
-              aria-label={SHAPE_LABELS[shape].name}
-              aria-pressed={item.shape === shape}
-              onClick={() => setItemShape(item.id, shape)}
-              className={`min-h-8 min-w-8 rounded-md text-sm ${
-                item.shape === shape ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-700'
-              }`}
-            >
-              {SHAPE_LABELS[shape].icon}
-            </button>
-          ))}
-        </div>
-      )}
+      {part === 'more' && item.type === 'player' && <ShapePicker value={item.shape} onChange={(shape) => setItemShape(item.id, shape)} />}
 
       {part === 'more' && SYMBOL_TYPES.includes(item.type) && (
-        <div role="group" aria-label="Darstellung" className="flex gap-1 rounded-lg bg-slate-800 p-1" title="Bleibt für die nächsten, bis du es änderst">
-          {SYMBOL_STYLES.map((o) => (
-            <button
-              key={o.label}
-              type="button"
-              aria-pressed={(item.symbol ?? null) === o.value}
-              onClick={() => useDrillStore.getState().setSymbolStyle(item.id, o.value)}
-              className={`min-h-8 rounded-md px-2 text-sm ${
-                (item.symbol ?? null) === o.value ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-700'
-              }`}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
+        <SymbolPicker value={item.symbol ?? null} onChange={(symbol) => useDrillStore.getState().setSymbolStyle(item.id, symbol)} />
       )}
 
       {part === 'more' && item.type === 'figure' && (
-        <div role="group" aria-label="Haltung" className="flex flex-wrap gap-1 rounded-lg bg-slate-800 p-1">
-          {FIGURE_POSE_ORDER.map((pose) => (
-            <button
-              key={pose}
-              type="button"
-              aria-pressed={(item.pose ?? 'stand') === pose}
-              onClick={() => useDrillStore.getState().setItemPose(item.id, pose)}
-              className={`min-h-8 rounded-md px-2 text-sm ${
-                (item.pose ?? 'stand') === pose ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-700'
-              }`}
-            >
-              {FIGURE_POSE_NAMES[pose]}
-            </button>
-          ))}
-        </div>
+        <PosePicker value={item.pose ?? 'stand'} onChange={(pose) => useDrillStore.getState().setItemPose(item.id, pose)} />
       )}
 
       {part === 'more' && (item.type === 'goalFront' || item.type === 'minigoalFront') && (
@@ -262,25 +215,9 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
             value={item.name}
             onChange={(name) => setItemName(item.id, name)}
           />
-          <button
-            type="button"
-            aria-pressed={item.highlight}
-            title="Leuchtenden Rahmen um den Spieler anzeigen"
-            onClick={() => setItemHighlight(item.id, !item.highlight)}
-            className={`${buttonClass} ${item.highlight ? 'bg-yellow-500 text-slate-900 hover:bg-yellow-400' : ''}`}
-          >
-            ✦ Hervorheben
-          </button>
+          <HighlightButton on={item.highlight} onChange={(on) => setItemHighlight(item.id, on)} />
           {item.type === 'player' && item.shape !== 'shirt' && (
-          <button
-            type="button"
-            aria-pressed={item.facing !== false}
-            title="Pfeil für die Blickrichtung anzeigen oder ausblenden"
-            onClick={() => setItemFacing(item.id, item.facing === false)}
-            className={`${buttonClass} ${item.facing !== false ? 'bg-emerald-700 hover:bg-emerald-600' : ''}`}
-          >
-            ➤ Richtungspfeil
-          </button>
+            <FacingButton on={item.facing !== false} onChange={(on) => setItemFacing(item.id, on)} />
           )}
         </>
       )}

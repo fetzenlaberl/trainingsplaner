@@ -3,8 +3,7 @@ import { PLAYER_COLORS } from '../../items/palette'
 import { BORDER_COLORS } from '../../items/textBoxStyle'
 import type { GoalView, Item, PlayerShape, PoleLean, SymbolStyle } from '../../model/types'
 
-/** Objects that can be drawn with border, fully colored or as outline */
-export const SYMBOL_TYPES: Item['type'][] = ['player', 'cone', 'disc', 'ring', 'marker', 'coach', 'referee', 'assistant']
+export { SYMBOL_TYPES } from '../../items/palette'
 
 /** Coaches and match officials carry a short name (TR, SR, SA …) instead of a number. */
 export const SHORT_NAME_TYPES: Item['type'][] = ['coach', 'referee', 'assistant', 'refereeFigure', 'assistantFigure']

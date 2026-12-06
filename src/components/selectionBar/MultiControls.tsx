@@ -1,5 +1,5 @@
 import { LINE_COLORS } from '../../lines/styles'
-import { COLORABLE_TYPES, ITEM_SIZE_STEP, PLAYER_COLORS, showsKit } from '../../items/palette'
+import { COLORABLE_TYPES, ITEM_SIZE_STEP, PLAYER_COLORS, showsKit, SYMBOL_TYPES } from '../../items/palette'
 import type { Item, Line } from '../../model/types'
 import { currentScene, findElement, isLine, isZone, useDrillStore } from '../../store/drillStore'
 import { hasBallHeight } from '../../lines/ballHeight'
@@ -10,7 +10,14 @@ import { AlphaSlider } from './AlphaSlider'
 import { KitControls } from './KitControls'
 import { AllScenesButton } from './AllScenesButton'
 import { LockButton } from './LockButton'
+import { FacingButton, HighlightButton, PosePicker, ShapePicker, SymbolPicker } from './LookPickers'
 import { OrderButtons } from './OrderButtons'
+
+/** The value all of them share, or undefined when they differ. */
+function common<T>(list: Item[], value: (item: Item) => T): T | undefined {
+  const first = value(list[0])
+  return list.every((item) => value(item) === first) ? first : undefined
+}
 
 /** Actions for several selected elements at once. */
 export function MultiControls() {
@@ -29,6 +36,14 @@ export function MultiControls() {
   const flightLines = elements.filter((el): el is Line => isLine(el) && hasBallHeight(el.type))
   // Objects and lines have an own opacity; zones have their fill opacity instead.
   const alphaTargets = elements
+  // Same look settings as "Mehr" for a single object, each for the objects that have it.
+  const players = items.filter((i) => i.type === 'player')
+  const symbols = items.filter((i) => SYMBOL_TYPES.includes(i.type))
+  const figures = items.filter((i) => i.type === 'figure')
+  const people = items.filter((i) => i.type === 'player' || i.type === 'figure')
+  const arrows = players.filter((i) => i.shape !== 'shirt')
+  const setLook = useDrillStore((s) => s.setItemsLook)
+  const ids = (list: Item[]) => list.map((i) => i.id)
 
   return (
     <div role="group" aria-label="Mehrere bearbeiten" className="flex flex-wrap items-center gap-1.5">
@@ -76,7 +91,24 @@ export function MultiControls() {
       >
         Löschen
       </button>
-      <Popover label="Mehr" title="Weitere Einstellungen" align="right">
+      <Popover label="Mehr" title="Weitere Einstellungen" align="right" width="w-96">
+        {(symbols.length > 0 || people.length > 0) && (
+          <PopoverSection title="Aussehen">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {players.length > 0 && <ShapePicker value={common(players, (i) => i.shape)} onChange={(shape) => setLook(ids(players), { shape })} />}
+              {symbols.length > 0 && (
+                <SymbolPicker value={common(symbols, (i) => i.symbol ?? null)} onChange={(symbol) => setLook(ids(symbols), { symbol })} />
+              )}
+              {figures.length > 0 && <PosePicker value={common(figures, (i) => i.pose ?? 'stand')} onChange={(pose) => setLook(ids(figures), { pose })} />}
+              {people.length > 0 && (
+                <HighlightButton on={people.every((i) => i.highlight)} onChange={(highlight) => setLook(ids(people), { highlight })} />
+              )}
+              {arrows.length > 0 && (
+                <FacingButton on={arrows.every((i) => i.facing !== false)} onChange={(facing) => setLook(ids(arrows), { facing })} />
+              )}
+            </div>
+          </PopoverSection>
+        )}
         {flightLines.length > 0 && (
           <PopoverSection title="Ballhöhe (Pässe und Schüsse)">
             <BallHeightPicker

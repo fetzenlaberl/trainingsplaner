@@ -846,6 +846,30 @@ describe('helpers', () => {
     expect(item().facing).toBe(false)
   })
 
+  it('changes the look of several items at once, each only where it fits', () => {
+    const a = store().addItem({ type: 'player', color: ORANGE }, 10, 10)
+    const b = store().addItem({ type: 'player', color: ORANGE, shape: 'shirt' }, 20, 10)
+    const cone = store().addItem({ type: 'cone', color: ORANGE }, 30, 10)
+    const fig = store().addItem({ type: 'figure', color: ORANGE, pose: 'stand' }, 40, 10)
+    store().addScene()
+    const steps = store().past.length
+    store().setItemsLook([a, b, cone, fig], { symbol: 'flat', highlight: true, pose: 'run', facing: false })
+    expect(store().past.length).toBe(steps + 1)
+    const byId = (id: string, scene = store().sceneIndex) => store().scenes[scene].items.find((i) => i.id === id)!
+    expect([a, b, cone].map((id) => byId(id).symbol)).toEqual(['flat', 'flat', 'flat'])
+    expect(byId(fig).symbol).toBeUndefined()
+    expect(byId(fig).pose).toBe('run')
+    expect(byId(a).facing).toBe(false)
+    expect(byId(cone).facing).toBeUndefined()
+    // Highlight in every scene, the rest only in the current one (like for a single item).
+    expect([byId(a, 0).highlight, byId(fig, 0).highlight, byId(cone, 0).highlight]).toEqual([true, true, false])
+    expect(byId(a, 0).symbol).toBeUndefined()
+    store().setItemsLook([a, cone], { symbol: null, shape: 'triangle' })
+    expect('symbol' in byId(a)).toBe(false)
+    expect(byId(a).shape).toBe('triangle')
+    expect(byId(cone).shape).toBe('circle')
+  })
+
   it('keeps only pictures that are still used when saving', () => {
     const a = store().addImage('data:image/png;base64,AAA')
     const b = store().addImage('data:image/png;base64,BBB')

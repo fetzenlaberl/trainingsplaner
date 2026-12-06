@@ -2,18 +2,48 @@ import { rememberStyle } from '../items/rememberedStyle'
 import { hasBallHeight } from '../lines/ballHeight'
 import { clampStep, renumberSteps } from '../lines/steps'
 import { clampFillOpacity, clampZoneSize } from '../items/zones'
-import type { Line, Zone } from '../model/types'
+import type { Item, Line, Zone } from '../model/types'
+import { SYMBOL_TYPES } from '../items/palette'
 import { currentScene, normalizeAngle, recorded, editScene, updateItem, updateLine, type SetDrill, type GetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
 
 /** Properties that belong to the current scene: item shape, pose, labels; line style, steps and bends; zones. */
-export function propertyActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'setItemShape' | 'setSymbolStyle' | 'setGoalView' | 'setItemLean' | 'setItemPose' | 'setItemFacing' | 'removeLinePoint' | 'clearLineBends' | 'setLineStep' | 'renumberLineSteps' | 'setLineStyle' | 'setLinesHeight' | 'setLineSmooth' | 'updateZone' | 'setItemLabel' | 'setItemName' | 'setZoneLive' | 'setLinePoint' | 'insertLinePoint'> {
+export function propertyActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'setItemShape' | 'setItemsLook' | 'setSymbolStyle' | 'setGoalView' | 'setItemLean' | 'setItemPose' | 'setItemFacing' | 'removeLinePoint' | 'clearLineBends' | 'setLineStep' | 'renumberLineSteps' | 'setLineStyle' | 'setLinesHeight' | 'setLineSmooth' | 'updateZone' | 'setItemLabel' | 'setItemName' | 'setZoneLive' | 'setLinePoint' | 'insertLinePoint'> {
   return {
   setItemShape: (id, shape) =>
     set((s) => ({
       ...recorded(s),
       scenes: editScene(s, (scene) => ({ items: updateItem(scene.items, id, { shape }) })),
     })),
+  setItemsLook: (ids, change) =>
+    set((s) => {
+      // Each setting only reaches the kinds of objects that have it (like in the single view).
+      const look = (item: Item, current: boolean): Item => {
+        if (!ids.includes(item.id)) return item
+        let next = item
+        if (current && change.shape && item.type === 'player') next = { ...next, shape: change.shape }
+        if (current && change.pose && item.type === 'figure') next = { ...next, pose: change.pose }
+        if (current && change.facing !== undefined && item.type === 'player') {
+          const { facing: _old, ...rest } = next
+          next = change.facing ? rest : { ...rest, facing: false }
+        }
+        if (current && change.symbol !== undefined && SYMBOL_TYPES.includes(item.type)) {
+          const { symbol: _old, ...rest } = next
+          next = change.symbol ? { ...rest, symbol: change.symbol } : rest
+        }
+        // Highlight counts in every scene (the glow stays through the animation).
+        if (change.highlight !== undefined && (item.type === 'player' || item.type === 'figure')) next = { ...next, highlight: change.highlight }
+        return next
+      }
+      if (change.symbol !== undefined) {
+        for (const item of currentScene(s).items)
+          if (ids.includes(item.id) && SYMBOL_TYPES.includes(item.type)) rememberStyle(item, { symbol: change.symbol })
+      }
+      return {
+        ...recorded(s),
+        scenes: s.scenes.map((scene, i) => ({ ...scene, items: scene.items.map((item) => look(item, i === s.sceneIndex)) })),
+      }
+    }),
   setSymbolStyle: (id, symbol) =>
     set((s) => {
       const item = currentScene(s).items.find((i) => i.id === id)

@@ -49,6 +49,15 @@ export interface DrillContent {
   sceneIndex: number
 }
 
+/** Look settings for several items at once (missing = unchanged). */
+export interface ItemsLook {
+  shape?: PlayerShape
+  symbol?: SymbolStyle | null
+  facing?: boolean
+  pose?: FigurePose
+  highlight?: boolean
+}
+
 export interface DrillState extends DrillContent {
   /** Camera (3D view, tilt, turn): saved with the drill, but not part of the undo history */
   camera: Camera
@@ -176,6 +185,11 @@ export interface DrillState extends DrillContent {
   /** Same without an undo step (while dragging a handle; the caller pushes the history). */
   setTextBoxStyleLive: (id: string, change: Partial<TextBoxStyle>) => void
   setItemHighlight: (id: string, highlight: boolean) => void
+  /**
+   * Look of several items at once (one undo step): player shape, symbol style, facing arrow and
+   * figure pose in the current scene, highlight in every scene. Items without that setting stay.
+   */
+  setItemsLook: (ids: string[], change: ItemsLook) => void
   /** Pose of a player figure. */
   setItemPose: (id: string, pose: FigurePose) => void
   /** Lean of a pole on a disc. */
