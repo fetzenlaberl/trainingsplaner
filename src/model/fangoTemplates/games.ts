@@ -9,7 +9,6 @@ import {
   player,
   poly,
   type Pt,
-  PURPLE,
   rect,
   RED,
   run,
@@ -18,9 +17,9 @@ import {
   WHITE,
   YELLOW,
 } from '../extraTemplates'
-import { addBall, addGoal, addItem, builder } from '../fieldTemplates'
+import { addBall, addGoal, addItem, builder, type Builder } from '../fieldTemplates'
 import type { Drill } from '../types'
-import { areaDrill, coach, full, GRASS, keeper, note, numbered, shot } from './helpers'
+import { areaDrill, coach, full, GRASS, keeper, note, numbered, shot, withScenes } from './helpers'
 
 // Game forms and transition games (split from the training forms)
 
@@ -73,67 +72,6 @@ export function sixfoldFinish(name: string): Drill {
       '6-fach-Abschluss: Zwei Tore stehen sich gegenüber, rundherum warten acht Anspieler mit Bällen. Ein Spieler (Rot) startet aus der Gruppe ins Feld.\n' +
       'Er bekommt nacheinander Bälle von den Anspielern, nimmt sie mit und schließt ab – dreimal auf jedes Tor, abwechselnd. Dann kommt der Nächste.\n' +
       'Coaching: erster Kontakt Richtung Tor, schnell drehen, platziert abschließen. Varianten: nur direkt, mit Torhütern, mit einem Verteidiger.',
-  })
-}
-
-export function transitionSevenVsSeven(name: string): Drill {
-  const b = builder(FULL)
-  mark(b, [[52.5, 0], [52.5, 68]], 'dashed', RED)
-  mark(b, [[22, 0], [22, 68]], 'dashed', RED)
-  addGoal(b, 'goal', 52.5, 34, 180)
-  addGoal(b, 'goal', 22, 34, 0)
-  addGoal(b, 'goal', 105, 34, 180)
-  for (const p of [[51, 34], [23.5, 34], [103.5, 34]] as Pt[]) player(b, PURPLE, 'T', p)
-  team(b, RED, [
-    ['', 44, 10],
-    ['', 45, 25],
-    ['', 45, 43],
-    ['', 44, 58],
-    ['', 35, 18],
-    ['', 36, 34],
-    ['', 33, 50],
-  ])
-  team(b, BLACK, [
-    ['', 28, 12],
-    ['', 27, 27],
-    ['', 27, 41],
-    ['', 28, 56],
-    ['', 39, 26],
-    ['', 40, 44],
-    ['', 37, 62],
-  ])
-  team(b, BLACK, [
-    ['', 62, 16],
-    ['', 66, 34],
-    ['', 62, 52],
-  ])
-  team(b, RED, [
-    ['', 74, 26],
-    ['', 74, 42],
-  ])
-  addBall(b, 29.4, 12.6)
-  note(b, 'Ballgewinn', [24, 6])
-  numbered(b, 'pass', [[29.6, 13], [61, 16]], 1, PURPLE)
-  numbered(b, 'dribble', [[63, 16.6], [84, 24]], 2)
-  run(b, [[66, 35], [84, 37]], 'dashed')
-  run(b, [[62, 51], [82, 45]], 'dashed')
-  numbered(b, 'shot', [[85, 25], [104.5, 32]], 3)
-  text(b, 'Tor 1', [56, 41])
-  text(b, 'Tor 2', [18.5, 41])
-  text(b, 'Tor 3', [101, 41])
-  coach(b, [52.5, 66])
-  note(b, 'Phase 1: Rot (A) gegen Schwarz (B), von Tor 1 auf Tor 2', [12, 34])
-  note(b, 'Ballgewinn B: sofort über die Umschaltspieler auf Tor 3', [92, 58])
-  return full(name, b, {
-    area: 'drill',
-    category: 'game',
-    players: 22,
-    fieldSize: 'ganzes Feld, drei Tore',
-    description:
-      'Umschaltspiel 7 gegen 7 auf 3 gegen 2: Zwischen Tor 1 (auf der Mittellinie) und Tor 2 spielt Rot (A) gegen Schwarz (B), Rot greift Tor 2 an.\n' +
-      'Phase 2: Gewinnt Schwarz den Ball, geht es sofort über die drei Umschaltspieler in der anderen Hälfte auf Tor 3 (3 gegen 2). Bei Toraus oder Tor startet der Trainer sofort mit neuem Ball.\n' +
-      'Phase 3: Gewinnen die roten Verteidiger oben den Ball gegen die Umschaltspieler, brechen sie mit Tempo durch die Linie.\n' +
-      'Variante: zwei Innenverteidiger und ein Sechser gegen drei Angreifer, ein offensiver Mittelfeldspieler rückt nach (4 gegen 3).',
   })
 }
 
@@ -312,4 +250,111 @@ export function counterAttack(name: string): Drill {
       'Konter nach Ballgewinn: In der Mitte 4 gegen 4 + 2 neutrale (Gelb) auf Ballbesitz. Vor jedem Tor wartet ein Stürmer jedes Teams mit einem Gegenspieler, dazu ein Torwart.\n' +
       'Nach Ballgewinn sofort steil auf den eigenen Stürmer, ein Spieler aus der Mitte sprintet nach (2 gegen 1) und es wird schnell abgeschlossen. Danach neuer Ball in die Mitte.',
   })
+}
+
+const KEEPER_PINK = '#ff2bd6'
+
+/** Positions of one scene of the transition game below (the players keep their order). */
+interface DeepPassScene {
+  caption: string
+  a: Pt[]
+  b: Pt[]
+  iv: Pt[]
+  switchers: Pt[]
+  ball: Pt
+  actions: (b: Builder) => void
+}
+
+/** The ten field players of A and B in the 7 v 7 zone at kick-off (A attacks goal 2 at the bottom). */
+const DP_A: Pt[] = [[48, 20], [48, 48], [44, 34], [41, 10], [41, 58], [37, 26], [37, 42]]
+const DP_B: Pt[] = [[33, 17], [33, 30], [33, 40], [33, 52], [40, 21], [40, 47], [45, 30]]
+
+const DEEP_PASS_SCENES: DeepPassScene[] = [
+  {
+    caption: '1 · A gegen B: von Tor 1 auf Tor 2',
+    a: DP_A,
+    b: DP_B,
+    iv: [[78, 26], [78, 42]],
+    switchers: [[66, 14], [64, 54], [70, 34]],
+    ball: [50, 34],
+    actions: (b) => {
+      numbered(b, 'pass', [[50, 33], [47.5, 21.5]], 1)
+      numbered(b, 'pass', [[47, 19], [41.5, 11.5]], 2)
+      numbered(b, 'dribble', [[40.5, 11], [36, 18]], 3)
+      numbered(b, 'shot', [[35.5, 19], [30.5, 32]], 4)
+      run(b, [[44, 34], [36, 34]], 'dashed', WHITE)
+    },
+  },
+  {
+    caption: '2 · Ballgewinn B – tiefer Pass auf die Umschaltspieler, Abschluss auf Tor 3',
+    a: [[44, 20], [46, 46], [40, 32], [38, 14], [40, 56], [35, 24], [36, 40]],
+    b: [[37, 19], [33, 30], [33, 40], [35, 50], [42, 25], [43, 47], [47, 33]],
+    iv: [[80, 28], [79, 41]],
+    switchers: [[68, 18], [66, 50], [72, 34]],
+    ball: [37.5, 20.5],
+    actions: (b) => {
+      numbered(b, 'pass', [[38, 21], [67, 18.5]], 1)
+      numbered(b, 'dribble', [[68.5, 19], [84, 26]], 2)
+      numbered(b, 'pass', [[84.5, 27], [88, 40]], 3)
+      numbered(b, 'shot', [[89, 40], [103.5, 35]], 4)
+      run(b, [[72, 35], [88, 40]], 'dashed', WHITE)
+      run(b, [[66, 49], [86, 46]], 'dashed', WHITE)
+      note(b, 'Ballgewinn → tiefer Pass!', [30, 8])
+    },
+  },
+  {
+    caption: '3 · Ballgewinn IV von A – Tempodurchbruch („Linie brechen“)',
+    a: [[44, 20], [48, 46], [47, 30], [42, 12], [42, 56], [38, 26], [38, 42]],
+    b: [[34, 18], [34, 30], [34, 40], [34, 52], [41, 22], [41, 46], [45, 36]],
+    iv: [[81, 31], [76, 44]],
+    switchers: [[78, 22], [70, 52], [82, 36]],
+    ball: [80.5, 32.5],
+    actions: (b) => {
+      numbered(b, 'dribble', [[80, 32], [66, 32]], 1)
+      numbered(b, 'pass', [[65, 32], [48.5, 30.5]], 2)
+      numbered(b, 'dribble', [[46.5, 29.5], [40, 30]], 3)
+      numbered(b, 'shot', [[39, 30], [30.5, 34]], 4)
+      run(b, [[76, 44], [58, 42]], 'dashed', WHITE)
+      note(b, 'Linie brechen!', [62, 22])
+    },
+  },
+]
+
+/** Transition game 7 v 7 on three goals (winning the ball, deep pass, breaking the line) as three scenes. */
+export function transitionSevenVsSeven(name: string): Drill {
+  const scenes = DEEP_PASS_SCENES.map((scene) => {
+    const b = builder(FULL)
+    rect(b, 30, 0.5, 52.5, 67.5, { color: RED, fillColor: ZONE_GREEN, fillOpacity: 0.15, dashed: true, pattern: 'dashed' })
+    mark(b, [[52.5, 0], [52.5, 68]], 'dashed', RED)
+    mark(b, [[30, 0], [30, 68]], 'dashed', RED)
+    addGoal(b, 'goal', 105, 34, 180)
+    addGoal(b, 'goal', 52.5, 34, 180)
+    addGoal(b, 'goal', 30, 34, 0)
+    text(b, 'Tor 3', [101, 45], 1.3)
+    text(b, 'Tor 1', [55, 45], 1.3)
+    text(b, 'Tor 2', [27, 45], 1.3)
+    note(b, '7 gegen 7 (8 gegen 8)', [26.5, 58])
+    note(b, '3 gegen 2 (4 gegen 3)', [95, 10])
+    keeper(b, [103, 34], KEEPER_PINK)
+    keeper(b, [50.8, 34], KEEPER_PINK)
+    keeper(b, [31.7, 34], KEEPER_PINK)
+    for (const p of scene.a) player(b, RED, '', p)
+    for (const p of scene.b) player(b, BLACK, '', p)
+    for (const p of scene.iv) player(b, RED, 'IV', p)
+    for (const p of scene.switchers) player(b, YELLOW, 'U', p)
+    coach(b, [56, 64])
+    addBall(b, ...scene.ball)
+    scene.actions(b)
+    return { b, caption: scene.caption }
+  })
+  const drill = full(name, scenes[0].b, {
+    area: 'drill',
+    category: 'game',
+    players: 23,
+    description:
+      'Umschaltspiel 7 gegen 7 auf 3 gegen 2, „Umschaltspiel Defensive → Offensive“: 7 gegen 7 zwischen den roten Linien, vorne 3 gegen 2 (4 gegen 3). Rot = A, Schwarz = B, Gelb = Umschaltspieler von B (U), Pink = Torhüter.\n' +
+      'Phase 1: A spielt gegen B von Tor 1 auf Tor 2. Phase 2: Bei Ballgewinn B, Toraus oder Tor sofort über die Umschaltspieler auf Tor 3 (tiefer Pass); bei Torerfolg der Umschaltspieler Neustart von Tor 1. Phase 3: Ballgewinn eines Innenverteidigers von A gegen die Umschaltspieler – Tempodurchbruch („Linie brechen“).\n' +
+      'Varianten: 2 Innenverteidiger und Sechser gegen LF, ST, RF – ein offensiver Mittelfeldspieler rückt nach zum 3 gegen 2 (4 gegen 3). Trainer 2 mit schneller Fortsetzung nach Toraus oder Tor.',
+  })
+  return withScenes(drill, scenes)
 }

@@ -72,6 +72,7 @@ import {
   halfSpaceRuns,
   lanes235,
   midBlock442,
+  midBlock4231,
   oneUnitThirds,
   plusOne,
   rotation325,
@@ -203,6 +204,7 @@ export const EXTRA_TEMPLATES: ExtraTemplate[] = [
   { key: 'rotation325', group: 'tactics', name: 'Rotation 4-3-3 → 3-2-5', hint: 'Ziel-Struktur im Angriff', build: rotation325 },
   { key: 'halfSpaceRuns', group: 'tactics', name: 'Läufe in den Halbraum', hint: 'Lücke zwischen AV und IV', build: halfSpaceRuns },
   { key: 'midBlock442', group: 'tactics', name: '4-4-2-Mittelfeldblock', hint: 'Kompakt um die Mittellinie', build: midBlock442 },
+  { key: 'midBlock4231', group: 'tactics', name: '4-2-3-1-Mittelfeldblock', hint: 'Kompakter Block, 5 Korridore', build: midBlock4231 },
 ]
 
 export function extraTemplateDrill(key: string): Drill {

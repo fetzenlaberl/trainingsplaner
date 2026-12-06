@@ -161,7 +161,7 @@ export const FANGO_TEMPLATES: FangoTemplate[] = [
   { key: 'footballFitness', group: 'training', name: 'Fußballspezifisches Konditionstraining', hint: '2 × 15 min: 80 %, 100 %, gehen, joggen', build: footballFitness },
   { key: 'passDummies', group: 'training', name: 'Passübung mit Dummys', hint: 'Tempodribbling, Spiel und Geh, Richtungswechsel', build: passDummies },
   { key: 'sixfoldFinish', group: 'training', name: '6-fach-Abschluss auf zwei Tore', hint: '8 Anspieler, 3 Abschlüsse je Tor', build: sixfoldFinish },
-  { key: 'transition7v7', group: 'training', name: 'Umschaltspiel 7 gegen 7 auf 3 gegen 2', hint: 'Drei Tore, nach Ballgewinn sofort nach vorne', build: transitionSevenVsSeven },
+  { key: 'transition7v7', group: 'training', name: 'Umschaltspiel 7 gegen 7 auf 3 gegen 2', hint: 'Drei Tore, Ballgewinn – tiefer Pass, 3 Phasen als Szenenfolge', build: transitionSevenVsSeven },
   { key: 'rondo7out3in', group: 'training', name: 'Rondo „7 außen, 3 innen“', hint: 'Außen – innen – außen gegen 9', build: rondoSevenOutThreeIn },
   { key: 'shortPassing', group: 'training', name: 'Schnelle Kurzpasszirkulation', hint: 'Dreieckspiel, Teil vom Warm-up', build: shortPassing },
 ]

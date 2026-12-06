@@ -8,6 +8,7 @@ import {
   chain,
   CYAN_TEAM,
   FULL,
+  GREY,
   HALF,
   link,
   mark,
@@ -611,5 +612,53 @@ export function midBlock442(name: string): Drill {
     description:
       'Der 4-4-2-Mittelfeldblock: zwei Viererketten und zwei Stürmer, kompakt um die Mittellinie (markierte Fläche).\n' +
       'Die Stürmer lenken das Spiel nach außen und schließen den Weg zum Sechser, die Ketten verschieben gemeinsam zur Ballseite. Abstand zwischen den Ketten 10–12 m.',
+  })
+}
+
+/** Five lanes along the pitch between the penalty areas (dashed). */
+const LANES_Y = [14.8, 25.6, 42.4, 53.3]
+
+export function midBlock4231(name: string): Drill {
+  const b = builder(FULL)
+  for (const y of LANES_Y) mark(b, [[16.5, y], [88.5, y]], 'dashed', WHITE)
+  const own: [string, number, number][] = [
+    ['ST', 66.8, 38.8],
+    ['OM', 61.7, 29.9],
+    ['LF', 52.4, 16.9],
+    ['RF', 53.6, 52.8],
+    ['ZM', 48.2, 27.9],
+    ['ZM', 50.6, 41.3],
+    ['LV', 37, 16.9],
+    ['IV', 35, 28.1],
+    ['IV', 36.2, 40.7],
+    ['RV', 38.5, 51.5],
+  ]
+  const at = (i: number): Pt => [own[i][1], own[i][2]]
+  // The compact block: from the striker out to both wingers and back to the back four.
+  poly(b, [at(0), at(3), at(9), at(8), at(7), at(6), at(2)], { color: YELLOW, fillColor: YELLOW, fillOpacity: 0.22, alpha: 0.9 })
+  team(b, YELLOW, own)
+  player(b, YELLOW, 'TW', [15, 33.7])
+  team(b, BLUE, [
+    ['', 75.2, 24.8],
+    ['', 77.4, 42.2],
+    ['', 62.1, 8.3],
+    ['', 61.8, 63.7],
+    ['', 56.2, 33.8],
+    ['', 48, 47.9],
+    ['', 44.6, 20.8],
+    ['', 39.1, 4],
+    ['', 38.8, 36.3],
+    ['', 41.3, 65.3],
+  ], 180)
+  player(b, GREY, 'TW', [90.6, 33.9], { rotation: 180 })
+  addBall(b, 73.3, 31.3)
+  return pitchDrill(name, 'full', b, {
+    area: 'tactic',
+    category: 'tactics',
+    players: 22,
+    pitch: { color: 'grass', lineWidth: 'thin' },
+    description:
+      'Verteidigen im 4-2-3-1-Mittelfeldblock: Die Mannschaft steht kompakt um die Mittellinie (gelbe Fläche), der Gegner baut in Ballbesitz um den Block herum auf.\n' +
+      'Der Stürmer lenkt den Aufbau auf eine Seite, der offensive Mittelfeldspieler (OM) deckt den Sechser im Deckungsschatten, die Flügel bleiben eng an den Halbräumen. Die fünf Korridore helfen beim Verschieben: Die ballferne Seite rückt bis zum mittleren Korridor ein, Abstand zwischen den Ketten 10–12 m.',
   })
 }
