@@ -882,6 +882,19 @@ describe('helpers', () => {
     expect(lines()[0]).toMatchObject({ type: 'pass', pattern: 'solid' })
   })
 
+  it('gives players and markers an own border color in every scene', () => {
+    const a = store().addItem({ type: 'player', color: ORANGE }, 10, 10)
+    const m = store().addItem({ type: 'marker', color: '#ffffff', label: '1' }, 20, 10)
+    const cone = store().addItem({ type: 'cone', color: ORANGE }, 30, 10)
+    store().addScene()
+    store().setItemsRim([a, m, cone], '#dc2626')
+    for (const scene of store().scenes) {
+      expect(scene.items.filter((i) => i.rim === '#dc2626').map((i) => i.id)).toEqual([a, m])
+    }
+    store().setItemsRim([a], null)
+    expect('rim' in items().find((i) => i.id === a)!).toBe(false)
+  })
+
   it('keeps only pictures that are still used when saving', () => {
     const a = store().addImage('data:image/png;base64,AAA')
     const b = store().addImage('data:image/png;base64,BBB')

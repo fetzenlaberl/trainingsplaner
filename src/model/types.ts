@@ -132,6 +132,8 @@ export interface Item {
   symbol?: SymbolStyle
   /** Shorts and socks colors of player figures and jersey players (the shirt is `color`; missing = usual look) */
   kit?: Kit
+  /** Border color of a player or number/letter marker drawn "with border" (missing = usual: white for players, dark for markers) */
+  rim?: string
 }
 
 export interface Point {

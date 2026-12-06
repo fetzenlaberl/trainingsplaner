@@ -384,3 +384,6 @@ export const CREST_SIZE = 8
 
 /** Objects that can be drawn with border, fully colored or as outline */
 export const SYMBOL_TYPES: Item['type'][] = ['player', 'cone', 'disc', 'ring', 'marker', 'coach', 'referee', 'assistant']
+
+/** Objects whose border ("with border") can take an own color: players and number/letter markers. */
+export const RIM_TYPES: Item['type'][] = ['player', 'marker']

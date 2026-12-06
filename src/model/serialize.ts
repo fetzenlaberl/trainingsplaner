@@ -113,7 +113,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 43: saved camera (3D view on/off, tilt, turn).
 // Version 44: own camera per scene.
 // Version 45: ball flight height of pass and shot lines.
-export const FILE_VERSION = 45
+// Version 46: border color of players and number/letter markers.
+export const FILE_VERSION = 46
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -477,6 +478,8 @@ function parseItem(value: unknown): Item {
   if (!(value.symbol === undefined || SYMBOL_STYLES.includes(value.symbol as SymbolStyle))) throw corrupt()
   // Shorts and socks colors came in version 40.
   const kit = parseKit(value.kit)
+  // Border colors came in version 46.
+  if (!(value.rim === undefined || typeof value.rim === 'string')) throw corrupt()
   return {
     ...alphaOf(value),
     ...lockedOf(value),
@@ -498,6 +501,7 @@ function parseItem(value: unknown): Item {
     ...(value.view !== undefined && value.view !== 'front' ? { view: value.view as GoalView } : {}),
     ...(value.symbol !== undefined ? { symbol: value.symbol as SymbolStyle } : {}),
     ...(kit ? { kit } : {}),
+    ...(typeof value.rim === 'string' && value.rim ? { rim: value.rim } : {}),
   }
 }
 

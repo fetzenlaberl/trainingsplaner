@@ -1,5 +1,6 @@
 import { FIGURE_POSE_NAMES, FIGURE_POSE_ORDER } from '../PlayerFigures'
-import { PLAYER_SHAPES } from '../../items/palette'
+import { PLAYER_COLORS, PLAYER_SHAPES } from '../../items/palette'
+import { ColorSwatches } from '../controls'
 import type { FigurePose, PlayerShape, SymbolStyle } from '../../model/types'
 import { buttonClass } from '../ui'
 import { SHAPE_LABELS, SYMBOL_STYLES } from './options'
@@ -86,4 +87,15 @@ export function FacingButton({ on, onChange }: { on: boolean; onChange: (on: boo
       ➤ Richtungspfeil
     </button>
   )
+}
+
+/** Border colors: the usual border first, then the player colors (with neon). */
+const RIM_COLORS = [
+  { value: '', name: 'Standard', swatch: 'linear-gradient(135deg, #ffffff 50%, #1f2937 50%)' },
+  ...PLAYER_COLORS,
+]
+
+/** Border color of players and number/letter markers (only shown "with border"). */
+export function RimPicker({ value, onChange }: { value: string | undefined; onChange: (rim: string | null) => void }) {
+  return <ColorSwatches label="Randfarbe" colors={RIM_COLORS} value={value ?? 'mixed'} onSelect={(rim) => onChange(rim || null)} />
 }

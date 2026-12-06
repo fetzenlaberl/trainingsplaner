@@ -336,6 +336,12 @@ describe('serializeDrill / parseDrill', () => {
     expect(() => parseDrill(tamper((d) => (d.scenes[0].items[0].kit = 'rot')))).toThrow()
   })
 
+  it('round-trips border colors, reads old files without them and rejects broken ones', () => {
+    expect(parseDrill(tamper((d) => (d.scenes[0].items[0].rim = '#dc2626'))).scenes[0].items[0].rim).toBe('#dc2626')
+    expect('rim' in parseDrill(tamper(() => {})).scenes[0].items[0]).toBe(false)
+    expect(() => parseDrill(tamper((d) => (d.scenes[0].items[0].rim = 5)))).toThrow()
+  })
+
   it('round-trips scene captions, reads old files without them and rejects broken ones', () => {
     const text = tamper((d) => (d.scenes[0].caption = '  1. Pass   in die Tiefe '))
     expect(parseDrill(text).scenes[0].caption).toBe('1. Pass in die Tiefe')

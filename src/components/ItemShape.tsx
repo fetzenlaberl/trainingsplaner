@@ -73,7 +73,7 @@ const TEXT_BOX_WIDTH = 16
 const NAME_FONT_SIZE = 0.8
 const GLOW_COLOR = '#fde047'
 
-type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit'> & {
+type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim'> & {
   /** Player name tag (empty = none) */
   name?: string
   /** Highlight ring strength 0..1 */
@@ -81,7 +81,7 @@ type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' |
 }
 
 /** Draws an item centered at (0, 0) in meter units. */
-export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit }: ShapeProps) {
+export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim }: ShapeProps) {
   const pitchColor = useContext(PitchColorContext)
   const upright = -useContext(ViewRotationContext)
   const onWhite = pitchColor === 'white'
@@ -90,7 +90,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
       return (
         <Group>
           {glow > 0 && <HighlightRing strength={glow} />}
-          <PlayerShapeView color={color} label={label} rotation={rotation} shape={shape} facing={facing} symbol={symbol} kit={kit} />
+          <PlayerShapeView color={color} label={label} rotation={rotation} shape={shape} facing={facing} symbol={symbol} kit={kit} rim={rim} />
           {name && <NameTag name={name} />}
         </Group>
       )
@@ -189,7 +189,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
           ) : symbol === 'flat' ? (
             <Circle radius={0.78} fill={color} />
           ) : (
-            <Circle radius={0.78} fill={color} stroke="rgba(15,23,42,0.75)" strokeWidth={0.09} shadowColor="#000" shadowOpacity={0.3} shadowBlur={0.15} shadowOffsetY={0.06} />
+            <Circle radius={0.78} fill={color} stroke={rim ?? 'rgba(15,23,42,0.75)'} strokeWidth={rim ? 0.14 : 0.09} shadowColor="#000" shadowOpacity={0.3} shadowBlur={0.15} shadowOffsetY={0.06} />
           )}
           <MeterText
             text={label}
@@ -399,13 +399,13 @@ function FacingMarker({ color, rotation, distance }: { color: string; rotation: 
   )
 }
 
-function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol, kit }: Omit<ShapeProps, 'type'>) {
+function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol, kit, rim }: Omit<ShapeProps, 'type'>) {
   const upright = -useContext(ViewRotationContext)
   // Filled with a white border (usual), filled without border, or only the colored outline.
   const outline = symbol === 'outline'
   const body = outline
     ? { fill: 'rgba(0,0,0,0)', stroke: color, strokeWidth: 0.24 }
-    : { fill: color, stroke: symbol === 'flat' ? undefined : '#ffffff', strokeWidth: symbol === 'flat' ? 0 : 0.15 }
+    : { fill: color, stroke: symbol === 'flat' ? undefined : (rim ?? '#ffffff'), strokeWidth: symbol === 'flat' ? 0 : 0.15 }
   const textColor = outline ? outlineTextColor(color) : contrastTextColor(color)
   if (shape === 'triangle') {
     // The tip of the triangle shows the facing direction, so no extra marker.
@@ -433,7 +433,7 @@ function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol,
       <Group>
         {facing && <FacingMarker color={color} rotation={rotation} distance={CROSS_HALF + 0.6} />}
         {symbol === undefined &&
-          arms.map((points, i) => <Line key={`outline-${i}`} points={points} stroke="#ffffff" strokeWidth={0.6} lineCap="round" />)}
+          arms.map((points, i) => <Line key={`outline-${i}`} points={points} stroke={rim ?? '#ffffff'} strokeWidth={0.6} lineCap="round" />)}
         {arms.map((points, i) => (
           <Line key={`arm-${i}`} points={points} stroke={color} strokeWidth={outline ? 0.18 : 0.36} lineCap="round" />
         ))}
@@ -465,7 +465,7 @@ function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol,
     const withKit = Boolean(kit?.shorts || kit?.socks)
     return (
       <Group rotation={upright}>
-        {withKit && <ShirtKit kit={kit ?? {}} color={color} outline={outline} flat={symbol === 'flat'} />}
+        {withKit && <ShirtKit kit={kit ?? {}} color={color} outline={outline} flat={symbol === 'flat'} rim={rim} />}
         <Group scaleX={withKit ? KIT_SHIRT_SCALE : 1} scaleY={withKit ? KIT_SHIRT_SCALE : 1} y={withKit ? KIT_SHIRT_Y : 0}>
           <Line
             points={SHIRT_OUTLINE.map((v) => v * SHIRT_SIZE)}
@@ -510,10 +510,10 @@ function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol,
 }
 
 /** Shorts and socks below a jersey player; a part without a color takes the usual look. */
-function ShirtKit({ kit, color, outline, flat }: { kit: Kit; color: string; outline: boolean; flat: boolean }) {
+function ShirtKit({ kit, color, outline, flat, rim }: { kit: Kit; color: string; outline: boolean; flat: boolean; rim?: string }) {
   const shorts = kit.shorts ?? DEFAULT_SHORTS
   const socks = kit.socks ?? color
-  const edge = outline ? undefined : flat ? undefined : '#ffffff'
+  const edge = outline ? undefined : flat ? undefined : (rim ?? '#ffffff')
   const part = (fill: string) =>
     outline ? { fill: 'rgba(0,0,0,0)', stroke: fill, strokeWidth: 0.12 } : { fill, stroke: edge, strokeWidth: edge ? 0.08 : 0 }
   return (

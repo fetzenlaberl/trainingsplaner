@@ -1,13 +1,13 @@
 import { applyLookToAllScenes } from '../animation/allScenes'
 import { changeTextBoxStyle } from '../items/textBoxStyle'
 import { rememberStyle } from '../items/rememberedStyle'
-import { clampItemSize, COLORABLE_TYPES, KIT_TYPES } from '../items/palette'
+import { clampItemSize, COLORABLE_TYPES, KIT_TYPES, RIM_TYPES } from '../items/palette'
 import type { Item, Kit } from '../model/types'
 import { MIN_ALPHA, currentScene, contentOf, recorded, editAllScenes, updateItem, type SetDrill, type GetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
 
 /** Size, color, kit, highlight, opacity and fixing: everything that applies in every scene. */
-export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'resizeItems' | 'setItemsColor' | 'setItemsKit' | 'setElementsColor' | 'setLocked' | 'applyToAllScenes' | 'setAlphaLive' | 'setItemSize' | 'setItemColor' | 'setTextBoxStyle' | 'setTextBoxStyleLive' | 'setItemHighlight' | 'setAllItemSizes'> {
+export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'resizeItems' | 'setItemsColor' | 'setItemsKit' | 'setElementsColor' | 'setLocked' | 'applyToAllScenes' | 'setAlphaLive' | 'setItemSize' | 'setItemColor' | 'setTextBoxStyle' | 'setTextBoxStyleLive' | 'setItemHighlight' | 'setAllItemSizes' | 'setItemsRim'> {
   return {
   resizeItems: (ids, step) =>
     set((s) => {
@@ -158,6 +158,18 @@ export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 're
       ...recorded(s),
       // Highlighted in every scene, so the player keeps the glow through the whole animation.
       scenes: editAllScenes(s, (scene) => ({ items: updateItem(scene.items, id, { highlight }) })),
+    })),
+  setItemsRim: (ids, rim) =>
+    set((s) => ({
+      ...recorded(s),
+      // In every scene, like the color, so the border does not change during the animation.
+      scenes: editAllScenes(s, (scene) => ({
+        items: scene.items.map((item) => {
+          if (!ids.includes(item.id) || !RIM_TYPES.includes(item.type)) return item
+          const { rim: _old, ...rest } = item
+          return rim ? { ...rest, rim } : rest
+        }),
+      })),
     })),
   setAllItemSizes: (size) =>
     set((s) => ({

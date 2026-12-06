@@ -8,6 +8,7 @@ import {
   MIN_ITEM_SIZE,
   markerValues,
   PLAYER_COLORS,
+  RIM_TYPES,
   ROTATABLE_TYPES,
   showsKit,
   stepMarker,
@@ -20,7 +21,7 @@ import { LabelInput } from '../controls'
 import { ColorPopover } from '../Popover'
 import { buttonClass, inputClass } from '../ui'
 import { KitControls } from './KitControls'
-import { FacingButton, HighlightButton, PosePicker, ShapePicker, SymbolPicker } from './LookPickers'
+import { FacingButton, HighlightButton, PosePicker, RimPicker, ShapePicker, SymbolPicker } from './LookPickers'
 import { GOAL_VIEWS, NO_FILL_OPTION, POLE_LEANS, ROTATE_STEP, SHORT_NAME_TYPES, SYMBOL_TYPES, type Part } from './options'
 import { TextBoxControls, TextBoxFrame } from './TextBoxControls'
 
@@ -92,6 +93,10 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
 
       {part === 'more' && SYMBOL_TYPES.includes(item.type) && (
         <SymbolPicker value={item.symbol ?? null} onChange={(symbol) => useDrillStore.getState().setSymbolStyle(item.id, symbol)} />
+      )}
+
+      {part === 'more' && RIM_TYPES.includes(item.type) && item.symbol === undefined && (
+        <RimPicker value={item.rim ?? ''} onChange={(rim) => useDrillStore.getState().setItemsRim([item.id], rim)} />
       )}
 
       {part === 'more' && item.type === 'figure' && (

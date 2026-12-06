@@ -1,5 +1,5 @@
 import { LINE_COLORS } from '../../lines/styles'
-import { COLORABLE_TYPES, ITEM_SIZE_STEP, PLAYER_COLORS, showsKit, SYMBOL_TYPES } from '../../items/palette'
+import { COLORABLE_TYPES, ITEM_SIZE_STEP, PLAYER_COLORS, RIM_TYPES, showsKit, SYMBOL_TYPES } from '../../items/palette'
 import type { Item, Line } from '../../model/types'
 import { currentScene, findElement, isLine, isZone, useDrillStore } from '../../store/drillStore'
 import { hasBallHeight } from '../../lines/ballHeight'
@@ -12,7 +12,7 @@ import { AllScenesButton } from './AllScenesButton'
 import { LockButton } from './LockButton'
 import { LineTypeSelect } from './LineTypeSelect'
 import { canChangeType } from '../../lines/lineType'
-import { FacingButton, HighlightButton, PosePicker, ShapePicker, SymbolPicker } from './LookPickers'
+import { FacingButton, HighlightButton, PosePicker, RimPicker, ShapePicker, SymbolPicker } from './LookPickers'
 import { OrderButtons } from './OrderButtons'
 
 /** The value all of them share, or undefined when they differ. */
@@ -45,6 +45,8 @@ export function MultiControls() {
   const figures = items.filter((i) => i.type === 'figure')
   const people = items.filter((i) => i.type === 'player' || i.type === 'figure')
   const arrows = players.filter((i) => i.shape !== 'shirt')
+  // Border color only where a border is drawn ("with border").
+  const rims = items.filter((i) => RIM_TYPES.includes(i.type) && i.symbol === undefined)
   const setLook = useDrillStore((s) => s.setItemsLook)
   const ids = (list: Item[]) => list.map((i) => i.id)
 
@@ -96,13 +98,14 @@ export function MultiControls() {
         Löschen
       </button>
       <Popover label="Mehr" title="Weitere Einstellungen" align="right" width="w-96">
-        {(symbols.length > 0 || people.length > 0) && (
+        {(symbols.length > 0 || people.length > 0 || rims.length > 0) && (
           <PopoverSection title="Aussehen">
             <div className="flex flex-wrap items-center gap-1.5">
               {players.length > 0 && <ShapePicker value={common(players, (i) => i.shape)} onChange={(shape) => setLook(ids(players), { shape })} />}
               {symbols.length > 0 && (
                 <SymbolPicker value={common(symbols, (i) => i.symbol ?? null)} onChange={(symbol) => setLook(ids(symbols), { symbol })} />
               )}
+              {rims.length > 0 && <RimPicker value={common(rims, (i) => i.rim ?? '')} onChange={(rim) => useDrillStore.getState().setItemsRim(ids(rims), rim)} />}
               {figures.length > 0 && <PosePicker value={common(figures, (i) => i.pose ?? 'stand')} onChange={(pose) => setLook(ids(figures), { pose })} />}
               {people.length > 0 && (
                 <HighlightButton on={people.every((i) => i.highlight)} onChange={(highlight) => setLook(ids(people), { highlight })} />
