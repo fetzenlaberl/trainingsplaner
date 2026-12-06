@@ -9,6 +9,7 @@ import { BallHeightPicker } from './BallHeightPicker'
 import { hasBallHeight } from '../lines/ballHeight'
 import type { LineType } from '../model/types'
 import { SelectionBar } from './SelectionBar'
+import { GuideMenu } from './GuideMenu'
 import { Popover, PopoverSection } from './Popover'
 
 
@@ -298,6 +299,7 @@ export function LineToolbar() {
         </button>
       )}
       {tool === 'select' && <LockedToggle />}
+      <GuideMenu />
 
     </div>
       {tool === 'select' && <SelectionBar />}

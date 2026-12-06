@@ -257,8 +257,21 @@ export interface Drill {
   images?: Record<string, string>
   /** Saved camera: 3D view on/off, tilt and turn (missing = flat view) */
   camera?: Camera
+  /** Guide lines for lining things up while editing, the same in every scene (missing = none; never exported) */
+  guides?: Guide[]
   /** Day of the last change (YYYY-MM-DD), shown in the footnote; missing in older drills */
   changedAt?: string
   /** No footnote on this drill's graphics */
   hideFootnote?: boolean
+}
+
+/**
+ * Guide line of the editor ("Hilfslinie"): a straight line across the whole field at a fixed
+ * field coordinate. axis 'x' = all points with x = at (across the field), 'y' = with y = at.
+ */
+export interface Guide {
+  id: string
+  axis: 'x' | 'y'
+  /** Position in meters (field coordinates) */
+  at: number
 }

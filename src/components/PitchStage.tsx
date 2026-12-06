@@ -39,6 +39,9 @@ import { FieldQuickButtons } from './FieldQuickButtons'
 import { groundItems, UprightItems } from './UprightItems'
 import { makeProjector } from '../perspective/upright'
 import { ZoomControls } from './ZoomControls'
+import { RulerOverlay } from './RulerOverlay'
+import { RULER_SIZE } from '../field/rulers'
+import { useGuideView } from '../store/guideViewStore'
 import { footnoteColor, footnoteFontSize, footnoteText, useFootnoteStore } from '../settings/footnote'
 import { addStrokePoint, isFreehand, simplifyPath, strokeLength } from '../lines/freehand'
 import { useSelectionStyle } from '../settings/selectionLook'
@@ -140,7 +143,9 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const viewport = getViewport(fieldType, pitch.area)
   // Fitting and zooming work on the (possibly rotated) view of the field.
   const vr = viewRect(viewport, pitch.orientation)
-  const baseLayout = fitViewport(vr, size.width, size.height, PADDING)
+  // Rulers (editing only, flat view) take a strip on every side, so the field moves in.
+  const rulersOn = useGuideView((s) => s.rulers) && showTrash && perspective === null
+  const baseLayout = fitViewport(vr, size.width, size.height, PADDING + (rulersOn ? RULER_SIZE : 0))
   const zoomCtx: ZoomContext = { viewport: vr, container: size, baseScale: baseLayout.scale }
   // Zoom belongs to one field type and orientation; switching shows the whole field again.
   const zoomKey = `${fieldType}-${pitch.orientation}-${pitch.area?.length ?? 0}x${pitch.area?.width ?? 0}`
@@ -656,6 +661,16 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
         <div className="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 rounded-md bg-slate-900/85 px-3 py-1 text-sm text-white tabular-nums">
           {resizeInfo.width.toFixed(1).replace('.', ',')} × {resizeInfo.height.toFixed(1).replace('.', ',')} m
         </div>
+      )}
+      {showTrash && layout.scale > 0 && perspective === null && !animating && (
+        <RulerOverlay
+          layout={layout}
+          vr={vr}
+          orientation={pitch.orientation}
+          width={size.width}
+          height={size.height}
+          interactive={tool === 'select' && !zoomAreaMode}
+        />
       )}
       {showTrash && layout.scale > 0 && !locked && <TrashBin />}
       {showTrash && layout.scale > 0 && !locked && <FieldQuickButtons onStandardMode={() => setZoomAreaMode(false)} />}

@@ -53,6 +53,7 @@ import type {
   Category,
   Drill,
   DrillArea,
+  Guide,
   Item,
   ItemType,
   Kit,
@@ -115,7 +116,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 45: ball flight height of pass and shot lines.
 // Version 46: border color of players and number/letter markers, color of the highlight glow,
 //   zones with up to 64 corners (before 32).
-export const FILE_VERSION = 46
+// Version 47: guide lines of the editor.
+export const FILE_VERSION = 47
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -252,7 +254,22 @@ export function drillFromData(data: unknown): Drill {
     ...(typeof data.changedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.changedAt) ? { changedAt: data.changedAt } : {}),
     ...(data.hideFootnote === true ? { hideFootnote: true } : {}),
     ...parseCamera(data.camera),
+    ...parseGuides(data.guides),
   }
+}
+
+/** Most guide lines a drill keeps (more are a broken file). */
+export const MAX_GUIDES = 100
+
+/** Guide lines came in version 47; none are left out. */
+function parseGuides(value: unknown): { guides?: Guide[] } {
+  if (value === undefined) return {}
+  if (!Array.isArray(value) || value.length > MAX_GUIDES) throw corrupt()
+  const guides = value.map((g): Guide => {
+    if (!isRecord(g) || typeof g.id !== 'string' || (g.axis !== 'x' && g.axis !== 'y') || !isNumber(g.at)) throw corrupt()
+    return { id: g.id, axis: g.axis, at: Math.round(g.at * 100) / 100 }
+  })
+  return guides.length > 0 ? { guides } : {}
 }
 
 /** The camera came in version 43; the usual flat view is left out. */

@@ -905,6 +905,22 @@ describe('helpers', () => {
     expect(items()[0].highlight).toBe(true)
   })
 
+  it('keeps guide lines with the drill, outside the undo history', () => {
+    const steps = store().past.length
+    const id = store().addGuide('x', 20.004)
+    store().addGuide('y', 34)
+    expect(store().guides).toEqual([{ id, axis: 'x', at: 20 }, { id: expect.any(String), axis: 'y', at: 34 }])
+    store().moveGuide(id, 25.5)
+    expect(store().guides[0].at).toBe(25.5)
+    expect(store().past.length).toBe(steps)
+    expect(currentDrill(store()).guides).toHaveLength(2)
+    store().removeGuide(id)
+    expect(store().guides).toHaveLength(1)
+    store().removeGuide(null)
+    expect(store().guides).toEqual([])
+    expect('guides' in currentDrill(store())).toBe(false)
+  })
+
   it('keeps only pictures that are still used when saving', () => {
     const a = store().addImage('data:image/png;base64,AAA')
     const b = store().addImage('data:image/png;base64,BBB')

@@ -9,7 +9,7 @@ import type { ZoneTemplate } from '../items/zones'
 import type { DrillInfo } from '../model/drillInfo'
 import { emptyDrill } from '../model/serialize'
 import type { Design } from '../design/design'
-import type { Camera, Category, Drill, DrillArea, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, BallHeight, PlayerShape, Point, Scene, Zone } from '../model/types'
+import type { Camera, Category, Drill, DrillArea, Guide, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, BallHeight, PlayerShape, Point, Scene, Zone } from '../model/types'
 import { currentScene, stateFromDrill, todayIso, withChangeDay, type Element, type SetDrill } from './drillHelpers'
 import { pitchActions } from './pitchActions'
 import { sceneActions } from './sceneActions'
@@ -18,6 +18,7 @@ import { historyActions } from './historyActions'
 import { styleActions } from './styleActions'
 import { elementActions } from './elementActions'
 import { propertyActions } from './propertyActions'
+import { guideActions } from './guideActions'
 
 // Everything that was public before stays importable from here.
 export {
@@ -61,6 +62,8 @@ export interface ItemsLook {
 export interface DrillState extends DrillContent {
   /** Camera (3D view, tilt, turn): saved with the drill, but not part of the undo history */
   camera: Camera
+  /** Guide lines of the editor: saved with the drill, the same in every scene, not part of the undo history */
+  guides: Guide[]
   title: string
   description: string
   category: Category | null
@@ -276,6 +279,12 @@ export interface DrillState extends DrillContent {
   setCamera: (change: Partial<Camera>) => void
   /** Gives the current scene its own camera (starting from what it shows now) or lets it follow the base camera again; one undo step. */
   setSceneOwnCamera: (own: boolean) => void
+  /** Adds a guide line and returns its id (no undo step, marks the drill as changed). */
+  addGuide: (axis: Guide['axis'], at: number) => string
+  /** Moves a guide line (no undo step). */
+  moveGuide: (id: string, at: number) => void
+  /** Removes one guide line, or all with null (no undo step). */
+  removeGuide: (id: string | null) => void
 }
 
 export const selectItems = (state: DrillState) => currentScene(state).items
@@ -294,6 +303,7 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
   ...historyActions(set, get),
   ...styleActions(set, get),
   ...elementActions(set, get),
+  ...guideActions(set),
   ...propertyActions(set, get),
 
   loadDrill: (drill) => rawSet(stateFromDrill(drill)),

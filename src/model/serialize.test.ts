@@ -344,6 +344,14 @@ describe('serializeDrill / parseDrill', () => {
     expect(() => parseDrill(tamper((d) => (d.scenes[0].items[0].glowColor = true)))).toThrow()
   })
 
+  it('round-trips guide lines, reads old files without them and rejects broken ones', () => {
+    const guides = [{ id: 'g1', axis: 'x', at: 16.5 }, { id: 'g2', axis: 'y', at: 34 }]
+    expect(parseDrill(tamper((d) => (d.guides = guides))).guides).toEqual(guides)
+    expect('guides' in parseDrill(tamper(() => {}))).toBe(false)
+    expect(() => parseDrill(tamper((d) => (d.guides = [{ id: 'g', axis: 'z', at: 1 }])))).toThrow()
+    expect(() => parseDrill(tamper((d) => (d.guides = 'oben')))).toThrow()
+  })
+
   it('round-trips scene captions, reads old files without them and rejects broken ones', () => {
     const text = tamper((d) => (d.scenes[0].caption = '  1. Pass   in die Tiefe '))
     expect(parseDrill(text).scenes[0].caption).toBe('1. Pass in die Tiefe')
