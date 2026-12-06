@@ -12,7 +12,7 @@ import { AllScenesButton } from './AllScenesButton'
 import { LockButton } from './LockButton'
 import { LineTypeSelect } from './LineTypeSelect'
 import { canChangeType } from '../../lines/lineType'
-import { FacingButton, HighlightButton, PosePicker, RimPicker, ShapePicker, SymbolPicker } from './LookPickers'
+import { FacingButton, GlowColorPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SymbolPicker } from './LookPickers'
 import { OrderButtons } from './OrderButtons'
 
 /** The value all of them share, or undefined when they differ. */
@@ -109,6 +109,12 @@ export function MultiControls() {
               {figures.length > 0 && <PosePicker value={common(figures, (i) => i.pose ?? 'stand')} onChange={(pose) => setLook(ids(figures), { pose })} />}
               {people.length > 0 && (
                 <HighlightButton on={people.every((i) => i.highlight)} onChange={(highlight) => setLook(ids(people), { highlight })} />
+              )}
+              {people.length > 0 && (
+                <GlowColorPicker
+                  value={common(people, (i) => i.glowColor ?? '')}
+                  onChange={(color) => useDrillStore.getState().setItemsGlowColor(ids(people), color)}
+                />
               )}
               {arrows.length > 0 && (
                 <FacingButton on={arrows.every((i) => i.facing !== false)} onChange={(facing) => setLook(ids(arrows), { facing })} />

@@ -187,6 +187,8 @@ export interface DrillState extends DrillContent {
   setItemHighlight: (id: string, highlight: boolean) => void
   /** Border color of players and markers in every scene (null = usual border), one undo step. */
   setItemsRim: (ids: string[], rim: string | null) => void
+  /** Color of the highlight glow in every scene (null = yellow); also switches the highlight on. */
+  setItemsGlowColor: (ids: string[], glowColor: string | null) => void
   /**
    * Look of several items at once (one undo step): player shape, symbol style, facing arrow and
    * figure pose in the current scene, highlight in every scene. Items without that setting stay.

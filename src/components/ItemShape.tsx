@@ -73,7 +73,7 @@ const TEXT_BOX_WIDTH = 16
 const NAME_FONT_SIZE = 0.8
 const GLOW_COLOR = '#fde047'
 
-type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim'> & {
+type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'glowColor'> & {
   /** Player name tag (empty = none) */
   name?: string
   /** Highlight ring strength 0..1 */
@@ -81,7 +81,7 @@ type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' |
 }
 
 /** Draws an item centered at (0, 0) in meter units. */
-export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim }: ShapeProps) {
+export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor }: ShapeProps) {
   const pitchColor = useContext(PitchColorContext)
   const upright = -useContext(ViewRotationContext)
   const onWhite = pitchColor === 'white'
@@ -89,7 +89,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
     case 'player':
       return (
         <Group>
-          {glow > 0 && <HighlightRing strength={glow} />}
+          {glow > 0 && <HighlightRing strength={glow} color={glowColor} />}
           <PlayerShapeView color={color} label={label} rotation={rotation} shape={shape} facing={facing} symbol={symbol} kit={kit} rim={rim} />
           {name && <NameTag name={name} />}
         </Group>
@@ -182,7 +182,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
       // Round marker with a number or letter; the text always reads upright.
       return (
         <Group rotation={upright}>
-          {glow > 0 && <HighlightRing strength={glow * 0.6} />}
+          {glow > 0 && <HighlightRing strength={glow * 0.6} color={glowColor} />}
           {/* As usual with dark edge and shadow, fully colored without edge, or only the colored ring */}
           {symbol === 'outline' ? (
             <Circle radius={0.72} fill="rgba(0,0,0,0)" stroke={color} strokeWidth={0.16} />
@@ -250,7 +250,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
     case 'coach':
       return (
         <Group>
-          {glow > 0 && <HighlightRing strength={glow} />}
+          {glow > 0 && <HighlightRing strength={glow} color={glowColor} />}
           <Group rotation={upright}>
             <Rect
               x={-COACH_HALF}
@@ -286,7 +286,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
     case 'assistant':
       return (
         <Group>
-          {glow > 0 && <HighlightRing strength={glow} />}
+          {glow > 0 && <HighlightRing strength={glow} color={glowColor} />}
           <Group rotation={upright}>
             <OfficialSymbol color={color} label={label} symbol={symbol} flag={type === 'assistant'} />
           </Group>
@@ -546,13 +546,13 @@ function PlayerLabel({ label, color, box, outlined = false }: { label: string; c
 }
 
 /** Soft glowing ring behind a player. */
-function HighlightRing({ strength }: { strength: number }) {
+function HighlightRing({ strength, color = GLOW_COLOR }: { strength: number; color?: string }) {
   return (
     <Group listening={false}>
-      <Circle radius={2.3} fill={GLOW_COLOR} opacity={0.12 * strength} />
-      <Circle radius={1.95} fill={GLOW_COLOR} opacity={0.22 * strength} />
-      <Circle radius={1.6} fill={GLOW_COLOR} opacity={0.35 * strength} />
-      <Circle radius={1.45} stroke={GLOW_COLOR} strokeWidth={0.2} opacity={strength} />
+      <Circle radius={2.3} fill={color} opacity={0.12 * strength} />
+      <Circle radius={1.95} fill={color} opacity={0.22 * strength} />
+      <Circle radius={1.6} fill={color} opacity={0.35 * strength} />
+      <Circle radius={1.45} stroke={color} strokeWidth={0.2} opacity={strength} />
     </Group>
   )
 }

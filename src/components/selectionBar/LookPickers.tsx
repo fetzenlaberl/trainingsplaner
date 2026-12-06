@@ -99,3 +99,15 @@ const RIM_COLORS = [
 export function RimPicker({ value, onChange }: { value: string | undefined; onChange: (rim: string | null) => void }) {
   return <ColorSwatches label="Randfarbe" colors={RIM_COLORS} value={value ?? 'mixed'} onSelect={(rim) => onChange(rim || null)} />
 }
+
+/** Glow colors: the usual yellow first, then white and the player colors (with neon). */
+const GLOW_COLORS = [
+  { value: '', name: 'Gelb (Standard)', swatch: '#fde047' },
+  { value: '#ffffff', name: 'Weiß' },
+  ...PLAYER_COLORS.filter((c) => c.value !== '#ffffff' && c.value !== '#facc15'),
+]
+
+/** Color of the highlight glow; picking one also switches the highlight on. */
+export function GlowColorPicker({ value, onChange }: { value: string | undefined; onChange: (color: string | null) => void }) {
+  return <ColorSwatches label="Leuchtfarbe" colors={GLOW_COLORS} value={value ?? 'mixed'} onSelect={(color) => onChange(color || null)} />
+}

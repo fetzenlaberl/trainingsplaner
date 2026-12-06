@@ -134,6 +134,8 @@ export interface Item {
   kit?: Kit
   /** Border color of a player or number/letter marker drawn "with border" (missing = usual: white for players, dark for markers) */
   rim?: string
+  /** Color of the highlight glow (missing = yellow) */
+  glowColor?: string
 }
 
 export interface Point {

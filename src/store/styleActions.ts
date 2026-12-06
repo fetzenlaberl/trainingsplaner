@@ -7,7 +7,7 @@ import { MIN_ALPHA, currentScene, contentOf, recorded, editAllScenes, updateItem
 import type { DrillState } from './drillStore'
 
 /** Size, color, kit, highlight, opacity and fixing: everything that applies in every scene. */
-export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'resizeItems' | 'setItemsColor' | 'setItemsKit' | 'setElementsColor' | 'setLocked' | 'applyToAllScenes' | 'setAlphaLive' | 'setItemSize' | 'setItemColor' | 'setTextBoxStyle' | 'setTextBoxStyleLive' | 'setItemHighlight' | 'setAllItemSizes' | 'setItemsRim'> {
+export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'resizeItems' | 'setItemsColor' | 'setItemsKit' | 'setElementsColor' | 'setLocked' | 'applyToAllScenes' | 'setAlphaLive' | 'setItemSize' | 'setItemColor' | 'setTextBoxStyle' | 'setTextBoxStyleLive' | 'setItemHighlight' | 'setAllItemSizes' | 'setItemsRim' | 'setItemsGlowColor'> {
   return {
   resizeItems: (ids, step) =>
     set((s) => {
@@ -168,6 +168,18 @@ export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 're
           if (!ids.includes(item.id) || !RIM_TYPES.includes(item.type)) return item
           const { rim: _old, ...rest } = item
           return rim ? { ...rest, rim } : rest
+        }),
+      })),
+    })),
+  setItemsGlowColor: (ids, glowColor) =>
+    set((s) => ({
+      ...recorded(s),
+      // Picking a color also switches the highlight on; in every scene like the highlight itself.
+      scenes: editAllScenes(s, (scene) => ({
+        items: scene.items.map((item) => {
+          if (!ids.includes(item.id)) return item
+          const { glowColor: _old, ...rest } = item
+          return glowColor ? { ...rest, glowColor, highlight: true } : { ...rest, highlight: true }
         }),
       })),
     })),

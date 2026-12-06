@@ -895,6 +895,16 @@ describe('helpers', () => {
     expect('rim' in items().find((i) => i.id === a)!).toBe(false)
   })
 
+  it('colors the highlight glow in every scene and switches it on', () => {
+    const a = store().addItem({ type: 'player', color: ORANGE }, 10, 10)
+    store().addScene()
+    store().setItemsGlowColor([a], '#22c55e')
+    for (const scene of store().scenes) expect(scene.items[0]).toMatchObject({ highlight: true, glowColor: '#22c55e' })
+    store().setItemsGlowColor([a], null)
+    expect('glowColor' in items()[0]).toBe(false)
+    expect(items()[0].highlight).toBe(true)
+  })
+
   it('keeps only pictures that are still used when saving', () => {
     const a = store().addImage('data:image/png;base64,AAA')
     const b = store().addImage('data:image/png;base64,BBB')

@@ -340,6 +340,8 @@ describe('serializeDrill / parseDrill', () => {
     expect(parseDrill(tamper((d) => (d.scenes[0].items[0].rim = '#dc2626'))).scenes[0].items[0].rim).toBe('#dc2626')
     expect('rim' in parseDrill(tamper(() => {})).scenes[0].items[0]).toBe(false)
     expect(() => parseDrill(tamper((d) => (d.scenes[0].items[0].rim = 5)))).toThrow()
+    expect(parseDrill(tamper((d) => (d.scenes[0].items[0].glowColor = '#ffffff'))).scenes[0].items[0].glowColor).toBe('#ffffff')
+    expect(() => parseDrill(tamper((d) => (d.scenes[0].items[0].glowColor = true)))).toThrow()
   })
 
   it('round-trips scene captions, reads old files without them and rejects broken ones', () => {

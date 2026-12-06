@@ -21,7 +21,7 @@ import { LabelInput } from '../controls'
 import { ColorPopover } from '../Popover'
 import { buttonClass, inputClass } from '../ui'
 import { KitControls } from './KitControls'
-import { FacingButton, HighlightButton, PosePicker, RimPicker, ShapePicker, SymbolPicker } from './LookPickers'
+import { FacingButton, GlowColorPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SymbolPicker } from './LookPickers'
 import { GOAL_VIEWS, NO_FILL_OPTION, POLE_LEANS, ROTATE_STEP, SHORT_NAME_TYPES, SYMBOL_TYPES, type Part } from './options'
 import { TextBoxControls, TextBoxFrame } from './TextBoxControls'
 
@@ -221,6 +221,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
             onChange={(name) => setItemName(item.id, name)}
           />
           <HighlightButton on={item.highlight} onChange={(on) => setItemHighlight(item.id, on)} />
+          <GlowColorPicker value={item.glowColor ?? ''} onChange={(color) => useDrillStore.getState().setItemsGlowColor([item.id], color)} />
           {item.type === 'player' && item.shape !== 'shirt' && (
             <FacingButton on={item.facing !== false} onChange={(on) => setItemFacing(item.id, on)} />
           )}

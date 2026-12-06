@@ -84,6 +84,7 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
                   symbol={item.symbol}
                   kit={item.kit}
                   rim={item.rim}
+                  glowColor={item.glowColor}
                   name={item.name}
                   glow={item.glow ?? (item.highlight ? 1 : 0)}
                 />
