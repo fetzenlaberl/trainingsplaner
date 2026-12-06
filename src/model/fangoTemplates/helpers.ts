@@ -76,3 +76,26 @@ export function areaDrill(
   }
   return plainAreaDrill(name, area, b, o)
 }
+
+/** Numbered pass, run, dribble or shot (the number shows the order of the actions). */
+export function numbered(
+  b: Builder,
+  type: 'pass' | 'run' | 'dribble' | 'shot',
+  list: Pt[],
+  step: number | null,
+  color = type === 'pass' ? YELLOW : WHITE,
+  pattern: 'solid' | 'dashed' = type === 'run' ? 'dashed' : 'solid',
+): void {
+  addLine(b, type, pts(list), { color, step, pattern })
+}
+
+/**
+ * Turns one drawing per scene into a scene sequence. The builders must add their items in the
+ * same order, so every item keeps its id and the animation moves it from scene to scene.
+ */
+export function withScenes(drill: Drill, scenes: { b: Builder; caption: string }[]): Drill {
+  return {
+    ...drill,
+    scenes: scenes.map(({ b, caption }) => ({ ...drill.scenes[0], items: b.items, lines: b.lines, zones: b.zones, caption })),
+  }
+}

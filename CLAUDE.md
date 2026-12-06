@@ -33,7 +33,7 @@ Web-App, mit der Trainer Übungen auf einem Spielfeld zeichnen, als Szenenfolge 
 1.–7. Spielfeld, Objekte, Linien, Bearbeiten, Export PNG/PDF, Animation mit 3D-Ansicht, Videoexport WebM/MP4 – erledigt.
 8. Erweiterungen: 8a Übungsbibliothek – erledigt; 8b Einheitenplaner – erledigt; 8c Cloud-Speicher mit Login – zurückgestellt (Version 2, braucht Backend; vorher eigenen Plan vorlegen).
 - Aus dem Marktvergleich: Teilen per Link/QR, Schiedsrichter, Trikotfarben, Haltungen, Szenentexte, B1 3D-Kamera (auch je Szene), B3 Ballhöhe, B2 Phase-of-Play-Baukasten (Kern `src/model/phaseOfPlay.ts` mit Spielerzahl je Team und 0–2 Joker, Fenster `src/components/PhaseOfPlayDialog.tsx`, Datei → Neu aus Vorlage → „Phase of Play …“) – erledigt.
-- Vorlagen: Trainingsfelder, Feldvarianten, Y-Pass, Gruppen in `src/model/extraTemplates/` (Raumaufteilung, Phase of Play, Halle/Kinder/Jugend, Laufübungen, Rondos, Spielformen, Pressing, Taktik), Fango-Grafiken in `src/model/fangoTemplates/` (Standards, Grundordnung, Spielaufbau, Trainingsformen).
+- Vorlagen: Trainingsfelder, Feldvarianten, Y-Pass, Gruppen in `src/model/extraTemplates/` (Raumaufteilung, Phase of Play, Halle/Kinder/Jugend, Laufübungen, Rondos, Spielformen, Pressing, Taktik), Fango-Grafiken in `src/model/fangoTemplates/` (Standards, Grundordnung, Spielaufbau mit Passformen, Trainingsformen, Spiel- und Umschaltformen in `games.ts`; Szenenfolgen über `withScenes` in `helpers.ts`).
 
 ## Arbeitsregeln
 - Immer nur die aktuell beauftragte Phase umsetzen, nichts vorwegnehmen.

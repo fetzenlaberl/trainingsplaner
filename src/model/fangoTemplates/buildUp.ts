@@ -3,18 +3,22 @@ import {
   BLUE,
   FULL,
   GREEN,
+  GREY,
   HALF,
   mark,
   pass,
+  player,
   type Pt,
   RED,
   run,
   team,
+  text,
+  WHITE,
   YELLOW,
 } from '../extraTemplates'
 import { addBall, addGoal, addItem, builder, type Builder } from '../fieldTemplates'
 import type { Drill } from '../types'
-import { coach, dribble, flight, full, half, keeper, marker, MID_Y, note, shot, W } from './helpers'
+import { areaDrill, coach, dribble, flight, full, GRASS, half, keeper, marker, MID_Y, note, numbered, shot, SKY_LINE, W } from './helpers'
 
 // Build-up and team drills
 
@@ -288,5 +292,249 @@ export function sidelineDiagonal(name: string): Drill {
     description:
       'Ausnutzen der 2:1-Situation an der Seitenlinie: Außenverteidiger und Flügel gegen einen Gegenspieler.\n' +
       'Option 1: Der Flügel startet in die Tiefe, der Außenverteidiger chippt den Ball diagonal hinter die Kette. Option 2: Der Außenverteidiger hinterläuft und bekommt den Ball. Stürmer greift den kurzen Pfosten an.',
+  })
+}
+// Passing patterns ("Passformen")
+
+const DARK_RED = '#991b1b'
+
+export function yCircuit(name: string): Drill {
+  const area = { length: 50, width: 39 }
+  const b = builder(area)
+  for (const [x, y, color] of [
+    [24, 26.2, RED],
+    [34.8, 20.4, DARK_RED],
+    [21, 14.8, RED],
+    [12.2, 7.6, RED],
+    [7.2, 20, DARK_RED],
+  ] as const)
+    addItem(b, 'cone', x, y, { color, size: 0.9 })
+  team(b, GREEN, [
+    ['', 22.5, 24.4],
+    ['', 20.8, 25.6],
+    ['', 19.1, 26.8],
+    ['ZIV', 33.3, 18.9],
+  ])
+  player(b, RED, 'ST', [29.7, 7.3])
+  team(b, GREEN, [
+    ['', 21.4, 12.9],
+    ['', 12.8, 5.6],
+    ['', 7, 17.8],
+  ])
+  player(b, GREY, 'ROV', [38.6, 13.7])
+  addBall(b, 23.6, 25)
+  numbered(b, 'pass', [[23.4, 23.8], [32.4, 19.4]], 1)
+  numbered(b, 'dribble', [[32.6, 18.4], [28.4, 19.4]], 2)
+  numbered(b, 'pass', [[27.6, 18.7], [28.9, 8.4]], 3)
+  numbered(b, 'pass', [[29, 18.4], [37.6, 14.2]], null, GREY, 'dashed')
+  numbered(b, 'pass', [[30.3, 8.3], [29.2, 17.9]], 4)
+  numbered(b, 'pass', [[27.6, 18.9], [22.2, 13.6]], 5)
+  numbered(b, 'pass', [[22.2, 12.4], [28.8, 7.8]], 6)
+  numbered(b, 'pass', [[28.7, 7], [13.9, 5.7]], 7)
+  numbered(b, 'pass', [[13.6, 6.3], [20.6, 12.4]], 8)
+  numbered(b, 'pass', [[20.6, 13.5], [8, 17.6]], 9)
+  numbered(b, 'dribble', [[7.2, 18.8], [8.4, 27.4]], 10)
+  numbered(b, 'pass', [[9.2, 27.6], [18.2, 27]], 11)
+  note(b, 'Linienbrecher vom ZIV auf den ST (3) – Variante: auf den ROV', [38, 31])
+  return areaDrill(name, area, b, {
+    area: 'drill',
+    category: 'passing',
+    players: 9,
+    pitch: GRASS,
+    description:
+      'Kreisel aus der Y-Passform: Der Ball läuft in 11 Aktionen einmal rundherum. Start mit dem Pass auf den Innenverteidiger (ZIV), der andribbelt und mit dem „Linienbrecher“ den Stürmer (ST) anspielt – Variante: auf den rechten Außenverteidiger (ROV).\n' +
+      'Der Stürmer lässt klatschen, danach über die Mitte, die Spitze, links vorne und links hinten zurück zum Start.\n' +
+      'Jeder läuft seinem Pass nach auf die nächste Station. Coaching: offene Stellung, Passschärfe, Timing zwischen Andribbeln und Linienbrecher.',
+  })
+}
+
+/** Start, middle and the four outer cones of the Y form on the big pitch, with the queue at the start. */
+function yBase(b: Builder, rightMiniGoal = true): void {
+  for (const [x, y, color] of [
+    [30.5, 31, RED],
+    [47, 30, RED],
+    [74, 13.4, RED],
+    [74, 43.6, RED],
+    [41, 8.2, DARK_RED],
+    [41, 48.8, DARK_RED],
+  ] as const)
+    addItem(b, 'cone', x, y, { color, size: 0.9 })
+  addGoal(b, 'minigoal', 15, 17, 0, 1.3)
+  if (rightMiniGoal) addGoal(b, 'minigoal', 15, 41, 0, 1.3)
+  team(b, GREEN, [
+    ['', 28, 30],
+    ['', 27, 28.2],
+    ['', 26, 26.4],
+  ])
+  addBall(b, 29, 29.2)
+}
+
+const yTops = (b: Builder) =>
+  team(b, GREEN, [
+    ['', 75.5, 12],
+    ['', 75.5, 45],
+  ])
+
+function yDrill(name: string, b: Builder, description: string): Drill {
+  return full(name, b, { area: 'drill', category: 'passing', players: null, fieldSize: 'Mittelfeld bis Strafraum', description })
+}
+
+export function yPassMini12(name: string): Drill {
+  const b = builder(FULL)
+  yBase(b)
+  player(b, GREEN, '', [49, 31])
+  yTops(b)
+  numbered(b, 'pass', [[28.8, 30.4], [48, 30.8]], 1)
+  numbered(b, 'pass', [[48.4, 31.8], [40.6, 32.8]], 2)
+  run(b, [[28.6, 31], [39.4, 32.8]], 'dashed')
+  numbered(b, 'pass', [[40.8, 33.4], [74.6, 44.6]], 3)
+  numbered(b, 'dribble', [[75, 46], [21, 41.6]], 4)
+  numbered(b, 'shot', [[20.4, 41.4], [15.8, 41]], 5)
+  numbered(b, 'pass', [[48.4, 30], [40.6, 25.6]], 2, SKY_LINE)
+  numbered(b, 'pass', [[40.8, 25], [74.6, 12.6]], 3, SKY_LINE)
+  numbered(b, 'dribble', [[75, 11.2], [21, 16.6]], 4, SKY_LINE)
+  numbered(b, 'shot', [[20.4, 16.8], [15.8, 17]], 5, SKY_LINE)
+  text(b, 'Variante links', [58, 8])
+  text(b, 'Variante rechts', [58, 58])
+  return yDrill(
+    name,
+    b,
+    'Y-Passform auf zwei Minitore, Variante 1 (rechts) und 2 (links, blau): Pass vom Start in die Mitte, der Mittelspieler legt für den nachstartenden Passgeber ab.\n' +
+      'Der spielt diagonal auf einen der beiden vorderen Spieler, der dribbelt mit Tempo nach hinten und schließt aufs Minitor ab.\n' +
+      'Rotation: jeder geht auf die Position, die er angespielt hat; der Schütze holt den Ball und stellt sich am Start an.',
+  )
+}
+
+export function yPassMini3(name: string): Drill {
+  const b = builder(FULL)
+  yBase(b)
+  player(b, GREEN, '10', [56.5, 31.5])
+  yTops(b)
+  player(b, GREEN, '', [45, 9.6])
+  player(b, GREY, '', [44.7, 50])
+  numbered(b, 'pass', [[28.8, 30.6], [55.4, 31.3]], 1)
+  numbered(b, 'pass', [[55.6, 32.4], [41, 33]], 2)
+  run(b, [[28.6, 31.2], [40, 33.4]], 'dashed')
+  numbered(b, 'pass', [[41.2, 33.8], [74.6, 44.6]], 3)
+  numbered(b, 'dribble', [[75, 46], [21, 41.6]], 4)
+  numbered(b, 'shot', [[20.4, 41.4], [15.8, 41]], 5)
+  numbered(b, 'pass', [[41.2, 32.4], [74.6, 12.6]], 3, SKY_LINE)
+  numbered(b, 'pass', [[74.6, 11.4], [46, 9.6]], 4, SKY_LINE)
+  numbered(b, 'dribble', [[44, 8.8], [22, 8.4]], 5, SKY_LINE)
+  numbered(b, 'shot', [[21.4, 9], [15.8, 16.2]], 6, SKY_LINE)
+  return yDrill(
+    name,
+    b,
+    'Y-Passform auf zwei Minitore, Variante 3: Der Zehner im Mittelkreis bekommt den ersten Pass und legt für den nachstartenden Passgeber ab.\n' +
+      'Rechts: Diagonalpass auf den vorderen Spieler, Dribbling am Gegenspieler (grau) vorbei und Abschluss. Links (blau): über den vorderen Spieler auf den Außen, der außen herum dribbelt und abschließt.\n' +
+      'Rotation: jeder rückt eine Position weiter, der Schütze stellt sich am Start an.',
+  )
+}
+
+export function yPassMini5(name: string): Drill {
+  const b = builder(FULL)
+  yBase(b)
+  player(b, GREEN, '', [49, 31])
+  yTops(b)
+  team(b, GREEN, [
+    ['', 45, 9.6],
+    ['', 44.7, 49.6],
+  ])
+  numbered(b, 'pass', [[28.8, 30.4], [48, 30.8]], 1)
+  numbered(b, 'pass', [[49.6, 32], [45, 48.4]], 2)
+  numbered(b, 'pass', [[45.8, 49.6], [74.6, 45.4]], 3)
+  numbered(b, 'pass', [[75.2, 44], [75.2, 13.2]], 4)
+  numbered(b, 'pass', [[74.6, 11.8], [46, 9.8]], 5)
+  numbered(b, 'dribble', [[44, 10.2], [21, 16.2]], 6)
+  numbered(b, 'shot', [[20.4, 16.4], [15.8, 17]], 7)
+  return yDrill(
+    name,
+    b,
+    'Y-Passform auf zwei Minitore, Variante 5: vom Start in die Mitte, weiter nach rechts außen und steil auf den rechten vorderen Spieler.\n' +
+      'Der verlagert quer auf die linke Seite, Pass nach außen, Dribbling mit Tempo zum Minitor und Abschluss. Danach dieselbe Runde spiegelverkehrt (Abschluss rechts).\n' +
+      'Rotation: jeder läuft seinem Pass nach.',
+  )
+}
+
+export function yPassGoal6(name: string): Drill {
+  const b = builder(FULL)
+  yBase(b, false)
+  addGoal(b, 'goal', 11, 29.5, 0)
+  keeper(b, [12.4, 29.5])
+  player(b, GREEN, '10', [54, 26.5])
+  yTops(b)
+  team(b, GREEN, [
+    ['', 45, 9.6],
+    ['', 44.7, 49.6],
+  ])
+  player(b, GREY, 'ST', [21.4, 34.8])
+  numbered(b, 'pass', [[28.8, 31], [44, 48.4]], 1)
+  numbered(b, 'pass', [[45.8, 49.6], [74.6, 45.4]], 2)
+  numbered(b, 'pass', [[74.6, 44.2], [55, 27.4]], 3)
+  numbered(b, 'pass', [[55, 25.6], [74.4, 12.8]], 4)
+  numbered(b, 'pass', [[74.6, 11.8], [46, 9.8]], 5)
+  numbered(b, 'dribble', [[44, 10.2], [21, 16.2]], 6)
+  numbered(b, 'shot', [[20.4, 16.4], [15.8, 17]], 7)
+  numbered(b, 'pass', [[44.2, 10.8], [22.4, 34]], 6, SKY_LINE)
+  numbered(b, 'shot', [[20.6, 34], [11.4, 30.4]], 7, SKY_LINE)
+  note(b, 'Variante mit Stürmer', [24, 46])
+  return yDrill(
+    name,
+    b,
+    'Y-Passform, Variante 6 mit Torabschluss: vom Start nach rechts außen, steil auf den rechten vorderen Spieler, zurück auf den Zehner im Mittelkreis und von dort auf links vorne.\n' +
+      'Pass auf den linken Außen, der mit Tempo zum Minitor dribbelt und abschließt. Variante mit Stürmer (blau): der Außen spielt den Stürmer an, Abschluss aufs Großtor gegen den Torwart.\n' +
+      'Rotation: jeder läuft seinem Pass nach.',
+  )
+}
+
+export function systemOutMidOut(name: string): Drill {
+  const area = { length: 50, width: 39 }
+  const b = builder(area)
+  // White group; the blue group runs the same pattern turned by 180° around the middle.
+  const turn = ([x, y]: Pt): Pt => [area.length - x, area.width - y]
+  const stations: Pt[] = [
+    [15.9, 20],
+    [12.9, 12],
+    [21.6, 18.1],
+    [26, 7.2],
+  ]
+  const queue: Pt[] = [
+    [10.4, 28.2],
+    [8.6, 29.6],
+  ]
+  for (const [color, map] of [
+    [WHITE, (p: Pt) => p],
+    [BLUE, turn],
+  ] as const) {
+    addItem(b, 'cone', ...map([9.4, 26.6]), { color: RED, size: 0.9 })
+    addItem(b, 'cone', ...map([10.8, 11.6]), { color: RED, size: 0.9 })
+    for (const [x, y] of stations.filter((_, i) => i !== 1)) addItem(b, 'cone', ...map([x - 1.4, y + 0.4]), { color: GREEN, size: 0.7 })
+    for (const p of [...queue, ...stations]) player(b, color, '', map(p))
+  }
+  addBall(b, 11.4, 27.2)
+  addBall(b, ...turn([11.4, 27.2]))
+  const actions: { type: 'pass' | 'run'; list: Pt[]; step: number }[] = [
+    { type: 'pass', list: [[11.2, 27.4], [15.2, 20.8]], step: 1 },
+    { type: 'pass', list: [[15.2, 19.4], [13.4, 12.8]], step: 2 },
+    { type: 'pass', list: [[13.8, 12.4], [20.8, 17.4]], step: 3 },
+    { type: 'pass', list: [[20.6, 18.6], [13.6, 13.4]], step: 4 },
+    { type: 'run', list: [[13.4, 11.2], [25.2, 7.6]], step: 5 },
+    { type: 'pass', list: [[22, 17.2], [25.8, 8.2]], step: 6 },
+    { type: 'pass', list: [[26.4, 8.2], [24.6, 30.8]], step: 7 },
+    { type: 'pass', list: [[23.2, 31.4], [11.4, 28.6]], step: 8 },
+  ]
+  for (const { type, list, step } of actions) {
+    numbered(b, type, list, step)
+    numbered(b, type, list.map(turn), step, type === 'pass' ? SKY_LINE : BLUE)
+  }
+  return areaDrill(name, area, b, {
+    area: 'drill',
+    category: 'passing',
+    players: 12,
+    pitch: GRASS,
+    description:
+      'Systemübung Kombination Außen – Mitte – Außen: Zwei Gruppen (Weiß und Blau) spielen dasselbe Muster gleichzeitig und gegengleich.\n' +
+      '1 Start auf die Mitte, 2 nach außen, 3 in die Mitte, 4 klatschen lassen, 5 der Außen startet nach vorne, 6 Steilpass in den Lauf, 7 Verlagerung auf die vordere Station der anderen Gruppe, 8 von dort zurück an den Start.\n' +
+      'Jeder läuft seinem Pass nach. Coaching: Körperstellung offen, Pass in den richtigen Fuß, Timing des Laufs vor Pass 6.',
   })
 }

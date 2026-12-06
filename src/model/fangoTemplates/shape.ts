@@ -9,6 +9,7 @@ import {
   PA_NEAR,
   player,
   PURPLE,
+  type Pt,
   rect,
   RED,
   run,
@@ -21,7 +22,7 @@ import {
 } from '../extraTemplates'
 import { addBall, builder } from '../fieldTemplates'
 import type { Drill } from '../types'
-import { full, half, keeper, marker, MID_Y, note, type Pos, W } from './helpers'
+import { full, half, keeper, marker, MID_Y, note, type Pos, W, withScenes } from './helpers'
 
 // Team shapes and match plans
 
@@ -183,43 +184,89 @@ export function shapeZones(name: string): Drill {
   })
 }
 
+/** Shirt numbers 2–11 per system (keeper separately); the same numbers move from scene to scene. */
+const PRESSING_SYSTEMS: { caption: string; keeper: Pt; team: Pos[] }[] = [
+  {
+    caption: '1 · Grundordnung 4-3-3 – Angriffspressing',
+    keeper: [12.8, 33.7],
+    team: [
+      ['2', 47.6, 59.5],
+      ['3', 41.4, 45.6],
+      ['4', 48.5, 8.2],
+      ['5', 41.7, 22.4],
+      ['6', 48, 33.7],
+      ['8', 65, 42.8],
+      ['10', 65, 24],
+      ['7', 76.7, 58.7],
+      ['9', 81.4, 33.7],
+      ['11', 76, 9.3],
+    ],
+  },
+  {
+    caption: '2 · System Mittelfeldpressing 4-2-3-1',
+    keeper: [7.5, 33.7],
+    team: [
+      ['2', 44.6, 52.2],
+      ['3', 38.9, 41],
+      ['4', 44.6, 16.2],
+      ['5', 38.9, 26.6],
+      ['6', 48, 28.3],
+      ['8', 48, 38.6],
+      ['10', 54.5, 33.7],
+      ['7', 54.5, 47],
+      ['9', 66, 33.7],
+      ['11', 54.5, 21.6],
+    ],
+  },
+  {
+    caption: '3 · System ultra-defensiv: Abwehrpressing 4-5-1',
+    keeper: [2.5, 33.7],
+    team: [
+      ['2', 31, 53.6],
+      ['3', 25.4, 42.8],
+      ['4', 31, 13.6],
+      ['5', 25.4, 24.7],
+      ['6', 31, 33.5],
+      ['8', 34.2, 42.9],
+      ['10', 34.2, 24.7],
+      ['7', 39.9, 50.5],
+      ['9', 42.7, 33.5],
+      ['11', 39.9, 17.5],
+    ],
+  },
+]
+
 export function pressingLines(name: string): Drill {
-  const b = builder(FULL)
-  const lines: [number, string][] = [
-    [80, 'Angriffspressing'],
-    [60, 'MF-Pressinglinie 1'],
-    [40, 'ABW-Pressinglinie 2'],
-    [22, 'Rückzugslinie ca. 22 m'],
-  ]
-  for (const [x, label] of lines) {
-    mark(b, [[x, 0], [x, W]], 'dashed', RED)
-    note(b, label, [x + 1.8, 9])
-  }
-  rect(b, 45, 18, 64, 50, { color: YELLOW, fillColor: YELLOW, fillOpacity: 0.25 })
-  mark(b, [[2, 30], [40, 3]], 'dashed', BLUE)
-  mark(b, [[2, 38], [40, 65]], 'dashed', BLUE)
-  team(b, BLUE, [
-    ['LV', 38, 10],
-    ['IV', 36, 26],
-    ['IV', 36, 42],
-    ['RV', 38, 58],
-    ['6', 47, 28],
-    ['6', 47, 40],
-    ['LM', 55, 12],
-    ['10', 57, 34],
-    ['RM', 55, 56],
-    ['ST', 66, 34],
-  ])
-  keeper(b, [10, MID_Y])
-  note(b, 'Grundordnung 4-3-3 → MF-Pressing 4-2-3-1 → ultra-defensiv 4-5-1', [94, 34])
-  return full(name, b, {
+  const scenes = PRESSING_SYSTEMS.map((system) => {
+    const b = builder(FULL)
+    const lines: [number, string][] = [
+      [83, 'Angriffspressing'],
+      [62.5, 'MF-Pressinglinie 1'],
+      [41, 'ABW-Pressinglinie 2'],
+      [23, 'Rückzugslinie ca. 22 m'],
+    ]
+    for (const [x, label] of lines) {
+      mark(b, [[x, 0], [x, W]], 'dashed', RED)
+      note(b, label, [x + 1.8, 4])
+    }
+    rect(b, 37, 13.6, 63.5, 54, { color: GREEN, fillColor: YELLOW, fillOpacity: 0.25, dashed: true })
+    mark(b, [[1, 25], [52, 1]], 'dashed', BLUE)
+    mark(b, [[1, 43], [52, 67]], 'dashed', BLUE)
+    keeper(b, system.keeper)
+    team(b, BLUE, system.team)
+    note(b, 'Grundordnung 4-3-3 → MF-Pressing 4-2-3-1 → ultra-defensiv 4-5-1', [94, 34])
+    return { b, caption: system.caption }
+  })
+  const drill = full(name, scenes[0].b, {
     area: 'tactic',
     category: 'tactics',
     players: 11,
     description:
-      'Orientierung gegen den Ball mit vier Linien: Angriffspressing, Mittelfeld-Pressinglinie, Abwehr-Pressinglinie und Rückzugslinie bei etwa 22 m.\n' +
-      'Aus der Grundordnung 4-3-3 wird im Mittelfeldpressing ein 4-2-3-1, tief verteidigt ein 4-5-1. Der defensive Trichter (blau) wird zum eigenen Tor hin enger.',
+      'Orientierung gegen den Ball mit vier Linien: Angriffspressing, Mittelfeld-Pressinglinie 1, Abwehr-Pressinglinie 2 und Rückzugslinie bei etwa 22 m.\n' +
+      'Drei Szenen zeigen, wie die Mannschaft umstellt: aus der Grundordnung 4-3-3 (Angriffspressing) wird im Mittelfeldpressing ein 4-2-3-1, tief verteidigt ein 4-5-1 – und nach Ballgewinn wieder die Grundordnung.\n' +
+      'Gelb: der Raum, den das Mittelfeldpressing zustellt. Der defensive Trichter (blau) wird zum eigenen Tor hin enger.',
   })
+  return withScenes(drill, scenes)
 }
 
 export function thirdsFreedom(name: string): Drill {

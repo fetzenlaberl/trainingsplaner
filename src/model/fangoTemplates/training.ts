@@ -380,40 +380,6 @@ export function positionalFormats(name: string): Drill {
   })
 }
 
-export function sixVsSixThreeGoals(name: string): Drill {
-  const area = { length: 45, width: 35 }
-  const b = builder(area)
-  for (const y of [7, 17.5, 28]) addGoal(b, 'minigoal', 0, y, 0, 1.3)
-  mark(b, [[area.length - 5, 0], [area.length - 5, area.width]], 'dashed', YELLOW)
-  team(b, RED, [
-    ['', 8, 10],
-    ['', 8, 25],
-    ['', 18, 6],
-    ['', 18, 17.5],
-    ['', 18, 29],
-    ['', 28, 17.5],
-  ])
-  team(b, WHITE, [
-    ['', 14, 12],
-    ['', 14, 23],
-    ['', 25, 9],
-    ['', 25, 26],
-    ['', 34, 14],
-    ['', 34, 22],
-  ])
-  addBall(b, 34, 15)
-  text(b, 'Endzone', [42.5, 17.5], 0.45, 90)
-  return areaDrill(name, area, b, {
-    area: 'drill',
-    category: 'game',
-    players: 12,
-    pitch: GRASS,
-    description:
-      '6 gegen 6 auf 3 Kleintore: Rot verteidigt die drei Kleintore, Weiß greift sie an und soll die Seite wechseln, wo es frei ist.\n' +
-      'Rot punktet nach Ballgewinn, indem ein Spieler mit Ball in die Endzone (gelbe Linie) dribbelt. Nach 4 Minuten Aufgaben tauschen.',
-  })
-}
-
 export function intervalRuns(name: string): Drill {
   const area = { length: 90, width: 24 }
   const b = builder(area)
@@ -550,50 +516,7 @@ export function multiFinish(name: string): Drill {
   })
 }
 
-export function sevenVsSevenStepUp(name: string): Drill {
-  const area = { length: 60, width: 44 }
-  const b = builder(area)
-  addGoal(b, 'goal', 0, 22, 0, 0.8)
-  addGoal(b, 'goal', area.length, 22, 180, 0.8)
-  rect(b, 25, 0, 35, 44, { color: BLUE, fillColor: BLUE, fillOpacity: 0.25, label: 'Mittelzone' })
-  keeper(b, [1.5, 22])
-  keeper(b, [58.5, 22], GREEN)
-  team(b, RED, [
-    ['', 10, 12],
-    ['', 10, 32],
-    ['', 20, 6],
-    ['', 20, 22],
-    ['', 20, 38],
-    ['', 38, 16],
-    ['', 40, 28],
-  ])
-  team(b, YELLOW, [
-    ['', 50, 12],
-    ['', 50, 32],
-    ['', 42, 6],
-    ['', 30, 22],
-    ['', 42, 38],
-    ['', 26, 12],
-    ['', 24, 34],
-  ], 180)
-  addBall(b, 20, 23.5)
-  run(b, [[10, 12], [26, 12]], 'dashed', RED)
-  run(b, [[10, 32], [26, 32]], 'dashed', RED)
-  return areaDrill(name, area, b, {
-    area: 'drill',
-    category: 'game',
-    players: 16,
-    pitch: GRASS,
-    description:
-      'Spielform 7 gegen 7 mit Aufrücken: Ein Tor zählt nur, wenn alle Feldspieler der angreifenden Mannschaft mindestens in der Mittelzone stehen.\n' +
-      'Das Tor zählt doppelt, wenn die verteidigende Mannschaft nicht alle Spieler hinter der Mittelzone hat. So lernen alle, gemeinsam aufzurücken und zurückzuarbeiten.',
-  })
-}
-
-
-
 const LIME = '#a3e635'
-const ZONE_GREEN = '#86efac'
 const ORANGE_RED = '#ef4444'
 
 /** Ellipse zone around a point (e.g. pressing area or a start zone). */
@@ -731,58 +654,6 @@ export function murderball4141(name: string): Drill {
       'Fixe Positionen, Vollsprint im Angriff und ins Pressing, kein Foul, keine Unterbrechung, kein Elfer. Ball raus → sofort neuer Ball rein.\n' +
       'VAR 1: Ball im Aus → alle zurück auf die Position, egal von wo – neuer Ball kommt. VAR 2: Trainerpfiff → alle zur Position und zurück, ein Trainer bringt den neuen Ball dorthin zurück.\n' +
       'Varianten: Spielfeld beschneiden (schwarze Linien) oder nur in einer Hälfte spielen (blau).',
-  })
-}
-
-export function counterAttack(name: string): Drill {
-  const area = { length: 56, width: 25 }
-  const b = builder(area)
-  mark(b, [[0, 0], [area.length, 0]], 'dashed')
-  mark(b, [[0, area.width], [area.length, area.width]], 'dashed')
-  rect(b, 17, 0, 37, area.width, { color: WHITE, fillColor: ZONE_GREEN, fillOpacity: 0.25, dashed: true, pattern: 'dashed' })
-  addGoal(b, 'goal', 0, 11, 0)
-  addGoal(b, 'goal', area.length, 11, 180)
-  team(b, BLUE, [
-    ['', 23, 3.5],
-    ['', 35, 9.5],
-    ['', 20, 18],
-    ['', 34.5, 19],
-  ])
-  team(b, RED, [
-    ['', 28.5, 7],
-    ['', 35.5, 12.5],
-    ['', 30.5, 14.5],
-    ['', 26, 20],
-  ])
-  team(b, YELLOW, [
-    ['', 29, 3],
-    ['', 20.5, 14],
-  ])
-  keeper(b, [2.5, 11], GREEN)
-  keeper(b, [53.5, 11], GREEN)
-  team(b, RED, [
-    ['', 7.5, 10.5],
-    ['', 44, 7],
-  ])
-  team(b, BLUE, [
-    ['', 10.5, 9.5],
-    ['', 47, 9.5],
-  ])
-  addBall(b, 31.5, 7.2)
-  pass(b, [31.5, 7.2], [43, 7], 'solid', 1)
-  run(b, [[44, 8], [44, 15]], 'solid', WHITE)
-  run(b, [[35.5, 12.5], [43, 15]], 'dashed', WHITE)
-  shot(b, [44.5, 15], [54, 11])
-  note(b, 'Ballgewinn → sofort Konter!', [27, -2.5])
-  return areaDrill(name, area, b, {
-    area: 'drill',
-    category: 'game',
-    players: 16,
-    pitch: GRASS,
-    outline: false,
-    description:
-      'Konter nach Ballgewinn: In der Mitte 4 gegen 4 + 2 neutrale (Gelb) auf Ballbesitz. Vor jedem Tor wartet ein Stürmer jedes Teams mit einem Gegenspieler, dazu ein Torwart.\n' +
-      'Nach Ballgewinn sofort steil auf den eigenen Stürmer, ein Spieler aus der Mitte sprintet nach (2 gegen 1) und es wird schnell abgeschlossen. Danach neuer Ball in die Mitte.',
   })
 }
 

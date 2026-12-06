@@ -23,8 +23,7 @@ describe('field templates', () => {
   it('keep everything inside the visible area', () => {
     for (const drill of all) {
       const view = getViewport(drill.fieldType, drill.pitch.area)
-      const scene = drill.scenes[0]
-      const points = [...scene.items, ...scene.lines.flatMap((l) => l.points)]
+      const points = drill.scenes.flatMap((scene) => [...scene.items, ...scene.lines.flatMap((l) => l.points)])
       for (const p of points) {
         expect(p.x, drill.title).toBeGreaterThanOrEqual(view.x)
         expect(p.x, drill.title).toBeLessThanOrEqual(view.x + view.width)
@@ -79,6 +78,34 @@ describe('field templates', () => {
     // All players start in solid color.
     for (const t of FANGO_TEMPLATES)
       expect(fangoTemplateDrill(t.key).scenes.flatMap((s) => s.items).filter((i) => i.type === 'player').every((p) => p.symbol === 'flat')).toBe(true)
+  })
+
+  it('builds the new passing patterns and game forms without players on top of each other', () => {
+    const keys = ['yCircuit', 'yPassMini12', 'yPassMini3', 'yPassMini5', 'yPassGoal6', 'systemOutMidOut', 'sixfoldFinish', 'transition7v7', 'rondo7out3in', 'pressingLines']
+    for (const key of keys) {
+      for (const scene of fangoTemplateDrill(key).scenes) {
+        const players = scene.items.filter((i) => i.type === 'player')
+        for (let i = 0; i < players.length; i++)
+          for (let j = i + 1; j < players.length; j++)
+            expect(Math.hypot(players[i].x - players[j].x, players[i].y - players[j].y), key).toBeGreaterThan(1.5)
+      }
+    }
+    expect(fangoTemplateDrill('rondo7out3in').scenes[0].items.filter((i) => i.type === 'player')).toHaveLength(19)
+    expect(fangoTemplateDrill('yCircuit').scenes[0].lines.filter((l) => l.step !== null).map((l) => l.step)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+  })
+
+  it('shows the pressing lines as three scenes with the same players moving', () => {
+    const drill = fangoTemplateDrill('pressingLines')
+    expect(drill.scenes.map((s) => s.caption)).toEqual([
+      '1 · Grundordnung 4-3-3 – Angriffspressing',
+      '2 · System Mittelfeldpressing 4-2-3-1',
+      '3 · System ultra-defensiv: Abwehrpressing 4-5-1',
+    ])
+    const ids = drill.scenes.map((s) => s.items.map((i) => i.id).join())
+    expect(new Set(ids).size).toBe(1)
+    const nine = drill.scenes.map((s) => s.items.find((i) => i.label === '9')!.x)
+    expect(nine[0]).toBeGreaterThan(nine[1])
+    expect(nine[1]).toBeGreaterThan(nine[2])
   })
 
   it('builds the goal variants', () => {
