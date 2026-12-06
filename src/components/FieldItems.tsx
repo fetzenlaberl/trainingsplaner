@@ -9,6 +9,7 @@ import { ViewRotationContext } from './viewRotationContext'
 import type { Item } from '../model/types'
 import { useDrillStore, type DrillContent } from '../store/drillStore'
 import { useToolStore } from '../store/toolStore'
+import { endGuideSnap, snapDrag } from './guideSnap'
 import { beginGroupDrag, endGroupDrag, selectOnClick, selectOnPointerDown, updateGroupDrag } from './groupDrag'
 import { ItemShape } from './ItemShape'
 import { TextBoxHandles } from './TextBoxHandles'
@@ -102,8 +103,12 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
               setDraggingId(item.id)
               beginGroupDrag(e.target, item.id)
             }}
-            onDragMove={(e) => updateGroupDrag(e.target)}
+            onDragMove={(e) => {
+              snapDrag(e.target, scale)
+              updateGroupDrag(e.target)
+            }}
             onDragEnd={(e) => {
+              endGuideSnap()
               setDraggingId(null)
               setCursor(e, 'grab')
               if (dropOnTrash(e.target, item.id)) return

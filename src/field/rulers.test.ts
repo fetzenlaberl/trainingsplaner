@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { axisAlong, fieldToScreen, formatGuideMeters, guideDirection, rulerTicks, screenToField, tickSteps } from './rulers'
+import { axisAlong, fieldToScreen, formatGuideMeters, guideDirection, rulerTicks, screenToField, snapPoint, tickSteps } from './rulers'
 import { viewRect } from './orientation'
 
 const viewport = { x: 0, y: 0, width: 105, height: 68 }
@@ -34,5 +34,16 @@ describe('rulers', () => {
     expect(ticks[0]).toMatchObject({ meters: 0, pixel: 20, major: true })
     expect(ticks.filter((t) => t.major).map((t) => t.meters).slice(0, 4)).toEqual([0, 5, 10, 15])
     expect(formatGuideMeters(12.46)).toBe('12,5 m')
+  })
+
+  it('snaps a point onto the nearest guide of each axis within the tolerance', () => {
+    const guides = [
+      { id: 'a', axis: 'x' as const, at: 16.5 },
+      { id: 'b', axis: 'x' as const, at: 17.5 },
+      { id: 'c', axis: 'y' as const, at: 34 },
+    ]
+    expect(snapPoint({ x: 16.8, y: 20 }, guides, 0.5)).toEqual({ x: 16.5, y: 20, hits: ['a'] })
+    expect(snapPoint({ x: 17.3, y: 33.7 }, guides, 0.5)).toEqual({ x: 17.5, y: 34, hits: ['b', 'c'] })
+    expect(snapPoint({ x: 10, y: 10 }, guides, 0.5)).toEqual({ x: 10, y: 10, hits: [] })
   })
 })

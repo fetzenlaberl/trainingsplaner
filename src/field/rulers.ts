@@ -102,3 +102,25 @@ export function rulerOrigin(): number {
 export function formatGuideMeters(meters: number): string {
   return `${(Math.round(meters * 10) / 10).toString().replace('.', ',')} m`
 }
+
+/** How close (pixels) a dragged point must come to a guide line to snap onto it. */
+export const SNAP_DISTANCE_PX = 8
+
+/**
+ * Snaps a point (field meters) onto the nearest guide line of each axis within `tolerance`
+ * meters – at a crossing onto both. Returns the point and the ids of the guides it snapped to.
+ */
+export function snapPoint(p: { x: number; y: number }, guides: Guide[], tolerance: number): { x: number; y: number; hits: string[] } {
+  const nearest = (axis: Guide['axis']) => {
+    let best: Guide | null = null
+    for (const g of guides) {
+      if (g.axis !== axis) continue
+      const d = Math.abs(g.at - p[axis])
+      if (d <= tolerance && (!best || d < Math.abs(best.at - p[axis]))) best = g
+    }
+    return best
+  }
+  const gx = nearest('x')
+  const gy = nearest('y')
+  return { x: gx ? gx.at : p.x, y: gy ? gy.at : p.y, hits: [gx, gy].filter((g) => g !== null).map((g) => g.id) }
+}

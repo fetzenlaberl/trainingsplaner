@@ -8,6 +8,7 @@ import type { Point, Zone } from '../model/types'
 import { useDrillStore, type DrillContent } from '../store/drillStore'
 import { useToolStore } from '../store/toolStore'
 import { setCursor } from './konvaUtils'
+import { endGuideSnap, snapDrag } from './guideSnap'
 import { beginGroupDrag, endGroupDrag, selectOnClick, selectOnPointerDown, updateGroupDrag } from './groupDrag'
 import { ZoneShape } from './ZoneShape'
 import { useSelectionStyle } from '../settings/selectionLook'
@@ -59,8 +60,12 @@ export function FieldZones({ zones, viewport, scale, interactive }: FieldZonesPr
             setDraggingId(zone.id)
             beginGroupDrag(e.target, zone.id)
           }}
-          onDragMove={(e) => updateGroupDrag(e.target)}
+          onDragMove={(e) => {
+            snapDrag(e.target, scale)
+            updateGroupDrag(e.target)
+          }}
           onDragEnd={(e) => {
+            endGuideSnap()
             setDraggingId(null)
             if (dropOnTrash(e.target, zone.id)) return
             if (endGroupDrag(e.target)) return
@@ -138,11 +143,19 @@ function DirectCornerHandles({ zone, scale }: { zone: Zone; scale: number }) {
           }}
           onDragMove={(e) => {
             e.cancelBubble = true
+            snapDrag(e.target, scale, {
+              toField: (p) => {
+                const r = rotate(p, zone.rotation)
+                return { x: zone.x + r.x, y: zone.y + r.y }
+              },
+              fromField: (p) => rotate({ x: p.x - zone.x, y: p.y - zone.y }, -zone.rotation),
+            })
             const next = corners.map((p, i) => (i === index ? { x: e.target.x(), y: e.target.y() } : p))
             setZoneLive(zone.id, { corners: next })
           }}
           onDragEnd={(e) => {
             e.cancelBubble = true
+            endGuideSnap()
             if (beforeRef.current) pushHistory(beforeRef.current)
             beforeRef.current = null
           }}
@@ -208,10 +221,12 @@ export function ZoneCornerHandles({ zone, scale }: { zone: Zone; scale: number }
               setInsertingEdge(edge)
             }}
             onDragMove={(e) => {
+              snapDrag(e.target, scale)
               const next = corners.map((p, i) => (i === edge + 1 ? toLocal(e.target.x(), e.target.y()) : p))
               setZoneLive(zone.id, { corners: next })
             }}
             onDragEnd={() => {
+              endGuideSnap()
               if (beforeRef.current) pushHistory(beforeRef.current)
               beforeRef.current = null
               setInsertingEdge(null)
@@ -263,10 +278,12 @@ export function ZoneCornerHandles({ zone, scale }: { zone: Zone; scale: number }
               beforeRef.current = snapshot()
             }}
             onDragMove={(e) => {
+              snapDrag(e.target, scale)
               const next = corners.map((p, i) => (i === index ? toLocal(e.target.x(), e.target.y()) : p))
               setZoneLive(zone.id, { corners: next })
             }}
             onDragEnd={() => {
+              endGuideSnap()
               if (beforeRef.current) pushHistory(beforeRef.current)
               beforeRef.current = null
             }}

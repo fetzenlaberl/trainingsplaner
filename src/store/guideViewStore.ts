@@ -30,10 +30,15 @@ function load(): GuideView {
 
 interface GuideViewState extends GuideView {
   set: (change: Partial<GuideView>) => void
+  /** Guide lines the dragged element snaps to right now (lit up; not remembered) */
+  active: string[]
+  setActive: (ids: string[]) => void
 }
 
 export const useGuideView = create<GuideViewState>((setState, get) => ({
   ...(typeof localStorage === 'undefined' ? DEFAULT_VIEW : load()),
+  active: [],
+  setActive: (active) => setState({ active }),
   set: (change) => {
     setState(change)
     const { rulers, guides, snap } = get()

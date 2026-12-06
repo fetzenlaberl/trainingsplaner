@@ -29,8 +29,6 @@ interface RulerOverlayProps {
   height: number
   /** Guide lines can be dragged (not while drawing a line) */
   interactive: boolean
-  /** Guide line that an object just snapped to (lit up) */
-  activeGuideId?: string | null
 }
 
 /** Guide being dragged: an existing one (id) or a new one pulled out of a ruler. */
@@ -48,7 +46,7 @@ interface Drag {
  * Pull a guide out of a ruler, drag it to move it, drag it back onto a ruler to remove it.
  * HTML on top of the pitch; never part of an export.
  */
-export function RulerOverlay({ layout, vr, orientation, width, height, interactive, activeGuideId }: RulerOverlayProps) {
+export function RulerOverlay({ layout, vr, orientation, width, height, interactive }: RulerOverlayProps) {
   const view = useGuideView()
   const guides = useDrillStore((s) => s.guides)
   const [drag, setDrag] = useState<Drag | null>(null)
@@ -104,7 +102,7 @@ export function RulerOverlay({ layout, vr, orientation, width, height, interacti
           key={guide.id}
           direction={guideDirection(guide.axis, orientation)}
           pixel={fieldToScreen(guide.axis, guide.at, layout, vr, orientation)}
-          active={guide.id === activeGuideId}
+          active={view.active.includes(guide.id)}
           interactive={interactive}
           title={`Hilfslinie bei ${formatGuideMeters(guide.at - rulerOrigin())} – ziehen zum Verschieben, aufs Lineal ziehen zum Entfernen`}
           onPointerDown={(e) => startDrag(e, guide.id, guide.axis)}

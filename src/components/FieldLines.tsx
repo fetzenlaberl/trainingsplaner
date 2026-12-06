@@ -8,6 +8,7 @@ import type { Line, Point } from '../model/types'
 import { selectLines, useDrillStore, type DrillContent } from '../store/drillStore'
 import { useToolStore } from '../store/toolStore'
 import { setCursor } from './konvaUtils'
+import { endGuideSnap, snapDrag } from './guideSnap'
 import { beginGroupDrag, endGroupDrag, selectOnClick, selectOnPointerDown, updateGroupDrag } from './groupDrag'
 import { LineShape } from './LineShape'
 import { useSelectionStyle } from '../settings/selectionLook'
@@ -115,10 +116,15 @@ function SelectedLineHandles({ line, scale }: { line: Line; scale: number }) {
     beforeRef.current = snapshot()
   }
   const endEdit = () => {
+    endGuideSnap()
     if (beforeRef.current) pushHistory(beforeRef.current)
     beforeRef.current = null
   }
-  const position = (e: KonvaEventObject<DragEvent>): Point => ({ x: e.target.x(), y: e.target.y() })
+  // Line points snap onto guide lines too.
+  const position = (e: KonvaEventObject<DragEvent>): Point => {
+    snapDrag(e.target, scale)
+    return { x: e.target.x(), y: e.target.y() }
+  }
   const cursor = {
     onMouseEnter: (e: KonvaEventObject<MouseEvent>) => setCursor(e, 'move'),
     onMouseLeave: (e: KonvaEventObject<MouseEvent>) => setCursor(e, ''),
