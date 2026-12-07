@@ -48,6 +48,7 @@ import { cleanCaption } from '../animation/caption'
 import { BALL_HEIGHTS } from '../lines/ballHeight'
 import { isDefaultCamera, normalizeCamera } from '../perspective/camera'
 import { clampStep, parseStepStyle } from '../lines/steps'
+import { MAX_BODY_LENGTH, MAX_HEADING_LENGTH, MAX_INFO_CARDS, MAX_KICKER_LENGTH, parseCardLook, TITLE_CARD_ACCENTS } from '../animation/titleCard'
 import { drillInfoFromData, EMPTY_DRILL_INFO } from './drillInfo'
 import { defaultPattern, LINE_ENDS, LINE_PATTERNS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
 import type {
@@ -57,6 +58,7 @@ import type {
   DrillArea,
   Guide,
   TitleCard,
+  InfoCard,
   Item,
   ItemType,
   Kit,
@@ -126,7 +128,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 50: lines as circular arcs (`arc`).
 // Version 51: pictures and crests on the grass (`flat`), bigger up to the pitch width.
 // Version 52: look of the step numbers on lines (`stepStyle`).
-export const FILE_VERSION = 52
+// Version 53: title card placed, turned, sized and colored, shown in chosen scenes, info cards (`titleCard.cards`).
+export const FILE_VERSION = 53
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -268,10 +271,33 @@ export function drillFromData(data: unknown): Drill {
   }
 }
 
-/** Title card (version 49); a broken one is left out. */
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
+
+/** Title card (version 49); place, look and info cards since version 53. A broken card is left out. */
 function parseTitleCard(value: unknown): { titleCard?: TitleCard } {
-  if (!isRecord(value) || typeof value.kicker !== 'string' || typeof value.accent !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(value.accent)) return {}
-  return { titleCard: { kicker: value.kicker.slice(0, 40), accent: value.accent } }
+  if (!isRecord(value) || typeof value.kicker !== 'string' || typeof value.accent !== 'string' || !HEX_COLOR.test(value.accent)) return {}
+  const cards = Array.isArray(value.cards) ? value.cards.flatMap(parseInfoCard).slice(0, MAX_INFO_CARDS) : []
+  return {
+    titleCard: {
+      ...parseCardLook(value),
+      kicker: value.kicker.slice(0, MAX_KICKER_LENGTH),
+      accent: value.accent,
+      ...(cards.length > 0 ? { cards } : {}),
+    },
+  }
+}
+
+function parseInfoCard(value: unknown): InfoCard[] {
+  if (!isRecord(value) || typeof value.id !== 'string') return []
+  return [
+    {
+      ...parseCardLook(value),
+      id: value.id,
+      heading: typeof value.heading === 'string' ? value.heading.slice(0, MAX_HEADING_LENGTH) : '',
+      body: typeof value.body === 'string' ? value.body.slice(0, MAX_BODY_LENGTH) : '',
+      accent: typeof value.accent === 'string' && HEX_COLOR.test(value.accent) ? value.accent : TITLE_CARD_ACCENTS[0].value,
+    },
+  ]
 }
 
 /** Most guide lines a drill keeps (more are a broken file). */

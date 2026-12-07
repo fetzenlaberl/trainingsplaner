@@ -317,10 +317,46 @@ export interface Guide {
   at: number
 }
 
+/**
+ * Place and look of a card over the picture (title card and info cards). All optional;
+ * missing values keep the original look: top left, upright, usual size, dark background.
+ */
+export interface CardLook {
+  /** Top left corner as share of the picture width and height (missing = 0 = left/top edge) */
+  x?: number
+  y?: number
+  /** Turn in degrees around the middle of the card (missing = 0) */
+  rotation?: number
+  /** Size factor 0.4–3 (missing = 1) */
+  scale?: number
+  /** Background color (missing = dark slate) */
+  background?: string
+  /** Opacity of the background 0–1 (missing = 0.82) */
+  opacity?: number
+  /** Text color (missing = white) */
+  text?: string
+  /** Hidden: kept, but not shown anywhere */
+  hidden?: true
+  /** Shown only in these scenes (1-based numbers; missing = in all) */
+  scenes?: number[]
+}
+
+/** Extra card next to the title card ("Unterkarte"), e.g. goal, rules or coaching points. */
+export interface InfoCard extends CardLook {
+  id: string
+  /** Heading in the accent color (may be empty) */
+  heading: string
+  /** Text below, may have line breaks (may be empty) */
+  body: string
+  accent: string
+}
+
 /** Title card ("Titelkarte"): kicker line and accent color; title and subtitle come from the drill and the scene caption. */
-export interface TitleCard {
+export interface TitleCard extends CardLook {
   /** Small line above the title, e.g. "83-P9 · Funktion" (may be empty) */
   kicker: string
   /** Accent color of the kicker, the dot and the bar */
   accent: string
+  /** Further cards (missing = none) */
+  cards?: InfoCard[]
 }

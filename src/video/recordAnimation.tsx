@@ -1,6 +1,6 @@
 import { stampFootnote } from '../settings/footnote'
-import { captionAt, stampCaption } from '../animation/caption'
-import { stampTitleCard } from '../animation/titleCard'
+import { captionAt, sceneNumberAt, stampCaption } from '../animation/caption'
+import { stampTitleCards, titleCardShownIn } from '../animation/titleCard'
 import type Konva from 'konva'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -170,9 +170,10 @@ export async function recordAnimation({
     }
     // The caption changes with the scenes; the footnote sits above its band.
     const caption = captionAt(scenes, 0, time)
+    const sceneNumber = sceneNumberAt(scenes, 0, time)
     // With a title card the caption is its subtitle instead of the band at the bottom.
-    if (titleCard) stampTitleCard(ctx, output.width, output.height, titleCard.card, titleCard.title, caption)
-    const band = caption && !titleCard ? stampCaption(ctx, output.width, output.height, caption) : 0
+    if (titleCard) stampTitleCards(ctx, output.width, output.height, titleCard.card, titleCard.title, caption, sceneNumber)
+    const band = caption && !titleCardShownIn(titleCard?.card, sceneNumber) ? stampCaption(ctx, output.width, output.height, caption) : 0
     if (footnote) stampFootnote(ctx, output.width, output.height, footnote.text, footnote.opacity, pitch.color === 'white', band)
   }
 

@@ -24,7 +24,7 @@ import { currentScene, selectZones, useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
 import { cameraAt, sceneCamera } from '../perspective/camera'
 import { hasBallHeight } from '../lines/ballHeight'
-import { CAPTION_BACKGROUND, CAPTION_FONT, captionAt, captionBand, captionFontSize, type CaptionBand } from '../animation/caption'
+import { CAPTION_BACKGROUND, CAPTION_FONT, captionAt, sceneNumberAt, captionBand, captionFontSize, type CaptionBand } from '../animation/caption'
 import { useToolStore } from '../store/toolStore'
 import { LineHandles } from './FieldLines'
 import { ZoneCornerHandles } from './FieldZones'
@@ -41,6 +41,7 @@ import { makeProjector } from '../perspective/upright'
 import { ZoomControls } from './ZoomControls'
 import { RulerOverlay } from './RulerOverlay'
 import { TitleCardOverlay } from './TitleCardOverlay'
+import { titleCardShownIn } from '../animation/titleCard'
 import { RULER_SIZE, SNAP_DISTANCE_PX, snapPoint } from '../field/rulers'
 import { cancelArea, finishArea, tapArea, undoAreaCorner } from './areaTool'
 import { cancelLasso, finishLasso, tapLasso, undoLassoCorner } from './lassoTool'
@@ -248,6 +249,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
     setView(zoomAround(view, zoomCtx, factor, size.width / 2, size.height / 2))
   const animating = time !== null
   const caption = useDrillStore((s) => captionAt(s.scenes, s.sceneIndex, time))
+  const sceneNumber = useDrillStore((s) => sceneNumberAt(s.scenes, s.sceneIndex, time))
   // The 3D view is for watching and presenting only; editing happens in the flat view.
   const locked = animating || perspective !== null
   const drawing = tool !== 'select' && !animating
@@ -561,7 +563,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   }
   const captionBox: CaptionBox | null = (() => {
     // With a title card the caption is its subtitle, not a band at the bottom.
-    if (!caption || titleCard || size.width <= 0 || layout.scale <= 0) return null
+    if (!caption || titleCardShownIn(titleCard, sceneNumber) || size.width <= 0 || layout.scale <= 0) return null
     const left = perspective !== null ? 0 : Math.max(0, layout.offsetX)
     const right = perspective !== null ? size.width : Math.min(size.width, layout.offsetX + vr.width * layout.scale)
     const bottom = perspective !== null ? size.height : Math.min(size.height, layout.offsetY + vr.height * layout.scale)
@@ -735,7 +737,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
         </div>
       )}
       {size.width > 0 && layout.scale > 0 && titleCard && (
-        <TitleCardOverlay card={titleCard} title={drillTitle} subtitle={caption} box={pictureBox} />
+        <TitleCardOverlay card={titleCard} title={drillTitle} subtitle={caption} box={pictureBox} sceneNumber={sceneNumber} />
       )}
       {size.width > 0 && layout.scale > 0 && captionBox && (
         <CaptionOverlay text={caption} box={captionBox} containerWidth={size.width} containerHeight={size.height} />

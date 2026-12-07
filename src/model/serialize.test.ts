@@ -715,3 +715,29 @@ describe('step number look (version 52)', () => {
     expect(parseDrill(plain).scenes[0].lines[0].stepStyle).toBeUndefined()
   })
 })
+
+describe('title card look and info cards (version 53)', () => {
+  it('keeps place, look, scenes and info cards; old cards stay as they were', () => {
+    const text = tamper((d) => {
+      d.titleCard = {
+        kicker: 'Einheit 3',
+        accent: '#f472b6',
+        x: 0.1,
+        rotation: -5,
+        background: '#d1d5db',
+        text: '#000000',
+        opacity: 0.5,
+        scenes: [2],
+        cards: [
+          { id: 'c1', heading: 'Ziel', body: 'Tiefe\nBreite', accent: '#22c55e', x: 0.7, y: 0.1, scale: 1.4, hidden: true },
+          { heading: 'ohne id' },
+        ],
+      }
+    })
+    const card = parseDrill(text).titleCard!
+    expect(card).toMatchObject({ kicker: 'Einheit 3', x: 0.1, rotation: -5, background: '#d1d5db', text: '#000000', opacity: 0.5, scenes: [2] })
+    expect(card.cards).toEqual([{ id: 'c1', heading: 'Ziel', body: 'Tiefe\nBreite', accent: '#22c55e', x: 0.7, y: 0.1, scale: 1.4, hidden: true }])
+    const old = parseDrill(tamper((d) => (d.titleCard = { kicker: 'Alt', accent: '#38bdf8' }))).titleCard
+    expect(old).toEqual({ kicker: 'Alt', accent: '#38bdf8' })
+  })
+})

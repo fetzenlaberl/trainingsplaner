@@ -18,6 +18,11 @@ export function cleanCaption(text: string): string {
  * Caption to show: of the scene being played (from its start until the next scene begins),
  * or of the selected scene when nothing plays. Empty when there is none.
  */
+/** 1-based number of the scene shown at this time (or the current scene when not playing). */
+export function sceneNumberAt(scenes: Scene[], sceneIndex: number, time: number | null): number {
+  return (time === null ? sceneIndex : locateTime(scenes, time).index) + 1
+}
+
 export function captionAt(scenes: Scene[], sceneIndex: number, time: number | null): string {
   const index = time === null ? sceneIndex : locateTime(scenes, time).index
   return scenes[index]?.caption ?? ''

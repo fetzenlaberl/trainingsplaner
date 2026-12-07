@@ -51,12 +51,15 @@ interface ToolState {
   areaPoints: Point[]
   /** Corners of the lasso being drawn (meters) */
   lassoPoints: Point[]
+  /** Title and info cards can be moved, turned and zoomed on the picture */
+  editCards: boolean
   /** Color of the next drawn area */
   areaColor: string
   /** The next drawn area gets rounded corners */
   areaRounded: boolean
   setAreaPoints: (points: Point[]) => void
   setLassoPoints: (points: Point[]) => void
+  setEditCards: (on: boolean) => void
   setAreaColor: (color: string) => void
   setAreaRounded: (rounded: boolean) => void
   setTool: (tool: Tool) => void
@@ -94,6 +97,7 @@ export const useToolStore = create<ToolState>((set) => ({
   editingCornersId: null,
   areaPoints: [],
   lassoPoints: [],
+  editCards: false,
   areaColor: DEFAULT_ZONE_COLOR,
   areaRounded: false,
   editingContentId: null,
@@ -103,6 +107,7 @@ export const useToolStore = create<ToolState>((set) => ({
   setTool: (tool) => set({ tool, areaPoints: [], lassoPoints: [] }),
   setAreaPoints: (areaPoints) => set({ areaPoints }),
   setLassoPoints: (lassoPoints) => set({ lassoPoints }),
+  setEditCards: (editCards) => set({ editCards }),
   setAreaColor: (areaColor) => set({ areaColor }),
   setAreaRounded: (areaRounded) => set({ areaRounded }),
   setLineColor: (lineColor) => set({ lineColor }),
