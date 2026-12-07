@@ -40,6 +40,7 @@ import { groundItems, UprightItems } from './UprightItems'
 import { makeProjector } from '../perspective/upright'
 import { ZoomControls } from './ZoomControls'
 import { RulerOverlay } from './RulerOverlay'
+import { TitleCardOverlay } from './TitleCardOverlay'
 import { RULER_SIZE } from '../field/rulers'
 import { useGuideView } from '../store/guideViewStore'
 import { footnoteColor, footnoteFontSize, footnoteText, useFootnoteStore } from '../settings/footnote'
@@ -460,8 +461,18 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   }
 
   // The caption band lies along the bottom edge of the pitch (in 3D: of the whole view, like in the video).
+  const titleCard = useDrillStore((s) => s.titleCard)
+  const drillTitle = useDrillStore((s) => s.title)
+  // The picture area as in an export: the pitch in the flat view, the whole view in 3D.
+  const pictureBox = {
+    left: perspective !== null ? 0 : layout.offsetX,
+    top: perspective !== null ? 0 : layout.offsetY,
+    width: perspective !== null ? size.width : vr.width * layout.scale,
+    height: perspective !== null ? size.height : vr.height * layout.scale,
+  }
   const captionBox: CaptionBox | null = (() => {
-    if (!caption || size.width <= 0 || layout.scale <= 0) return null
+    // With a title card the caption is its subtitle, not a band at the bottom.
+    if (!caption || titleCard || size.width <= 0 || layout.scale <= 0) return null
     const left = perspective !== null ? 0 : Math.max(0, layout.offsetX)
     const right = perspective !== null ? size.width : Math.min(size.width, layout.offsetX + vr.width * layout.scale)
     const bottom = perspective !== null ? size.height : Math.min(size.height, layout.offsetY + vr.height * layout.scale)
@@ -620,6 +631,9 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
             3D-Ansicht – ziehen zum Drehen und Neigen · zum Bearbeiten in der Zeitleiste ausschalten
           </span>
         </div>
+      )}
+      {size.width > 0 && layout.scale > 0 && titleCard && (
+        <TitleCardOverlay card={titleCard} title={drillTitle} subtitle={caption} box={pictureBox} />
       )}
       {size.width > 0 && layout.scale > 0 && captionBox && (
         <CaptionOverlay text={caption} box={captionBox} containerWidth={size.width} containerHeight={size.height} />

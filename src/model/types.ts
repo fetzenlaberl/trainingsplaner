@@ -1,4 +1,5 @@
 import type { TextBoxStyle } from '../items/textBoxStyle'
+import type { TextFamily } from '../items/fonts'
 import type { FieldType } from '../field/dimensions'
 import type { PitchStyle } from '../field/pitchStyle'
 import type { LinePattern, LineWeight } from '../lines/styles'
@@ -142,6 +143,16 @@ export interface Item {
   textOutline?: string
   /** Text in normal weight instead of bold (only type 'text') */
   textThin?: true
+  /** Font family of a text (only type 'text'; missing = standard) */
+  textFamily?: TextFamily
+  /** Italic text (only type 'text') */
+  textItalic?: true
+  /** Text shown in capital letters (only type 'text'; the label itself keeps its case) */
+  textCaps?: true
+  /** Extra space between the letters, part of the letter height 0.05–1 (only type 'text') */
+  textSpacing?: number
+  /** Text painted flat on the grass: under zones, lines and objects, tilts with the pitch in 3D (only type 'text') */
+  textFlat?: true
 }
 
 export interface Point {
@@ -263,6 +274,8 @@ export interface Drill {
   images?: Record<string, string>
   /** Saved camera: 3D view on/off, tilt and turn (missing = flat view) */
   camera?: Camera
+  /** Title card in the top left corner of pictures and videos (missing = none) */
+  titleCard?: TitleCard
   /** Guide lines for lining things up while editing, the same in every scene (missing = none; never exported) */
   guides?: Guide[]
   /** Day of the last change (YYYY-MM-DD), shown in the footnote; missing in older drills */
@@ -280,4 +293,12 @@ export interface Guide {
   axis: 'x' | 'y'
   /** Position in meters (field coordinates) */
   at: number
+}
+
+/** Title card ("Titelkarte"): kicker line and accent color; title and subtitle come from the drill and the scene caption. */
+export interface TitleCard {
+  /** Small line above the title, e.g. "83-P9 · Funktion" (may be empty) */
+  kicker: string
+  /** Accent color of the kicker, the dot and the bar */
+  accent: string
 }

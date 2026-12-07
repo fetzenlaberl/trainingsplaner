@@ -355,6 +355,24 @@ describe('serializeDrill / parseDrill', () => {
     if (player.type !== 'text') expect(player.size).toBe(2.5)
   })
 
+  it('round-trips font, capitals, spacing, text on the grass and the title card (version 49)', () => {
+    const drill = parseDrill(
+      tamper((d) => {
+        Object.assign(d.scenes[0].items[0], { type: 'text', textFamily: 'heavy', textItalic: true, textCaps: true, textSpacing: 0.3, textFlat: true })
+        d.titleCard = { kicker: 'Einheit 3', accent: '#38bdf8' }
+      }),
+    )
+    expect(drill.scenes[0].items[0]).toMatchObject({ textFamily: 'heavy', textItalic: true, textCaps: true, textSpacing: 0.3, textFlat: true })
+    expect(drill.titleCard).toEqual({ kicker: 'Einheit 3', accent: '#38bdf8' })
+    const odd = parseDrill(
+      tamper((d) => {
+        Object.assign(d.scenes[0].items[0], { textFamily: 'comic', textSpacing: 9, textFlat: 'yes' })
+        d.titleCard = { kicker: 3, accent: 'red' }
+      }),
+    )
+    expect(['textFamily' in odd.scenes[0].items[0], odd.scenes[0].items[0].textSpacing, 'textFlat' in odd.scenes[0].items[0], odd.titleCard]).toEqual([false, 1, false, undefined])
+  })
+
   it('round-trips guide lines, reads old files without them and rejects broken ones', () => {
     const guides = [{ id: 'g1', axis: 'x', at: 16.5 }, { id: 'g2', axis: 'y', at: 34 }]
     expect(parseDrill(tamper((d) => (d.guides = guides))).guides).toEqual(guides)

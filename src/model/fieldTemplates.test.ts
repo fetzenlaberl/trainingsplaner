@@ -330,3 +330,17 @@ describe('field templates', () => {
     }
   })
 })
+
+describe('perspective templates', () => {
+  it('open in 3D with a text painted on the grass; the wing drill has a title card', () => {
+    const keys = EXTRA_TEMPLATES.filter((t) => t.group === 'perspective').map((t) => t.key)
+    expect(keys).toHaveLength(5)
+    for (const key of keys) {
+      const drill = extraTemplateDrill(key)
+      expect(drill.camera?.on).toBe(true)
+      expect(drill.scenes[0].items.some((i) => i.type === 'text' && i.textFlat)).toBe(true)
+    }
+    expect(extraTemplateDrill('perspWing').titleCard?.kicker).toBeTruthy()
+    expect(extraTemplateDrill('perspPreparation').scenes).toHaveLength(2)
+  })
+})

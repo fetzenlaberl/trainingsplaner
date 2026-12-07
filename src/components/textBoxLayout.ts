@@ -1,4 +1,5 @@
 import Konva from 'konva'
+import { fontStack } from '../items/fonts'
 import { TEXT_SCALE } from './MeterText'
 import { textBoxBody, textBoxTail, textBoxTailTo, type TextBoxBody, type TextBoxTail } from '../items/textBoxGeometry'
 import { bubbleWidth, textBoxFontFactor, type TextBoxStyle } from '../items/textBoxStyle'
@@ -13,6 +14,7 @@ export interface TextBoxLayout {
   fontSize: number
   padding: number
   fontStyle: string
+  fontFamily: string
   fontFactor: number
   body: TextBoxBody
   tail: TextBoxTail | null
@@ -21,8 +23,8 @@ export interface TextBoxLayout {
 const heights = new Map<string, number>()
 
 /** Height of the wrapped text, measured once per text and font (cached). */
-function measureHeight(text: string, width: number, padding: number, fontSize: number, fontStyle: string): number {
-  const key = `${width}|${padding}|${fontSize}|${fontStyle}|${text}`
+function measureHeight(text: string, width: number, padding: number, fontSize: number, fontStyle: string, fontFamily: string): number {
+  const key = `${width}|${padding}|${fontSize}|${fontStyle}|${fontFamily}|${text}`
   const cached = heights.get(key)
   if (cached !== undefined) return cached
   const measure = new Konva.Text({
@@ -32,6 +34,7 @@ function measureHeight(text: string, width: number, padding: number, fontSize: n
     padding: padding * TEXT_SCALE,
     fontSize: fontSize * TEXT_SCALE,
     fontStyle,
+    fontFamily,
     lineHeight: 1.25,
     wrap: 'word',
   })
@@ -48,7 +51,8 @@ export function textBoxLayout(text: string, style: TextBoxStyle | undefined): Te
   const fontSize = TEXTBOX_FONT_SIZE * fontFactor
   const padding = TEXTBOX_PADDING * fontFactor
   const fontStyle = [style?.italic ? 'italic' : '', style?.bold ? 'bold' : ''].filter(Boolean).join(' ') || 'normal'
-  const heightAt = (w: number) => measureHeight(text, w, padding, fontSize, fontStyle)
+  const fontFamily = fontStack(style?.family)
+  const heightAt = (w: number) => measureHeight(text, w, padding, fontSize, fontStyle, fontFamily)
   const width = bubbleWidth(style, heightAt)
   const height = Math.max(heightAt(width), style?.h ?? 0)
   const body = textBoxBody(style?.shape ?? 'rounded', width, height, fontFactor)
@@ -57,5 +61,5 @@ export function textBoxLayout(text: string, style: TextBoxStyle | undefined): Te
     : style.tailTip
       ? textBoxTailTo(body, style.tailTip, fontFactor)
       : textBoxTail(body, style.tail, fontFactor)
-  return { width, height, fontSize, padding, fontStyle, fontFactor, body, tail }
+  return { width, height, fontSize, padding, fontStyle, fontFamily, fontFactor, body, tail }
 }

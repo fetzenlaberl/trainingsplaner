@@ -1,3 +1,4 @@
+import { TEXT_FAMILIES, type TextFamily } from '../../items/fonts'
 import {
   TAIL_ARROWS,
   TAIL_PICKER,
@@ -121,6 +122,19 @@ export function TextBoxControls({ item }: { item: Item }) {
       <button type="button" aria-pressed={!!box?.italic} className={`${toggle(!!box?.italic)} italic`} title="Kursiv" onClick={() => change({ italic: !box?.italic })}>
         K
       </button>
+      <select
+        aria-label="Schriftart"
+        title="Schriftart"
+        className="min-h-8 rounded-md bg-slate-800 px-2 text-sm text-slate-200"
+        value={box?.family ?? ''}
+        onChange={(e) => change({ family: (e.target.value || undefined) as TextFamily | undefined })}
+      >
+        {TEXT_FAMILIES.map((f) => (
+          <option key={f.name} value={f.value ?? ''}>
+            {f.name}
+          </option>
+        ))}
+      </select>
       <ColorSwatches
         label="Schrift"
         colors={[{ value: '', name: 'Automatisch (schwarz oder weiß)', swatch: 'linear-gradient(135deg, #111827 50%, #ffffff 50%)' }, ...TEXT_COLORS]}

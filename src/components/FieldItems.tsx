@@ -121,7 +121,7 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
             }}
           >
             {item.type === 'text' ? (
-              <TextFrame label={item.label} size={item.size} rotation={item.rotation + upright} scale={scale} selected={selected} selection={selection} />
+              <TextFrame item={item} size={item.size} rotation={item.rotation + upright} scale={scale} selected={selected} selection={selection} />
             ) : (
             <Circle
               radius={Math.max(extent / 2, MIN_HIT_RADIUS_PX / scale)}
@@ -165,6 +165,10 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
                 textGlow={item.textGlow}
                 textOutline={item.textOutline}
                 textThin={item.textThin}
+                textFamily={item.textFamily}
+                textItalic={item.textItalic}
+                textCaps={item.textCaps}
+                textSpacing={item.textSpacing}
                 name={item.name}
                 glow={item.glow ?? (item.highlight ? 1 : 0)}
               />
@@ -193,7 +197,7 @@ function RotationHandle({ item, scale }: { item: Item; scale: number }) {
   const pushHistory = useDrillStore((s) => s.pushHistory)
   const beforeRef = useRef<DrillContent | null>(null)
 
-  const reach = item.type === 'text' ? textExtent(item.label).width : ITEM_EXTENT[item.type]
+  const reach = item.type === 'text' ? textExtent(item.label, item).width : ITEM_EXTENT[item.type]
   const distance = (reach * item.size) / 2 + Math.max(0.8, 16 / scale)
   const radius = Math.max(0.35, 8 / scale)
   const rad = (item.rotation * Math.PI) / 180
@@ -248,21 +252,21 @@ function openTextEditor(item: { id: string; type: string }) {
 
 /** Grip and selection frame of a text: a box around its letters (also for big headlines). */
 function TextFrame({
-  label,
+  item,
   size,
   rotation,
   scale,
   selected,
   selection,
 }: {
-  label: string
+  item: Item
   size: number
   rotation: number
   scale: number
   selected: boolean
   selection: { color: string; dashed: boolean }
 }) {
-  const { width, height } = textExtent(label)
+  const { width, height } = textExtent(item.label, item)
   const w = Math.max(width * size, (2 * MIN_HIT_RADIUS_PX) / scale)
   const h = Math.max(height * size, (2 * MIN_HIT_RADIUS_PX) / scale)
   const pad = selection.dashed ? 0.3 : 0.45

@@ -9,6 +9,7 @@ import { exportTilt, exportTurn } from '../store/perspectiveStore'
 import { appendNotes } from './notesImage'
 import { currentFootnote, stampFootnote } from '../settings/footnote'
 import { stampCaption } from '../animation/caption'
+import { stampTitleCard } from '../animation/titleCard'
 import { renderDrillToCanvas, renderScenePerspective } from './renderDrill'
 
 /** The drill as shown in the editor: flat, or in perspective when the 3D view is on. */
@@ -25,7 +26,9 @@ function withFootnote(canvas: HTMLCanvasElement): HTMLCanvasElement {
   const ctx = canvas.getContext('2d')
   if (!ctx) return canvas
   const caption = currentScene(state).caption ?? ''
-  const band = caption ? stampCaption(ctx, canvas.width, canvas.height, caption) : 0
+  // With a title card the caption is its subtitle instead of the band at the bottom.
+  if (state.titleCard) stampTitleCard(ctx, canvas.width, canvas.height, state.titleCard, state.title, caption)
+  const band = caption && !state.titleCard ? stampCaption(ctx, canvas.width, canvas.height, caption) : 0
   const footnote = currentFootnote(state)
   if (footnote) stampFootnote(ctx, canvas.width, canvas.height, footnote.text, footnote.opacity, state.pitch.color === 'white', band)
   return canvas

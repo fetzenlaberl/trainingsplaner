@@ -6,7 +6,7 @@ import { createId, turnTailTip, recorded, type SetDrill, type GetDrill } from '.
 import type { DrillState } from './drillStore'
 
 /** Title, description, info and the look of the field (pitch style, background, orientation, design). */
-export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchLines' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote'> {
+export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchLines' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote' | 'setTitleCard'> {
   return {
   setTitle: (title) => set({ title }),
   setDescription: (description) => set({ description }),
@@ -97,5 +97,6 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
       return { pitch }
     }),
   setHideFootnote: (hideFootnote) => set({ hideFootnote }),
+  setTitleCard: (titleCard) => set({ titleCard }),
   }
 }

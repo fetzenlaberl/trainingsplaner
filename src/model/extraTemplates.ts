@@ -81,6 +81,7 @@ import {
   threeOneSix,
   widthAndDepth,
 } from './extraTemplates/tactics'
+import { compactSquare, finishingPerspective, pressureBeforeBox, preparationPerspective, wingOneVsOne } from './extraTemplates/perspective'
 import {
   funinoField,
   hallHandball,
@@ -101,8 +102,9 @@ export * from './extraTemplates/rondos'
 export * from './extraTemplates/pressing'
 export * from './extraTemplates/phases'
 export * from './extraTemplates/youth'
+export * from './extraTemplates/perspective'
 
-export type ExtraGroup = 'zoning' | 'phases' | 'youth' | 'running' | 'rondos' | 'games' | 'pressing' | 'tactics'
+export type ExtraGroup = 'zoning' | 'phases' | 'youth' | 'running' | 'rondos' | 'games' | 'pressing' | 'tactics' | 'perspective'
 
 export const EXTRA_GROUPS: { group: ExtraGroup; title: string }[] = [
   { group: 'zoning', title: 'Raumaufteilung Großfeld' },
@@ -113,6 +115,7 @@ export const EXTRA_GROUPS: { group: ExtraGroup; title: string }[] = [
   { group: 'games', title: 'Spielformen' },
   { group: 'pressing', title: 'Pressing und Gegenpressing' },
   { group: 'tactics', title: 'Taktik und Aufstellung' },
+  { group: 'perspective', title: 'Perspektive (3D)' },
 ]
 
 export interface ExtraTemplate {
@@ -205,6 +208,11 @@ export const EXTRA_TEMPLATES: ExtraTemplate[] = [
   { key: 'halfSpaceRuns', group: 'tactics', name: 'Läufe in den Halbraum', hint: 'Lücke zwischen AV und IV', build: halfSpaceRuns },
   { key: 'midBlock442', group: 'tactics', name: '4-4-2-Mittelfeldblock', hint: 'Kompakt um die Mittellinie', build: midBlock442 },
   { key: 'midBlock4231', group: 'tactics', name: '4-2-3-1-Mittelfeldblock', hint: 'Kompakter Block, 5 Korridore', build: midBlock4231 },
+  { key: 'perspFinishing', group: 'perspective', name: 'Abschluss nach 1 gegen 1', hint: '35 × 20 m, Konter auf Minitore', build: finishingPerspective },
+  { key: 'perspPreparation', group: 'perspective', name: 'Vorbereitung: Dribbel-Parcours', hint: '45 × 20 m, danach 3 gegen 3', build: preparationPerspective },
+  { key: 'perspPressure', group: 'perspective', name: 'Gegnerdruck vor dem Strafraum', hint: 'Viererkette gegen 9 und 10, dunkles Feld', build: pressureBeforeBox },
+  { key: 'perspCompact', group: 'perspective', name: 'Kompakt verteidigen', hint: 'Quadrat im Quadrat, 3 Verteidiger', build: compactSquare },
+  { key: 'perspWing', group: 'perspective', name: 'Flügel ins 1 gegen 1', hint: 'Mit Titelkarte', build: wingOneVsOne },
 ]
 
 export function extraTemplateDrill(key: string): Drill {

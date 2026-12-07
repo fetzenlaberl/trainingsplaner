@@ -1,5 +1,6 @@
 import { stampFootnote } from '../settings/footnote'
 import { captionAt, stampCaption } from '../animation/caption'
+import { stampTitleCard } from '../animation/titleCard'
 import type Konva from 'konva'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -12,7 +13,7 @@ import { getViewport, type FieldType } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
 import { drawWarped } from '../perspective/warpCanvas'
 import type { PitchStyle } from '../field/pitchStyle'
-import type { Camera, Scene } from '../model/types'
+import type { Camera, Scene, TitleCard } from '../model/types'
 import { cameraAt, sceneCamera, viewOf } from '../perspective/camera'
 import {
   animationTimeAt,
@@ -41,6 +42,8 @@ interface RecordOptions {
   camera: Camera
   /** Text and opacity of the footnote in the bottom right corner, or null */
   footnote?: { text: string; opacity: number } | null
+  /** Title card in the top left corner with the drill's title (the scene caption becomes its subtitle) */
+  titleCard?: { card: TitleCard; title: string } | null
   /** Called with 0..1 */
   onProgress: (progress: number) => void
   signal: AbortSignal
@@ -58,6 +61,7 @@ export async function recordAnimation({
   speed,
   camera,
   footnote = null,
+  titleCard = null,
   onProgress,
   signal,
 }: RecordOptions): Promise<{ blob: Blob; mimeType: string }> {
@@ -166,7 +170,9 @@ export async function recordAnimation({
     }
     // The caption changes with the scenes; the footnote sits above its band.
     const caption = captionAt(scenes, 0, time)
-    const band = caption ? stampCaption(ctx, output.width, output.height, caption) : 0
+    // With a title card the caption is its subtitle instead of the band at the bottom.
+    if (titleCard) stampTitleCard(ctx, output.width, output.height, titleCard.card, titleCard.title, caption)
+    const band = caption && !titleCard ? stampCaption(ctx, output.width, output.height, caption) : 0
     if (footnote) stampFootnote(ctx, output.width, output.height, footnote.text, footnote.opacity, pitch.color === 'white', band)
   }
 

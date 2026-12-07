@@ -2,6 +2,8 @@ import { useRef } from 'react'
 import { MAX_TEXT_SIZE, MIN_ITEM_SIZE, PLAYER_COLORS } from '../../items/palette'
 import type { Item } from '../../model/types'
 import { useDrillStore, type DrillContent } from '../../store/drillStore'
+import type { TextLook } from '../../store/textActions'
+import { fontStack, TEXT_FAMILIES } from '../../items/fonts'
 import { ColorSwatches } from '../controls'
 import { Popover, PopoverSection } from '../Popover'
 import { AlphaSlider } from './AlphaSlider'
@@ -26,15 +28,110 @@ function useLiveStep() {
   }
 }
 
+/** One-tap looks, as known from tactics apps. */
+const QUICK_STYLES: { name: string; title: string; look: TextLook }[] = [
+  {
+    name: 'Rasen-Schriftzug',
+    title: 'Riesig, weiß, halb durchsichtig, kräftig – flach auf den Rasen gemalt, unter allem anderen',
+    look: { textFlat: true, textFamily: 'heavy', textCaps: true, color: '#ffffff', alpha: 0.25, size: 12, textGlow: null, textOutline: null, textSpacing: null, textThin: false, textItalic: false },
+  },
+  {
+    name: 'Neon',
+    title: 'Leuchtend im Vordergrund',
+    look: { textFlat: false, textGlow: 0.9, glowColor: '#22d3ee', color: '#ffffff', alpha: null, textOutline: null, textThin: false },
+  },
+  {
+    name: 'Hinweis',
+    title: 'Klein, weiß, fett, Großbuchstaben',
+    look: { textFlat: false, textFamily: null, textCaps: true, color: '#ffffff', alpha: null, size: 1, textGlow: null, textOutline: null, textSpacing: null, textThin: false, textItalic: false },
+  },
+  {
+    name: 'Kopfzeile',
+    title: 'Technische Schrift mit Abstand, hellblau',
+    look: { textFlat: false, textFamily: 'mono', textCaps: true, textSpacing: 0.35, color: '#38bdf8', alpha: null, size: 1, textGlow: null, textOutline: null, textThin: false, textItalic: false },
+  },
+]
+
+const chip = (on: boolean) => `min-h-8 rounded-md px-2.5 text-sm ${on ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'}`
+
 /** "Aa Schrift ▾": size up to a headline, opacity, glow, outline, weight and fixing of a text. */
 export function TextLookControls({ item }: { item: Item }) {
   const setTextLook = useDrillStore((s) => s.setTextLook)
   const setItemSize = useDrillStore((s) => s.setItemSize)
   const size = useLiveStep()
   const glow = useLiveStep()
+  const spacing = useLiveStep()
   const ids = [item.id]
   return (
-    <Popover label="Aa Schrift" title="Größe, Deckkraft, Leuchten, Umriss und Fixieren des Texts" width="w-96">
+    <Popover label="Aa Schrift" title="Schnell-Stile, Schriftart, Größe, Deckkraft, Leuchten, Umriss, Ebene und Fixieren des Texts" width="w-96">
+      <PopoverSection title="Schnell-Stile">
+        <div className="flex flex-wrap gap-1">
+          {QUICK_STYLES.map((q) => (
+            <button key={q.name} type="button" title={q.title} onClick={() => setTextLook(ids, q.look)} className={chip(false)}>
+              {q.name}
+            </button>
+          ))}
+        </div>
+      </PopoverSection>
+      <PopoverSection title="Ebene">
+        <div role="group" aria-label="Ebene" className="flex gap-1">
+          <button type="button" aria-pressed={!item.textFlat} onClick={() => setTextLook(ids, { textFlat: false })} className={chip(!item.textFlat)} title="Über allem, steht in 3D aufrecht">
+            Vordergrund
+          </button>
+          <button type="button" aria-pressed={item.textFlat === true} onClick={() => setTextLook(ids, { textFlat: true })} className={chip(item.textFlat === true)} title="Flach auf den Rasen gemalt: unter Zonen, Linien und Objekten, kippt in 3D mit dem Boden">
+            Auf dem Rasen
+          </button>
+        </div>
+      </PopoverSection>
+      <PopoverSection title="Schriftart">
+        <div role="group" aria-label="Schriftart" className="flex flex-wrap gap-1">
+          {TEXT_FAMILIES.map((f) => (
+            <button
+              key={f.name}
+              type="button"
+              aria-pressed={(item.textFamily ?? null) === f.value}
+              onClick={() => setTextLook(ids, { textFamily: f.value })}
+              className={chip((item.textFamily ?? null) === f.value)}
+              style={{ fontFamily: fontStack(f.value ?? undefined), fontWeight: 700 }}
+            >
+              {f.name}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1">
+          <button type="button" aria-pressed={!item.textThin} onClick={() => setTextLook(ids, { textThin: !item.textThin })} className={`${chip(!item.textThin)} font-bold`}>
+            B Fett
+          </button>
+          <button type="button" aria-pressed={item.textItalic === true} onClick={() => setTextLook(ids, { textItalic: !item.textItalic })} className={`${chip(item.textItalic === true)} italic`}>
+            I Kursiv
+          </button>
+          <button type="button" aria-pressed={item.textCaps === true} onClick={() => setTextLook(ids, { textCaps: !item.textCaps })} className={chip(item.textCaps === true)} title="Text in Großbuchstaben anzeigen">
+            AA Groß
+          </button>
+        </div>
+        <label className="flex w-full items-center gap-2 text-sm text-slate-400">
+          Abstand
+          <input
+            type="range"
+            aria-label="Buchstabenabstand"
+            className="flex-1 accent-emerald-500"
+            min={0}
+            max={1}
+            step={0.05}
+            value={item.textSpacing ?? 0}
+            onPointerDown={spacing.begin}
+            onKeyDown={spacing.begin}
+            onChange={(e) => {
+              spacing.begin()
+              setTextLook(ids, { textSpacing: Number(e.target.value) }, false)
+            }}
+            onPointerUp={spacing.finish}
+            onKeyUp={spacing.finish}
+            onBlur={spacing.finish}
+          />
+          <span className="w-10 text-right tabular-nums">{item.textSpacing ? `${Math.round(item.textSpacing * 100)} %` : 'aus'}</span>
+        </label>
+      </PopoverSection>
       <PopoverSection title="Größe">
         <label className="flex w-full items-center gap-2 text-sm text-slate-400">
           <input
@@ -70,16 +167,8 @@ export function TextLookControls({ item }: { item: Item }) {
           ))}
         </div>
       </PopoverSection>
-      <PopoverSection title="Deckkraft und Schrift">
+      <PopoverSection title="Deckkraft">
         <AlphaSlider ids={ids} value={item.alpha ?? 1} />
-        <button
-          type="button"
-          aria-pressed={!item.textThin}
-          onClick={() => setTextLook(ids, { textThin: !item.textThin })}
-          className={`min-h-8 rounded-md px-3 text-sm font-bold ${item.textThin ? 'bg-slate-700 text-slate-200 hover:bg-slate-600' : 'bg-emerald-600 text-white'}`}
-        >
-          B Fett
-        </button>
       </PopoverSection>
       <PopoverSection title="Leuchten">
         <label className="flex w-full items-center gap-2 text-sm text-slate-400">

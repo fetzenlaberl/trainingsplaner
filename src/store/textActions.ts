@@ -1,4 +1,5 @@
 import { clampItemSize } from '../items/palette'
+import type { TextFamily } from '../items/fonts'
 import type { Item } from '../model/types'
 import { editAllScenes, recorded, type SetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
@@ -9,7 +10,18 @@ export interface TextLook {
   textOutline?: string | null
   textThin?: boolean
   glowColor?: string | null
+  textFamily?: TextFamily | null
+  textItalic?: boolean
+  textCaps?: boolean
+  textSpacing?: number | null
+  textFlat?: boolean
+  /** Also the color, opacity and size (for the quick styles) */
+  color?: string
+  size?: number
+  alpha?: number | null
 }
+
+const FLAGS = ['textThin', 'textItalic', 'textCaps', 'textFlat'] as const
 
 /** Applies a text look to an item (only texts change). */
 function withLook(item: Item, look: TextLook): Item {
@@ -23,9 +35,24 @@ function withLook(item: Item, look: TextLook): Item {
     if (look.textOutline) next.textOutline = look.textOutline
     else delete next.textOutline
   }
-  if (look.textThin !== undefined) {
-    if (look.textThin) next.textThin = true
-    else delete next.textThin
+  for (const flag of FLAGS) {
+    if (look[flag] === undefined) continue
+    if (look[flag]) next[flag] = true
+    else delete next[flag]
+  }
+  if (look.textFamily !== undefined) {
+    if (look.textFamily) next.textFamily = look.textFamily
+    else delete next.textFamily
+  }
+  if (look.textSpacing !== undefined) {
+    if (look.textSpacing === null || look.textSpacing <= 0) delete next.textSpacing
+    else next.textSpacing = Math.min(1, Math.max(0.05, Math.round(look.textSpacing * 100) / 100))
+  }
+  if (look.color !== undefined) next.color = look.color
+  if (look.size !== undefined) next.size = clampItemSize(look.size, 'text')
+  if (look.alpha !== undefined) {
+    if (look.alpha === null || look.alpha >= 1) delete next.alpha
+    else next.alpha = Math.max(0.05, Math.round(look.alpha * 100) / 100)
   }
   if (look.glowColor !== undefined) {
     if (look.glowColor) next.glowColor = look.glowColor

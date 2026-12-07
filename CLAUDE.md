@@ -27,13 +27,13 @@ Web-App, mit der Trainer Übungen auf einem Spielfeld zeichnen, als Szenenfolge 
 - `Item` (Spieler, Ball, Material, Figuren, Text …), `Line` (Pass, Laufweg, Dribbling, Schuss, Linie, Freihand; Ballhöhe bei Pass/Schuss), `Zone` (Feldmarkierung).
 - Daneben: `TrainingSession` mit Blöcken, `Team`, `Match`, `JournalEntry`, `Design`.
 - Grundregeln: Koordinaten immer in Metern relativ zum Feld, nie in Pixeln. Ein Item behält seine id über alle Szenen; die Animation interpoliert dazwischen. Größe, Farbe, Hervorheben und das Aussehen des eingezeichneten Felds gelten in allen Szenen; Position und Drehung pro Szene; mit „🔗 Mitziehen“ (Standard an, `src/store/followStore.ts`) wandert eine Verschiebung in die folgenden Szenen mit, solange das Objekt dort noch an der alten Stelle stand (Alt beim Ziehen = nur diese Szene; nur Objekte, nicht Linien/Zonen). Fixiert (`locked`) gilt in allen Szenen.
-- Dateiformat Übung: Version 48 (`src/model/serialize.ts`), Sicherung: Version 16 (`src/library/library.ts`). Ältere Dateien müssen immer weiter ladbar bleiben.
+- Dateiformat Übung: Version 49 (`src/model/serialize.ts`), Sicherung: Version 16 (`src/library/library.ts`). Ältere Dateien müssen immer weiter ladbar bleiben.
 
 ## Funktionsumfang (Stand)
 1.–7. Spielfeld, Objekte, Linien, Bearbeiten, Export PNG/PDF, Animation mit 3D-Ansicht, Videoexport WebM/MP4 – erledigt.
 8. Erweiterungen: 8a Übungsbibliothek – erledigt; 8b Einheitenplaner – erledigt; 8c Cloud-Speicher mit Login – zurückgestellt (Version 2, braucht Backend; vorher eigenen Plan vorlegen).
 - Aus dem Marktvergleich: Teilen per Link/QR, Schiedsrichter, Trikotfarben, Haltungen, Szenentexte, B1 3D-Kamera (auch je Szene), B3 Ballhöhe, B2 Phase-of-Play-Baukasten (Kern `src/model/phaseOfPlay.ts` mit Spielerzahl je Team und 0–2 Joker, Fenster `src/components/PhaseOfPlayDialog.tsx`, Datei → Neu aus Vorlage → „Phase of Play …“) – erledigt.
-- Vorlagen: Trainingsfelder, Feldvarianten, Y-Pass, Gruppen in `src/model/extraTemplates/` (Raumaufteilung, Phase of Play, Halle/Kinder/Jugend, Laufübungen, Rondos, Spielformen, Pressing, Taktik), Fango-Grafiken in `src/model/fangoTemplates/` (Standards, Grundordnung, Spielaufbau mit Passformen, Trainingsformen, Spiel- und Umschaltformen in `games.ts`; Szenenfolgen über `withScenes` in `helpers.ts`).
+- Vorlagen: Trainingsfelder, Feldvarianten, Y-Pass, Gruppen in `src/model/extraTemplates/` (Raumaufteilung, Phase of Play, Halle/Kinder/Jugend, Laufübungen, Rondos, Spielformen, Pressing, Taktik, Perspektive mit 3D-Kamera), Fango-Grafiken in `src/model/fangoTemplates/` (Standards, Grundordnung, Spielaufbau mit Passformen, Trainingsformen, Spiel- und Umschaltformen in `games.ts`; Szenenfolgen über `withScenes` in `helpers.ts`).
 
 ## Arbeitsregeln
 - Immer nur die aktuell beauftragte Phase umsetzen, nichts vorwegnehmen.

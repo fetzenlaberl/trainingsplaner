@@ -39,8 +39,10 @@ export const STANDING_TYPES: readonly ItemType[] = [
   'whistle',
 ]
 
-export function isStanding(type: ItemType): boolean {
-  return STANDING_TYPES.includes(type)
+/** Stands upright in the 3D view; a text painted on the grass lies flat. */
+export function isStanding(item: ItemType | { type: ItemType; textFlat?: boolean }): boolean {
+  if (typeof item === 'string') return STANDING_TYPES.includes(item)
+  return STANDING_TYPES.includes(item.type) && !(item.type === 'text' && item.textFlat)
 }
 
 /** Screen spot of a field point and the pixels per meter there. */

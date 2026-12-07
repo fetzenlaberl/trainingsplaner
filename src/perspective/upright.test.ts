@@ -52,6 +52,8 @@ describe('standing items', () => {
     expect(isStanding('figureDummy')).toBe(true)
     expect(isStanding('goal')).toBe(false)
     expect(isStanding('ladder')).toBe(false)
+    expect(isStanding({ type: 'text' })).toBe(true)
+    expect(isStanding({ type: 'text', textFlat: true })).toBe(false)
   })
 })
 

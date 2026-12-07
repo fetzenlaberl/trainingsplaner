@@ -29,7 +29,7 @@ interface UprightItemsProps {
  */
 export function UprightItems({ items, project, pitchColor, orientation, images = NO_IMAGES }: UprightItemsProps) {
   const placed = items
-    .filter((item) => isStanding(item.type))
+    .filter((item) => isStanding(item))
     .map((item) => ({ item, at: project(item.x, item.y) }))
     .sort((a, b) => a.at.y - b.at.y)
   // Tails of bubbles must not cover these numbers.
@@ -88,6 +88,10 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
                   textGlow={item.textGlow}
                   textOutline={item.textOutline}
                   textThin={item.textThin}
+                  textFamily={item.textFamily}
+                  textItalic={item.textItalic}
+                  textCaps={item.textCaps}
+                  textSpacing={item.textSpacing}
                   name={item.name}
                   glow={item.glow ?? (item.highlight ? 1 : 0)}
                 />
@@ -103,5 +107,5 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
 
 /** Items lying on the ground (drawn in the tilted picture). */
 export function groundItems<T extends Item>(items: T[]): T[] {
-  return items.filter((item) => !isStanding(item.type))
+  return items.filter((item) => !isStanding(item))
 }

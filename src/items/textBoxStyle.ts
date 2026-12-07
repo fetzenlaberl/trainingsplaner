@@ -1,3 +1,4 @@
+import { FAMILY_VALUES, type TextFamily } from './fonts'
 // Look of text boxes and speech bubbles: shape, width, font, border and an optional tail
 // (speech point or thought bubbles) pointing in one of eight directions or dragged freely.
 
@@ -20,6 +21,8 @@ export interface TextBoxStyle {
   width?: TextBoxWidth
   bold?: boolean
   italic?: boolean
+  /** Font family (missing = standard) */
+  family?: TextFamily
   /** Border color; missing = faint dark border */
   border?: string
   /** Border thickness; 'none' = no border; missing = thin faint border, or medium with a color */
@@ -229,6 +232,8 @@ export function parseTextBoxStyle(value: unknown): TextBoxStyle | null {
     width: value.width,
     bold: value.bold,
     italic: value.italic,
+    // Font family (file version 49); an unknown one is left out.
+    family: FAMILY_VALUES.includes(value.family as TextFamily) ? value.family : undefined,
     border: value.border,
     borderWeight: value.borderWeight,
     borderPattern: value.borderPattern,

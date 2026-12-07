@@ -1,3 +1,6 @@
+import { ColorSwatches } from './controls'
+import { DEFAULT_TITLE_CARD, MAX_KICKER_LENGTH, TITLE_CARD_ACCENTS } from '../animation/titleCard'
+import type { TitleCard } from '../model/types'
 import { useState, type ReactNode } from 'react'
 import { FIELD_TYPE_LABELS, FIELD_TYPES } from '../field/dimensions'
 import type { Orientation } from '../field/orientation'
@@ -30,8 +33,8 @@ import { LightingDialog } from './LightingDialog'
 import { buttonClass } from './ui'
 
 const SECTIONS_KEY = 'trainingsplaner.fieldPanelSections'
-type SectionKey = 'type' | 'look' | 'lines' | 'grid' | 'extras' | 'footnote'
-const DEFAULT_OPEN: Record<SectionKey, boolean> = { type: true, look: true, lines: false, grid: false, extras: false, footnote: false }
+type SectionKey = 'type' | 'look' | 'lines' | 'grid' | 'extras' | 'footnote' | 'titleCard'
+const DEFAULT_OPEN: Record<SectionKey, boolean> = { type: true, look: true, lines: false, grid: false, extras: false, footnote: false, titleCard: false }
 
 function loadOpen(): Record<SectionKey, boolean> {
   try {
@@ -345,6 +348,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
         </Section>
 
         <FootnoteSection open={open.footnote} onToggle={() => toggle('footnote')} />
+        <TitleCardSection open={open.titleCard} onToggle={() => toggle('titleCard')} />
       </div>
       {customOpen && <CustomGridDialog onClose={() => setCustomOpen(false)} />}
       {gradientOpen && <GradientDialog onClose={() => setGradientOpen(false)} />}
@@ -445,6 +449,42 @@ function FootnoteSection({ open, onToggle }: { open: boolean; onToggle: () => vo
           ? `Rechts unten auf dem Feld, auch in PNG, PDF und Video${settings.showDate && !changedAt ? ' – das Datum erscheint nach der ersten Änderung' : ''}.`
           : 'Ohne Text erscheint keine Fußnote.'}
       </p>
+    </Section>
+  )
+}
+
+/** Title card in the top left corner: kicker line and accent color; title and subtitle from the drill. */
+function TitleCardSection({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const card = useDrillStore((s) => s.titleCard)
+  const setTitleCard = useDrillStore((s) => s.setTitleCard)
+  const change = (c: Partial<TitleCard>) => setTitleCard({ ...(card ?? DEFAULT_TITLE_CARD), ...c })
+  return (
+    <Section title="Titelkarte" summary={card ? card.kicker || 'an' : 'aus'} open={open} onToggle={onToggle}>
+      <label className="flex items-center gap-2 text-sm text-slate-200">
+        <input
+          type="checkbox"
+          className="h-5 w-5 accent-emerald-500"
+          checked={card !== null}
+          onChange={(e) => setTitleCard(e.target.checked ? (card ?? DEFAULT_TITLE_CARD) : null)}
+        />
+        Titelkarte oben links anzeigen
+      </label>
+      {card && (
+        <>
+          <label className="flex flex-col gap-1">
+            <span className={label}>Kopfzeile (klein, über dem Titel)</span>
+            <input
+              className={selectClass}
+              maxLength={MAX_KICKER_LENGTH}
+              placeholder="z. B. Einheit 12 · Funktion"
+              value={card.kicker}
+              onChange={(e) => change({ kicker: e.target.value })}
+            />
+          </label>
+          <ColorSwatches label="Akzent" colors={TITLE_CARD_ACCENTS} value={card.accent} onSelect={(accent) => change({ accent })} />
+        </>
+      )}
+      <p className="text-xs text-slate-400">Großer Titel = Titel der Übung, Untertitel = Bildunterschrift der Szene. Auch in PNG, PDF und Video.</p>
     </Section>
   )
 }

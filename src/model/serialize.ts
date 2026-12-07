@@ -1,3 +1,4 @@
+import { FAMILY_VALUES, type TextFamily } from '../items/fonts'
 import { unifyLocked } from './lockedScenes'
 import { parseTextBoxStyle } from '../items/textBoxStyle'
 import { FIELD_TYPES, MAX_AREA, MIN_AREA, type FieldArea, type FieldType } from '../field/dimensions'
@@ -55,6 +56,7 @@ import type {
   Drill,
   DrillArea,
   Guide,
+  TitleCard,
   Item,
   ItemType,
   Kit,
@@ -119,7 +121,9 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 //   zones with up to 64 corners (before 32).
 // Version 47: guide lines of the editor.
 // Version 48: text look (glow, outline, normal weight) and texts up to 25 × size.
-export const FILE_VERSION = 48
+// Version 49: text font, italic, capitals, letter spacing, text on the grass; font of text boxes;
+//   title card of the drill.
+export const FILE_VERSION = 49
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -257,7 +261,14 @@ export function drillFromData(data: unknown): Drill {
     ...(data.hideFootnote === true ? { hideFootnote: true } : {}),
     ...parseCamera(data.camera),
     ...parseGuides(data.guides),
+    ...parseTitleCard(data.titleCard),
   }
+}
+
+/** Title card (version 49); a broken one is left out. */
+function parseTitleCard(value: unknown): { titleCard?: TitleCard } {
+  if (!isRecord(value) || typeof value.kicker !== 'string' || typeof value.accent !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(value.accent)) return {}
+  return { titleCard: { kicker: value.kicker.slice(0, 40), accent: value.accent } }
 }
 
 /** Most guide lines a drill keeps (more are a broken file). */
@@ -527,6 +538,12 @@ function parseItem(value: unknown): Item {
     ...(isNumber(value.textGlow) && value.textGlow > 0 ? { textGlow: Math.min(1, Math.max(0.1, Math.round(value.textGlow * 100) / 100)) } : {}),
     ...(typeof value.textOutline === 'string' && value.textOutline ? { textOutline: value.textOutline } : {}),
     ...(value.textThin === true ? { textThin: true as const } : {}),
+    // Font, italic, capitals, letter spacing and "on the grass" (version 49).
+    ...(FAMILY_VALUES.includes(value.textFamily as TextFamily) ? { textFamily: value.textFamily as TextFamily } : {}),
+    ...(value.textItalic === true ? { textItalic: true as const } : {}),
+    ...(value.textCaps === true ? { textCaps: true as const } : {}),
+    ...(isNumber(value.textSpacing) && value.textSpacing > 0 ? { textSpacing: Math.min(1, Math.max(0.05, Math.round(value.textSpacing * 100) / 100)) } : {}),
+    ...(value.textFlat === true ? { textFlat: true as const } : {}),
   }
 }
 

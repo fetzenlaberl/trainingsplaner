@@ -1,4 +1,5 @@
-import { TEXT_BOX_WIDTH, TEXT_SIZE } from '../items/textExtent'
+import { fontStack, konvaFontStyle } from '../items/fonts'
+import { TEXT_SIZE, textWrapWidth } from '../items/textExtent'
 import { useContext, useMemo } from 'react'
 import { Circle, Ellipse, Group, Line, Rect, RegularPolygon, Shape, Wedge } from 'react-konva'
 import { MeterText } from './MeterText'
@@ -72,7 +73,7 @@ const GOAL_DEPTH = 2
 const NAME_FONT_SIZE = 0.8
 const GLOW_COLOR = '#fde047'
 
-type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'glowColor' | 'textGlow' | 'textOutline' | 'textThin'> & {
+type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'glowColor' | 'textGlow' | 'textOutline' | 'textThin' | 'textFamily' | 'textItalic' | 'textCaps' | 'textSpacing'> & {
   /** Player name tag (empty = none) */
   name?: string
   /** Highlight ring strength 0..1 */
@@ -80,7 +81,7 @@ type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' |
 }
 
 /** Draws an item centered at (0, 0) in meter units. */
-export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor, textGlow, textOutline, textThin }: ShapeProps) {
+export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing }: ShapeProps) {
   const pitchColor = useContext(PitchColorContext)
   const upright = -useContext(ViewRotationContext)
   const onWhite = pitchColor === 'white'
@@ -331,15 +332,18 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
     case 'footprints':
       return <FootprintsShape color={color} rotation={rotation} />
     case 'text': {
+      const wrapWidth = textWrapWidth(label, { textFamily, textCaps, textSpacing })
       const common = {
-        text: label,
+        text: textCaps ? label.toUpperCase() : label,
         rotation: rotation + upright,
-        width: TEXT_BOX_WIDTH,
-        offsetX: TEXT_BOX_WIDTH / 2,
+        width: wrapWidth,
+        offsetX: wrapWidth / 2,
         offsetY: TEXT_SIZE / 2,
         align: 'center' as const,
         fontSize: TEXT_SIZE,
-        fontStyle: textThin ? 'normal' : 'bold',
+        fontStyle: konvaFontStyle(!textThin, textItalic === true),
+        fontFamily: fontStack(textFamily),
+        letterSpacing: (textSpacing ?? 0) * TEXT_SIZE,
       }
       const glowFill = glowColor ?? GLOW_COLOR
       return (
@@ -625,7 +629,7 @@ function NameTag({ name }: { name: string }) {
  */
 function TextBox({ text, background, rotation, style }: { text: string; background: string; rotation: number; style?: TextBoxStyle }) {
   const pitchColor = useContext(PitchColorContext)
-  const { width, height, fontSize, padding, fontStyle, fontFactor: f, body, tail } = useMemo(() => textBoxLayout(text, style), [text, style])
+  const { width, height, fontSize, padding, fontStyle, fontFamily, fontFactor: f, body, tail } = useMemo(() => textBoxLayout(text, style), [text, style])
   const round = body.shape === 'oval' || body.shape === 'cloud'
   const border = textBoxStroke(style, f)
   const stroke = border ? displayColor(border.color, pitchColor) : undefined
@@ -667,6 +671,7 @@ function TextBox({ text, background, rotation, style }: { text: string; backgrou
         padding={padding}
         fontSize={fontSize}
         fontStyle={fontStyle}
+        fontFamily={fontFamily}
         lineHeight={1.25}
         wrap="word"
         align={round ? 'center' : 'left'}

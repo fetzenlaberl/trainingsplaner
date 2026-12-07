@@ -1137,6 +1137,25 @@ describe('text look', () => {
     store().setItemSize(id, 30)
     expect(store().scenes[0].items.find((i) => i.id === id)!.size).toBe(25)
   })
+
+  it('sets font, capitals, spacing, the grass layer and quick styles with color, opacity and size', () => {
+    const id = store().addItem({ type: 'text', color: '#ffffff', label: 'Abschluss' }, 30, 30)
+    store().setTextLook([id], { textFamily: 'heavy', textCaps: true, textSpacing: 0.4, textFlat: true, color: '#22d3ee', alpha: 0.25, size: 12 })
+    const text = store().scenes[0].items.find((i) => i.id === id)!
+    expect(text).toMatchObject({ textFamily: 'heavy', textCaps: true, textSpacing: 0.4, textFlat: true, color: '#22d3ee', alpha: 0.25, size: 12 })
+    store().setTextLook([id], { textFamily: null, textCaps: false, textSpacing: null, textFlat: false, alpha: null })
+    const plain = store().scenes[0].items.find((i) => i.id === id)!
+    expect(['textFamily' in plain, 'textCaps' in plain, 'textSpacing' in plain, 'textFlat' in plain, 'alpha' in plain]).toEqual([false, false, false, false, false])
+  })
+})
+
+describe('title card', () => {
+  it('is saved with the drill and is gone after a new drill', () => {
+    store().setTitleCard({ kicker: 'Funktion', accent: '#f472b6' })
+    expect(currentDrill(store()).titleCard).toEqual({ kicker: 'Funktion', accent: '#f472b6' })
+    store().setTitleCard(null)
+    expect('titleCard' in currentDrill(store())).toBe(false)
+  })
 })
 
 describe('front and back', () => {

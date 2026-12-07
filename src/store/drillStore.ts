@@ -9,7 +9,7 @@ import type { ZoneTemplate } from '../items/zones'
 import type { DrillInfo } from '../model/drillInfo'
 import { emptyDrill } from '../model/serialize'
 import type { Design } from '../design/design'
-import type { Camera, Category, Drill, DrillArea, Guide, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, BallHeight, PlayerShape, Point, Scene, Zone } from '../model/types'
+import type { Camera, Category, Drill, DrillArea, Guide, TitleCard, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, BallHeight, PlayerShape, Point, Scene, Zone } from '../model/types'
 import { currentScene, stateFromDrill, todayIso, withChangeDay, type Element, type SetDrill } from './drillHelpers'
 import { pitchActions } from './pitchActions'
 import { sceneActions } from './sceneActions'
@@ -63,6 +63,8 @@ export interface ItemsLook {
 export interface DrillState extends DrillContent {
   /** Camera (3D view, tilt, turn): saved with the drill, but not part of the undo history */
   camera: Camera
+  /** Title card in pictures and videos (null = none): saved with the drill, not part of the undo history */
+  titleCard: TitleCard | null
   /** Guide lines of the editor: saved with the drill, the same in every scene, not part of the undo history */
   guides: Guide[]
   title: string
@@ -273,6 +275,7 @@ export interface DrillState extends DrillContent {
   loadDrill: (drill: Drill) => void
   newDrill: () => void
   setHideFootnote: (hide: boolean) => void
+  setTitleCard: (card: TitleCard | null) => void
   /**
    * Changes the camera (3D on/off, tilt, turn): the own camera of the current scene if it has one,
    * otherwise the base camera of the drill. Marks the drill as changed, no undo step.
