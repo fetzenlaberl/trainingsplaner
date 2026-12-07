@@ -4,6 +4,9 @@
 // Coordinates are page pixels of an A4 page (PAGE_LONG × PAGE_SHORT), independent of the screen.
 
 import type { FieldType } from '../field/dimensions'
+import { PITCH_COLORS } from '../field/pitchColors'
+import { GRID_ORDER } from '../field/pitchGrid'
+import type { GridType, PitchColor } from '../field/pitchStyle'
 import { elementFromData, type BoardElement } from './elements'
 
 export const PAGE_LONG = 1600
@@ -12,7 +15,8 @@ export const PAGE_SHORT = Math.round(PAGE_LONG / Math.SQRT2)
 export type PageOrientation = 'landscape' | 'portrait'
 
 export type BoardBackground =
-  | { kind: 'pitch'; fieldType: BoardFieldType; color: 'grass' | 'white' }
+  /** A pitch in any of the editor's colors, optionally with a grid (no own grid) */
+  | { kind: 'pitch'; fieldType: BoardFieldType; color: PitchColor; grid?: BoardGrid }
   /** A copy of one scene of a library drill: `file` is a one-scene drill file (serializeDrill) */
   | { kind: 'drill'; title: string; file: string }
   | { kind: 'grid' }
@@ -20,6 +24,10 @@ export type BoardBackground =
   | { kind: 'blank' }
 
 /** Pitches offered as page backgrounds. */
+/** Grids offered on board pitches (all of the editor's except the own grid). */
+export type BoardGrid = Exclude<GridType, 'custom' | 'none'>
+export const BOARD_GRIDS = GRID_ORDER.filter((g): g is BoardGrid => g !== 'custom' && g !== 'none')
+
 export type BoardFieldType = Extract<FieldType, 'full' | 'half' | 'penalty' | 'quarter' | 'empty'>
 export const BOARD_FIELD_TYPES: BoardFieldType[] = ['full', 'half', 'penalty', 'quarter', 'empty']
 
@@ -191,7 +199,9 @@ function backgroundFromData(v: unknown): BoardBackground {
   if (v.kind === 'grid' || v.kind === 'lined' || v.kind === 'blank') return { kind: v.kind }
   if (v.kind === 'pitch') {
     const fieldType = BOARD_FIELD_TYPES.includes(v.fieldType as BoardFieldType) ? (v.fieldType as BoardFieldType) : 'full'
-    return { kind: 'pitch', fieldType, color: v.color === 'white' ? 'white' : 'grass' }
+    const color = typeof v.color === 'string' && v.color in PITCH_COLORS ? (v.color as PitchColor) : 'grass'
+    const grid = BOARD_GRIDS.includes(v.grid as BoardGrid) ? (v.grid as BoardGrid) : undefined
+    return { kind: 'pitch', fieldType, color, ...(grid ? { grid } : {}) }
   }
   if (v.kind === 'drill' && typeof v.file === 'string' && v.file.length < MAX_DRILL_FILE) {
     return { kind: 'drill', title: typeof v.title === 'string' ? v.title.slice(0, 120) : '', file: v.file }

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { boardId, MAX_PAGES, newPage, type BoardBackground, type BoardPage, type Notebook, type PageOrientation, type Stroke, type StrokeTool } from './board'
 import { resizeElement, type BoardElement, type BoardSymbolKey } from './elements'
+import { isPlayerSymbol } from './lineup'
 
 // State of the open notebook of the drawing board, with its own undo history (pages before a
 // change). Saving happens outside (BoardView): every content change raises `revision`.
@@ -74,7 +75,10 @@ interface BoardState extends Settings {
   movePage: (from: number, to: number) => void
   setBackground: (background: BoardBackground) => void
   setOrientation: (orientation: PageOrientation) => void
-  clearPage: () => void
+  /** Removes everything drawn on the page; with keepSymbols the symbols (e.g. a line-up) stay */
+  clearPage: (keepSymbols?: boolean) => void
+  /** Puts a line-up on the page (one undo step); replacePlayers removes the players already there */
+  placeLineup: (elements: BoardElement[], replacePlayers: boolean) => void
   /** Thumbnail of a page (not a change of the content, no undo step) */
   setThumbnail: (pageId: string, thumbnail: string) => void
 }
@@ -244,9 +248,18 @@ export const useBoardStore = create<BoardState>((set, get) => {
     setBackground: (background) => change((pages, index) => editPage(index, (p) => ({ ...p, background }))(pages)),
     setOrientation: (orientation) =>
       change((pages, index) => (pages[index].orientation === orientation ? null : editPage(index, (p) => ({ ...p, orientation }))(pages))),
-    clearPage: () =>
+    clearPage: (keepSymbols = false) =>
+      change((pages, index) => {
+        const page = pages[index]
+        const elements = keepSymbols ? page.elements.filter((e) => e.kind === 'symbol') : []
+        if (page.strokes.length === 0 && elements.length === page.elements.length) return null
+        return { ...editPage(index, (p) => ({ ...p, strokes: [], elements }))(pages), selection: [] }
+      }),
+    placeLineup: (elements, replacePlayers) =>
       change((pages, index) =>
-        pages[index].strokes.length + pages[index].elements.length === 0 ? null : editPage(index, (p) => ({ ...p, strokes: [], elements: [] }))(pages),
+        elements.length === 0
+          ? null
+          : editPage(index, (p) => ({ ...p, elements: [...(replacePlayers ? p.elements.filter((e) => !isPlayerSymbol(e)) : p.elements), ...elements] }))(pages),
       ),
     setThumbnail: (pageId, thumbnail) => {
       const { notebook } = get()

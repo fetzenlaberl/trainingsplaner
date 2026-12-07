@@ -1,0 +1,134 @@
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useBoardStore, type BoardTool } from '../../board/boardStore'
+import { BoardCanvas } from './BoardCanvas'
+import { SelectionActions, SymbolOptions } from './BoardToolOptions'
+import { LineupDialog } from './LineupDialog'
+
+// Tactics board: the page fills the whole screen; a small floating bar on the left or right
+// edge keeps the tools needed at the side of the pitch (e.g. in the half-time break).
+
+const QUICK_COLORS = [
+  { value: '#111827', name: 'Schwarz' },
+  { value: '#ffffff', name: 'Weiß' },
+  { value: '#dc2626', name: 'Rot' },
+  { value: '#2563eb', name: 'Blau' },
+  { value: '#facc15', name: 'Gelb' },
+]
+
+const TOOLS: { tool: BoardTool; icon: string; name: string }[] = [
+  { tool: 'pen', icon: '✎', name: 'Stift' },
+  { tool: 'marker', icon: '🖍', name: 'Marker' },
+  { tool: 'eraser', icon: '⌫', name: 'Radierer' },
+  { tool: 'lasso', icon: '◌', name: 'Lasso' },
+  { tool: 'symbol', icon: '⚑', name: 'Symbole' },
+]
+
+const barButton = 'flex h-11 w-11 items-center justify-center rounded-lg text-lg text-slate-200 hover:bg-slate-700 disabled:opacity-40'
+
+export function BoardFullscreen({ onExit }: { onExit: () => void }) {
+  const notebook = useBoardStore((s) => s.notebook)!
+  const pageIndex = useBoardStore((s) => s.pageIndex)
+  const tool = useBoardStore((s) => s.tool)
+  const penColor = useBoardStore((s) => s.penColor)
+  const canUndo = useBoardStore((s) => s.past.length > 0)
+  const selection = useBoardStore((s) => s.selection)
+  const page = notebook.pages[pageIndex]
+  const [side, setSide] = useState<'left' | 'right'>('right')
+  const [lineupOpen, setLineupOpen] = useState(false)
+  const store = useBoardStore.getState()
+
+  // Use the browser's fullscreen where it exists; leaving it (e.g. with Esc) also ends the tactics board.
+  useEffect(() => {
+    const root = document.documentElement
+    let entered = false
+    if (root.requestFullscreen && !document.fullscreenElement) {
+      root.requestFullscreen().then(
+        () => {
+          entered = true
+        },
+        () => undefined,
+      )
+    }
+    const onChange = () => {
+      if (entered && !document.fullscreenElement) onExit()
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.fullscreenElement && !(e.target instanceof HTMLInputElement)) onExit()
+    }
+    document.addEventListener('fullscreenchange', onChange)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange)
+      window.removeEventListener('keydown', onKey)
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined)
+    }
+  }, [onExit])
+
+  // Rendered straight into <body>, so no layout of the app can cut it.
+  return createPortal(
+    <div className="fixed inset-0 z-50 bg-slate-800" style={{ width: '100vw', height: '100dvh' }}>
+      <BoardCanvas key={page.id} page={page} />
+      <div
+        role="toolbar"
+        aria-label="Taktiktafel"
+        className={`absolute top-1/2 flex max-h-[96vh] -translate-y-1/2 flex-col items-center gap-1 overflow-y-auto rounded-2xl bg-slate-900/90 p-1.5 shadow-2xl ${side === 'right' ? 'right-2' : 'left-2'}`}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {TOOLS.map((t) => (
+          <button
+            key={t.tool}
+            type="button"
+            title={t.name}
+            aria-label={t.name}
+            aria-pressed={tool === t.tool}
+            onClick={() => store.setSettings({ tool: t.tool })}
+            className={`${barButton} ${tool === t.tool ? 'bg-emerald-600 text-white hover:bg-emerald-600' : ''}`}
+          >
+            {t.icon}
+          </button>
+        ))}
+        <div className="my-1 h-px w-8 bg-slate-700" />
+        {QUICK_COLORS.map((c) => (
+          <button
+            key={c.value}
+            type="button"
+            title={c.name}
+            aria-label={`Stiftfarbe ${c.name}`}
+            aria-pressed={penColor === c.value && tool === 'pen'}
+            onClick={() => store.setSettings({ tool: 'pen', penColor: c.value })}
+            className={`h-8 w-8 shrink-0 rounded-full border-2 ${penColor === c.value && tool === 'pen' ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
+            style={{ backgroundColor: c.value }}
+          />
+        ))}
+        <div className="my-1 h-px w-8 bg-slate-700" />
+        <button type="button" className={barButton} disabled={!canUndo} onClick={store.undo} title="Rückgängig" aria-label="Rückgängig">
+          ↶
+        </button>
+        <button type="button" className={`${barButton} text-sm font-semibold`} onClick={() => store.clearPage(true)} title="Zeichnung leeren – Spieler und Symbole bleiben stehen (↶ holt alles zurück)" aria-label="Zeichnung leeren, Symbole behalten">
+          ✎✕
+        </button>
+        <button type="button" className={barButton} onClick={() => store.clearPage()} title="Ganze Seite leeren (↶ holt alles zurück)" aria-label="Ganze Seite leeren">
+          🗑
+        </button>
+        <button type="button" className={`${barButton} text-sm font-semibold`} onClick={() => setLineupOpen(true)} title="Aufstellung aufs Feld" aria-label="Aufstellung">
+          4-4-2
+        </button>
+        <button type="button" className={barButton} onClick={() => setSide(side === 'right' ? 'left' : 'right')} title="Leiste auf die andere Seite" aria-label="Leiste auf die andere Seite">
+          ⇆
+        </button>
+        <button type="button" className={barButton} onClick={onExit} title="Vollbild beenden" aria-label="Vollbild beenden">
+          ✕
+        </button>
+      </div>
+      {/* Options of the symbol tool and the lasso, at the top edge */}
+      {(tool === 'symbol' || (tool === 'lasso' && selection.length > 0)) && (
+        <div className="absolute top-2 left-1/2 max-w-[90vw] -translate-x-1/2 rounded-xl bg-slate-900/90 p-1 shadow-xl" onPointerDown={(e) => e.stopPropagation()}>
+          {tool === 'symbol' ? <SymbolOptions /> : <SelectionActions />}
+        </div>
+      )}
+      {lineupOpen && <LineupDialog page={page} onClose={() => setLineupOpen(false)} />}
+    </div>,
+    document.body,
+  )
+}

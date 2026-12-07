@@ -46,7 +46,7 @@ export function pageField(page: Pick<BoardPage, 'background' | 'orientation'>): 
   let images: Record<string, string> | undefined
   if (bg.kind === 'pitch') {
     fieldType = bg.fieldType
-    pitch = { ...emptyDrill().pitch, color: bg.color, orientation: page.orientation }
+    pitch = { ...emptyDrill().pitch, color: bg.color, grid: bg.grid ?? 'none', orientation: page.orientation }
   } else if (bg.kind === 'drill') {
     const drill = drillOfBackground(bg.file)
     if (!drill) return null

@@ -59,3 +59,13 @@ describe('lasso', () => {
     expect(strokesBounds([])).toBeNull()
   })
 })
+
+describe('pitch backgrounds', () => {
+  it('keeps any pitch color and grid, and drops unknown ones', () => {
+    const nb = newNotebook('Heft', 1)
+    nb.pages[0].background = { kind: 'pitch', fieldType: 'half', color: 'anthracite', grid: 'thirds' }
+    expect(notebookFromData(JSON.parse(JSON.stringify(nb)))!.pages[0].background).toEqual({ kind: 'pitch', fieldType: 'half', color: 'anthracite', grid: 'thirds' })
+    const broken = { ...nb, pages: [{ ...nb.pages[0], background: { kind: 'pitch', fieldType: 'full', color: 'pink', grid: 'custom' } }] }
+    expect(notebookFromData(broken)!.pages[0].background).toEqual({ kind: 'pitch', fieldType: 'full', color: 'grass' })
+  })
+})

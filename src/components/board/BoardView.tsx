@@ -1,13 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { FIELD_TYPE_LABELS } from '../../field/dimensions'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   BOARD_COLORS,
   boardPageTitle,
-  BOARD_FIELD_TYPES,
   MARKER_WIDTHS,
   newNotebook,
   PEN_WIDTHS,
-  type BoardBackground,
   type BoardPage,
   type Notebook,
 } from '../../board/board'
@@ -18,9 +15,10 @@ import { Popover, PopoverSection } from '../Popover'
 import { buttonClass, toggleButtonClass } from '../ui'
 import { BoardCanvas } from './BoardCanvas'
 import { DrillBackgroundDialog } from './DrillBackgroundDialog'
-import { BOARD_SYMBOLS, TEXT_SIZES } from '../../board/elements'
-import { ITEM_EXTENT, type NewItem } from '../../items/palette'
-import { ItemPreview } from '../ItemPreview'
+import { BackgroundPicker } from './BackgroundPicker'
+import { BoardFullscreen } from './BoardFullscreen'
+import { LineupDialog } from './LineupDialog'
+import { SelectionActions, SymbolOptions, TextOptions } from './BoardToolOptions'
 import { boardBlock, formatDate, sortSessions, type TrainingSession } from '../../sessions/session'
 import { listSessions, putSession } from '../../sessions/sessionDb'
 
@@ -170,6 +168,8 @@ function NotebookEditor() {
   const pageIndex = useBoardStore((s) => s.pageIndex)
   const page = notebook.pages[pageIndex]
   const [showPages, setShowPages] = useState(true)
+  const [fullscreen, setFullscreen] = useState(false)
+  const exitFullscreen = useCallback(() => setFullscreen(false), [])
   const { status, flush } = useAutosave()
 
   // Ctrl+Z / Ctrl+Y (also Cmd on the Mac) undo and redo on the board.
@@ -213,13 +213,19 @@ function NotebookEditor() {
 
   return (
     <div className="flex h-full flex-col">
-      <BoardToolbar onClose={() => void close()} status={status} showPages={showPages} onTogglePages={() => setShowPages(!showPages)} />
-      <div className="flex min-h-0 flex-1">
-        {showPages && <PageStrip />}
-        <div className="min-w-0 flex-1">
-          <BoardCanvas key={page.id} page={page} />
-        </div>
-      </div>
+      {fullscreen ? (
+        <BoardFullscreen onExit={exitFullscreen} />
+      ) : (
+        <>
+          <BoardToolbar onClose={() => void close()} status={status} showPages={showPages} onTogglePages={() => setShowPages(!showPages)} onFullscreen={() => setFullscreen(true)} />
+          <div className="flex min-h-0 flex-1">
+            {showPages && <PageStrip />}
+            <div className="min-w-0 flex-1">
+              <BoardCanvas key={page.id} page={page} />
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }
@@ -233,7 +239,15 @@ const TOOLS: { tool: BoardTool; label: string; title: string }[] = [
   { tool: 'lasso', label: '◌ Lasso', title: 'Lasso – Striche, Texte und Symbole einkreisen, dann verschieben, kopieren, umfärben oder löschen' },
 ]
 
-function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: () => void; status: 'saved' | 'saving' | 'error'; showPages: boolean; onTogglePages: () => void }) {
+interface BoardToolbarProps {
+  onClose: () => void
+  status: 'saved' | 'saving' | 'error'
+  showPages: boolean
+  onTogglePages: () => void
+  onFullscreen: () => void
+}
+
+function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen }: BoardToolbarProps) {
   const s = useBoardStore()
   const notebook = s.notebook!
   const page = notebook.pages[s.pageIndex]
@@ -242,6 +256,7 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
   const width = marker ? s.markerWidth : s.penWidth
   const [exporting, setExporting] = useState(false)
   const [choosingDrill, setChoosingDrill] = useState(false)
+  const [lineupOpen, setLineupOpen] = useState(false)
 
   async function run(task: () => Promise<void>) {
     setExporting(true)
@@ -344,8 +359,14 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
           <button type="button" className={buttonClass} onClick={s.duplicatePage}>
             ⧉ Seite duplizieren
           </button>
-          <button type="button" className={buttonClass} disabled={page.strokes.length === 0} onClick={s.clearPage} title="Alle Striche dieser Seite löschen (Rückgängig möglich)">
+          <button type="button" className={buttonClass} disabled={page.strokes.length + page.elements.length === 0} onClick={() => s.clearPage()} title="Alle Striche, Texte und Symbole dieser Seite löschen (Rückgängig möglich)">
             Seite leeren
+          </button>
+          <button type="button" className={buttonClass} disabled={page.strokes.length === 0 && page.elements.every((e) => e.kind === 'symbol')} onClick={() => s.clearPage(true)} title="Striche und Texte löschen, Spieler und Symbole bleiben stehen (Rückgängig möglich)">
+            Zeichnung leeren, Symbole bleiben
+          </button>
+          <button type="button" className={buttonClass} onClick={() => setLineupOpen(true)} title="Spieler in einer Grundordnung aufs Feld setzen">
+            Aufstellung …
           </button>
         </PopoverSection>
         <PopoverSection title="In eine Einheit einfügen">
@@ -366,6 +387,9 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
           ›
         </button>
       </div>
+      <button type="button" className={buttonClass} onClick={onFullscreen} title="Taktiktafel: Seite im Vollbild mit kleiner Werkzeugleiste">
+        ⛶ Vollbild
+      </button>
       <button type="button" aria-pressed={showPages} onClick={onTogglePages} className={toggleButtonClass(showPages)} title="Seitenübersicht links ein- oder ausblenden">
         ▤ Seiten
       </button>
@@ -397,6 +421,7 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
       >
         ◇ Formen
       </button>
+      {lineupOpen && <LineupDialog page={page} onClose={() => setLineupOpen(false)} />}
       {choosingDrill && (
         <DrillBackgroundDialog
           onClose={() => setChoosingDrill(false)}
@@ -411,111 +436,6 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
       </span>
     </div>
   )
-}
-
-/** Actions for the strokes chosen with the lasso. */
-function SelectionActions() {
-  const selection = useBoardStore((st) => st.selection)
-  const page = useBoardStore((st) => st.notebook?.pages[st.pageIndex])
-  const { duplicateMarks, eraseMarks, recolorMarks, resizeMarks, setSelection } = useBoardStore.getState()
-  if (selection.length === 0) return <span className="text-sm text-slate-400">Striche, Texte oder Symbole einkreisen, um sie auszuwählen</span>
-  const sizable = page?.elements.some((e) => selection.includes(e.id)) ?? false
-  return (
-    <div role="group" aria-label="Auswahl" className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-800 p-1">
-      <span className="px-1 text-sm text-slate-300">{selection.length} ausgewählt</span>
-      {BOARD_COLORS.map((c) => (
-        <button
-          key={c.value}
-          type="button"
-          title={`Umfärben: ${c.name}`}
-          aria-label={`Auswahl ${c.name} färben`}
-          onClick={() => recolorMarks(selection, c.value)}
-          className="h-6 w-6 rounded-full border-2 border-slate-600"
-          style={{ backgroundColor: c.value }}
-        />
-      ))}
-      {sizable && (
-        <>
-          <button type="button" className={buttonClass} onClick={() => resizeMarks(selection, 1 / 1.25)} title="Texte und Symbole der Auswahl kleiner" aria-label="Kleiner">
-            A−
-          </button>
-          <button type="button" className={buttonClass} onClick={() => resizeMarks(selection, 1.25)} title="Texte und Symbole der Auswahl größer" aria-label="Größer">
-            A+
-          </button>
-        </>
-      )}
-      <button type="button" className={buttonClass} onClick={() => duplicateMarks(selection)} title="Auswahl kopieren (die Kopie wird ausgewählt)">
-        ⧉ Kopieren
-      </button>
-      <button type="button" className={buttonClass} onClick={() => eraseMarks(selection)} title="Auswahl löschen (Entf)">
-        🗑 Löschen
-      </button>
-      <button type="button" className={buttonClass} onClick={() => setSelection([])}>
-        Fertig
-      </button>
-    </div>
-  )
-}
-
-/** Color, size and weight of new texts. */
-function TextOptions() {
-  const { textColor, textSize, textBold, setSettings } = useBoardStore()
-  return (
-    <>
-      <div role="group" aria-label="Textfarbe" className="flex items-center gap-1 rounded-lg bg-slate-800 p-1">
-        {BOARD_COLORS.map((c) => (
-          <button
-            key={c.value}
-            type="button"
-            title={c.name}
-            aria-label={`Textfarbe ${c.name}`}
-            aria-pressed={c.value === textColor}
-            onClick={() => setSettings({ textColor: c.value })}
-            className={`h-7 w-7 rounded-full border-2 ${c.value === textColor ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
-            style={{ backgroundColor: c.value }}
-          />
-        ))}
-      </div>
-      <div role="group" aria-label="Textgröße" className="flex items-center gap-1 rounded-lg bg-slate-800 p-1">
-        {TEXT_SIZES.map((t) => (
-          <button key={t.value} type="button" aria-pressed={t.value === textSize} onClick={() => setSettings({ textSize: t.value })} className={toggleButtonClass(t.value === textSize)}>
-            {t.name}
-          </button>
-        ))}
-        <button type="button" aria-pressed={textBold} onClick={() => setSettings({ textBold: !textBold })} className={toggleButtonClass(textBold)} title="Fett">
-          <span className="font-bold">F</span>
-        </button>
-      </div>
-    </>
-  )
-}
-
-/** The symbol the next tap places. */
-function SymbolOptions() {
-  const symbol = useBoardStore((st) => st.symbol)
-  const setSettings = useBoardStore((st) => st.setSettings)
-  return (
-    <div role="group" aria-label="Symbol" className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-800 p-1">
-      {BOARD_SYMBOLS.map((sym) => (
-        <button
-          key={sym.key}
-          type="button"
-          title={sym.name}
-          aria-label={sym.name}
-          aria-pressed={sym.key === symbol}
-          onClick={() => setSettings({ symbol: sym.key })}
-          className={`flex h-9 w-9 items-center justify-center overflow-hidden rounded-md ${sym.key === symbol ? 'bg-emerald-600' : 'bg-emerald-900/60 hover:bg-emerald-800'}`}
-        >
-          <ItemPreview item={{ ...sym.item, size: symbolPreviewSize(sym.item) }} scale={1} />
-        </button>
-      ))}
-    </div>
-  )
-}
-
-/** Size factor that makes a symbol fit its 36 px button. */
-function symbolPreviewSize(item: NewItem): number {
-  return 26 / ITEM_EXTENT[item.type]
 }
 
 /** Adds the current page as a block to one of the latest training sessions. */
@@ -550,47 +470,6 @@ function AddToSession({ notebook, pageIndex }: { notebook: Notebook; pageIndex: 
         </button>
       ))}
     </div>
-  )
-}
-
-function BackgroundPicker({ current, onPick }: { current: BoardBackground; onPick: (bg: BoardBackground) => void }) {
-  const isPitch = (fieldType: string, c: 'grass' | 'white') => current.kind === 'pitch' && current.fieldType === fieldType && current.color === c
-  return (
-    <>
-      <PopoverSection title="Spielfeld auf Rasen">
-        <div className="flex flex-wrap gap-1">
-          {BOARD_FIELD_TYPES.map((f) => (
-            <button key={f} type="button" aria-pressed={isPitch(f, 'grass')} onClick={() => onPick({ kind: 'pitch', fieldType: f, color: 'grass' })} className={toggleButtonClass(isPitch(f, 'grass'))}>
-              {FIELD_TYPE_LABELS[f]}
-            </button>
-          ))}
-        </div>
-      </PopoverSection>
-      <PopoverSection title="Spielfeld weiß (zum Ausdrucken)">
-        <div className="flex flex-wrap gap-1">
-          {BOARD_FIELD_TYPES.map((f) => (
-            <button key={f} type="button" aria-pressed={isPitch(f, 'white')} onClick={() => onPick({ kind: 'pitch', fieldType: f, color: 'white' })} className={toggleButtonClass(isPitch(f, 'white'))}>
-              {FIELD_TYPE_LABELS[f]}
-            </button>
-          ))}
-        </div>
-      </PopoverSection>
-      <PopoverSection title="Papier">
-        <div className="flex flex-wrap gap-1">
-          {(
-            [
-              ['grid', 'Kariert'],
-              ['lined', 'Liniert'],
-              ['blank', 'Leer'],
-            ] as const
-          ).map(([kind, label]) => (
-            <button key={kind} type="button" aria-pressed={current.kind === kind} onClick={() => onPick({ kind })} className={toggleButtonClass(current.kind === kind)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      </PopoverSection>
-    </>
   )
 }
 

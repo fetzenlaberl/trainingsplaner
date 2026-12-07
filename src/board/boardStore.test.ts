@@ -108,3 +108,21 @@ describe('texts and symbols', () => {
     expect(page().elements).toHaveLength(0)
   })
 })
+
+describe('tactics board', () => {
+  it('clears the drawing but keeps symbols, and replaces players with a new line-up', () => {
+    store().addStroke(line)
+    store().addElement({ id: 't', kind: 'text', x: 1, y: 1, text: 'x', color: '#111827', size: 44, bold: false })
+    store().addElement({ id: 'p', kind: 'symbol', symbol: 'player-red', x: 5, y: 5, color: '#dc2626', label: '1', size: 1 })
+    store().addElement({ id: 'c', kind: 'symbol', symbol: 'cone', x: 9, y: 9, color: '#f97316', label: '', size: 1 })
+    store().clearPage(true)
+    expect(page().strokes).toHaveLength(0)
+    expect(page().elements.map((e) => e.id)).toEqual(['p', 'c'])
+    store().placeLineup([{ id: 'n', kind: 'symbol', symbol: 'keeper', x: 0, y: 0, color: '#facc15', label: 'TM', size: 1 }], true)
+    expect(page().elements.map((e) => e.id)).toEqual(['c', 'n'])
+    store().placeLineup([{ id: 'm', kind: 'symbol', symbol: 'player-blue', x: 0, y: 0, color: '#2563eb', label: '1', size: 1 }], false)
+    expect(page().elements).toHaveLength(3)
+    store().clearPage()
+    expect(page().elements).toHaveLength(0)
+  })
+})

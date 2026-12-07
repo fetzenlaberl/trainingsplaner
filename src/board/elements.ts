@@ -54,19 +54,23 @@ function template(key: string): NewItem {
   return t.item
 }
 
+const SMALL_EQUIPMENT_BOOST = 2
+const bigger = (item: NewItem): NewItem => ({ ...item, size: (item.size ?? 1) * SMALL_EQUIPMENT_BOOST })
+
 /** Symbols offered on the drawing board, with the item they are drawn as. */
 export const BOARD_SYMBOLS: { key: BoardSymbolKey; name: string; item: NewItem }[] = [
   { key: 'player-red', name: 'Spieler Rot', item: { ...template('player-red'), facing: false } },
   { key: 'player-blue', name: 'Spieler Blau', item: { ...template('player-blue'), facing: false } },
   { key: 'player-yellow', name: 'Spieler Gelb', item: { ...template('player-red'), color: TEAM_COLORS.keeper, facing: false } },
   { key: 'keeper', name: 'Torwart', item: { ...template('keeper'), facing: false } },
-  { key: 'ball', name: 'Ball', item: template('ball') },
-  { key: 'cone', name: 'Hütchen', item: template('cone') },
-  { key: 'pole', name: 'Stange', item: template('pole') },
+  // Small equipment is drawn about twice its real size, so it stays visible on a full pitch.
+  { key: 'ball', name: 'Ball', item: bigger(template('ball')) },
+  { key: 'cone', name: 'Hütchen', item: bigger(template('cone')) },
+  { key: 'pole', name: 'Stange', item: bigger(template('pole')) },
   { key: 'minigoal', name: 'Minitor', item: template('minigoal') },
   { key: 'goal', name: 'Großtor', item: template('goal') },
-  { key: 'dummy', name: 'Dummy', item: template('dummy') },
-  { key: 'flag', name: 'Fahne', item: template('flag') },
+  { key: 'dummy', name: 'Dummy', item: bigger(template('dummy')) },
+  { key: 'flag', name: 'Fahne', item: bigger(template('flag')) },
 ]
 
 export function symbolInfo(key: BoardSymbolKey) {
