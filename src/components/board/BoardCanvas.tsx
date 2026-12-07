@@ -1,17 +1,19 @@
 import type Konva from 'konva'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Group, Layer, Rect, Shape, Stage } from 'react-konva'
-import { addPoint, pageSize, strokeHit, strokesBounds, strokesInLasso, type BoardPage, type StrokeTool } from '../../board/board'
+import { addPoint, boardId, elementsInLasso, pageSize, strokeHit, strokesBounds, strokesInLasso, type BoardPage, type StrokeTool } from '../../board/board'
+import { elementBox, elementHit, makeSymbol, MAX_TEXT_LENGTH, type BoardText } from '../../board/elements'
+import { pagePxPerMeter } from '../../board/pageGeometry'
 import { recognizeShape } from '../../board/shapes'
 import { useBoardStore } from '../../board/boardStore'
 import { paintStroke } from '../../board/paintStroke'
-import { BoardPageShapes, StrokeShape } from './BoardPageShapes'
+import { BoardPageShapes, ElementShape, StrokeShape } from './BoardPageShapes'
 
 // The drawing surface of the drawing board. A pen (or the mouse) draws; fingers move and zoom
 // the page with two fingers, and draw with one finger only while "Finger zeichnet" is on.
 // While a pen touches the screen, fingers are ignored (the hand resting on the tablet).
 // Holding the pen still at the end of a stroke straightens it into a shape; the lasso selects
-// strokes, which can then be dragged.
+// strokes, texts and symbols, which can then be dragged. Text and symbol tools place on a tap.
 
 const PADDING = 24
 const ERASER_RADIUS_PX = 14
@@ -21,6 +23,8 @@ const MAX_ZOOM = 8
 const HOLD_MS = 600
 const HOLD_PX = 4
 const SELECTION_PAD = 10
+/** A finger that moves less than this is a tap (places a text or symbol) */
+const TAP_PX = 8
 
 interface View {
   scale: number
@@ -39,7 +43,11 @@ interface Live {
 }
 
 const PageContent = memo(function PageContent({ page, hidden }: { page: BoardPage; hidden: Set<string> }) {
-  return <BoardPageShapes page={hidden.size === 0 ? page : { ...page, strokes: page.strokes.filter((s) => !hidden.has(s.id)) }} />
+  return (
+    <BoardPageShapes
+      page={hidden.size === 0 ? page : { ...page, strokes: page.strokes.filter((s) => !hidden.has(s.id)), elements: page.elements.filter((e) => !hidden.has(e.id)) }}
+    />
+  )
 })
 
 const NONE = new Set<string>()
@@ -54,7 +62,9 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
   const pointers = useRef(new Map<number, { x: number; y: number; type: string }>())
   const live = useRef<Live | null>(null)
   const eraser = useRef<{ pointerId: number; before: BoardPage[]; hit: Set<string> } | null>(null)
-  const pan = useRef<{ pointerId: number; x: number; y: number } | null>(null)
+  const pan = useRef<{ pointerId: number; x: number; y: number; startX: number; startY: number } | null>(null)
+  /** Text being typed: a new one (id null) or an existing one */
+  const [editing, setEditing] = useState<{ id: string | null; x: number; y: number; text: string } | null>(null)
   const pinch = useRef<{ distance: number; cx: number; cy: number; view: View } | null>(null)
   const lasso = useRef<{ pointerId: number; points: number[] } | null>(null)
   const drag = useRef<{ pointerId: number; x: number; y: number } | null>(null)
@@ -62,7 +72,9 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
   const hold = useRef<{ x: number; y: number; timer: number } | null>(null)
   const selection = useBoardStore((s) => s.selection)
   const selected = page.strokes.filter((s) => selection.includes(s.id))
-  const box = strokesBounds(selected)
+  const selectedElements = page.elements.filter((e) => selection.includes(e.id))
+  const ppm = pagePxPerMeter(page)
+  const box = unionBox([strokesBounds(selected), ...selectedElements.map((e) => elementBox(e, ppm))])
   const boxRef = useRef(box)
   useEffect(() => () => {
     if (hold.current) window.clearTimeout(hold.current.timer)
@@ -161,6 +173,10 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       eraseAt(p.x, p.y)
       return
     }
+    if (s.tool === 'text' || s.tool === 'symbol') {
+      placeAt(p.x, p.y)
+      return
+    }
     if (s.tool === 'lasso') {
       const b = boxRef.current
       const pad = SELECTION_PAD / viewRef.current.scale
@@ -185,6 +201,33 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     redrawLive()
   }
 
+  /** Text tool: edit the text under the point or start a new one. Symbol tool: place a symbol. */
+  function placeAt(x: number, y: number) {
+    const s = useBoardStore.getState()
+    const { width, height } = pageSize(page.orientation)
+    if (x < 0 || y < 0 || x > width || y > height) return
+    if (s.tool === 'symbol') {
+      s.addElement(makeSymbol(boardId('element'), s.symbol, x, y, page.elements))
+      return
+    }
+    // A tap beside the open typing field only finishes it.
+    if (editing) {
+      commitText()
+      return
+    }
+    const hit = [...page.elements].reverse().find((e): e is BoardText => e.kind === 'text' && elementHit(e, x, y, ppm, 6))
+    setEditing(hit ? { id: hit.id, x: hit.x, y: hit.y, text: hit.text } : { id: null, x, y, text: '' })
+  }
+
+  function commitText() {
+    if (!editing) return
+    const s = useBoardStore.getState()
+    const text = editing.text.slice(0, MAX_TEXT_LENGTH)
+    if (editing.id) s.setText(editing.id, text)
+    else if (text.trim()) s.addElement({ id: boardId('element'), kind: 'text', x: editing.x, y: editing.y, text, color: s.textColor, size: s.textSize, bold: s.textBold })
+    setEditing(null)
+  }
+
   function eraseAt(x: number, y: number) {
     const state = eraser.current
     if (!state) return
@@ -193,6 +236,12 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     for (const s of page.strokes) {
       if (!state.hit.has(s.id) && strokeHit(s, x, y, radius)) {
         state.hit.add(s.id)
+        changed = true
+      }
+    }
+    for (const el of page.elements) {
+      if (!state.hit.has(el.id) && elementHit(el, x, y, ppm, radius)) {
+        state.hit.add(el.id)
         changed = true
       }
     }
@@ -243,7 +292,7 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
         return
       }
       if (!s.fingerDraws) {
-        pan.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY }
+        pan.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY }
         return
       }
       startDrawing(e, false)
@@ -252,7 +301,7 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     // Mouse: left draws, middle or right button moves the page.
     if (e.button === 1 || e.button === 2) {
       e.preventDefault()
-      pan.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY }
+      pan.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY }
       return
     }
     if (e.button === 0) startDrawing(e, false)
@@ -279,7 +328,7 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     if (pan.current && pan.current.pointerId === e.pointerId) {
       const v = viewRef.current
       setView({ ...v, x: v.x + e.clientX - pan.current.x, y: v.y + e.clientY - pan.current.y })
-      pan.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY }
+      pan.current = { ...pan.current, x: e.clientX, y: e.clientY }
       return
     }
     const samples = typeof e.nativeEvent.getCoalescedEvents === 'function' ? e.nativeEvent.getCoalescedEvents() : []
@@ -321,7 +370,16 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
   function finish(e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) {
     pointers.current.delete(e.pointerId)
     if (pinch.current && [...pointers.current.values()].filter((p) => p.type === 'touch').length < 2) pinch.current = null
-    if (pan.current?.pointerId === e.pointerId) pan.current = null
+    if (pan.current?.pointerId === e.pointerId) {
+      const { startX, startY } = pan.current
+      pan.current = null
+      // A finger tap (no movement) places texts and symbols even when fingers do not draw.
+      const tool = useBoardStore.getState().tool
+      if (!cancelled && (tool === 'text' || tool === 'symbol') && Math.hypot(e.clientX - startX, e.clientY - startY) < TAP_PX) {
+        const p = toPage(e.clientX, e.clientY)
+        placeAt(p.x, p.y)
+      }
+    }
     if (drag.current?.pointerId === e.pointerId) {
       const p = toPage(e.clientX, e.clientY)
       const dx = p.x - drag.current.x
@@ -329,12 +387,12 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       drag.current = null
       setDragOffset({ dx: 0, dy: 0 })
       const st = useBoardStore.getState()
-      if (!cancelled) st.moveStrokes(st.selection, dx, dy)
+      if (!cancelled) st.moveMarks(st.selection, dx, dy)
     }
     if (lasso.current?.pointerId === e.pointerId) {
       const points = lasso.current.points
       lasso.current = null
-      if (!cancelled) useBoardStore.getState().setSelection(strokesInLasso(page.strokes, points))
+      if (!cancelled) useBoardStore.getState().setSelection([...strokesInLasso(page.strokes, points), ...elementsInLasso(page.elements, points)])
       redrawLive()
     }
     if (live.current?.pointerId === e.pointerId) {
@@ -347,12 +405,14 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     if (eraser.current?.pointerId === e.pointerId) {
       const { hit, before } = eraser.current
       eraser.current = null
-      if (!cancelled && hit.size > 0) useBoardStore.getState().eraseStrokes([...hit], before)
+      if (!cancelled && hit.size > 0) useBoardStore.getState().eraseMarks([...hit], before)
       setErased(NONE)
     }
   }
 
   const hiddenStrokes = useMemo(() => (selection.length === 0 ? erased : new Set([...erased, ...selection])), [erased, selection])
+  const editingText = editing?.id ? page.elements.find((e) => e.id === editing.id) : undefined
+  const textLook = editingText?.kind === 'text' ? editingText : null
 
   return (
     <div
@@ -372,10 +432,13 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
               <Rect width={paper.width} height={paper.height} fill="#ffffff" shadowColor="#000000" shadowBlur={24 / view.scale} shadowOpacity={0.35} />
               <Group clipX={0} clipY={0} clipWidth={paper.width} clipHeight={paper.height}>
                 <PageContent page={page} hidden={hiddenStrokes} />
-                {selected.length > 0 && (
+                {selected.length + selectedElements.length > 0 && (
                   <Group x={dragOffset.dx} y={dragOffset.dy}>
                     {selected.map((st) => (
                       <StrokeShape key={st.id} stroke={st} />
+                    ))}
+                    {selectedElements.map((el) => (
+                      <ElementShape key={el.id} element={el} pxPerMeter={ppm} />
                     ))}
                     {box && (
                       <Rect
@@ -418,6 +481,20 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
           </Layer>
         </Stage>
       )}
+      {editing && (
+        <TextInput
+          key={editing.id ?? `${editing.x},${editing.y}`}
+          value={editing.text}
+          left={view.x + editing.x * view.scale}
+          top={view.y + editing.y * view.scale}
+          fontSize={(textLook?.size ?? useBoardStore.getState().textSize) * view.scale}
+          bold={textLook?.bold ?? useBoardStore.getState().textBold}
+          color={textLook?.color ?? useBoardStore.getState().textColor}
+          onChange={(text) => setEditing({ ...editing, text })}
+          onCommit={commitText}
+          onCancel={() => setEditing(null)}
+        />
+      )}
       {zoom?.key === zoomKey && (
         <button
           type="button"
@@ -428,6 +505,66 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
           Einpassen
         </button>
       )}
+    </div>
+  )
+}
+
+function unionBox(boxes: ({ x: number; y: number; width: number; height: number } | null)[]) {
+  const list = boxes.filter((b): b is NonNullable<typeof b> => b !== null)
+  if (list.length === 0) return null
+  const x = Math.min(...list.map((b) => b.x))
+  const y = Math.min(...list.map((b) => b.y))
+  return { x, y, width: Math.max(...list.map((b) => b.x + b.width)) - x, height: Math.max(...list.map((b) => b.y + b.height)) - y }
+}
+
+interface TextInputProps {
+  value: string
+  left: number
+  top: number
+  fontSize: number
+  bold: boolean
+  color: string
+  onChange: (text: string) => void
+  onCommit: () => void
+  onCancel: () => void
+}
+
+/** Typing field over the page where the text will stand (Enter or leaving it keeps the text, Esc drops it). */
+function TextInput({ value, left, top, fontSize, bold, color, onChange, onCommit, onCancel }: TextInputProps) {
+  const ref = useRef<HTMLInputElement>(null)
+  const done = useRef(false)
+  useEffect(() => {
+    // Focus after the tap that opened it has ended (otherwise iPadOS may close the keyboard).
+    const t = window.setTimeout(() => ref.current?.focus(), 30)
+    return () => window.clearTimeout(t)
+  }, [])
+  const finish = (keep: boolean) => {
+    if (done.current) return
+    done.current = true
+    if (keep) onCommit()
+    else onCancel()
+  }
+  return (
+    <div className="absolute flex items-center gap-1" style={{ left, top: top - Math.max(fontSize, 20) * 0.6 }} onPointerDown={(e) => e.stopPropagation()}>
+      <input
+        ref={ref}
+        aria-label="Text"
+        value={value}
+        maxLength={MAX_TEXT_LENGTH}
+        placeholder="Text …"
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') finish(true)
+          else if (e.key === 'Escape') finish(false)
+          e.stopPropagation()
+        }}
+        onBlur={() => finish(true)}
+        className="rounded border-2 border-dashed border-emerald-500 bg-white/80 px-1 outline-none"
+        style={{ fontSize: Math.max(14, fontSize), lineHeight: 1.2, fontWeight: bold ? 700 : 400, color, width: `${Math.max(6, value.length + 2)}ch`, minWidth: 120 }}
+      />
+      <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => finish(true)} className="rounded-md bg-emerald-600 px-2 py-1 text-sm font-semibold text-white shadow">
+        Fertig
+      </button>
     </div>
   )
 }

@@ -17,6 +17,10 @@ import { useBoardStore, type BoardTool } from '../../board/boardStore'
 import { Popover, PopoverSection } from '../Popover'
 import { buttonClass, toggleButtonClass } from '../ui'
 import { BoardCanvas } from './BoardCanvas'
+import { DrillBackgroundDialog } from './DrillBackgroundDialog'
+import { BOARD_SYMBOLS, TEXT_SIZES } from '../../board/elements'
+import { ITEM_EXTENT, type NewItem } from '../../items/palette'
+import { ItemPreview } from '../ItemPreview'
 import { boardBlock, formatDate, sortSessions, type TrainingSession } from '../../sessions/session'
 import { listSessions, putSession } from '../../sessions/sessionDb'
 
@@ -177,7 +181,7 @@ function NotebookEditor() {
         const st = useBoardStore.getState()
         if (st.selection.length > 0) {
           e.preventDefault()
-          st.eraseStrokes(st.selection)
+          st.eraseMarks(st.selection)
         }
         return
       }
@@ -224,7 +228,9 @@ const TOOLS: { tool: BoardTool; label: string; title: string }[] = [
   { tool: 'pen', label: '✎ Stift', title: 'Stift – dünner bei weniger Druck (Apple Pencil)' },
   { tool: 'marker', label: '🖍 Marker', title: 'Textmarker – durchsichtig' },
   { tool: 'eraser', label: '⌫ Radierer', title: 'Radierer – löscht ganze Striche' },
-  { tool: 'lasso', label: '◌ Lasso', title: 'Lasso – Striche einkreisen, dann verschieben, kopieren, umfärben oder löschen' },
+  { tool: 'text', label: 'T Text', title: 'Text – auf die Seite tippen und schreiben; einen Text antippen, um ihn zu ändern' },
+  { tool: 'symbol', label: '⚑ Symbole', title: 'Symbole – Spieler, Ball, Hütchen, Tore … durch Antippen setzen' },
+  { tool: 'lasso', label: '◌ Lasso', title: 'Lasso – Striche, Texte und Symbole einkreisen, dann verschieben, kopieren, umfärben oder löschen' },
 ]
 
 function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: () => void; status: 'saved' | 'saving' | 'error'; showPages: boolean; onTogglePages: () => void }) {
@@ -235,6 +241,7 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
   const color = marker ? s.markerColor : s.penColor
   const width = marker ? s.markerWidth : s.penWidth
   const [exporting, setExporting] = useState(false)
+  const [choosingDrill, setChoosingDrill] = useState(false)
 
   async function run(task: () => Promise<void>) {
     setExporting(true)
@@ -275,6 +282,8 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
         ))}
       </div>
       {s.tool === 'lasso' && <SelectionActions />}
+      {s.tool === 'text' && <TextOptions />}
+      {s.tool === 'symbol' && <SymbolOptions />}
       {(s.tool === 'pen' || s.tool === 'marker') && (
         <>
           <div role="group" aria-label="Farbe" className="flex items-center gap-1 rounded-lg bg-slate-800 p-1">
@@ -315,6 +324,12 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
       </button>
       <Popover label="Seite" title="Hintergrund, Format und Leeren der Seite" width="w-96">
         <BackgroundPicker current={page.background} onPick={s.setBackground} />
+        <PopoverSection title="Übung als Hintergrund">
+          <button type="button" className={buttonClass} onClick={() => setChoosingDrill(true)} title="Eine Szene einer Übung aus der Bibliothek als Hintergrund (Kopie)">
+            Übung aus der Bibliothek …
+          </button>
+          {page.background.kind === 'drill' && <span className="text-sm text-slate-400">Jetzt: {page.background.title || 'Übung'}</span>}
+        </PopoverSection>
         <PopoverSection title="Format">
           <div className="flex gap-1">
             <button type="button" aria-pressed={page.orientation === 'landscape'} onClick={() => s.setOrientation('landscape')} className={toggleButtonClass(page.orientation === 'landscape')}>
@@ -382,6 +397,15 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
       >
         ◇ Formen
       </button>
+      {choosingDrill && (
+        <DrillBackgroundDialog
+          onClose={() => setChoosingDrill(false)}
+          onPick={(bg) => {
+            s.setBackground(bg)
+            setChoosingDrill(false)
+          }}
+        />
+      )}
       <span className={`ml-auto text-sm ${status === 'error' ? 'text-red-300' : 'text-slate-400'}`}>
         {status === 'saving' ? 'Speichert …' : status === 'error' ? 'Nicht gespeichert' : '✓ Gespeichert'}
       </span>
@@ -392,26 +416,38 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
 /** Actions for the strokes chosen with the lasso. */
 function SelectionActions() {
   const selection = useBoardStore((st) => st.selection)
-  const { duplicateStrokes, eraseStrokes, recolorStrokes, setSelection } = useBoardStore.getState()
-  if (selection.length === 0) return <span className="text-sm text-slate-400">Striche einkreisen, um sie auszuwählen</span>
+  const page = useBoardStore((st) => st.notebook?.pages[st.pageIndex])
+  const { duplicateMarks, eraseMarks, recolorMarks, resizeMarks, setSelection } = useBoardStore.getState()
+  if (selection.length === 0) return <span className="text-sm text-slate-400">Striche, Texte oder Symbole einkreisen, um sie auszuwählen</span>
+  const sizable = page?.elements.some((e) => selection.includes(e.id)) ?? false
   return (
     <div role="group" aria-label="Auswahl" className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-800 p-1">
-      <span className="px-1 text-sm text-slate-300">{selection.length} Strich{selection.length === 1 ? '' : 'e'}</span>
+      <span className="px-1 text-sm text-slate-300">{selection.length} ausgewählt</span>
       {BOARD_COLORS.map((c) => (
         <button
           key={c.value}
           type="button"
           title={`Umfärben: ${c.name}`}
           aria-label={`Auswahl ${c.name} färben`}
-          onClick={() => recolorStrokes(selection, c.value)}
+          onClick={() => recolorMarks(selection, c.value)}
           className="h-6 w-6 rounded-full border-2 border-slate-600"
           style={{ backgroundColor: c.value }}
         />
       ))}
-      <button type="button" className={buttonClass} onClick={() => duplicateStrokes(selection)} title="Auswahl kopieren (die Kopie wird ausgewählt)">
+      {sizable && (
+        <>
+          <button type="button" className={buttonClass} onClick={() => resizeMarks(selection, 1 / 1.25)} title="Texte und Symbole der Auswahl kleiner" aria-label="Kleiner">
+            A−
+          </button>
+          <button type="button" className={buttonClass} onClick={() => resizeMarks(selection, 1.25)} title="Texte und Symbole der Auswahl größer" aria-label="Größer">
+            A+
+          </button>
+        </>
+      )}
+      <button type="button" className={buttonClass} onClick={() => duplicateMarks(selection)} title="Auswahl kopieren (die Kopie wird ausgewählt)">
         ⧉ Kopieren
       </button>
-      <button type="button" className={buttonClass} onClick={() => eraseStrokes(selection)} title="Auswahl löschen (Entf)">
+      <button type="button" className={buttonClass} onClick={() => eraseMarks(selection)} title="Auswahl löschen (Entf)">
         🗑 Löschen
       </button>
       <button type="button" className={buttonClass} onClick={() => setSelection([])}>
@@ -419,6 +455,67 @@ function SelectionActions() {
       </button>
     </div>
   )
+}
+
+/** Color, size and weight of new texts. */
+function TextOptions() {
+  const { textColor, textSize, textBold, setSettings } = useBoardStore()
+  return (
+    <>
+      <div role="group" aria-label="Textfarbe" className="flex items-center gap-1 rounded-lg bg-slate-800 p-1">
+        {BOARD_COLORS.map((c) => (
+          <button
+            key={c.value}
+            type="button"
+            title={c.name}
+            aria-label={`Textfarbe ${c.name}`}
+            aria-pressed={c.value === textColor}
+            onClick={() => setSettings({ textColor: c.value })}
+            className={`h-7 w-7 rounded-full border-2 ${c.value === textColor ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
+            style={{ backgroundColor: c.value }}
+          />
+        ))}
+      </div>
+      <div role="group" aria-label="Textgröße" className="flex items-center gap-1 rounded-lg bg-slate-800 p-1">
+        {TEXT_SIZES.map((t) => (
+          <button key={t.value} type="button" aria-pressed={t.value === textSize} onClick={() => setSettings({ textSize: t.value })} className={toggleButtonClass(t.value === textSize)}>
+            {t.name}
+          </button>
+        ))}
+        <button type="button" aria-pressed={textBold} onClick={() => setSettings({ textBold: !textBold })} className={toggleButtonClass(textBold)} title="Fett">
+          <span className="font-bold">F</span>
+        </button>
+      </div>
+    </>
+  )
+}
+
+/** The symbol the next tap places. */
+function SymbolOptions() {
+  const symbol = useBoardStore((st) => st.symbol)
+  const setSettings = useBoardStore((st) => st.setSettings)
+  return (
+    <div role="group" aria-label="Symbol" className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-800 p-1">
+      {BOARD_SYMBOLS.map((sym) => (
+        <button
+          key={sym.key}
+          type="button"
+          title={sym.name}
+          aria-label={sym.name}
+          aria-pressed={sym.key === symbol}
+          onClick={() => setSettings({ symbol: sym.key })}
+          className={`flex h-9 w-9 items-center justify-center overflow-hidden rounded-md ${sym.key === symbol ? 'bg-emerald-600' : 'bg-emerald-900/60 hover:bg-emerald-800'}`}
+        >
+          <ItemPreview item={{ ...sym.item, size: symbolPreviewSize(sym.item) }} scale={1} />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Size factor that makes a symbol fit its 36 px button. */
+function symbolPreviewSize(item: NewItem): number {
+  return 26 / ITEM_EXTENT[item.type]
 }
 
 /** Adds the current page as a block to one of the latest training sessions. */

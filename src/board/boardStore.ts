@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { boardId, MAX_PAGES, newPage, type BoardBackground, type BoardPage, type Notebook, type PageOrientation, type Stroke, type StrokeTool } from './board'
+import { resizeElement, type BoardElement, type BoardSymbolKey } from './elements'
 
 // State of the open notebook of the drawing board, with its own undo history (pages before a
 // change). Saving happens outside (BoardView): every content change raises `revision`.
@@ -7,7 +8,7 @@ import { boardId, MAX_PAGES, newPage, type BoardBackground, type BoardPage, type
 const HISTORY_LIMIT = 100
 const SETTINGS_KEY = 'trainingsplaner.board'
 
-export type BoardTool = StrokeTool | 'eraser' | 'lasso'
+export type BoardTool = StrokeTool | 'eraser' | 'lasso' | 'text' | 'symbol'
 
 interface Settings {
   tool: BoardTool
@@ -19,9 +20,14 @@ interface Settings {
   fingerDraws: boolean
   /** Holding the pen still at the end of a stroke straightens it into a shape */
   straighten: boolean
+  /** Symbol placed by the symbol tool */
+  symbol: BoardSymbolKey
+  textColor: string
+  textSize: number
+  textBold: boolean
 }
 
-const DEFAULT_SETTINGS: Settings = { tool: 'pen', penColor: '#111827', penWidth: 4, markerColor: '#facc15', markerWidth: 24, fingerDraws: true, straighten: true }
+const DEFAULT_SETTINGS: Settings = { tool: 'pen', penColor: '#111827', penWidth: 4, markerColor: '#facc15', markerWidth: 24, fingerDraws: true, straighten: true, symbol: 'player-red', textColor: '#111827', textSize: 44, textBold: true }
 
 function loadSettings(): Settings {
   try {
@@ -43,17 +49,23 @@ interface BoardState extends Settings {
   /** Strokes of the current page chosen with the lasso */
   selection: string[]
   setSelection: (ids: string[]) => void
-  moveStrokes: (ids: string[], dx: number, dy: number) => void
-  recolorStrokes: (ids: string[], color: string) => void
-  /** Copies the strokes a little offset and selects the copies */
-  duplicateStrokes: (ids: string[]) => void
+  /** Strokes and elements ("marks") of the current page, by id */
+  moveMarks: (ids: string[], dx: number, dy: number) => void
+  recolorMarks: (ids: string[], color: string) => void
+  /** Copies the marks a little offset and selects the copies */
+  duplicateMarks: (ids: string[]) => void
+  /** Texts and symbols bigger (factor > 1) or smaller */
+  resizeMarks: (ids: string[], factor: number) => void
+  addElement: (element: BoardElement) => void
+  /** Changes the text of a text element; an empty text removes it */
+  setText: (id: string, text: string) => void
   setSettings: (change: Partial<Settings>) => void
   open: (notebook: Notebook | null) => void
   setPageIndex: (index: number) => void
   setTitle: (title: string) => void
   addStroke: (stroke: Omit<Stroke, 'id'>) => void
-  /** Removes strokes of the current page; `before` = pages before the eraser gesture (one undo step) */
-  eraseStrokes: (ids: string[], before?: BoardPage[]) => void
+  /** Removes strokes and elements of the current page; `before` = pages before the eraser gesture (one undo step) */
+  eraseMarks: (ids: string[], before?: BoardPage[]) => void
   undo: () => void
   redo: () => void
   addPage: (background?: BoardBackground, orientation?: PageOrientation) => void
@@ -97,35 +109,64 @@ export const useBoardStore = create<BoardState>((set, get) => {
     selection: [],
     setSettings: (c) => {
       set(c.tool && c.tool !== 'lasso' ? { ...c, selection: [] } : c)
-      const { tool, penColor, penWidth, markerColor, markerWidth, fingerDraws, straighten } = get()
+      const { tool, penColor, penWidth, markerColor, markerWidth, fingerDraws, straighten, symbol, textColor, textSize, textBold } = get()
       try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ tool, penColor, penWidth, markerColor, markerWidth, fingerDraws, straighten }))
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ tool, penColor, penWidth, markerColor, markerWidth, fingerDraws, straighten, symbol, textColor, textSize, textBold }))
       } catch {
         // not saved; the settings still apply now
       }
     },
     open: (notebook) => set({ notebook, pageIndex: 0, past: [], future: [], selection: [] }),
     setSelection: (selection) => set({ selection }),
-    moveStrokes: (ids, dx, dy) =>
+    moveMarks: (ids, dx, dy) =>
       change((pages, index) => {
         if (ids.length === 0 || (dx === 0 && dy === 0)) return null
         const r = (v: number) => Math.round(v * 10) / 10
         return editPage(index, (p) => ({
           ...p,
           strokes: p.strokes.map((s) => (ids.includes(s.id) ? { ...s, points: s.points.map((v, i) => (i % 3 === 0 ? r(v + dx) : i % 3 === 1 ? r(v + dy) : v)) } : s)),
+          elements: p.elements.map((e) => (ids.includes(e.id) ? { ...e, x: r(e.x + dx), y: r(e.y + dy) } : e)),
         }))(pages)
       }),
-    recolorStrokes: (ids, color) =>
+    recolorMarks: (ids, color) =>
       change((pages, index) =>
-        ids.length === 0 ? null : editPage(index, (p) => ({ ...p, strokes: p.strokes.map((s) => (ids.includes(s.id) ? { ...s, color } : s)) }))(pages),
+        ids.length === 0
+          ? null
+          : editPage(index, (p) => ({
+              ...p,
+              strokes: p.strokes.map((s) => (ids.includes(s.id) ? { ...s, color } : s)),
+              elements: p.elements.map((e) => (ids.includes(e.id) ? { ...e, color } : e)),
+            }))(pages),
       ),
-    duplicateStrokes: (ids) =>
+    duplicateMarks: (ids) =>
       change((pages, index) => {
-        const copies = pages[index].strokes
+        const page = pages[index]
+        const strokes = page.strokes
           .filter((s) => ids.includes(s.id))
           .map((s) => ({ ...s, id: boardId('stroke'), points: s.points.map((v, i) => (i % 3 === 2 ? v : v + 30)) }))
-        if (copies.length === 0) return null
-        return { ...editPage(index, (p) => ({ ...p, strokes: [...p.strokes, ...copies] }))(pages), selection: copies.map((c) => c.id) }
+        const elements = page.elements.filter((e) => ids.includes(e.id)).map((e) => ({ ...e, id: boardId('element'), x: e.x + 30, y: e.y + 30 }))
+        if (strokes.length + elements.length === 0) return null
+        return {
+          ...editPage(index, (p) => ({ ...p, strokes: [...p.strokes, ...strokes], elements: [...p.elements, ...elements] }))(pages),
+          selection: [...strokes, ...elements].map((c) => c.id),
+        }
+      }),
+    resizeMarks: (ids, factor) =>
+      change((pages, index) =>
+        pages[index].elements.some((e) => ids.includes(e.id))
+          ? editPage(index, (p) => ({ ...p, elements: p.elements.map((e) => (ids.includes(e.id) ? resizeElement(e, factor) : e)) }))(pages)
+          : null,
+      ),
+    addElement: (element) => change((pages, index) => editPage(index, (p) => ({ ...p, elements: [...p.elements, element] }))(pages)),
+    setText: (id, text) =>
+      change((pages, index) => {
+        const current = pages[index].elements.find((e) => e.id === id)
+        if (!current || current.kind !== 'text' || current.text === text) return null
+        const trimmed = text.trim()
+        return editPage(index, (p) => ({
+          ...p,
+          elements: trimmed === '' ? p.elements.filter((e) => e.id !== id) : p.elements.map((e) => (e.id === id ? { ...e, text } : e)),
+        }))(pages)
       }),
     setPageIndex: (index) => {
       const { notebook } = get()
@@ -136,11 +177,11 @@ export const useBoardStore = create<BoardState>((set, get) => {
       if (notebook) set({ notebook: { ...notebook, title }, revision: revision + 1 })
     },
     addStroke: (stroke) => change((pages, index) => editPage(index, (p) => ({ ...p, strokes: [...p.strokes, { ...stroke, id: boardId('stroke') }] }))(pages)),
-    eraseStrokes: (ids, before) =>
+    eraseMarks: (ids, before) =>
       change((pages, index) => {
         if (ids.length === 0) return null
         const selection = get().selection.filter((id) => !ids.includes(id))
-        return { ...editPage(index, (p) => ({ ...p, strokes: p.strokes.filter((s) => !ids.includes(s.id)) }))(pages), selection }
+        return { ...editPage(index, (p) => ({ ...p, strokes: p.strokes.filter((s) => !ids.includes(s.id)), elements: p.elements.filter((e) => !ids.includes(e.id)) }))(pages), selection }
       }, before),
     undo: () => {
       const { notebook, past, future, revision, pageIndex } = get()
@@ -179,7 +220,12 @@ export const useBoardStore = create<BoardState>((set, get) => {
     duplicatePage: () =>
       change((pages, index) => {
         if (pages.length >= MAX_PAGES) return null
-        const copy: BoardPage = { ...pages[index], id: boardId('page'), strokes: pages[index].strokes.map((s) => ({ ...s, id: boardId('stroke') })) }
+        const copy: BoardPage = {
+          ...pages[index],
+          id: boardId('page'),
+          strokes: pages[index].strokes.map((s) => ({ ...s, id: boardId('stroke') })),
+          elements: pages[index].elements.map((e) => ({ ...e, id: boardId('element') })),
+        }
         return { pages: [...pages.slice(0, index + 1), copy, ...pages.slice(index + 1)], pageIndex: index + 1 }
       }),
     deletePage: (target) =>
@@ -198,7 +244,10 @@ export const useBoardStore = create<BoardState>((set, get) => {
     setBackground: (background) => change((pages, index) => editPage(index, (p) => ({ ...p, background }))(pages)),
     setOrientation: (orientation) =>
       change((pages, index) => (pages[index].orientation === orientation ? null : editPage(index, (p) => ({ ...p, orientation }))(pages))),
-    clearPage: () => change((pages, index) => (pages[index].strokes.length === 0 ? null : editPage(index, (p) => ({ ...p, strokes: [] }))(pages))),
+    clearPage: () =>
+      change((pages, index) =>
+        pages[index].strokes.length + pages[index].elements.length === 0 ? null : editPage(index, (p) => ({ ...p, strokes: [], elements: [] }))(pages),
+      ),
     setThumbnail: (pageId, thumbnail) => {
       const { notebook } = get()
       if (!notebook) return

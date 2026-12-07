@@ -14,7 +14,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 8: also contains teams (squads). Version 10: day intensities of the week planner.
 // Version 14: match reports. Version 15: journal. Version 16: own design templates.
 // Version 17: notebooks of the drawing board. Version 18: pages of the drawing board as session blocks.
-export const BACKUP_VERSION = 18
+// Version 19: texts, symbols and drill backgrounds on drawing-board pages.
+export const BACKUP_VERSION = 19
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

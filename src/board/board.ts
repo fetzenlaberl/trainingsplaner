@@ -1,8 +1,10 @@
 // Zeichenbrett (drawing board): notebooks with pages, like a notes app. Each page has a
-// background (a pitch, squared or lined paper, or blank) and freehand strokes on top.
+// background (a pitch, a drill scene, squared or lined paper, or blank), freehand strokes and
+// texts/symbols (elements.ts) on top.
 // Coordinates are page pixels of an A4 page (PAGE_LONG × PAGE_SHORT), independent of the screen.
 
 import type { FieldType } from '../field/dimensions'
+import { elementFromData, type BoardElement } from './elements'
 
 export const PAGE_LONG = 1600
 export const PAGE_SHORT = Math.round(PAGE_LONG / Math.SQRT2)
@@ -11,6 +13,8 @@ export type PageOrientation = 'landscape' | 'portrait'
 
 export type BoardBackground =
   | { kind: 'pitch'; fieldType: BoardFieldType; color: 'grass' | 'white' }
+  /** A copy of one scene of a library drill: `file` is a one-scene drill file (serializeDrill) */
+  | { kind: 'drill'; title: string; file: string }
   | { kind: 'grid' }
   | { kind: 'lined' }
   | { kind: 'blank' }
@@ -36,6 +40,8 @@ export interface BoardPage {
   orientation: PageOrientation
   background: BoardBackground
   strokes: Stroke[]
+  /** Texts and symbols, drawn above the strokes */
+  elements: BoardElement[]
   /** Small picture of the page for the overview (JPEG data URL), made when saving */
   thumbnail?: string
 }
@@ -49,6 +55,8 @@ export interface Notebook {
 }
 
 export const MAX_PAGES = 200
+/** Upper limit of a copied drill scene (its pictures included) */
+const MAX_DRILL_FILE = 8_000_000
 export const PEN_WIDTHS = [2, 4, 7, 12]
 export const MARKER_WIDTHS = [14, 24, 36]
 export const BOARD_COLORS: { value: string; name: string }[] = [
@@ -73,7 +81,7 @@ export function boardId(prefix: string): string {
 export const DEFAULT_BACKGROUND: BoardBackground = { kind: 'pitch', fieldType: 'full', color: 'grass' }
 
 export function newPage(background: BoardBackground = DEFAULT_BACKGROUND, orientation: PageOrientation = 'landscape'): BoardPage {
-  return { id: boardId('page'), orientation, background, strokes: [] }
+  return { id: boardId('page'), orientation, background, strokes: [], elements: [] }
 }
 
 export function newNotebook(title: string, now: number): Notebook {
@@ -142,6 +150,12 @@ export function strokesInLasso(strokes: Stroke[], lasso: number[]): string[] {
     .map((s) => s.id)
 }
 
+/** Elements whose anchor point lies inside the lasso. */
+export function elementsInLasso(elements: BoardElement[], lasso: number[]): string[] {
+  if (lasso.length < 6) return []
+  return elements.filter((e) => insidePolygon(e.x, e.y, lasso)).map((e) => e.id)
+}
+
 /** Box around strokes (including their width); null without strokes. */
 export function strokesBounds(strokes: Stroke[]): { x: number; y: number; width: number; height: number } | null {
   let minX = Infinity
@@ -179,6 +193,9 @@ function backgroundFromData(v: unknown): BoardBackground {
     const fieldType = BOARD_FIELD_TYPES.includes(v.fieldType as BoardFieldType) ? (v.fieldType as BoardFieldType) : 'full'
     return { kind: 'pitch', fieldType, color: v.color === 'white' ? 'white' : 'grass' }
   }
+  if (v.kind === 'drill' && typeof v.file === 'string' && v.file.length < MAX_DRILL_FILE) {
+    return { kind: 'drill', title: typeof v.title === 'string' ? v.title.slice(0, 120) : '', file: v.file }
+  }
   return DEFAULT_BACKGROUND
 }
 
@@ -197,6 +214,7 @@ function pageFromData(v: unknown): BoardPage | null {
     orientation: v.orientation === 'portrait' ? 'portrait' : 'landscape',
     background: backgroundFromData(v.background),
     strokes: v.strokes.map(strokeFromData).filter((s): s is Stroke => s !== null),
+    elements: Array.isArray(v.elements) ? v.elements.map(elementFromData).filter((e): e is BoardElement => e !== null) : [],
     ...(typeof v.thumbnail === 'string' && v.thumbnail.startsWith('data:image/') ? { thumbnail: v.thumbnail } : {}),
   }
 }
