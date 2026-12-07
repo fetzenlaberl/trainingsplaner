@@ -25,6 +25,15 @@ const HOLD_PX = 4
 const SELECTION_PAD = 10
 /** A finger that moves less than this is a tap (places a text or symbol) */
 const TAP_PX = 8
+/** How near the first lasso corner (screen pixels) a tap closes the lasso */
+const LASSO_CLOSE_PX = 16
+const DOUBLE_TAP_MS = 350
+
+/** Selects the strokes, texts and symbols inside a lasso outline (x/y pairs, at least 3 corners). */
+function selectInLasso(page: BoardPage, outline: number[]) {
+  if (outline.length < 6) return
+  useBoardStore.getState().setSelection([...strokesInLasso(page.strokes, outline), ...elementsInLasso(page.elements, outline)])
+}
 
 interface View {
   scale: number
@@ -66,7 +75,12 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
   /** Text being typed: a new one (id null) or an existing one */
   const [editing, setEditing] = useState<{ id: string | null; x: number; y: number; text: string } | null>(null)
   const pinch = useRef<{ distance: number; cx: number; cy: number; view: View } | null>(null)
-  const lasso = useRef<{ pointerId: number; points: number[] } | null>(null)
+  const lasso = useRef<{ pointerId: number; points: number[]; startX: number; startY: number; moved: boolean } | null>(null)
+  /** Lasso corners tapped one by one (page pixels, x/y pairs); closed by the first corner or a double tap */
+  const lassoCorners = useRef<number[]>([])
+  const lastLassoTap = useRef<{ at: number; x: number; y: number } | null>(null)
+  const pageRef = useRef(page)
+  const boardTool = useBoardStore((s) => s.tool)
   const drag = useRef<{ pointerId: number; x: number; y: number } | null>(null)
   const [dragOffset, setDragOffset] = useState({ dx: 0, dy: 0 })
   const hold = useRef<{ x: number; y: number; timer: number } | null>(null)
@@ -104,7 +118,31 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     viewRef.current = view
     setViewRef.current = setView
     boxRef.current = box
+    pageRef.current = page
   })
+
+  // Leaving the lasso drops tapped corners; Enter selects, Esc drops them, Backspace removes the last one.
+  useEffect(() => {
+    lassoCorners.current = []
+    lastLassoTap.current = null
+    liveShapeRef.current?.getLayer()?.batchDraw()
+    if (boardTool !== 'lasso') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (lassoCorners.current.length === 0) return
+      if (e.key === 'Enter') {
+        selectInLasso(pageRef.current, lassoCorners.current)
+        lassoCorners.current = []
+      }
+      else if (e.key === 'Escape') lassoCorners.current = []
+      else if (e.key === 'Backspace' || e.key === 'Delete') lassoCorners.current = lassoCorners.current.slice(0, -2)
+      else return
+      e.preventDefault()
+      liveShapeRef.current?.getLayer()?.batchDraw()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [boardTool])
 
   // Mouse wheel / trackpad: Ctrl + wheel (or pinch on the trackpad) zooms, otherwise it scrolls.
   useEffect(() => {
@@ -184,8 +222,8 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
         drag.current = { pointerId: e.pointerId, x: p.x, y: p.y }
         return
       }
-      s.setSelection([])
-      lasso.current = { pointerId: e.pointerId, points: [p.x, p.y] }
+      if (lassoCorners.current.length === 0) s.setSelection([])
+      lasso.current = { pointerId: e.pointerId, points: [p.x, p.y], startX: e.clientX, startY: e.clientY, moved: false }
       redrawLive()
       return
     }
@@ -339,6 +377,9 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       return
     }
     if (lasso.current && lasso.current.pointerId === e.pointerId) {
+      // Until the pointer really moves it is a tap (a corner), not a freehand outline.
+      if (!lasso.current.moved && Math.hypot(e.clientX - lasso.current.startX, e.clientY - lasso.current.startY) < TAP_PX) return
+      lasso.current.moved = true
       for (const sample of events) {
         const p = toPage(sample.clientX, sample.clientY)
         lasso.current.points.push(p.x, p.y)
@@ -367,6 +408,28 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     }
   }
 
+  /** Selects what the tapped corners plus the freehand points enclose. */
+  function closeLasso(extra: number[]) {
+    const outline = [...lassoCorners.current, ...extra]
+    lassoCorners.current = []
+    lastLassoTap.current = null
+    selectInLasso(page, outline)
+  }
+
+  /** A tap with the lasso: adds a corner, or closes on the first corner / a double tap. */
+  function tapLassoCorner(x: number, y: number, now: number) {
+    const near = LASSO_CLOSE_PX / viewRef.current.scale
+    const last = lastLassoTap.current
+    lastLassoTap.current = { at: now, x, y }
+    const c = lassoCorners.current
+    const double = last !== null && now - last.at < DOUBLE_TAP_MS && Math.hypot(x - last.x, y - last.y) <= near
+    if (double || (c.length >= 6 && Math.hypot(x - c[0], y - c[1]) <= near)) {
+      closeLasso([])
+      return
+    }
+    lassoCorners.current = [...c, x, y]
+  }
+
   function finish(e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) {
     pointers.current.delete(e.pointerId)
     if (pinch.current && [...pointers.current.values()].filter((p) => p.type === 'touch').length < 2) pinch.current = null
@@ -390,9 +453,12 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       if (!cancelled) st.moveMarks(st.selection, dx, dy)
     }
     if (lasso.current?.pointerId === e.pointerId) {
-      const points = lasso.current.points
+      const { points, moved } = lasso.current
       lasso.current = null
-      if (!cancelled) useBoardStore.getState().setSelection([...strokesInLasso(page.strokes, points), ...elementsInLasso(page.elements, points)])
+      if (!cancelled) {
+        if (moved) closeLasso(points)
+        else tapLassoCorner(points[0], points[1], e.timeStamp)
+      }
       redrawLive()
     }
     if (live.current?.pointerId === e.pointerId) {
@@ -460,18 +526,31 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
                   listening={false}
                   sceneFunc={(ctx: Konva.Context) => {
                     if (live.current) paintStroke(ctx._context, live.current)
-                    const l = lasso.current
-                    if (l && l.points.length >= 4) {
+                    const corners = lassoCorners.current
+                    const free = lasso.current?.moved ? lasso.current.points : []
+                    const all = [...corners, ...free]
+                    if (all.length >= 2) {
                       const c = ctx._context
+                      const k = viewRef.current.scale
                       c.save()
                       c.strokeStyle = '#10b981'
-                      c.lineWidth = 2 / viewRef.current.scale
-                      c.setLineDash([6 / viewRef.current.scale, 5 / viewRef.current.scale])
+                      c.lineWidth = 2 / k
+                      c.setLineDash([6 / k, 5 / k])
                       c.beginPath()
-                      c.moveTo(l.points[0], l.points[1])
-                      for (let i = 2; i < l.points.length; i += 2) c.lineTo(l.points[i], l.points[i + 1])
-                      c.closePath()
+                      c.moveTo(all[0], all[1])
+                      for (let i = 2; i < all.length; i += 2) c.lineTo(all[i], all[i + 1])
+                      if (free.length > 0) c.closePath()
                       c.stroke()
+                      c.setLineDash([])
+                      for (let i = 0; i < corners.length; i += 2) {
+                        const first = i === 0 && corners.length >= 6
+                        c.beginPath()
+                        c.arc(corners[i], corners[i + 1], (first ? LASSO_CLOSE_PX / 1.6 : 4) / k, 0, Math.PI * 2)
+                        c.fillStyle = first ? '#10b981' : '#ffffff'
+                        c.fill()
+                        c.strokeStyle = first ? '#ffffff' : '#10b981'
+                        c.stroke()
+                      }
                       c.restore()
                     }
                   }}

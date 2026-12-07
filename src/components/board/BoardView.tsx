@@ -236,7 +236,7 @@ const TOOLS: { tool: BoardTool; label: string; title: string }[] = [
   { tool: 'eraser', label: '⌫ Radierer', title: 'Radierer – löscht ganze Striche' },
   { tool: 'text', label: 'T Text', title: 'Text – auf die Seite tippen und schreiben; einen Text antippen, um ihn zu ändern' },
   { tool: 'symbol', label: '⚑ Symbole', title: 'Symbole – Spieler, Ball, Hütchen, Tore … durch Antippen setzen' },
-  { tool: 'lasso', label: '◌ Lasso', title: 'Lasso – Striche, Texte und Symbole einkreisen, dann verschieben, kopieren, umfärben oder löschen' },
+  { tool: 'lasso', label: '◌ Lasso', title: 'Lasso – Striche, Texte und Symbole einkreisen oder Punkt für Punkt antippen (erster Punkt oder Doppeltipp schließt), dann verschieben, kopieren, umfärben oder löschen' },
 ]
 
 interface BoardToolbarProps {
