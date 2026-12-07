@@ -158,7 +158,7 @@ export function ZoneControls({ zone, part }: { zone: Zone; part: Part }) {
           onClick={() => updateZone(zone.id, { rounded: !zone.rounded })}
           className={`${buttonClass} ${zone.rounded ? 'bg-emerald-600 text-white hover:bg-emerald-500' : ''}`}
         >
-          Ecken rund
+          Abrunden
         </button>
       )}
       {zone.shape === 'rect' && (

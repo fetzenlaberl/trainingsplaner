@@ -1,5 +1,8 @@
 import { useContext } from 'react'
-import { Ellipse, Group, Line, Rect } from 'react-konva'
+import { Ellipse, Group, Line, Rect, Shape } from 'react-konva'
+import type Konva from 'konva'
+import { traceRounded } from '../items/zoneDrawing'
+import type { Point } from '../model/types'
 import { MeterText } from './MeterText'
 import { displayColor } from '../field/pitchStyle'
 import { MINIGOAL } from '../items/equipment'
@@ -58,7 +61,8 @@ export function ZoneShape({
   const radius = zoneCornerRadius({ shape, width, height, corners, rounded })
   // A reshaped circle is a smooth curve through its points.
   const smooth = shape === 'ellipse' ? ELLIPSE_TENSION : 0
-  const outlinePoints = flatten(zoneCorners({ shape, width, height, corners }))
+  const outlineCorners = zoneCorners({ shape, width, height, corners })
+  const outlinePoints = flatten(outlineCorners)
   const fontSize = Math.min(
     2,
     (upright === 0 ? extent.height : extent.width) / 3,
@@ -67,7 +71,13 @@ export function ZoneShape({
 
   return (
     <>
-      {radius > 0 ? (
+      {radius > 0 && (corners || shape !== 'rect') ? (
+        <>
+          {/* Free corners, triangle, rhombus …: straight edges with rounded corners */}
+          <Shape sceneFunc={(ctx, node) => roundedPath(ctx, node, outlineCorners, radius)} fill={fill} opacity={fillOpacity} />
+          <Shape sceneFunc={(ctx, node) => roundedPath(ctx, node, outlineCorners, radius)} {...outline} lineJoin="round" />
+        </>
+      ) : radius > 0 ? (
         <>
           <Rect x={-width / 2} y={-height / 2} width={width} height={height} cornerRadius={radius} fill={fill} opacity={fillOpacity} />
           <Rect x={-width / 2} y={-height / 2} width={width} height={height} cornerRadius={radius} {...outline} />
@@ -112,4 +122,10 @@ export function ZoneShape({
       )}
     </>
   )
+}
+
+function roundedPath(ctx: Konva.Context, node: Konva.Shape, corners: Point[], radius: number): void {
+  ctx.beginPath()
+  traceRounded(ctx, corners, radius)
+  ctx.fillStrokeShape(node)
 }

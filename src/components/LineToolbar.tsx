@@ -1,3 +1,5 @@
+import { cancelArea, finishArea, undoAreaCorner } from './areaTool'
+import { ZONE_COLORS } from '../items/zones'
 import type { ReactNode } from 'react'
 import { LINE_COLORS } from '../lines/styles'
 import { currentScene, useDrillStore } from '../store/drillStore'
@@ -93,7 +95,69 @@ const TOOLS: { tool: Tool; name: string; icon: ReactNode }[] = [
       </svg>
     ),
   },
+  {
+    tool: 'area',
+    name: 'Fläche',
+    icon: (
+      <svg {...ICON_PROPS}>
+        <path d="M3 11 L8 2 L19 4 L25 10 L13 12 Z" />
+      </svg>
+    ),
+  },
 ]
+
+/** "Fläche zeichnen": color, rounded corners, and finishing or undoing the area being drawn. */
+function AreaControls() {
+  const color = useToolStore((s) => s.areaColor)
+  const setColor = useToolStore((s) => s.setAreaColor)
+  const rounded = useToolStore((s) => s.areaRounded)
+  const setRounded = useToolStore((s) => s.setAreaRounded)
+  const corners = useToolStore((s) => s.areaPoints.length)
+  const chip = (on: boolean) =>
+    `flex min-h-10 items-center gap-1.5 rounded-md px-3 text-sm ${on ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`
+  return (
+    <>
+      <div role="group" aria-label="Farbe der Fläche" className="flex items-center gap-1 rounded-lg bg-slate-800 p-1">
+        {ZONE_COLORS.map((c) => (
+          <button
+            key={c.value}
+            type="button"
+            title={c.name}
+            aria-label={`Flächenfarbe ${c.name}`}
+            aria-pressed={c.value === color}
+            onClick={() => setColor(c.value)}
+            className={`h-7 w-7 rounded-full border-2 ${c.value === color ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
+            style={{ backgroundColor: c.value }}
+          />
+        ))}
+      </div>
+      <button type="button" aria-pressed={rounded} onClick={() => setRounded(!rounded)} className={chip(rounded)} title="Die Ecken der nächsten Fläche abrunden">
+        ◜ Abrunden
+      </button>
+      {corners > 0 ? (
+        <>
+          <button type="button" onClick={undoAreaCorner} className={chip(false)} title="Letzte Ecke wieder wegnehmen (Rücktaste)">
+            ↶ Ecke
+          </button>
+          <button type="button" onClick={cancelArea} className={chip(false)} title="Diese Fläche verwerfen (Esc)">
+            ✕ Verwerfen
+          </button>
+          <button
+            type="button"
+            disabled={corners < 3}
+            onClick={() => finishArea()}
+            className="flex min-h-10 items-center gap-1.5 rounded-md bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            title="Fläche schließen (Enter, Doppeltipp oder erste Ecke antippen)"
+          >
+            ✓ Fertig ({corners})
+          </button>
+        </>
+      ) : (
+        <span className="text-sm text-slate-400">Ecken antippen · erste Ecke oder Doppeltipp schließt</span>
+      )}
+    </>
+  )
+}
 
 /**
  * Shown when the scene has fixed elements: lets them be selected (to free them or change
@@ -182,7 +246,8 @@ export function LineToolbar() {
         })}
       </div>
 
-      {tool !== 'select' && (
+      {tool === 'area' && <AreaControls />}
+      {tool !== 'select' && tool !== 'area' && (
         <Popover
           title="Farbe, Art und Schritt-Nummern der neuen Linien"
           label={

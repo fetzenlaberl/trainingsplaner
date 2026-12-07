@@ -13,7 +13,7 @@ import { elementsInRect, rectFromPoints } from '../store/selection'
 import { MIN_ZONE_SIZE, zoneExtent } from '../items/zones'
 import { distance } from '../lines/geometry'
 import { defaultPattern } from '../lines/styles'
-import type { Point } from '../model/types'
+import type { LineType, Point } from '../model/types'
 import { frameAt } from '../animation/interpolate'
 import { ghostsFor, trailsFor } from '../animation/ghosts'
 import { snapToItem } from '../model/snap'
@@ -41,7 +41,9 @@ import { makeProjector } from '../perspective/upright'
 import { ZoomControls } from './ZoomControls'
 import { RulerOverlay } from './RulerOverlay'
 import { TitleCardOverlay } from './TitleCardOverlay'
-import { RULER_SIZE } from '../field/rulers'
+import { RULER_SIZE, SNAP_DISTANCE_PX, snapPoint } from '../field/rulers'
+import { cancelArea, finishArea, tapArea, undoAreaCorner } from './areaTool'
+import { AreaDraft, AREA_CLOSE_PX } from './AreaDraft'
 import { useGuideView } from '../store/guideViewStore'
 import { footnoteColor, footnoteFontSize, footnoteText, useFootnoteStore } from '../settings/footnote'
 import { addStrokePoint, isFreehand, simplifyPath, strokeLength } from '../lines/freehand'
@@ -118,6 +120,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const cleanupRef = useRef<(() => void) | null>(null)
   const stageRef = useRef<Konva.Stage>(null)
   const transformerRef = useRef<Konva.Transformer>(null)
+  /** "Fläche zeichnen": where the mouse is, for the dashed edge to the next corner */
+  const [areaHover, setAreaHover] = useState<Point | null>(null)
   /** "⬚ Bereich": the next rectangle zooms into that area instead of selecting */
   const [zoomAreaMode, setZoomAreaMode] = useState(false)
   /** Selection rectangle in container pixels while it is being dragged */
@@ -163,6 +167,31 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
     cleanupRef.current?.()
     stageRef.current?.find((node: Konva.Node) => node.isDragging()).forEach((node) => node.stopDrag())
   })
+
+  /** A tapped area corner snaps to guide lines (when snapping is on). */
+  function snapAreaPoint(p: Point): Point {
+    const { guides: showGuides, snap } = useGuideView.getState()
+    const guides = useDrillStore.getState().guides
+    if (!showGuides || !snap || guides.length === 0) return p
+    const snapped = snapPoint(p, guides, SNAP_DISTANCE_PX / layout.scale)
+    return { x: snapped.x, y: snapped.y }
+  }
+
+  // "Fläche zeichnen": Enter closes the area, Escape drops it, Backspace removes the last corner.
+  useEffect(() => {
+    if (tool !== 'area') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (useToolStore.getState().areaPoints.length === 0) return
+      if (e.key === 'Enter') finishArea()
+      else if (e.key === 'Escape') cancelArea()
+      else if (e.key === 'Backspace' || e.key === 'Delete') undoAreaCorner()
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [tool])
 
   const zoomByButton = (factor: number) =>
     setView(zoomAround(view, zoomCtx, factor, size.width / 2, size.height / 2))
@@ -371,12 +400,17 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
     }
     const pointer = clientToMeters(e.evt.clientX, e.evt.clientY)
     if (!pointer || !isInsideRect(viewport, pointer.x, pointer.y)) return
+    if (tool === 'area') {
+      // A corner snaps to guide lines like everything else.
+      tapArea(snapAreaPoint(pointer), AREA_CLOSE_PX / layout.scale)
+      return
+    }
     // Starting on a player: the line starts at his centre (like on the tactics board).
     const start =
       snapToItem(scenes[sceneIndex].items, pointer, (item) =>
         Math.max((ITEM_EXTENT[item.type] * item.size) / 2, MIN_HIT_RADIUS_PX / layout.scale),
       ) ?? pointer
-    const lineType = tool
+    const lineType: LineType = tool
     const freehand = isFreehand(lineType)
     cleanupRef.current?.()
     let stroke: Point[] = [start]
@@ -498,7 +532,18 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
     >
       {size.width > 0 && size.height > 0 && layout.scale > 0 && (
         <div className="h-full w-full" style={perspectiveStyle(size.width, size.height, perspective, turn)}>
-          <Stage ref={stageRef} width={size.width} height={size.height} onPointerDown={handlePointerDown}>
+          <Stage
+            ref={stageRef}
+            width={size.width}
+            height={size.height}
+            onPointerDown={handlePointerDown}
+            onPointerMove={(e) => {
+              if (tool !== 'area' || e.evt.pointerType !== 'mouse') return
+              const p = clientToMeters(e.evt.clientX, e.evt.clientY)
+              setAreaHover(p ? snapAreaPoint(p) : null)
+            }}
+            onPointerLeave={() => setAreaHover(null)}
+          >
             <Layer>
               <FieldView
                 fieldType={fieldType}
@@ -515,7 +560,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
                 ghosts={ghosts}
                 trails={trails}
               >
-                {draft && tool !== 'select' && (
+                {tool === 'area' && <AreaDraft scale={layout.scale} hover={areaHover} />}
+                {draft && tool !== 'select' && tool !== 'area' && (
                   <LineShape
                     type={tool}
                     points={draft}

@@ -221,7 +221,7 @@ export interface Zone {
   pattern?: LinePattern
   /** Outline thickness (missing = medium, the usual width) */
   weight?: LineWeight
-  /** Rounded corners (rectangles without free corners only) */
+  /** Rounded corners (every outline with straight edges, not circles) */
   rounded?: boolean
   /** Fixed: cannot be selected or moved on the pitch (missing = free) */
   locked?: boolean

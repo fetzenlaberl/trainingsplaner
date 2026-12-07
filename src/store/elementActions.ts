@@ -1,3 +1,4 @@
+import { polygonZoneGeometry } from '../items/zoneDrawing'
 import { defaultPattern } from '../lines/styles'
 import { hasBallHeight } from '../lines/ballHeight'
 import { nextStep, sameStep } from '../lines/steps'
@@ -9,7 +10,7 @@ import { useFollowStore } from './followStore'
 import type { DrillState } from './drillStore'
 
 /** Inserting, deleting, moving, turning, duplicating and ordering items, lines and zones. */
-export function elementActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'moveElements' | 'deleteElements' | 'insertCopies' | 'reorder' | 'addItem' | 'addItems' | 'placeItems' | 'moveItem' | 'rotateItem' | 'addLine' | 'addStrokeLine' | 'moveLine' | 'addZone' | 'insertCopy' | 'deleteElement' | 'setItemRotation'> {
+export function elementActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'moveElements' | 'deleteElements' | 'insertCopies' | 'reorder' | 'addItem' | 'addItems' | 'placeItems' | 'moveItem' | 'rotateItem' | 'addLine' | 'addStrokeLine' | 'moveLine' | 'addZone' | 'addPolygonZone' | 'insertCopy' | 'deleteElement' | 'setItemRotation'> {
   return {
   moveElements: (ids, dx, dy, follow = useFollowStore.getState().on) =>
     set((s) => {
@@ -203,6 +204,28 @@ export function elementActions(set: SetDrill, get: GetDrill): Pick<DrillState, '
       fillOpacity: DEFAULT_ZONE_FILL_OPACITY,
       dashed: false,
       label: '',
+    }
+    set((s) => ({ ...recorded(s), scenes: editScene(s, (scene) => ({ zones: [...scene.zones, zone] })) }))
+    return zone.id
+  },
+  addPolygonZone: (points, { color, rounded }) => {
+    const { x, y, width, height, corners } = polygonZoneGeometry(points)
+    const zone: Zone = {
+      id: createId('zone'),
+      shape: 'rect',
+      x,
+      y,
+      width: clampZoneSize(width),
+      height: clampZoneSize(height),
+      goals: 0,
+      corners,
+      rotation: 0,
+      color,
+      fillColor: color,
+      fillOpacity: DEFAULT_ZONE_FILL_OPACITY,
+      dashed: false,
+      label: '',
+      ...(rounded ? { rounded: true } : {}),
     }
     set((s) => ({ ...recorded(s), scenes: editScene(s, (scene) => ({ zones: [...scene.zones, zone] })) }))
     return zone.id

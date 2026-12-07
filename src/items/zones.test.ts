@@ -162,12 +162,14 @@ describe('zone outline', () => {
     expect(zonePattern({ dashed: true, pattern: 'dotted' })).toBe('dotted')
   })
 
-  it('rounds only plain rectangles', () => {
+  it('rounds every outline with straight edges, not circles', () => {
     const rect = { shape: 'rect' as const, width: 30, height: 12, corners: null, rounded: true }
     expect(zoneCornerRadius(rect)).toBe(2)
     expect(zoneCornerRadius({ ...rect, width: 60, height: 40 })).toBe(3)
     expect(zoneCornerRadius({ ...rect, rounded: false })).toBe(0)
-    expect(zoneCornerRadius({ ...rect, shape: 'triangle' })).toBe(0)
-    expect(zoneCornerRadius({ ...rect, corners: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }] })).toBe(0)
+    expect(zoneCornerRadius({ ...rect, shape: 'triangle' })).toBe(2)
+    expect(zoneCornerRadius({ ...rect, shape: 'ellipse' })).toBe(0)
+    // Free corners: radius from the area the corners cover (here 6 × 6 m).
+    expect(zoneCornerRadius({ ...rect, corners: [{ x: -3, y: -3 }, { x: 3, y: -3 }, { x: 3, y: 3 }, { x: -3, y: 3 }] })).toBe(1)
   })
 })

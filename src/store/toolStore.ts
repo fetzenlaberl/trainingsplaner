@@ -1,9 +1,11 @@
 import { create } from 'zustand'
 import type { LinePattern, LineWeight } from '../lines/styles'
-import type { BallHeight, LineEnd } from '../model/types'
+import type { BallHeight, LineEnd, Point } from '../model/types'
+import { DEFAULT_ZONE_COLOR } from '../items/zones'
 import type { LineType } from '../model/types'
 
-export type Tool = 'select' | LineType
+/** 'area' = "Fläche zeichnen": tap free corners of a zone */
+export type Tool = 'select' | LineType | 'area'
 
 const PEN_ONLY_KEY = 'trainingsplaner.penOnly'
 
@@ -45,6 +47,15 @@ interface ToolState {
   editingContentId: string | null
   /** Fixed elements can be selected (to free them again); they still cannot be moved */
   showLocked: boolean
+  /** Corners tapped so far with "Fläche zeichnen" (field meters) */
+  areaPoints: Point[]
+  /** Color of the next drawn area */
+  areaColor: string
+  /** The next drawn area gets rounded corners */
+  areaRounded: boolean
+  setAreaPoints: (points: Point[]) => void
+  setAreaColor: (color: string) => void
+  setAreaRounded: (rounded: boolean) => void
   setTool: (tool: Tool) => void
   setLineColor: (color: string) => void
   setLinePattern: (pattern: LinePattern | 'auto') => void
@@ -78,10 +89,17 @@ export const useToolStore = create<ToolState>((set) => ({
   quickMenu: null,
   draggingId: null,
   editingCornersId: null,
+  areaPoints: [],
+  areaColor: DEFAULT_ZONE_COLOR,
+  areaRounded: false,
   editingContentId: null,
   showLocked: false,
   setShowLocked: (showLocked) => set({ showLocked }),
-  setTool: (tool) => set({ tool }),
+  // Switching tools drops an unfinished area.
+  setTool: (tool) => set({ tool, areaPoints: [] }),
+  setAreaPoints: (areaPoints) => set({ areaPoints }),
+  setAreaColor: (areaColor) => set({ areaColor }),
+  setAreaRounded: (areaRounded) => set({ areaRounded }),
   setLineColor: (lineColor) => set({ lineColor }),
   setLinePattern: (linePattern) => set({ linePattern }),
   setLineWeight: (lineWeight) => set({ lineWeight }),

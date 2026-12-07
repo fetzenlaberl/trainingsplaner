@@ -249,6 +249,8 @@ export interface DrillState extends DrillContent {
     x: number,
     y: number,
   ) => string
+  /** Adds a zone through freely placed corners (field meters) and returns its id. */
+  addPolygonZone: (points: Point[], style: { color: string; rounded: boolean }) => string
   /** Changes a zone (position, size, rotation, color, outline) as one undo step. */
   updateZone: (id: string, change: Partial<Omit<Zone, 'id'>>) => void
   /** Inserts an offset copy of an item, line or zone, selects it and returns its id. */
