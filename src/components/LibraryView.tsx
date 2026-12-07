@@ -4,6 +4,7 @@ import { useIsPhone } from '../hooks/useIsPhone'
 import { listMatches, putMatches } from '../teams/matchDb'
 import { listJournal, putJournalEntries } from '../journal/journalDb'
 import { listOwnDesigns, putDesigns } from '../design/designDb'
+import { listNotebooks, putNotebooks } from '../board/boardDb'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { downloadBlob } from '../export/download'
 import { FIELD_TYPE_LABELS } from '../field/dimensions'
@@ -144,6 +145,7 @@ export function LibraryView() {
         matches: await listMatches(),
         journal: await listJournal(),
         designs: await listOwnDesigns(),
+        notebooks: await listNotebooks(),
       }
       const blob = new Blob([serializeBackup(backup)], { type: 'application/json' })
       downloadBlob(blob, `trainingsplaner-sicherung-${todayStamp()}.json`)
@@ -174,11 +176,13 @@ export function LibraryView() {
       await putJournalEntries(journal.toStore)
       const designs = planImport(await listOwnDesigns(), backup.designs ?? [])
       await putDesigns(designs.toStore)
+      const notebooks = planImport(await listNotebooks(), backup.notebooks ?? [])
+      await putNotebooks(notebooks.toStore)
       // Day intensities simply take the value from the backup.
       await putDayIntensities(backup.days)
-      const skipped = drills.skipped + sessions.skipped + teams.skipped + matches.skipped + journal.skipped
+      const skipped = drills.skipped + sessions.skipped + teams.skipped + matches.skipped + journal.skipped + notebooks.skipped
       window.alert(
-        `${drills.toStore.length} Übung(en), ${sessions.toStore.length} Einheit(en), ${teams.toStore.length} Mannschaft(en), ${matches.toStore.length} Spielbericht(e) und ${journal.toStore.length} Journal-Eintrag/-Einträge importiert.` +
+        `${drills.toStore.length} Übung(en), ${sessions.toStore.length} Einheit(en), ${teams.toStore.length} Mannschaft(en), ${matches.toStore.length} Spielbericht(e), ${journal.toStore.length} Journal-Eintrag/-Einträge und ${notebooks.toStore.length} Heft(e) des Zeichenbretts importiert.` +
           (skipped > 0 ? ` ${skipped} übersprungen, weil schon eine neuere Fassung vorhanden ist.` : ''),
       )
     } catch (err) {

@@ -7,12 +7,14 @@ import { teamFromData, type Team } from '../teams/team'
 import { matchFromData, type Match } from '../teams/match'
 import { journalEntryFromData, type JournalEntry } from '../journal/journal'
 import { designFromData, type Design } from '../design/design'
+import { notebookFromData, type Notebook } from '../board/board'
 
 export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Backup versions follow the drill file versions (2: waypoints, 3: zones, 4: text boxes etc.).
 // Version 8: also contains teams (squads). Version 10: day intensities of the week planner.
 // Version 14: match reports. Version 15: journal. Version 16: own design templates.
-export const BACKUP_VERSION = 16
+// Version 17: notebooks of the drawing board.
+export const BACKUP_VERSION = 17
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',
@@ -109,12 +111,14 @@ export interface Backup {
   journal?: JournalEntry[]
   /** Own design templates (missing in older backups) */
   designs?: Design[]
+  /** Notebooks of the drawing board (missing in older backups) */
+  notebooks?: Notebook[]
 }
 
 /** Backup of drills and training sessions as one file. */
-export function serializeBackup({ entries, sessions, teams, days, matches = [], journal = [], designs = [] }: Backup): string {
+export function serializeBackup({ entries, sessions, teams, days, matches = [], journal = [], designs = [], notebooks = [] }: Backup): string {
   return JSON.stringify(
-    { format: BACKUP_FORMAT, version: BACKUP_VERSION, entries, sessions, teams, days, matches, journal, designs },
+    { format: BACKUP_FORMAT, version: BACKUP_VERSION, entries, sessions, teams, days, matches, journal, designs, notebooks },
     null,
     2,
   )
@@ -147,7 +151,8 @@ export function parseBackup(text: string): Backup {
     !(data.days === undefined || Array.isArray(data.days)) ||
     !(data.matches === undefined || Array.isArray(data.matches)) ||
     !(data.journal === undefined || Array.isArray(data.journal)) ||
-    !(data.designs === undefined || Array.isArray(data.designs))
+    !(data.designs === undefined || Array.isArray(data.designs)) ||
+    !(data.notebooks === undefined || Array.isArray(data.notebooks))
   ) {
     throw new DrillFileError('Die Sicherung ist beschädigt oder unvollständig.')
   }
@@ -181,6 +186,11 @@ export function parseBackup(text: string): Backup {
     if (!design) throw new DrillFileError('Die Sicherung ist beschädigt oder unvollständig.')
     return design
   })
+  const notebooks = ((data.notebooks as unknown[] | undefined) ?? []).map((value) => {
+    const notebook = notebookFromData(value)
+    if (!notebook) throw new DrillFileError('Die Sicherung ist beschädigt oder unvollständig.')
+    return notebook
+  })
   const entries = data.entries.map((value): LibraryEntry => {
     if (
       !isRecord(value) ||
@@ -199,7 +209,7 @@ export function parseBackup(text: string): Backup {
       updatedAt: value.updatedAt,
     }
   })
-  return { entries, sessions, teams, days, matches, journal, designs }
+  return { entries, sessions, teams, days, matches, journal, designs, notebooks }
 }
 
 /**

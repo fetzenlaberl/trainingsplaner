@@ -1,0 +1,173 @@
+// Zeichenbrett (drawing board): notebooks with pages, like a notes app. Each page has a
+// background (a pitch, squared or lined paper, or blank) and freehand strokes on top.
+// Coordinates are page pixels of an A4 page (PAGE_LONG × PAGE_SHORT), independent of the screen.
+
+import type { FieldType } from '../field/dimensions'
+
+export const PAGE_LONG = 1600
+export const PAGE_SHORT = Math.round(PAGE_LONG / Math.SQRT2)
+
+export type PageOrientation = 'landscape' | 'portrait'
+
+export type BoardBackground =
+  | { kind: 'pitch'; fieldType: BoardFieldType; color: 'grass' | 'white' }
+  | { kind: 'grid' }
+  | { kind: 'lined' }
+  | { kind: 'blank' }
+
+/** Pitches offered as page backgrounds. */
+export type BoardFieldType = Extract<FieldType, 'full' | 'half' | 'penalty' | 'quarter' | 'empty'>
+export const BOARD_FIELD_TYPES: BoardFieldType[] = ['full', 'half', 'penalty', 'quarter', 'empty']
+
+export type StrokeTool = 'pen' | 'marker'
+
+export interface Stroke {
+  id: string
+  tool: StrokeTool
+  color: string
+  /** Base width in page pixels (the pen gets thinner with less pressure) */
+  width: number
+  /** x, y, pressure (0–1) for every point, flat */
+  points: number[]
+}
+
+export interface BoardPage {
+  id: string
+  orientation: PageOrientation
+  background: BoardBackground
+  strokes: Stroke[]
+  /** Small picture of the page for the overview (JPEG data URL), made when saving */
+  thumbnail?: string
+}
+
+export interface Notebook {
+  id: string
+  title: string
+  pages: BoardPage[]
+  createdAt: number
+  updatedAt: number
+}
+
+export const MAX_PAGES = 200
+export const PEN_WIDTHS = [2, 4, 7, 12]
+export const MARKER_WIDTHS = [14, 24, 36]
+export const BOARD_COLORS: { value: string; name: string }[] = [
+  { value: '#111827', name: 'Schwarz' },
+  { value: '#ffffff', name: 'Weiß' },
+  { value: '#dc2626', name: 'Rot' },
+  { value: '#2563eb', name: 'Blau' },
+  { value: '#16a34a', name: 'Grün' },
+  { value: '#facc15', name: 'Gelb' },
+  { value: '#f97316', name: 'Orange' },
+  { value: '#a855f7', name: 'Lila' },
+  { value: '#22d3ee', name: 'Cyan' },
+  { value: '#ec4899', name: 'Pink' },
+]
+
+let counter = 0
+export function boardId(prefix: string): string {
+  counter += 1
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}-${counter}`
+}
+
+export const DEFAULT_BACKGROUND: BoardBackground = { kind: 'pitch', fieldType: 'full', color: 'grass' }
+
+export function newPage(background: BoardBackground = DEFAULT_BACKGROUND, orientation: PageOrientation = 'landscape'): BoardPage {
+  return { id: boardId('page'), orientation, background, strokes: [] }
+}
+
+export function newNotebook(title: string, now: number): Notebook {
+  return { id: boardId('notebook'), title, pages: [newPage()], createdAt: now, updatedAt: now }
+}
+
+/** Width and height of a page in page pixels. */
+export function pageSize(orientation: PageOrientation): { width: number; height: number } {
+  return orientation === 'landscape' ? { width: PAGE_LONG, height: PAGE_SHORT } : { width: PAGE_SHORT, height: PAGE_LONG }
+}
+
+/** Width at a point: the pen follows the pressure (35–100 %), the marker stays even. */
+export function widthAt(stroke: Pick<Stroke, 'tool' | 'width'>, pressure: number): number {
+  return stroke.tool === 'marker' ? stroke.width : stroke.width * (0.35 + 0.65 * Math.min(1, Math.max(0, pressure)))
+}
+
+/** Adds a point unless it is (almost) on the last one; pressure 0.5 from mice counts as full. */
+export function addPoint(points: number[], x: number, y: number, pressure: number, minStep = 0.8): number[] {
+  const n = points.length
+  if (n >= 3 && Math.hypot(x - points[n - 3], y - points[n - 2]) < minStep) return points
+  const round = (v: number) => Math.round(v * 10) / 10
+  return [...points, round(x), round(y), Math.round(Math.min(1, Math.max(0.05, pressure)) * 100) / 100]
+}
+
+function distanceToSegment(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax
+  const dy = by - ay
+  const len = dx * dx + dy * dy
+  const t = len === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len))
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+}
+
+/** Whether the eraser (circle at x, y) touches the stroke. */
+export function strokeHit(stroke: Stroke, x: number, y: number, radius: number): boolean {
+  const p = stroke.points
+  const reach = radius + stroke.width / 2
+  if (p.length === 3) return Math.hypot(x - p[0], y - p[1]) <= reach
+  for (let i = 3; i < p.length; i += 3) {
+    if (distanceToSegment(x, y, p[i - 3], p[i - 2], p[i], p[i + 1]) <= reach) return true
+  }
+  return false
+}
+
+/** Where a pitch lies on the page (page pixels): the field fitted with a margin, centered. */
+export function fitInPage(field: { width: number; height: number }, page: { width: number; height: number }, margin = 50): { scale: number; x: number; y: number } {
+  const scale = Math.min((page.width - 2 * margin) / field.width, (page.height - 2 * margin) / field.height)
+  return { scale, x: (page.width - field.width * scale) / 2, y: (page.height - field.height * scale) / 2 }
+}
+
+const COLOR = /^#[0-9a-fA-F]{6}$/
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+function backgroundFromData(v: unknown): BoardBackground {
+  if (!isRecord(v)) return DEFAULT_BACKGROUND
+  if (v.kind === 'grid' || v.kind === 'lined' || v.kind === 'blank') return { kind: v.kind }
+  if (v.kind === 'pitch') {
+    const fieldType = BOARD_FIELD_TYPES.includes(v.fieldType as BoardFieldType) ? (v.fieldType as BoardFieldType) : 'full'
+    return { kind: 'pitch', fieldType, color: v.color === 'white' ? 'white' : 'grass' }
+  }
+  return DEFAULT_BACKGROUND
+}
+
+function strokeFromData(v: unknown): Stroke | null {
+  if (!isRecord(v) || typeof v.id !== 'string' || !Array.isArray(v.points) || v.points.length < 3 || v.points.length % 3 !== 0) return null
+  if (!v.points.every((n) => typeof n === 'number' && Number.isFinite(n))) return null
+  if (typeof v.color !== 'string' || !COLOR.test(v.color)) return null
+  if (typeof v.width !== 'number' || !(v.width > 0 && v.width <= 100)) return null
+  return { id: v.id, tool: v.tool === 'marker' ? 'marker' : 'pen', color: v.color, width: v.width, points: v.points as number[] }
+}
+
+function pageFromData(v: unknown): BoardPage | null {
+  if (!isRecord(v) || typeof v.id !== 'string' || !Array.isArray(v.strokes)) return null
+  return {
+    id: v.id,
+    orientation: v.orientation === 'portrait' ? 'portrait' : 'landscape',
+    background: backgroundFromData(v.background),
+    strokes: v.strokes.map(strokeFromData).filter((s): s is Stroke => s !== null),
+    ...(typeof v.thumbnail === 'string' && v.thumbnail.startsWith('data:image/') ? { thumbnail: v.thumbnail } : {}),
+  }
+}
+
+/** Validates a stored notebook; null if it is broken (broken strokes are left out). */
+export function notebookFromData(v: unknown): Notebook | null {
+  if (!isRecord(v) || typeof v.id !== 'string' || typeof v.title !== 'string' || !Array.isArray(v.pages)) return null
+  if (typeof v.createdAt !== 'number' || typeof v.updatedAt !== 'number') return null
+  const pages = v.pages.map(pageFromData).filter((p): p is BoardPage => p !== null).slice(0, MAX_PAGES)
+  if (pages.length === 0) return null
+  return { id: v.id, title: v.title.slice(0, 120), pages, createdAt: v.createdAt, updatedAt: v.updatedAt }
+}
+
+/** Newest change first. */
+export function sortNotebooks(list: Notebook[]): Notebook[] {
+  return [...list].sort((a, b) => b.updatedAt - a.updatedAt)
+}

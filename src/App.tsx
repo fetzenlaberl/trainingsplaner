@@ -13,6 +13,7 @@ import { PitchStage, type DropTarget } from './components/PitchStage'
 import { SessionsView } from './components/SessionsView'
 import { TeamsView } from './components/TeamsView'
 import { JournalView } from './components/JournalView'
+import { BoardView } from './components/board/BoardView'
 import { Timeline } from './components/Timeline'
 import { buttonClass } from './components/ui'
 import { useFullscreen } from './hooks/useFullscreen'
@@ -34,6 +35,7 @@ const VIEWS: { view: View; label: string }[] = [
   { view: 'sessions', label: 'Einheiten' },
   { view: 'teams', label: 'Mannschaft' },
   { view: 'journal', label: 'Journal' },
+  { view: 'board', label: 'Zeichenbrett' },
 ]
 
 export default function App() {
@@ -189,6 +191,8 @@ function DesktopApp() {
             <SessionsView />
           ) : view === 'journal' ? (
             <JournalView />
+          ) : view === 'board' ? (
+            <BoardView />
           ) : (
             <TeamsView />
           )}

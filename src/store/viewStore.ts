@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type View = 'editor' | 'library' | 'sessions' | 'teams' | 'journal'
+export type View = 'editor' | 'library' | 'sessions' | 'teams' | 'journal' | 'board'
 
 interface ViewState {
   view: View

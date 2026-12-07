@@ -14,7 +14,7 @@ Web-App, mit der Trainer Übungen auf einem Spielfeld zeichnen, als Szenenfolge 
 - Styling: Tailwind CSS
 - Tests: Vitest für die Logik (Interpolation, Speichern/Laden)
 - Installierbar und offline (PWA über vite-plugin-pwa): Service Worker merkt sich die App; der MP4-Umwandler wird erst bei Bedarf geladen und dann gecacht. Neue Versionen werden in der App angekündigt (kein automatisches Neuladen). Prüfen mit `npm run build` + `npm run preview` (im Dev-Modus ist der Service Worker aus).
-- Kein Backend in Version 1: Speichern lokal (JSON-Datei + localStorage für die aktuelle Übung, IndexedDB für Bibliothek, Einheiten, Mannschaften, Tages-Intensitäten des Wochenplaners, Journal und eigene Designs)
+- Kein Backend in Version 1: Speichern lokal (JSON-Datei + localStorage für die aktuelle Übung, IndexedDB für Bibliothek, Einheiten, Mannschaften, Tages-Intensitäten des Wochenplaners, Journal, eigene Designs und Hefte des Zeichenbretts)
 
 ## Wo steht was
 - `docs/datenmodell.md` – alle Felder von Übung, Szene, Objekt, Linie, Zone, Einheit, Mannschaft, Spielbericht, Journal, Design; Liste aller Dateiformat-Versionen. **Vor Änderungen am Datenmodell lesen.**
@@ -25,13 +25,13 @@ Web-App, mit der Trainer Übungen auf einem Spielfeld zeichnen, als Szenenfolge 
 - `Drill` (Übung): Titel, Beschreibung, Bereich, Kategorie, Angaben (Spieler, Dauer, Feldgröße, Altersklasse), Feldtyp, Feld-Darstellung `pitch`, Kamera, Liste von `Scene`, importierte Bilder.
 - `Scene`: Dauer, `Item`s, `Line`s, `Zone`s, optionale Bildunterschrift und eigene Kamera.
 - `Item` (Spieler, Ball, Material, Figuren, Text …), `Line` (Pass, Laufweg, Dribbling, Schuss, Linie, Freihand; Ballhöhe bei Pass/Schuss), `Zone` (Feldmarkierung).
-- Daneben: `TrainingSession` mit Blöcken, `Team`, `Match`, `JournalEntry`, `Design`.
+- Daneben: `TrainingSession` mit Blöcken, `Team`, `Match`, `JournalEntry`, `Design`, `Notebook` (Zeichenbrett).
 - Grundregeln: Koordinaten immer in Metern relativ zum Feld, nie in Pixeln. Ein Item behält seine id über alle Szenen; die Animation interpoliert dazwischen. Größe, Farbe, Hervorheben und das Aussehen des eingezeichneten Felds gelten in allen Szenen; Position und Drehung pro Szene; mit „🔗 Mitziehen“ (Standard an, `src/store/followStore.ts`) wandert eine Verschiebung in die folgenden Szenen mit, solange das Objekt dort noch an der alten Stelle stand (Alt beim Ziehen = nur diese Szene; nur Objekte, nicht Linien/Zonen). Fixiert (`locked`) gilt in allen Szenen.
-- Dateiformat Übung: Version 51 (`src/model/serialize.ts`), Sicherung: Version 16 (`src/library/library.ts`). Ältere Dateien müssen immer weiter ladbar bleiben.
+- Dateiformat Übung: Version 51 (`src/model/serialize.ts`), Sicherung: Version 17 (`src/library/library.ts`). Ältere Dateien müssen immer weiter ladbar bleiben.
 
 ## Funktionsumfang (Stand)
 1.–7. Spielfeld, Objekte, Linien, Bearbeiten, Export PNG/PDF, Animation mit 3D-Ansicht, Videoexport WebM/MP4 – erledigt.
-8. Erweiterungen: 8a Übungsbibliothek – erledigt; 8b Einheitenplaner – erledigt; 8c Cloud-Speicher mit Login – zurückgestellt (Version 2, braucht Backend; vorher eigenen Plan vorlegen).
+8. Erweiterungen: 8a Übungsbibliothek – erledigt; 8b Einheitenplaner – erledigt; 8c Cloud-Speicher mit Login – zurückgestellt; F Zeichenbrett (Hefte mit Seiten, Stift mit Druck, Marker, Radierer, PNG/PDF; `src/board/`, `src/components/board/`) – erledigt (Version 2, braucht Backend; vorher eigenen Plan vorlegen).
 - Aus dem Marktvergleich: Teilen per Link/QR, Schiedsrichter, Trikotfarben, Haltungen, Szenentexte, B1 3D-Kamera (auch je Szene), B3 Ballhöhe, B2 Phase-of-Play-Baukasten (Kern `src/model/phaseOfPlay.ts` mit Spielerzahl je Team und 0–2 Joker, Fenster `src/components/PhaseOfPlayDialog.tsx`, Datei → Neu aus Vorlage → „Phase of Play …“) – erledigt.
 - Vorlagen: Trainingsfelder, Feldvarianten, Y-Pass, Gruppen in `src/model/extraTemplates/` (Raumaufteilung, Phase of Play, Halle/Kinder/Jugend, Laufübungen, Rondos, Spielformen, Pressing, Taktik, Perspektive mit 3D-Kamera), Fango-Grafiken in `src/model/fangoTemplates/` (Standards, Grundordnung, Spielaufbau mit Passformen, Trainingsformen, Spiel- und Umschaltformen in `games.ts`; Szenenfolgen über `withScenes` in `helpers.ts`).
 

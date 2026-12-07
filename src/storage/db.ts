@@ -1,10 +1,10 @@
 const DB_NAME = 'trainingsplaner'
 // Version 1: drills. Version 2: sessions. Version 3: teams. Version 4: day intensities. Version 5: match reports.
-// Version 6: journal. Version 7: design templates.
-const DB_VERSION = 7
+// Version 6: journal. Version 7: design templates. Version 8: notebooks of the drawing board.
+const DB_VERSION = 8
 
-export type StoreName = 'drills' | 'sessions' | 'teams' | 'days' | 'matches' | 'journal' | 'designs'
-const STORES: StoreName[] = ['drills', 'sessions', 'teams', 'days', 'matches', 'journal', 'designs']
+export type StoreName = 'drills' | 'sessions' | 'teams' | 'days' | 'matches' | 'journal' | 'designs' | 'notebooks'
+const STORES: StoreName[] = ['drills', 'sessions', 'teams', 'days', 'matches', 'journal', 'designs', 'notebooks']
 
 let dbPromise: Promise<IDBDatabase> | null = null
 

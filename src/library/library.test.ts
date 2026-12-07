@@ -1,3 +1,4 @@
+import { newNotebook } from '../board/board'
 import { describe, expect, it } from 'vitest'
 import { createJournalEntry } from '../journal/journal'
 import { DrillFileError, emptyDrill } from '../model/serialize'
@@ -103,7 +104,16 @@ describe('backup', () => {
   ]
 
   it('round-trips the library', () => {
-    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [] }))).toEqual({ entries, sessions: [], teams: [], days: [], matches: [], journal: [], designs: [] })
+    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [] }))).toEqual({ entries, sessions: [], teams: [], days: [], matches: [], journal: [], designs: [], notebooks: [] })
+  })
+
+  it('round-trips notebooks of the drawing board and rejects broken ones', () => {
+    const nb = newNotebook('Taktik', 3)
+    nb.pages[0].strokes = [{ id: 's', tool: 'marker', color: '#facc15', width: 24, points: [1, 2, 1, 30, 40, 0.5] }]
+    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [], notebooks: [nb] })).notebooks).toEqual([nb])
+    const data = JSON.parse(serializeBackup({ entries, sessions: [], teams: [], days: [] }))
+    data.notebooks = [{ id: 'x' }]
+    expect(() => parseBackup(JSON.stringify(data))).toThrow()
   })
 
   it('round-trips training sessions', () => {
