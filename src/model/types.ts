@@ -153,6 +153,8 @@ export interface Item {
   textSpacing?: number
   /** Text painted flat on the grass: under zones, lines and objects, tilts with the pitch in 3D (only type 'text') */
   textFlat?: true
+  /** Picture or crest painted flat on the grass: under zones, lines and objects, lies flat in 3D (only 'image' and 'crest') */
+  flat?: true
 }
 
 export interface Point {

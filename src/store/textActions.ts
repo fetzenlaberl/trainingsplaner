@@ -62,8 +62,22 @@ function withLook(item: Item, look: TextLook): Item {
 }
 
 /** Text look ("Aa Schrift"): the same in every scene. */
-export function textActions(set: SetDrill): Pick<DrillState, 'setTextLook' | 'setItemSizeLive'> {
+export function textActions(set: SetDrill): Pick<DrillState, 'setTextLook' | 'setItemSizeLive' | 'setPictureFlat'> {
   return {
+    setPictureFlat: (ids, flat) =>
+      set((s) => ({
+        ...recorded(s),
+        // Same layer in every scene.
+        scenes: editAllScenes(s, (scene) => ({
+          items: scene.items.map((item) => {
+            if (!ids.includes(item.id) || (item.type !== 'image' && item.type !== 'crest')) return item
+            const next: Item = { ...item }
+            if (flat) next.flat = true
+            else delete next.flat
+            return next
+          }),
+        })),
+      })),
     setItemSizeLive: (id, size) =>
       set((s) => ({
         // Same size in every scene; the slider records one undo step around its moves.

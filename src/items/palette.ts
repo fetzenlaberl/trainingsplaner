@@ -78,9 +78,16 @@ export const ITEM_SIZE_STEP = 0.25
 /** Texts may grow much bigger, e.g. as a headline across the pitch (10 × the usual maximum). */
 export const MAX_TEXT_SIZE = 25
 
+/** Pictures and crests may grow up to about the width of the pitch (20 m × 5, 8 m × 12). */
+export const MAX_IMAGE_SIZE = 5
+export const MAX_CREST_SIZE = 12
+
 /** Largest size factor of an item type. */
 export function maxItemSize(type?: string): number {
-  return type === 'text' ? MAX_TEXT_SIZE : MAX_ITEM_SIZE
+  if (type === 'text') return MAX_TEXT_SIZE
+  if (type === 'image') return MAX_IMAGE_SIZE
+  if (type === 'crest') return MAX_CREST_SIZE
+  return MAX_ITEM_SIZE
 }
 
 /** Keeps a size factor in the allowed range of the type (rounded to 2 decimals). */

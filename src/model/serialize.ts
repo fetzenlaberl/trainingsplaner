@@ -124,7 +124,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 49: text font, italic, capitals, letter spacing, text on the grass; font of text boxes;
 //   title card of the drill.
 // Version 50: lines as circular arcs (`arc`).
-export const FILE_VERSION = 50
+// Version 51: pictures and crests on the grass (`flat`), bigger up to the pitch width.
+export const FILE_VERSION = 51
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -545,6 +546,8 @@ function parseItem(value: unknown): Item {
     ...(value.textCaps === true ? { textCaps: true as const } : {}),
     ...(isNumber(value.textSpacing) && value.textSpacing > 0 ? { textSpacing: Math.min(1, Math.max(0.05, Math.round(value.textSpacing * 100) / 100)) } : {}),
     ...(value.textFlat === true ? { textFlat: true as const } : {}),
+    // Picture or crest on the grass (version 51).
+    ...(value.flat === true && (value.type === 'image' || value.type === 'crest') ? { flat: true as const } : {}),
   }
 }
 

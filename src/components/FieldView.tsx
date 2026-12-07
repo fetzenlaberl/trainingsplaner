@@ -1,3 +1,4 @@
+import { isOnGrass } from '../perspective/upright'
 import type { ReactNode } from 'react'
 import { ImagesContext } from './imagesContext'
 import { Circle, Group, Line as KonvaLine } from 'react-konva'
@@ -76,7 +77,7 @@ export function FieldView({
         <ViewRotationContext.Provider value={rotation}>
           <Pitch fieldType={fieldType} pitch={pitch} viewport={viewport} scale={scale} />
           {/* Texts painted on the grass lie under zones, lines and objects. */}
-          <FieldItems items={items.filter((i) => i.textFlat)} viewport={viewport} scale={scale} interactive={interactive} />
+          <FieldItems items={items.filter(isOnGrass)} viewport={viewport} scale={scale} interactive={interactive} />
           <FieldZones zones={zones} viewport={viewport} scale={scale} interactive={interactive} />
           {ghosts && (ghosts.items.length > 0 || ghosts.lines.length > 0) && (
             <Group listening={false}>
@@ -86,7 +87,7 @@ export function FieldView({
           )}
           {trails && trails.length > 0 && <Trails trails={trails} scale={scale} markers={!ghosts} />}
           <FieldLines lines={lines} scale={scale} interactive={interactive} />
-          <FieldItems items={items.filter((i) => !i.textFlat)} viewport={viewport} scale={scale} interactive={interactive} />
+          <FieldItems items={items.filter((i) => !isOnGrass(i))} viewport={viewport} scale={scale} interactive={interactive} />
           {children}
         </ViewRotationContext.Provider>
       </PitchColorContext.Provider>

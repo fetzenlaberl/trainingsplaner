@@ -1432,3 +1432,18 @@ describe('arc lines', () => {
     expect('arc' in lines().find((l) => l.id === id)!).toBe(false)
   })
 })
+
+describe('pictures on the grass', () => {
+  it('puts pictures and crests on the grass in every scene and lets them grow to the pitch width', () => {
+    const img = store().addItem({ type: 'image', color: '#ffffff', label: 'img1' }, 50, 34)
+    const cone = store().addItem({ type: 'cone', color: ORANGE }, 10, 10)
+    store().addScene()
+    store().setPictureFlat([img, cone], true)
+    expect(store().scenes.every((s) => s.items.find((i) => i.id === img)?.flat === true)).toBe(true)
+    expect('flat' in items().find((i) => i.id === cone)!).toBe(false)
+    store().setItemSize(img, 9)
+    expect(items().find((i) => i.id === img)!.size).toBe(5)
+    store().setPictureFlat([img], false)
+    expect('flat' in items().find((i) => i.id === img)!).toBe(false)
+  })
+})

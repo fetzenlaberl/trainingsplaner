@@ -89,3 +89,18 @@ export function PitchBackground({
     </Group>
   )
 }
+
+/** Width and height (meters, at size 1) a picture or crest covers, for its grip and selection frame. */
+export function usePictureExtent(type: 'image' | 'crest', id: string): { width: number; height: number } {
+  const images = useContext(ImagesContext)
+  const img = useLoadedImage(id ? images[id] : undefined)
+  const w = img?.naturalWidth || 0
+  const h = img?.naturalHeight || 0
+  if (type === 'crest') {
+    if (!w || !h) return { width: 6.4, height: CREST_SIZE }
+    const scale = CREST_SIZE / Math.max(w, h)
+    return { width: w * scale, height: h * scale }
+  }
+  if (!w || !h) return { width: IMAGE_BASE_WIDTH, height: IMAGE_BASE_WIDTH * 0.6 }
+  return { width: IMAGE_BASE_WIDTH, height: (IMAGE_BASE_WIDTH * h) / w }
+}

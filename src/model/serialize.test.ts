@@ -373,6 +373,15 @@ describe('serializeDrill / parseDrill', () => {
     expect(['textFamily' in odd.scenes[0].items[0], odd.scenes[0].items[0].textSpacing, 'textFlat' in odd.scenes[0].items[0], odd.titleCard]).toEqual([false, 1, false, undefined])
   })
 
+  it('round-trips pictures on the grass (version 51), bigger up to the pitch width', () => {
+    const pic = parseDrill(tamper((d) => Object.assign(d.scenes[0].items[0], { type: 'image', label: 'img1', size: 4.5, flat: true }))).scenes[0].items[0]
+    expect(pic).toMatchObject({ size: 4.5, flat: true })
+    const crest = parseDrill(tamper((d) => Object.assign(d.scenes[0].items[0], { type: 'crest', label: '', size: 30, flat: true }))).scenes[0].items[0]
+    expect(crest).toMatchObject({ size: 12, flat: true })
+    const player = parseDrill(tamper((d) => Object.assign(d.scenes[0].items[0], { flat: true }))).scenes[0].items[0]
+    if (player.type !== 'image' && player.type !== 'crest') expect('flat' in player).toBe(false)
+  })
+
   it('round-trips arc lines (version 50) and drops the flag without exactly three points', () => {
     const arc = parseDrill(
       tamper((d) => {

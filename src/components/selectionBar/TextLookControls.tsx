@@ -1,7 +1,7 @@
-import { useRef } from 'react'
+import { useLiveStep } from './useLiveStep'
 import { MAX_TEXT_SIZE, MIN_ITEM_SIZE, PLAYER_COLORS } from '../../items/palette'
 import type { Item } from '../../model/types'
-import { useDrillStore, type DrillContent } from '../../store/drillStore'
+import { useDrillStore } from '../../store/drillStore'
 import type { TextLook } from '../../store/textActions'
 import { fontStack, TEXT_FAMILIES } from '../../items/fonts'
 import { ColorSwatches } from '../controls'
@@ -11,22 +11,6 @@ import { LockButton } from './LockButton'
 
 const GLOW_COLORS = [{ value: '#fde047', name: 'Gelb' }, { value: '#ffffff', name: 'Weiß' }, ...PLAYER_COLORS.filter((c) => c.value !== '#ffffff' && c.value !== '#facc15')]
 const OUTLINE_COLORS = [{ value: '', name: 'Ohne', swatch: 'linear-gradient(135deg, transparent 45%, #f87171 45%, #f87171 55%, transparent 55%)' }, { value: '#000000', name: 'Schwarz' }, { value: '#ffffff', name: 'Weiß' }, ...PLAYER_COLORS.filter((c) => c.value !== '#ffffff')]
-
-/** Slider that records one undo step per move (live changes in between). */
-function useLiveStep() {
-  const snapshot = useDrillStore((s) => s.snapshot)
-  const pushHistory = useDrillStore((s) => s.pushHistory)
-  const beforeRef = useRef<DrillContent | null>(null)
-  return {
-    begin: () => {
-      beforeRef.current ??= snapshot()
-    },
-    finish: () => {
-      if (beforeRef.current) pushHistory(beforeRef.current)
-      beforeRef.current = null
-    },
-  }
-}
 
 /** One-tap looks, as known from tactics apps. */
 const QUICK_STYLES: { name: string; title: string; look: TextLook }[] = [

@@ -292,6 +292,8 @@ export interface DrillState extends DrillContent {
   setSceneOwnCamera: (own: boolean) => void
   /** Text look (glow, outline, weight, glow color) in every scene; record = false for live slider moves (no undo step). */
   setTextLook: (ids: string[], look: TextLook, record?: boolean) => void
+  /** Pictures and crests on the grass (under everything, flat in 3D) or in front, in every scene */
+  setPictureFlat: (ids: string[], flat: boolean) => void
   /** Size of one item while a slider moves (no undo step; the slider records one around it). */
   setItemSizeLive: (id: string, size: number) => void
   /** Adds a guide line and returns its id (no undo step, marks the drill as changed). */

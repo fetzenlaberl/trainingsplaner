@@ -1,3 +1,4 @@
+import { usePictureExtent } from './PictureShapes'
 import { textExtent } from '../items/textExtent'
 import { dropOnTrash } from './trashDrop'
 import { useContext, useRef } from 'react'
@@ -122,13 +123,15 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
           >
             {item.type === 'text' ? (
               <TextFrame item={item} size={item.size} rotation={item.rotation + upright} scale={scale} selected={selected} selection={selection} />
+            ) : item.type === 'image' || item.type === 'crest' ? (
+              <PictureFrame item={item} type={item.type} rotation={item.rotation + upright} scale={scale} selected={selected} selection={selection} />
             ) : (
             <Circle
               radius={Math.max(extent / 2, MIN_HIT_RADIUS_PX / scale)}
               fill="transparent"
             />
             )}
-            {selected && item.type !== 'text' && (
+            {selected && item.type !== 'text' && item.type !== 'image' && item.type !== 'crest' && (
               <Circle
                 radius={extent / 2 + (selection.dashed ? 0.3 : 0.45)}
                 stroke={selection.color}
@@ -267,8 +270,46 @@ function TextFrame({
   selection: { color: string; dashed: boolean }
 }) {
   const { width, height } = textExtent(item.label, item)
-  const w = Math.max(width * size, (2 * MIN_HIT_RADIUS_PX) / scale)
-  const h = Math.max(height * size, (2 * MIN_HIT_RADIUS_PX) / scale)
+  return <BoxFrame width={width * size} height={height * size} rotation={rotation} scale={scale} selected={selected} selection={selection} />
+}
+
+/** Grip and selection frame of a picture or crest: a box around the picture (also when it covers the pitch). */
+function PictureFrame({
+  item,
+  type,
+  rotation,
+  scale,
+  selected,
+  selection,
+}: {
+  item: Item
+  type: 'image' | 'crest'
+  rotation: number
+  scale: number
+  selected: boolean
+  selection: { color: string; dashed: boolean }
+}) {
+  const { width, height } = usePictureExtent(type, item.label)
+  return <BoxFrame width={width * item.size} height={height * item.size} rotation={rotation} scale={scale} selected={selected} selection={selection} />
+}
+
+function BoxFrame({
+  width,
+  height,
+  rotation,
+  scale,
+  selected,
+  selection,
+}: {
+  width: number
+  height: number
+  rotation: number
+  scale: number
+  selected: boolean
+  selection: { color: string; dashed: boolean }
+}) {
+  const w = Math.max(width, (2 * MIN_HIT_RADIUS_PX) / scale)
+  const h = Math.max(height, (2 * MIN_HIT_RADIUS_PX) / scale)
   const pad = selection.dashed ? 0.3 : 0.45
   return (
     <Group rotation={rotation}>

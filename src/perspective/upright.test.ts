@@ -4,7 +4,7 @@ import { gridLines } from '../field/pitchStyle'
 import { parseDrill, serializeDrill } from '../model/serialize'
 import { templateDrill } from '../model/templates'
 import { fitProjected, projectPoint } from './perspective'
-import { fieldToFlat, isStanding, labelCircle, makeProjector, projectedRotation, projectedTailTip, stopAtCircle, type FlatLayout } from './upright'
+import { fieldToFlat, isOnGrass, isStanding, labelCircle, makeProjector, projectedRotation, projectedTailTip, stopAtCircle, type FlatLayout } from './upright'
 
 const viewport = getViewport('full')
 const landscape: FlatLayout = { viewport, orientation: 'landscape', scale: 10, offsetX: 20, offsetY: 30, width: 1090, height: 740 }
@@ -54,6 +54,10 @@ describe('standing items', () => {
     expect(isStanding('ladder')).toBe(false)
     expect(isStanding({ type: 'text' })).toBe(true)
     expect(isStanding({ type: 'text', textFlat: true })).toBe(false)
+    expect(isStanding({ type: 'crest' })).toBe(true)
+    expect(isStanding({ type: 'crest', flat: true })).toBe(false)
+    expect(isOnGrass({ type: 'image', flat: true })).toBe(true)
+    expect(isOnGrass({ type: 'player', flat: true })).toBe(false)
   })
 })
 
