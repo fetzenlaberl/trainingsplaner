@@ -1125,6 +1125,20 @@ describe('fixing elements', () => {
   })
 })
 
+describe('text look', () => {
+  it('sets glow, outline and weight of texts in every scene and lets them grow big', () => {
+    const id = store().addItem({ type: 'text', color: '#ffffff', label: 'Pressing' }, 30, 30)
+    store().addScene()
+    store().setTextLook([id], { textGlow: 0.7, textOutline: '#000000', textThin: true, glowColor: '#22d3ee' })
+    expect(store().scenes.every((s) => s.items.find((i) => i.id === id)?.textGlow === 0.7)).toBe(true)
+    store().setTextLook([id], { textGlow: 0, textOutline: null })
+    const text = store().scenes[1].items.find((i) => i.id === id)!
+    expect(['textGlow' in text, 'textOutline' in text, text.textThin, text.glowColor]).toEqual([false, false, true, '#22d3ee'])
+    store().setItemSize(id, 30)
+    expect(store().scenes[0].items.find((i) => i.id === id)!.size).toBe(25)
+  })
+})
+
 describe('front and back', () => {
   it('moves elements to the front or back in every scene, as one undo step', () => {
     const a = store().addItem({ type: 'cone', color: ORANGE }, 1, 1)

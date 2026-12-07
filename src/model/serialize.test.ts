@@ -344,6 +344,17 @@ describe('serializeDrill / parseDrill', () => {
     expect(() => parseDrill(tamper((d) => (d.scenes[0].items[0].glowColor = true)))).toThrow()
   })
 
+  it('round-trips the text look and keeps big texts big', () => {
+    const drill = parseDrill(
+      tamper((d) => {
+        Object.assign(d.scenes[0].items[0], { type: 'text', size: 20, textGlow: 0.5, textOutline: '#000000', textThin: true })
+      }),
+    )
+    expect(drill.scenes[0].items[0]).toMatchObject({ size: 20, textGlow: 0.5, textOutline: '#000000', textThin: true })
+    const player = parseDrill(tamper((d) => (d.scenes[0].items[0].size = 20))).scenes[0].items[0]
+    if (player.type !== 'text') expect(player.size).toBe(2.5)
+  })
+
   it('round-trips guide lines, reads old files without them and rejects broken ones', () => {
     const guides = [{ id: 'g1', axis: 'x', at: 16.5 }, { id: 'g2', axis: 'y', at: 34 }]
     expect(parseDrill(tamper((d) => (d.guides = guides))).guides).toEqual(guides)

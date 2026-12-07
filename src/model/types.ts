@@ -134,8 +134,14 @@ export interface Item {
   kit?: Kit
   /** Border color of a player or number/letter marker drawn "with border" (missing = usual: white for players, dark for markers) */
   rim?: string
-  /** Color of the highlight glow (missing = yellow) */
+  /** Color of the highlight glow, for text the glow around the letters (missing = yellow) */
   glowColor?: string
+  /** Glow around the letters of a text, 0.1–1 (only type 'text'; missing = none) */
+  textGlow?: number
+  /** Outline color around the letters of a text (only type 'text'; missing = none) */
+  textOutline?: string
+  /** Text in normal weight instead of bold (only type 'text') */
+  textThin?: true
 }
 
 export interface Point {

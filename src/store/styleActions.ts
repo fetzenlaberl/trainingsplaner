@@ -16,7 +16,7 @@ export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 're
       const sizes = new Map<string, number>()
       for (const item of currentScene(s).items) {
         if (!ids.includes(item.id)) continue
-        sizes.set(item.id, clampItemSize(item.size + step))
+        sizes.set(item.id, clampItemSize(item.size + step, item.type))
         rememberStyle(item, { size: item.size + step })
       }
       return {
@@ -120,7 +120,7 @@ export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 're
         ...recorded(s),
         // Same size in every scene (no growing or shrinking during the animation).
         scenes: editAllScenes(s, (scene) => ({
-          items: updateItem(scene.items, id, { size: clampItemSize(size) }),
+          items: updateItem(scene.items, id, { size: clampItemSize(size, item?.type) }),
         })),
       }
     }),

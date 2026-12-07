@@ -1,6 +1,7 @@
+import { textExtent } from '../items/textExtent'
 import { dropOnTrash } from './trashDrop'
 import { useContext, useRef } from 'react'
-import { Circle, Ellipse, Group, Line } from 'react-konva'
+import { Circle, Ellipse, Group, Line, Rect } from 'react-konva'
 import type { Rect as ViewRect } from '../field/dimensions'
 import { clampToRect } from '../field/layout'
 import { ITEM_EXTENT, ROTATABLE_TYPES } from '../items/palette'
@@ -119,11 +120,15 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
               moveItem(item.id, pos.x, pos.y, useFollowStore.getState().on && !e.evt.altKey)
             }}
           >
+            {item.type === 'text' ? (
+              <TextFrame label={item.label} size={item.size} rotation={item.rotation + upright} scale={scale} selected={selected} selection={selection} />
+            ) : (
             <Circle
               radius={Math.max(extent / 2, MIN_HIT_RADIUS_PX / scale)}
               fill="transparent"
             />
-            {selected && (
+            )}
+            {selected && item.type !== 'text' && (
               <Circle
                 radius={extent / 2 + (selection.dashed ? 0.3 : 0.45)}
                 stroke={selection.color}
@@ -157,6 +162,9 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
                 kit={item.kit}
                 rim={item.rim}
                 glowColor={item.glowColor}
+                textGlow={item.textGlow}
+                textOutline={item.textOutline}
+                textThin={item.textThin}
                 name={item.name}
                 glow={item.glow ?? (item.highlight ? 1 : 0)}
               />
@@ -185,7 +193,8 @@ function RotationHandle({ item, scale }: { item: Item; scale: number }) {
   const pushHistory = useDrillStore((s) => s.pushHistory)
   const beforeRef = useRef<DrillContent | null>(null)
 
-  const distance = (ITEM_EXTENT[item.type] * item.size) / 2 + Math.max(0.8, 16 / scale)
+  const reach = item.type === 'text' ? textExtent(item.label).width : ITEM_EXTENT[item.type]
+  const distance = (reach * item.size) / 2 + Math.max(0.8, 16 / scale)
   const radius = Math.max(0.35, 8 / scale)
   const rad = (item.rotation * Math.PI) / 180
   const hx = item.x + Math.cos(rad) * distance
@@ -235,4 +244,44 @@ function RotationHandle({ item, scale }: { item: Item; scale: number }) {
 function openTextEditor(item: { id: string; type: string }) {
   if (item.type !== 'text' && item.type !== 'textbox' && item.type !== 'crest') return
   useToolStore.getState().setEditingContentId(item.id)
+}
+
+/** Grip and selection frame of a text: a box around its letters (also for big headlines). */
+function TextFrame({
+  label,
+  size,
+  rotation,
+  scale,
+  selected,
+  selection,
+}: {
+  label: string
+  size: number
+  rotation: number
+  scale: number
+  selected: boolean
+  selection: { color: string; dashed: boolean }
+}) {
+  const { width, height } = textExtent(label)
+  const w = Math.max(width * size, (2 * MIN_HIT_RADIUS_PX) / scale)
+  const h = Math.max(height * size, (2 * MIN_HIT_RADIUS_PX) / scale)
+  const pad = selection.dashed ? 0.3 : 0.45
+  return (
+    <Group rotation={rotation}>
+      <Rect x={-w / 2} y={-h / 2} width={w} height={h} fill="transparent" />
+      {selected && (
+        <Rect
+          x={-w / 2 - pad}
+          y={-h / 2 - pad}
+          width={w + 2 * pad}
+          height={h + 2 * pad}
+          cornerRadius={0.4}
+          stroke={selection.color}
+          strokeWidth={selection.dashed ? Math.max(0.12, 2 / scale) : Math.max(0.15, 2.5 / scale)}
+          dash={selection.dashed ? [0.5, 0.35] : undefined}
+          listening={false}
+        />
+      )}
+    </Group>
+  )
 }

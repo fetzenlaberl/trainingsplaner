@@ -75,10 +75,23 @@ export const MIN_ITEM_SIZE = 0.5
 export const MAX_ITEM_SIZE = 2.5
 export const ITEM_SIZE_STEP = 0.25
 
-/** Keeps a size factor in the allowed range (rounded to 2 decimals). */
-export function clampItemSize(size: number): number {
+/** Texts may grow much bigger, e.g. as a headline across the pitch (10 × the usual maximum). */
+export const MAX_TEXT_SIZE = 25
+
+/** Largest size factor of an item type. */
+export function maxItemSize(type?: string): number {
+  return type === 'text' ? MAX_TEXT_SIZE : MAX_ITEM_SIZE
+}
+
+/** Keeps a size factor in the allowed range of the type (rounded to 2 decimals). */
+export function clampItemSize(size: number, type?: string): number {
   if (!Number.isFinite(size)) return 1
-  return Math.round(Math.min(Math.max(size, MIN_ITEM_SIZE), MAX_ITEM_SIZE) * 100) / 100
+  return Math.round(Math.min(Math.max(size, MIN_ITEM_SIZE), maxItemSize(type)) * 100) / 100
+}
+
+/** Step of the − / + buttons: bigger steps for big texts. */
+export function itemSizeStep(size: number): number {
+  return size < MAX_ITEM_SIZE ? ITEM_SIZE_STEP : size < 10 ? 1 : 2.5
 }
 
 export interface ItemTemplate {

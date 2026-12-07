@@ -1,3 +1,4 @@
+import { TEXT_BOX_WIDTH, TEXT_SIZE } from '../items/textExtent'
 import { useContext, useMemo } from 'react'
 import { Circle, Ellipse, Group, Line, Rect, RegularPolygon, Shape, Wedge } from 'react-konva'
 import { MeterText } from './MeterText'
@@ -68,12 +69,10 @@ const BALL_RADIUS = 0.55
 const CONE_RADIUS = 0.5
 const GOAL_WIDTH = 5
 const GOAL_DEPTH = 2
-const TEXT_SIZE = 2
-const TEXT_BOX_WIDTH = 16
 const NAME_FONT_SIZE = 0.8
 const GLOW_COLOR = '#fde047'
 
-type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'glowColor'> & {
+type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'glowColor' | 'textGlow' | 'textOutline' | 'textThin'> & {
   /** Player name tag (empty = none) */
   name?: string
   /** Highlight ring strength 0..1 */
@@ -81,7 +80,7 @@ type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' |
 }
 
 /** Draws an item centered at (0, 0) in meter units. */
-export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor }: ShapeProps) {
+export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor, textGlow, textOutline, textThin }: ShapeProps) {
   const pitchColor = useContext(PitchColorContext)
   const upright = -useContext(ViewRotationContext)
   const onWhite = pitchColor === 'white'
@@ -331,23 +330,48 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
       return <WhistleShape color={color} />
     case 'footprints':
       return <FootprintsShape color={color} rotation={rotation} />
-    case 'text':
+    case 'text': {
+      const common = {
+        text: label,
+        rotation: rotation + upright,
+        width: TEXT_BOX_WIDTH,
+        offsetX: TEXT_BOX_WIDTH / 2,
+        offsetY: TEXT_SIZE / 2,
+        align: 'center' as const,
+        fontSize: TEXT_SIZE,
+        fontStyle: textThin ? 'normal' : 'bold',
+      }
+      const glowFill = glowColor ?? GLOW_COLOR
       return (
-        <MeterText
-          text={label}
-          rotation={rotation + upright}
-          width={TEXT_BOX_WIDTH}
-          offsetX={TEXT_BOX_WIDTH / 2}
-          offsetY={TEXT_SIZE / 2}
-          align="center"
-          fontSize={TEXT_SIZE}
-          fontStyle="bold"
-          fill={displayColor(color, pitchColor)}
-          shadowColor="#000000"
-          shadowBlur={onWhite ? 0 : 0.3}
-          shadowOpacity={0.6}
-        />
+        <Group>
+          {/* Glow: the letters twice, blurred in the glow color behind the text */}
+          {textGlow
+            ? [1.6, 0.7].map((blur) => (
+                <MeterText
+                  key={blur}
+                  {...common}
+                  fill={glowFill}
+                  stroke={glowFill}
+                  strokeWidth={0.12 * textGlow}
+                  shadowColor={glowFill}
+                  shadowBlur={blur * textGlow}
+                  shadowOpacity={1}
+                  opacity={0.35 + 0.5 * textGlow}
+                  listening={false}
+                />
+              ))
+            : null}
+          <MeterText
+            {...common}
+            fill={displayColor(color, pitchColor)}
+            {...(textOutline ? { stroke: textOutline, strokeWidth: 0.18, fillAfterStrokeEnabled: true, lineJoin: 'round' as const } : {})}
+            shadowColor="#000000"
+            shadowBlur={onWhite || textGlow ? 0 : 0.3}
+            shadowOpacity={0.6}
+          />
+        </Group>
       )
+    }
   }
 }
 

@@ -19,6 +19,7 @@ import { styleActions } from './styleActions'
 import { elementActions } from './elementActions'
 import { propertyActions } from './propertyActions'
 import { guideActions } from './guideActions'
+import { textActions, type TextLook } from './textActions'
 
 // Everything that was public before stays importable from here.
 export {
@@ -279,6 +280,10 @@ export interface DrillState extends DrillContent {
   setCamera: (change: Partial<Camera>) => void
   /** Gives the current scene its own camera (starting from what it shows now) or lets it follow the base camera again; one undo step. */
   setSceneOwnCamera: (own: boolean) => void
+  /** Text look (glow, outline, weight, glow color) in every scene; record = false for live slider moves (no undo step). */
+  setTextLook: (ids: string[], look: TextLook, record?: boolean) => void
+  /** Size of one item while a slider moves (no undo step; the slider records one around it). */
+  setItemSizeLive: (id: string, size: number) => void
   /** Adds a guide line and returns its id (no undo step, marks the drill as changed). */
   addGuide: (axis: Guide['axis'], at: number) => string
   /** Moves a guide line (no undo step). */
@@ -304,6 +309,7 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
   ...styleActions(set, get),
   ...elementActions(set, get),
   ...guideActions(set),
+  ...textActions(set),
   ...propertyActions(set, get),
 
   loadDrill: (drill) => rawSet(stateFromDrill(drill)),

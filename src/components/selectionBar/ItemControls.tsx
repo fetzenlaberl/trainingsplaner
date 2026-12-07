@@ -1,10 +1,10 @@
 import {
   BALL_STYLES,
   COLORABLE_TYPES,
-  ITEM_SIZE_STEP,
+  itemSizeStep,
+  maxItemSize,
   MARKER_LETTERS,
   MARKER_NUMBERS,
-  MAX_ITEM_SIZE,
   MIN_ITEM_SIZE,
   markerValues,
   PLAYER_COLORS,
@@ -24,6 +24,7 @@ import { KitControls } from './KitControls'
 import { FacingButton, GlowColorPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SymbolPicker } from './LookPickers'
 import { GOAL_VIEWS, NO_FILL_OPTION, POLE_LEANS, ROTATE_STEP, SHORT_NAME_TYPES, SYMBOL_TYPES, type Part } from './options'
 import { TextBoxControls, TextBoxFrame } from './TextBoxControls'
+import { TextLookControls } from './TextLookControls'
 
 export function ItemControls({ item, part }: { item: Item; part: Part }) {
   const rotateItem = useDrillStore((s) => s.rotateItem)
@@ -46,7 +47,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
           title="Kleiner"
           aria-label="Kleiner"
           disabled={item.size <= MIN_ITEM_SIZE}
-          onClick={() => setItemSize(item.id, item.size - ITEM_SIZE_STEP)}
+          onClick={() => setItemSize(item.id, item.size - itemSizeStep(item.size - 0.01))}
         >
           −
         </button>
@@ -58,8 +59,8 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
           className={buttonClass}
           title="Größer"
           aria-label="Größer"
-          disabled={item.size >= MAX_ITEM_SIZE}
-          onClick={() => setItemSize(item.id, item.size + ITEM_SIZE_STEP)}
+          disabled={item.size >= maxItemSize(item.type)}
+          onClick={() => setItemSize(item.id, item.size + itemSizeStep(item.size))}
         >
           +
         </button>
@@ -211,6 +212,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
           onChange={(label) => setItemLabel(item.id, label)}
         />
       )}
+      {part === 'main' && item.type === 'text' && <TextLookControls item={item} />}
 
       {part === 'more' && (item.type === 'player' || item.type === 'figure') && (
         <>

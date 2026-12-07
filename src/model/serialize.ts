@@ -118,7 +118,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 46: border color of players and number/letter markers, color of the highlight glow,
 //   zones with up to 64 corners (before 32).
 // Version 47: guide lines of the editor.
-export const FILE_VERSION = 47
+// Version 48: text look (glow, outline, normal weight) and texts up to 25 × size.
+export const FILE_VERSION = 48
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -507,7 +508,7 @@ function parseItem(value: unknown): Item {
     x: value.x,
     y: value.y,
     rotation: value.rotation,
-    size: value.size === undefined ? 1 : clampItemSize(value.size),
+    size: value.size === undefined ? 1 : clampItemSize(value.size, value.type as string),
     shape: (value.shape as PlayerShape | undefined) ?? 'circle',
     color: value.color,
     label: value.label,
@@ -522,6 +523,10 @@ function parseItem(value: unknown): Item {
     ...(kit ? { kit } : {}),
     ...(typeof value.rim === 'string' && value.rim ? { rim: value.rim } : {}),
     ...(typeof value.glowColor === 'string' && value.glowColor ? { glowColor: value.glowColor } : {}),
+    // Text look (version 48): glow, outline and normal weight.
+    ...(isNumber(value.textGlow) && value.textGlow > 0 ? { textGlow: Math.min(1, Math.max(0.1, Math.round(value.textGlow * 100) / 100)) } : {}),
+    ...(typeof value.textOutline === 'string' && value.textOutline ? { textOutline: value.textOutline } : {}),
+    ...(value.textThin === true ? { textThin: true as const } : {}),
   }
 }
 

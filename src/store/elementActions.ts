@@ -95,7 +95,7 @@ export function elementActions(set: SetDrill, get: GetDrill): Pick<DrillState, '
         x,
         y,
         rotation: item.rotation ?? 0,
-        size: clampItemSize(item.size ?? (item.type === 'player' ? DEFAULT_PLAYER_SIZE : 1)),
+        size: clampItemSize(item.size ?? (item.type === 'player' ? DEFAULT_PLAYER_SIZE : 1), item.type),
         shape: item.shape ?? 'circle',
         name: item.name ?? '',
         highlight: item.highlight ?? false,
