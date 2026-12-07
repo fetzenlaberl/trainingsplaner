@@ -4,10 +4,12 @@ import './index.css'
 import App from './App.tsx'
 import { isPhoneScreen } from './hooks/useIsPhone'
 import { applyUiTheme, useUiTheme } from './settings/uiTheme'
+import { applyViewport } from './settings/layoutMode'
 import { restoreDrill, startAutosave } from './store/persistence'
 import { useViewStore } from './store/viewStore'
 
 applyUiTheme(useUiTheme.getState().theme)
+applyViewport()
 restoreDrill()
 startAutosave()
 

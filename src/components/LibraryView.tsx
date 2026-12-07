@@ -1,5 +1,6 @@
 import { PhoneFold } from './PhoneFold'
 import { UiThemePicker } from './UiThemePicker'
+import { LayoutModePicker } from './LayoutModePicker'
 import { useIsPhone } from '../hooks/useIsPhone'
 import { listMatches, putMatches } from '../teams/matchDb'
 import { listJournal, putJournalEntries } from '../journal/journalDb'
@@ -295,7 +296,13 @@ export function LibraryView() {
         </PhoneFold>
         {phone && (
           <PhoneFold label="Darstellung">
-            <UiThemePicker />
+            <div className="flex flex-col gap-3">
+              <UiThemePicker />
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs text-slate-400">Ansicht</span>
+                <LayoutModePicker />
+              </div>
+            </div>
           </PhoneFold>
         )}
       </div>

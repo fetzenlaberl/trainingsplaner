@@ -17,9 +17,10 @@ import { BoardView } from './components/board/BoardView'
 import { Timeline } from './components/Timeline'
 import { buttonClass } from './components/ui'
 import { useFullscreen } from './hooks/useFullscreen'
-import { useIsPhone } from './hooks/useIsPhone'
+import { chooseLayout, useIsPhone, useLayoutMode } from './hooks/useIsPhone'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { PhoneApp } from './phone/PhoneApp'
+import { LAYOUT_MODES } from './settings/layoutMode'
 import { SharedDrillGate } from './share/SharedDrillGate'
 import { UpdateBanner, useInstallPrompt } from './pwa/AppBanners'
 import { useLayoutStore } from './store/layoutStore'
@@ -60,6 +61,7 @@ function DesktopApp() {
   const fieldPanel = useLayoutStore((s) => s.fieldPanel)
   const setFieldPanel = useLayoutStore((s) => s.setFieldPanel)
   const uiTheme = useUiTheme((s) => s.theme)
+  const layoutMode = useLayoutMode()
   const setUiTheme = useUiTheme((s) => s.setTheme)
   const selectionLook = useSelectionLookStore((s) => s.look)
   const setSelectionLook = useSelectionLookStore((s) => s.setLook)
@@ -131,6 +133,13 @@ function DesktopApp() {
                   section: 'Darstellung',
                   checked: uiTheme === value,
                   onSelect: () => setUiTheme(value),
+                })),
+                ...LAYOUT_MODES.map(({ value, label, hint }) => ({
+                  label,
+                  hint,
+                  section: 'Ansicht',
+                  checked: layoutMode === value,
+                  onSelect: () => chooseLayout(value),
                 })),
                 ...SELECTION_LOOKS.map(({ value, label, hint }) => ({
                   label,
