@@ -12,17 +12,18 @@ import {
   wavePolyline,
 } from '../lines/geometry'
 import { useContext } from 'react'
-import { Circle } from 'react-konva'
+import { Circle, Rect } from 'react-konva'
 import { MeterText } from './MeterText'
 import { pointAtDistance } from '../lines/geometry'
 import { ViewRotationContext } from './viewRotationContext'
 import { displayColor } from '../field/pitchStyle'
 import { dashStyle, lineHead, lineTail, weightFactor } from '../lines/styles'
-import type { BallHeight, Line, LineEnd, Point } from '../model/types'
+import type { BallHeight, Line, LineEnd, Point, StepStyle } from '../model/types'
+import { stepStyleOf } from '../lines/steps'
 import { ballHeightAt, hasBallHeight } from '../lines/ballHeight'
 import { PitchColorContext } from './pitchColorContext'
 
-type LineShapeProps = Pick<Line, 'type' | 'points' | 'smooth' | 'arc' | 'color' | 'pattern' | 'weight' | 'head' | 'tail' | 'height'> & {
+type LineShapeProps = Pick<Line, 'type' | 'points' | 'smooth' | 'arc' | 'color' | 'pattern' | 'weight' | 'head' | 'tail' | 'height' | 'stepStyle'> & {
   /** Action step number shown on the line */
   step?: number | null
   /** Pixels per meter, used to keep lines readable at small sizes */
@@ -43,6 +44,7 @@ export function LineShape({
   tail,
   height,
   step = null,
+  stepStyle,
   scale,
   opacity = 1,
 }: LineShapeProps) {
@@ -112,7 +114,7 @@ export function LineShape({
     <Group listening={false} opacity={opacity}>
       {bodyShapes}
       {step !== null && (
-        <StepBadge step={step} at={pointAtDistance(path, total / 2)} radius={Math.max(0.9, 9 / scale)} rotation={upright} />
+        <StepBadge step={step} path={path} total={total} look={stepStyleOf({ stepStyle })} radius={Math.max(0.9, 9 / scale)} rotation={upright} />
       )}
       {height && height !== 'flat' && hasBallHeight(type) && (
         <KonvaLine points={flatten(flightArc(path, total, height, upright))} stroke={color} strokeWidth={strokeWidth * 0.7} opacity={0.8} lineCap="round" lineJoin="round" />
@@ -235,21 +237,53 @@ function EndShape({
   }
 }
 
-/** Numbered circle marking the order of actions. */
+/** Numbered badge marking the order of actions, in the look chosen for the line. */
 function StepBadge({
   step,
-  at,
-  radius,
+  path,
+  total,
+  look,
+  radius: baseRadius,
   rotation,
 }: {
   step: number
-  at: { x: number; y: number }
+  path: Point[]
+  total: number
+  look: StepStyle
   radius: number
   rotation: number
 }) {
+  const radius = baseRadius * look.size
+  // At the start or end the badge sits a little inside the line, clear of the arrowhead.
+  const inset = Math.min(radius * 1.6, total / 2)
+  const at = pointAtDistance(path, look.at === 'start' ? inset : look.at === 'end' ? total - inset : total / 2)
+  const outline = look.shape === 'outline'
   return (
     <>
-      <Circle x={at.x} y={at.y} radius={radius} fill="#111827" stroke="#ffffff" strokeWidth={radius * 0.15} />
+      {look.shape === 'square' ? (
+        <Rect
+          x={at.x}
+          y={at.y}
+          width={radius * 1.8}
+          height={radius * 1.8}
+          offsetX={radius * 0.9}
+          offsetY={radius * 0.9}
+          rotation={rotation}
+          cornerRadius={radius * 0.25}
+          fill={look.fill}
+          stroke="#ffffff"
+          strokeWidth={radius * 0.15}
+        />
+      ) : (
+        <Circle
+          x={at.x}
+          y={at.y}
+          radius={radius}
+          fill={outline ? 'rgba(255,255,255,0.85)' : look.fill}
+          stroke={outline ? look.fill : '#ffffff'}
+          strokeWidth={radius * (outline ? 0.22 : 0.15)}
+        />
+      )}
       <MeterText
         text={String(step)}
         x={at.x}
@@ -263,7 +297,7 @@ function StepBadge({
         verticalAlign="middle"
         fontSize={radius * (step > 9 ? 1 : 1.25)}
         fontStyle="bold"
-        fill="#ffffff"
+        fill={look.text}
       />
     </>
   )

@@ -27,7 +27,7 @@ Web-App, mit der Trainer Übungen auf einem Spielfeld zeichnen, als Szenenfolge 
 - `Item` (Spieler, Ball, Material, Figuren, Text …), `Line` (Pass, Laufweg, Dribbling, Schuss, Linie, Freihand; Ballhöhe bei Pass/Schuss), `Zone` (Feldmarkierung).
 - Daneben: `TrainingSession` mit Blöcken, `Team`, `Match`, `JournalEntry`, `Design`, `Notebook` (Zeichenbrett).
 - Grundregeln: Koordinaten immer in Metern relativ zum Feld, nie in Pixeln. Ein Item behält seine id über alle Szenen; die Animation interpoliert dazwischen. Größe, Farbe, Hervorheben und das Aussehen des eingezeichneten Felds gelten in allen Szenen; Position und Drehung pro Szene; mit „🔗 Mitziehen“ (Standard an, `src/store/followStore.ts`) wandert eine Verschiebung in die folgenden Szenen mit, solange das Objekt dort noch an der alten Stelle stand (Alt beim Ziehen = nur diese Szene; nur Objekte, nicht Linien/Zonen). Fixiert (`locked`) gilt in allen Szenen.
-- Dateiformat Übung: Version 51 (`src/model/serialize.ts`), Sicherung: Version 20 (`src/library/library.ts`). Ältere Dateien müssen immer weiter ladbar bleiben.
+- Dateiformat Übung: Version 52 (`src/model/serialize.ts`), Sicherung: Version 20 (`src/library/library.ts`). Ältere Dateien müssen immer weiter ladbar bleiben.
 
 ## Funktionsumfang (Stand)
 1.–7. Spielfeld, Objekte, Linien, Bearbeiten, Export PNG/PDF, Animation mit 3D-Ansicht, Videoexport WebM/MP4 – erledigt.

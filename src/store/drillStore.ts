@@ -9,7 +9,7 @@ import type { ZoneTemplate } from '../items/zones'
 import type { DrillInfo } from '../model/drillInfo'
 import { emptyDrill } from '../model/serialize'
 import type { Design } from '../design/design'
-import type { Camera, Category, Drill, DrillArea, Guide, TitleCard, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, BallHeight, PlayerShape, Point, Scene, Zone } from '../model/types'
+import type { Camera, Category, Drill, DrillArea, Guide, TitleCard, FigurePose, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, BallHeight, PlayerShape, Point, Scene, Zone, StepStyle } from '../model/types'
 import { currentScene, stateFromDrill, todayIso, withChangeDay, type Element, type SetDrill } from './drillHelpers'
 import { pitchActions } from './pitchActions'
 import { sceneActions } from './sceneActions'
@@ -230,6 +230,8 @@ export interface DrillState extends DrillContent {
   ) => string
   /** Sets the action step number of a line (null = none). */
   setLineStep: (id: string, step: number | null) => void
+  /** Look of the step numbers of these lines in all scenes ('all' = every line of the drill), one undo step (`live`: none, for sliders). */
+  setLinesStepStyle: (ids: string[] | 'all', change: Partial<StepStyle>, live?: boolean) => void
   /** Closes gaps in the step numbers of the current scene. */
   renumberLineSteps: () => void
   /** Pattern, weight and ends of a line (head/tail undefined = usual end of the line type). */

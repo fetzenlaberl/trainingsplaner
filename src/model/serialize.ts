@@ -47,7 +47,7 @@ import { legacyBendToPoints } from '../lines/geometry'
 import { cleanCaption } from '../animation/caption'
 import { BALL_HEIGHTS } from '../lines/ballHeight'
 import { isDefaultCamera, normalizeCamera } from '../perspective/camera'
-import { clampStep } from '../lines/steps'
+import { clampStep, parseStepStyle } from '../lines/steps'
 import { drillInfoFromData, EMPTY_DRILL_INFO } from './drillInfo'
 import { defaultPattern, LINE_ENDS, LINE_PATTERNS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
 import type {
@@ -125,7 +125,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 //   title card of the drill.
 // Version 50: lines as circular arcs (`arc`).
 // Version 51: pictures and crests on the grass (`flat`), bigger up to the pitch width.
-export const FILE_VERSION = 51
+// Version 52: look of the step numbers on lines (`stepStyle`).
+export const FILE_VERSION = 52
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -609,6 +610,8 @@ function parseLine(value: unknown): Line {
     pattern: (value.pattern as LinePattern | undefined) ?? defaultPattern(type),
     weight: (value.weight as LineWeight | undefined) ?? 'medium',
     step: typeof value.step === 'number' ? clampStep(value.step) : null,
+    // Look of the step number (version 52); broken values fall back to the usual look.
+    ...(parseStepStyle(value.stepStyle) ? { stepStyle: parseStepStyle(value.stepStyle) } : {}),
     ...(value.head !== undefined ? { head: value.head as LineEnd } : {}),
     ...(value.tail !== undefined && value.tail !== 'none' ? { tail: value.tail as LineEnd } : {}),
     ...(value.height !== undefined && value.height !== 'flat' ? { height: value.height as BallHeight } : {}),

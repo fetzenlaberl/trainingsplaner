@@ -14,6 +14,7 @@ import { buttonClass, toggleButtonClass } from '../ui'
 import type { Part } from './options'
 import { canChangeType } from '../../lines/lineType'
 import { LineTypeSelect } from './LineTypeSelect'
+import { StepLookPopover } from './StepLookPopover'
 
 export function LineControls({ line, part }: { line: Line; part: Part }) {
   const setLineSmooth = useDrillStore((s) => s.setLineSmooth)
@@ -89,6 +90,7 @@ export function LineControls({ line, part }: { line: Line; part: Part }) {
             <button type="button" className={buttonClass} title="Nummer entfernen" onClick={() => setLineStep(line.id, null)}>
               ohne
             </button>
+            <StepLookPopover lines={[line]} />
           </>
         )}
       </div>

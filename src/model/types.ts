@@ -172,6 +172,22 @@ export type BallHeight = 'flat' | 'mid' | 'high'
 /** Look of a line end: filled arrowhead, open arrowhead (V), slim long arrowhead, dot, bar ("up to here"), nothing. */
 export type LineEnd = 'arrow' | 'open' | 'slim' | 'dot' | 'bar' | 'none'
 
+export type StepShape = 'circle' | 'square' | 'outline'
+export type StepPosition = 'start' | 'middle' | 'end'
+
+/** Look of the numbered step badge on a line; the same in every scene. */
+export interface StepStyle {
+  /** Fill of the badge (ring color for 'outline') */
+  fill: string
+  /** Color of the digits */
+  text: string
+  shape: StepShape
+  /** Size factor 0.6–2.5 (1 = usual size) */
+  size: number
+  /** Where on the line the badge sits */
+  at: StepPosition
+}
+
 export interface Line {
   id: string
   type: LineType
@@ -184,6 +200,8 @@ export interface Line {
   weight: LineWeight
   /** Number of the action step shown on the line (1, 2, 3 …), or null */
   step: number | null
+  /** Look of the step number (missing = black circle, white digits, normal size, in the middle) */
+  stepStyle?: StepStyle
   /** Fixed: cannot be selected or moved on the pitch (missing = free) */
   locked?: boolean
   /** Own opacity 0.05–1, e.g. for faint size labels (missing = fully visible) */

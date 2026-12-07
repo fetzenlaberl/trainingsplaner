@@ -699,3 +699,19 @@ describe('version 22: retreat lines, notes and crests', () => {
     expect(() => parseDrill(JSON.stringify(data))).toThrow(DrillFileError)
   })
 })
+
+describe('step number look (version 52)', () => {
+  it('keeps a chosen look and drops broken or default values', () => {
+    const text = tamper((d) => {
+      d.scenes[0].lines[0].stepStyle = { fill: '#9ca3af', text: '#111827', shape: 'square', size: 1.5, at: 'end' }
+      if (d.scenes[0].lines[1]) d.scenes[0].lines[1].stepStyle = { fill: 'red', size: 99, shape: 'star', at: 'start' }
+    })
+    const lines = parseDrill(text).scenes[0].lines
+    expect(lines[0].stepStyle).toEqual({ fill: '#9ca3af', text: '#111827', shape: 'square', size: 1.5, at: 'end' })
+    if (lines[1]) expect(lines[1].stepStyle).toEqual({ fill: '#111827', text: '#ffffff', shape: 'circle', size: 2.5, at: 'start' })
+    const plain = tamper((d) => {
+      d.scenes[0].lines[0].stepStyle = { fill: '#111827', text: '#ffffff', shape: 'circle', size: 1, at: 'middle' }
+    })
+    expect(parseDrill(plain).scenes[0].lines[0].stepStyle).toBeUndefined()
+  })
+})

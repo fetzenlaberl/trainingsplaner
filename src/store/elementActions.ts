@@ -172,6 +172,9 @@ export function elementActions(set: SetDrill, get: GetDrill): Pick<DrillState, '
       ...(style.tail !== undefined && style.tail !== 'none' ? { tail: style.tail } : {}),
       ...(style.height && style.height !== 'flat' && hasBallHeight(type) ? { height: style.height } : {}),
     }
+    // A numbered line looks like the numbers already restyled in this scene.
+    const styled = currentScene(get()).lines.findLast((l) => l.stepStyle)
+    if (line.step !== null && styled?.stepStyle) line.stepStyle = styled.stepStyle
     set((s) => ({
       ...recorded(s),
       scenes: editScene(s, (scene) => ({ lines: [...scene.lines, line] })),

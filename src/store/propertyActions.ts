@@ -1,7 +1,7 @@
 import { rememberStyle } from '../items/rememberedStyle'
 import { hasBallHeight } from '../lines/ballHeight'
 import { changeLineType } from '../lines/lineType'
-import { clampStep, renumberSteps } from '../lines/steps'
+import { clampStep, renumberSteps, withStepStyle } from '../lines/steps'
 import { clampFillOpacity, clampZoneSize } from '../items/zones'
 import type { Item, Line, Zone } from '../model/types'
 import { SYMBOL_TYPES } from '../items/palette'
@@ -9,7 +9,7 @@ import { currentScene, normalizeAngle, recorded, editScene, updateItem, updateLi
 import type { DrillState } from './drillStore'
 
 /** Properties that belong to the current scene: item shape, pose, labels; line style, steps and bends; zones. */
-export function propertyActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'setItemShape' | 'setItemsLook' | 'setSymbolStyle' | 'setGoalView' | 'setItemLean' | 'setItemPose' | 'setItemFacing' | 'removeLinePoint' | 'clearLineBends' | 'setLineStep' | 'renumberLineSteps' | 'setLineStyle' | 'setLinesType' | 'setLinesHeight' | 'setLineSmooth' | 'updateZone' | 'setItemLabel' | 'setItemName' | 'setZoneLive' | 'setLinePoint' | 'insertLinePoint'> {
+export function propertyActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'setItemShape' | 'setItemsLook' | 'setSymbolStyle' | 'setGoalView' | 'setItemLean' | 'setItemPose' | 'setItemFacing' | 'removeLinePoint' | 'clearLineBends' | 'setLineStep' | 'setLinesStepStyle' | 'renumberLineSteps' | 'setLineStyle' | 'setLinesType' | 'setLinesHeight' | 'setLineSmooth' | 'updateZone' | 'setItemLabel' | 'setItemName' | 'setZoneLive' | 'setLinePoint' | 'insertLinePoint'> {
   return {
   setItemShape: (id, shape) =>
     set((s) => ({
@@ -107,6 +107,14 @@ export function propertyActions(set: SetDrill, _get: GetDrill): Pick<DrillState,
       ...recorded(s),
       scenes: editScene(s, (scene) => ({
         lines: updateLine(scene.lines, id, (l) => ({ ...l, step: step === null ? null : clampStep(step) })),
+      })),
+    })),
+  setLinesStepStyle: (ids, change, live = false) =>
+    set((s) => ({
+      ...(live ? {} : recorded(s)),
+      scenes: s.scenes.map((scene) => ({
+        ...scene,
+        lines: scene.lines.map((l) => (ids === 'all' || ids.includes(l.id) ? withStepStyle(l, change) : l)),
       })),
     })),
   renumberLineSteps: () =>

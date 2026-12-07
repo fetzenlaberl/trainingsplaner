@@ -11,6 +11,7 @@ import { KitControls } from './KitControls'
 import { AllScenesButton } from './AllScenesButton'
 import { LockButton } from './LockButton'
 import { LineTypeSelect } from './LineTypeSelect'
+import { StepLookPopover } from './StepLookPopover'
 import { canChangeType } from '../../lines/lineType'
 import { FacingButton, GlowColorPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SymbolPicker } from './LookPickers'
 import { OrderButtons } from './OrderButtons'
@@ -37,6 +38,7 @@ export function MultiControls() {
   const onlyItems = colorable.every((el) => !isLine(el) && !isZone(el))
   const typeLines = elements.filter((el): el is Line => isLine(el) && canChangeType(el))
   const flightLines = elements.filter((el): el is Line => isLine(el) && hasBallHeight(el.type))
+  const numberedLines = elements.filter((el): el is Line => isLine(el) && el.step !== null)
   // Objects and lines have an own opacity; zones have their fill opacity instead.
   const alphaTargets = elements
   // Same look settings as "Mehr" for a single object, each for the objects that have it.
@@ -85,6 +87,7 @@ export function MultiControls() {
         />
       )}
       {typeLines.length > 0 && <LineTypeSelect lines={typeLines} />}
+      {numberedLines.length > 0 && <StepLookPopover lines={numberedLines} />}
       {items.some(showsKit) && <KitControls items={items.filter(showsKit)} />}
       <button type="button" className={buttonClass} title="Duplizieren (Strg+D)" onClick={() => insertCopies(elements)}>
         Duplizieren
