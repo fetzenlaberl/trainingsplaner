@@ -4,8 +4,8 @@ import type { BallHeight, LineEnd, Point } from '../model/types'
 import { DEFAULT_ZONE_COLOR } from '../items/zones'
 import type { LineType } from '../model/types'
 
-/** 'area' = "Fläche zeichnen": tap free corners of a zone */
-export type Tool = 'select' | LineType | 'area'
+/** 'area' = "Fläche zeichnen": tap free corners of a zone; 'lasso' = select by tapping corners or circling */
+export type Tool = 'select' | LineType | 'area' | 'lasso'
 
 const PEN_ONLY_KEY = 'trainingsplaner.penOnly'
 
@@ -49,11 +49,14 @@ interface ToolState {
   showLocked: boolean
   /** Corners tapped so far with "Fläche zeichnen" (field meters) */
   areaPoints: Point[]
+  /** Corners of the lasso being drawn (meters) */
+  lassoPoints: Point[]
   /** Color of the next drawn area */
   areaColor: string
   /** The next drawn area gets rounded corners */
   areaRounded: boolean
   setAreaPoints: (points: Point[]) => void
+  setLassoPoints: (points: Point[]) => void
   setAreaColor: (color: string) => void
   setAreaRounded: (rounded: boolean) => void
   setTool: (tool: Tool) => void
@@ -90,14 +93,16 @@ export const useToolStore = create<ToolState>((set) => ({
   draggingId: null,
   editingCornersId: null,
   areaPoints: [],
+  lassoPoints: [],
   areaColor: DEFAULT_ZONE_COLOR,
   areaRounded: false,
   editingContentId: null,
   showLocked: false,
   setShowLocked: (showLocked) => set({ showLocked }),
   // Switching tools drops an unfinished area.
-  setTool: (tool) => set({ tool, areaPoints: [] }),
+  setTool: (tool) => set({ tool, areaPoints: [], lassoPoints: [] }),
   setAreaPoints: (areaPoints) => set({ areaPoints }),
+  setLassoPoints: (lassoPoints) => set({ lassoPoints }),
   setAreaColor: (areaColor) => set({ areaColor }),
   setAreaRounded: (areaRounded) => set({ areaRounded }),
   setLineColor: (lineColor) => set({ lineColor }),

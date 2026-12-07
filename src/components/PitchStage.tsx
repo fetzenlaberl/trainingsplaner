@@ -43,6 +43,8 @@ import { RulerOverlay } from './RulerOverlay'
 import { TitleCardOverlay } from './TitleCardOverlay'
 import { RULER_SIZE, SNAP_DISTANCE_PX, snapPoint } from '../field/rulers'
 import { cancelArea, finishArea, tapArea, undoAreaCorner } from './areaTool'
+import { cancelLasso, finishLasso, tapLasso, undoLassoCorner } from './lassoTool'
+import { LassoDraft } from './LassoDraft'
 import { AreaDraft, AREA_CLOSE_PX } from './AreaDraft'
 import { useGuideView } from '../store/guideViewStore'
 import { footnoteColor, footnoteFontSize, footnoteText, useFootnoteStore } from '../settings/footnote'
@@ -122,6 +124,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const transformerRef = useRef<Konva.Transformer>(null)
   /** "Fläche zeichnen": where the mouse is, for the dashed edge to the next corner */
   const [areaHover, setAreaHover] = useState<Point | null>(null)
+  /** Freehand part of the lasso while the finger or mouse is dragging */
+  const [lassoStroke, setLassoStroke] = useState<Point[]>([])
   /** "⬚ Bereich": the next rectangle zooms into that area instead of selecting */
   const [zoomAreaMode, setZoomAreaMode] = useState(false)
   /** Selection rectangle in container pixels while it is being dragged */
@@ -175,6 +179,53 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
     if (!showGuides || !snap || guides.length === 0) return p
     const snapped = snapPoint(p, guides, SNAP_DISTANCE_PX / layout.scale)
     return { x: snapped.x, y: snapped.y }
+  }
+
+  // "Lasso": Enter selects, Escape drops the outline, Backspace removes the last corner.
+  useEffect(() => {
+    if (tool !== 'lasso') return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (useToolStore.getState().lassoPoints.length === 0) return
+      if (e.key === 'Enter') finishLasso()
+      else if (e.key === 'Escape') cancelLasso()
+      else if (e.key === 'Backspace' || e.key === 'Delete') undoLassoCorner()
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [tool])
+
+  /** Lasso: a tap adds a corner; dragging draws the outline freehand and selects on release. */
+  function startLasso(e: KonvaEventObject<PointerEvent>, start: Point) {
+    cleanupRef.current?.()
+    const startX = e.evt.clientX
+    const startY = e.evt.clientY
+    let stroke: Point[] = []
+    const onMove = (ev: PointerEvent) => {
+      if (stroke.length === 0 && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 6) return
+      const p = clientToMeters(ev.clientX, ev.clientY)
+      if (!p) return
+      stroke = stroke.length === 0 ? [start, p] : [...stroke, p]
+      setLassoStroke(stroke)
+    }
+    const onUp = () => {
+      cleanup()
+      if (stroke.length === 0) tapLasso(start, AREA_CLOSE_PX / layout.scale)
+      else if (!finishLasso(stroke)) cancelLasso()
+    }
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', cleanup)
+      cleanupRef.current = null
+      setLassoStroke([])
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', cleanup)
+    cleanupRef.current = cleanup
   }
 
   // "Fläche zeichnen": Enter closes the area, Escape drops it, Backspace removes the last corner.
@@ -400,6 +451,10 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
     }
     const pointer = clientToMeters(e.evt.clientX, e.evt.clientY)
     if (!pointer || !isInsideRect(viewport, pointer.x, pointer.y)) return
+    if (tool === 'lasso') {
+      startLasso(e, pointer)
+      return
+    }
     if (tool === 'area') {
       // A corner snaps to guide lines like everything else.
       tapArea(snapAreaPoint(pointer), AREA_CLOSE_PX / layout.scale)
@@ -538,9 +593,9 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
             height={size.height}
             onPointerDown={handlePointerDown}
             onPointerMove={(e) => {
-              if (tool !== 'area' || e.evt.pointerType !== 'mouse') return
+              if ((tool !== 'area' && tool !== 'lasso') || e.evt.pointerType !== 'mouse') return
               const p = clientToMeters(e.evt.clientX, e.evt.clientY)
-              setAreaHover(p ? snapAreaPoint(p) : null)
+              setAreaHover(p ? (tool === 'area' ? snapAreaPoint(p) : p) : null)
             }}
             onPointerLeave={() => setAreaHover(null)}
           >
@@ -561,7 +616,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
                 trails={trails}
               >
                 {tool === 'area' && <AreaDraft scale={layout.scale} hover={areaHover} />}
-                {draft && tool !== 'select' && tool !== 'area' && (
+                {tool === 'lasso' && <LassoDraft scale={layout.scale} hover={areaHover} stroke={lassoStroke} />}
+                {draft && tool !== 'select' && tool !== 'area' && tool !== 'lasso' && (
                   <LineShape
                     type={tool}
                     points={draft}

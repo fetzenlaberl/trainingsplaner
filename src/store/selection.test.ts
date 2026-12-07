@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Item, Line, Zone } from '../model/types'
-import { allElementIds, elementsInRect, rectFromPoints, toggleIds } from './selection'
+import { allElementIds, elementsInPolygon, elementsInRect, pointInPolygon, rectFromPoints, toggleIds } from './selection'
 
 const item = (id: string, x: number, y: number): Item => ({
   id,
@@ -94,5 +94,29 @@ describe('allElementIds / toggleIds', () => {
 
   it('adds new ids and removes selected ones', () => {
     expect(toggleIds(['a', 'b'], ['b', 'c'])).toEqual(['a', 'c'])
+  })
+})
+
+describe('lasso outline', () => {
+  // An L-shaped outline: the corner at (20, 20) is cut away.
+  const outline = [
+    { x: 0, y: 0 },
+    { x: 30, y: 0 },
+    { x: 30, y: 16 },
+    { x: 16, y: 16 },
+    { x: 16, y: 30 },
+    { x: 0, y: 30 },
+  ]
+
+  it('tells inside from outside, also in a concave shape', () => {
+    expect(pointInPolygon({ x: 5, y: 5 }, outline)).toBe(true)
+    expect(pointInPolygon({ x: 25, y: 5 }, outline)).toBe(true)
+    expect(pointInPolygon({ x: 25, y: 25 }, outline)).toBe(false)
+    expect(pointInPolygon({ x: 40, y: 5 }, outline)).toBe(false)
+  })
+
+  it('selects by the middle of each element, like the rectangle', () => {
+    expect(elementsInPolygon(scene, outline).sort()).toEqual(['inside', 'lineIn', 'zoneIn'])
+    expect(elementsInPolygon(scene, outline.slice(0, 2))).toEqual([])
   })
 })

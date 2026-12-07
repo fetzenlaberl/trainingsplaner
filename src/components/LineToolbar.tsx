@@ -1,4 +1,5 @@
 import { cancelArea, finishArea, undoAreaCorner } from './areaTool'
+import { cancelLasso, finishLasso, undoLassoCorner } from './lassoTool'
 import { ZONE_COLORS } from '../items/zones'
 import type { ReactNode } from 'react'
 import { LINE_COLORS } from '../lines/styles'
@@ -34,6 +35,15 @@ const TOOLS: { tool: Tool; name: string; icon: ReactNode }[] = [
     icon: (
       <svg {...ICON_PROPS}>
         <path d="M10 1 L10 13 L13 10 L16 13.5 L17.5 12.5 L15 9 L19 9 Z" fill="currentColor" strokeWidth={1} />
+      </svg>
+    ),
+  },
+  {
+    tool: 'lasso',
+    name: 'Lasso',
+    icon: (
+      <svg {...ICON_PROPS}>
+        <path d="M6 9 L5 3 L14 1.5 L23 4 L21 10 L12 11.5 Z" strokeDasharray="2.5 2" strokeLinejoin="round" />
       </svg>
     ),
   },
@@ -159,6 +169,32 @@ function AreaControls() {
   )
 }
 
+/** "Lasso": undo a corner, drop the outline or select what it encloses. */
+function LassoControls() {
+  const corners = useToolStore((s) => s.lassoPoints.length)
+  const chip = 'flex min-h-10 items-center gap-1.5 rounded-md bg-slate-800 px-3 text-sm text-slate-300 hover:bg-slate-700'
+  if (corners === 0) return <span className="text-sm text-slate-400">Punkt für Punkt antippen oder einkreisen · erster Punkt oder Doppeltipp schließt</span>
+  return (
+    <>
+      <button type="button" onClick={undoLassoCorner} className={chip} title="Letzten Punkt wieder wegnehmen (Rücktaste)">
+        ↶ Punkt
+      </button>
+      <button type="button" onClick={cancelLasso} className={chip} title="Lasso verwerfen (Esc)">
+        ✕ Verwerfen
+      </button>
+      <button
+        type="button"
+        disabled={corners < 3}
+        onClick={() => finishLasso()}
+        className="flex min-h-10 items-center gap-1.5 rounded-md bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+        title="Lasso schließen und alles darin auswählen (Enter, Doppeltipp oder ersten Punkt antippen)"
+      >
+        ✓ Auswählen ({corners})
+      </button>
+    </>
+  )
+}
+
 /**
  * Shown when the scene has fixed elements: lets them be selected (to free them or change
  * their look); while it is off they ignore taps and drags.
@@ -247,7 +283,8 @@ export function LineToolbar() {
       </div>
 
       {tool === 'area' && <AreaControls />}
-      {tool !== 'select' && tool !== 'area' && (
+      {tool === 'lasso' && <LassoControls />}
+      {tool !== 'select' && tool !== 'area' && tool !== 'lasso' && (
         <Popover
           title="Farbe, Art und Schritt-Nummern der neuen Linien"
           label={
