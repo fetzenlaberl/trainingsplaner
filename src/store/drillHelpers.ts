@@ -210,7 +210,10 @@ export function restore(content: DrillContent, selectedIds: string[]) {
 }
 
 /** Offset copy of an element; players with a number get the next free one. */
-export function copyOf(element: Element, items: Item[]): Element {
+export function copyOf(original: Element, items: Item[]): Element {
+  // A copy is never fixed: it lands next to the original and should be movable right away.
+  const element = { ...original }
+  delete element.locked
   if (isZone(element)) {
     return { ...element, id: createId('zone'), x: element.x + COPY_OFFSET, y: element.y + COPY_OFFSET }
   }

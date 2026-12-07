@@ -403,7 +403,9 @@ describe('serializeDrill / parseDrill', () => {
     })
     const scene = parseDrill(text).scenes[0]
     expect([scene.items[0].locked, scene.lines[0].locked, scene.zones[0].locked]).toEqual([true, true, true])
-    expect(() => parseDrill(tamper((d) => (d.scenes[0].items[0].locked = 'yes')))).toThrow()
+    // Lenient: "true" as text counts, anything else means not fixed (instead of a broken file).
+    expect(parseDrill(tamper((d) => (d.scenes[0].items[0].locked = 'true'))).scenes[0].items[0].locked).toBe(true)
+    expect('locked' in parseDrill(tamper((d) => (d.scenes[0].items[0].locked = 'yes'))).scenes[0].items[0]).toBe(false)
   })
 
   it('round-trips zone outline pattern, thickness and rounded corners', () => {

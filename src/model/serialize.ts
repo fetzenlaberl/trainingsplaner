@@ -1,3 +1,4 @@
+import { unifyLocked } from './lockedScenes'
 import { parseTextBoxStyle } from '../items/textBoxStyle'
 import { FIELD_TYPES, MAX_AREA, MIN_AREA, type FieldArea, type FieldType } from '../field/dimensions'
 import type { Orientation } from '../field/orientation'
@@ -248,7 +249,7 @@ export function drillFromData(data: unknown): Drill {
     category: (data.category as Category | undefined) ?? null,
     fieldType: data.fieldType as FieldType,
     pitch: parsePitchStyle(data.pitch),
-    scenes: data.scenes.map(parseScene),
+    scenes: unifyLocked(data.scenes.map(parseScene)),
     ...parseImages(data.images),
     // Day of the last change and the footnote switch were added in version 37.
     ...(typeof data.changedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.changedAt) ? { changedAt: data.changedAt } : {}),
@@ -448,9 +449,8 @@ function parsePoint(value: unknown): Point {
 
 /** Fixed elements (version 28): cannot be selected or moved on the pitch. */
 function lockedOf(value: Record<string, unknown>): { locked?: true } {
-  if (value.locked === undefined) return {}
-  if (typeof value.locked !== 'boolean') throw corrupt()
-  return value.locked ? { locked: true } : {}
+  // Lenient: files written by hand sometimes say "true" as text; anything else means not fixed.
+  return value.locked === true || value.locked === 'true' ? { locked: true } : {}
 }
 
 /** Own opacity of items and lines (version 29), kept between 0.05 and 1. */

@@ -1115,6 +1115,14 @@ describe('fixing elements', () => {
     store().undo()
     expect(store().scenes[0].items[0].locked).toBe(true)
   })
+  it('makes copies of fixed elements movable', () => {
+    const id = store().addItem({ type: 'cone', color: ORANGE }, 10, 10)
+    store().setLocked([id], true)
+    const cone = store().scenes[0].items.find((i) => i.id === id)!
+    store().insertCopies([cone])
+    const copy = store().scenes[0].items.find((i) => i.id !== id)!
+    expect('locked' in copy).toBe(false)
+  })
 })
 
 describe('front and back', () => {
