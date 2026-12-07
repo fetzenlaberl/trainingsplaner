@@ -1,3 +1,4 @@
+import { arcRadius } from '../lines/arc'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   DEFAULT_PLAYER_SIZE,
@@ -1402,5 +1403,32 @@ describe('Mitziehen – moves carry into the following scenes', () => {
     store().moveItem(id, 20, 15, true)
     store().undo()
     for (const scene of [0, 1, 2, 3]) expect(at(scene, id)).toEqual([10, 10])
+  })
+})
+
+describe('arc lines', () => {
+  it('turns a line into an arc, sets an exact radius and back, each as one undo step', () => {
+    const id = store().addLine('run', { x: 0, y: 0 }, { x: 20, y: 0 }, '#fff')
+    store().setLineArc(id, true)
+    let line = lines().find((l) => l.id === id)!
+    expect(line.arc).toBe(true)
+    expect(line.points).toHaveLength(3)
+    expect(arcRadius(line.points)).toBeCloseTo(20, 5)
+    store().setLineArcRadius(id, 12.5)
+    line = lines().find((l) => l.id === id)!
+    expect(arcRadius(line.points)).toBeCloseTo(12.5, 2)
+    expect(line.points[0]).toEqual({ x: 0, y: 0 })
+    expect(line.points[2]).toEqual({ x: 20, y: 0 })
+    store().undo()
+    expect(arcRadius(lines().find((l) => l.id === id)!.points)).toBeCloseTo(20, 5)
+    store().setLineArc(id, false)
+    expect('arc' in lines().find((l) => l.id === id)!).toBe(false)
+  })
+
+  it('stops being an arc when a bend is added or removed', () => {
+    const id = store().addLine('pass', { x: 0, y: 0 }, { x: 20, y: 0 }, '#fff')
+    store().setLineArc(id, true)
+    store().insertLinePoint(id, 1, { x: 3, y: 2 })
+    expect('arc' in lines().find((l) => l.id === id)!).toBe(false)
   })
 })

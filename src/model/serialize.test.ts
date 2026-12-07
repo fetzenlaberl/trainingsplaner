@@ -373,6 +373,21 @@ describe('serializeDrill / parseDrill', () => {
     expect(['textFamily' in odd.scenes[0].items[0], odd.scenes[0].items[0].textSpacing, 'textFlat' in odd.scenes[0].items[0], odd.titleCard]).toEqual([false, 1, false, undefined])
   })
 
+  it('round-trips arc lines (version 50) and drops the flag without exactly three points', () => {
+    const arc = parseDrill(
+      tamper((d) => {
+        d.scenes[0].lines = [{ id: 'l1', type: 'run', points: [{ x: 0, y: 0 }, { x: 5, y: 4 }, { x: 10, y: 0 }], smooth: true, color: '#ffffff', pattern: 'dashed', weight: 'thin', step: null, arc: true }]
+      }),
+    )
+    expect(arc.scenes[0].lines[0].arc).toBe(true)
+    const two = parseDrill(
+      tamper((d) => {
+        d.scenes[0].lines = [{ id: 'l1', type: 'run', points: [{ x: 0, y: 0 }, { x: 10, y: 0 }], smooth: true, color: '#ffffff', pattern: 'dashed', weight: 'thin', step: null, arc: true }]
+      }),
+    )
+    expect('arc' in two.scenes[0].lines[0]).toBe(false)
+  })
+
   it('round-trips guide lines, reads old files without them and rejects broken ones', () => {
     const guides = [{ id: 'g1', axis: 'x', at: 16.5 }, { id: 'g2', axis: 'y', at: 34 }]
     expect(parseDrill(tamper((d) => (d.guides = guides))).guides).toEqual(guides)

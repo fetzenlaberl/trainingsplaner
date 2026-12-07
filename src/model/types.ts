@@ -192,6 +192,8 @@ export interface Line {
   tail?: LineEnd
   /** Ball flight height of a pass or shot (missing = flat, on the ground) */
   height?: BallHeight
+  /** Drawn as a circular arc from the first point through the middle handle to the last (needs exactly 3 points) */
+  arc?: true
 }
 
 export type ZoneShape = 'rect' | 'triangle' | 'ellipse'

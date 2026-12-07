@@ -1,4 +1,5 @@
-import { distance, pointAtDistance, polylineLength, samplePath } from '../lines/geometry'
+import { linePath } from '../lines/arc'
+import { distance, pointAtDistance, polylineLength } from '../lines/geometry'
 import type { Item, Line, Scene, Zone } from '../model/types'
 import { zoneCorners } from '../items/zones'
 import { ATTACH_DISTANCE } from './scenes'
@@ -81,7 +82,7 @@ function positionAt(from: Item, to: Item, path: Line | undefined, t: number) {
   const start = path.points[0]
   const end = path.points[path.points.length - 1]
   // Follow the line at constant speed (by distance), also through tight bends.
-  const sampled = samplePath(path.points, path.smooth)
+  const sampled = linePath(path)
   const onPath = pointAtDistance(sampled, t * polylineLength(sampled))
   // Blend out the small offsets between item and line ends so start and end positions are exact.
   return {
@@ -91,7 +92,7 @@ function positionAt(from: Item, to: Item, path: Line | undefined, t: number) {
 }
 
 function flightHeight(path: Line, t: number): number {
-  return ballHeightAt(path.height, polylineLength(samplePath(path.points, path.smooth)), t)
+  return ballHeightAt(path.height, polylineLength(linePath(path)), t)
 }
 
 /** Item states between two scenes at progress t (0..1). */

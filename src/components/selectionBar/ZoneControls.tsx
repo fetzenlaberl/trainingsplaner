@@ -17,7 +17,7 @@ import { useToolStore } from '../../store/toolStore'
 import { LineStylePicker } from '../LineStylePicker'
 import { LabelInput } from '../controls'
 import { ColorPopover } from '../Popover'
-import { buttonClass } from '../ui'
+import { toggleButtonClass, buttonClass } from '../ui'
 import { formatMeters, type Part } from './options'
 
 /** Opacity slider: moves live, one undo step per drag. */
@@ -93,7 +93,7 @@ export function ZoneControls({ zone, part }: { zone: Zone; part: Part }) {
             aria-pressed={editingCorners}
             title="Punkte einzeln verschieben, z. B. für Ei- oder Bohnenform"
             onClick={() => setEditingCornersId(editingCorners ? null : zone.id)}
-            className={`${buttonClass} ${editingCorners ? 'bg-emerald-600 text-white hover:bg-emerald-500' : ''}`}
+            className={toggleButtonClass(editingCorners)}
           >
             {editingCorners ? 'Form fertig' : 'Form bearbeiten'}
           </button>
@@ -110,7 +110,7 @@ export function ZoneControls({ zone, part }: { zone: Zone; part: Part }) {
             aria-pressed={editingCorners}
             title="Ecken ziehst du direkt an den weißen Punkten; hier kommen neue Ecken an den Seiten dazu (Doppeltipp auf eine Ecke entfernt sie)"
             onClick={() => setEditingCornersId(editingCorners ? null : zone.id)}
-            className={`${buttonClass} ${editingCorners ? 'bg-emerald-600 text-white hover:bg-emerald-500' : ''}`}
+            className={toggleButtonClass(editingCorners)}
           >
             {editingCorners ? 'Ecken fertig' : 'Ecken hinzufügen'}
           </button>
@@ -156,7 +156,7 @@ export function ZoneControls({ zone, part }: { zone: Zone; part: Part }) {
           aria-pressed={zone.rounded === true}
           title="Ecken der Zone abrunden"
           onClick={() => updateZone(zone.id, { rounded: !zone.rounded })}
-          className={`${buttonClass} ${zone.rounded ? 'bg-emerald-600 text-white hover:bg-emerald-500' : ''}`}
+          className={toggleButtonClass(zone.rounded === true)}
         >
           Abrunden
         </button>

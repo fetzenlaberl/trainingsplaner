@@ -1,3 +1,4 @@
+import { linePath } from '../lines/arc'
 import { Group, Line as KonvaLine } from 'react-konva'
 import {
   arrowHead,
@@ -5,7 +6,6 @@ import {
   flatten,
   offsetPolyline,
   polylineLength,
-  samplePath,
   startDirection,
   trimEnd,
   trimStart,
@@ -22,7 +22,7 @@ import type { BallHeight, Line, LineEnd, Point } from '../model/types'
 import { ballHeightAt, hasBallHeight } from '../lines/ballHeight'
 import { PitchColorContext } from './pitchColorContext'
 
-type LineShapeProps = Pick<Line, 'type' | 'points' | 'smooth' | 'color' | 'pattern' | 'weight' | 'head' | 'tail' | 'height'> & {
+type LineShapeProps = Pick<Line, 'type' | 'points' | 'smooth' | 'arc' | 'color' | 'pattern' | 'weight' | 'head' | 'tail' | 'height'> & {
   /** Action step number shown on the line */
   step?: number | null
   /** Pixels per meter, used to keep lines readable at small sizes */
@@ -35,6 +35,7 @@ export function LineShape({
   type,
   points,
   smooth,
+  arc,
   color: chosenColor,
   pattern,
   weight,
@@ -47,7 +48,7 @@ export function LineShape({
 }: LineShapeProps) {
   const upright = -useContext(ViewRotationContext)
   const color = displayColor(chosenColor, useContext(PitchColorContext))
-  const path = samplePath(points, smooth)
+  const path = linePath({ points, smooth, arc })
   const end = path[path.length - 1]
   const total = polylineLength(path)
   if (total === 0) return null

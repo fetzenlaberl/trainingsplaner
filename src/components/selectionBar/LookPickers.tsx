@@ -2,7 +2,7 @@ import { FIGURE_POSE_NAMES, FIGURE_POSE_ORDER } from '../PlayerFigures'
 import { PLAYER_COLORS, PLAYER_SHAPES } from '../../items/palette'
 import { ColorSwatches } from '../controls'
 import type { FigurePose, PlayerShape, SymbolStyle } from '../../model/types'
-import { buttonClass } from '../ui'
+import { toggleButtonClass, buttonClass } from '../ui'
 import { SHAPE_LABELS, SYMBOL_STYLES } from './options'
 
 // Look settings shared by the single selection and the multi selection ("Mehr").
@@ -82,7 +82,7 @@ export function FacingButton({ on, onChange }: { on: boolean; onChange: (on: boo
       aria-pressed={on}
       title="Pfeil für die Blickrichtung anzeigen oder ausblenden"
       onClick={() => onChange(!on)}
-      className={`${buttonClass} ${on ? 'bg-emerald-700 hover:bg-emerald-600' : ''}`}
+      className={toggleButtonClass(on)}
     >
       ➤ Richtungspfeil
     </button>

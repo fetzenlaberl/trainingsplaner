@@ -123,7 +123,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 48: text look (glow, outline, normal weight) and texts up to 25 × size.
 // Version 49: text font, italic, capitals, letter spacing, text on the grass; font of text boxes;
 //   title card of the drill.
-export const FILE_VERSION = 49
+// Version 50: lines as circular arcs (`arc`).
+export const FILE_VERSION = 50
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -608,6 +609,8 @@ function parseLine(value: unknown): Line {
     ...(value.head !== undefined ? { head: value.head as LineEnd } : {}),
     ...(value.tail !== undefined && value.tail !== 'none' ? { tail: value.tail as LineEnd } : {}),
     ...(value.height !== undefined && value.height !== 'flat' ? { height: value.height as BallHeight } : {}),
+    // Circular arc (version 50); only meaningful with exactly three points.
+    ...(value.arc === true && Array.isArray(value.points) && value.points.length === 3 ? { arc: true as const } : {}),
   }
 }
 

@@ -1,4 +1,5 @@
-import { pointAtDistance, polylineLength, samplePath } from '../lines/geometry'
+import { linePath } from '../lines/arc'
+import { pointAtDistance, polylineLength } from '../lines/geometry'
 import type { Point, Scene } from '../model/types'
 
 /** Axis-aligned rectangle in field meters. */
@@ -31,7 +32,7 @@ export function elementsInRect(scene: Pick<Scene, 'items' | 'lines' | 'zones'>, 
   for (const zone of scene.zones) if (free(zone) && contains(rect, zone)) ids.push(zone.id)
   for (const line of scene.lines) {
     if (!free(line)) continue
-    const path = samplePath(line.points, line.smooth)
+    const path = linePath(line)
     if (contains(rect, pointAtDistance(path, polylineLength(path) / 2))) ids.push(line.id)
   }
   for (const item of scene.items) if (free(item) && contains(rect, item)) ids.push(item.id)

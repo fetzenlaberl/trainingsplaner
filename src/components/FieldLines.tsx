@@ -1,9 +1,10 @@
+import { linePath } from '../lines/arc'
 import { dropOnTrash } from './trashDrop'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import { isFreehand } from '../lines/freehand'
 import { useRef, useState } from 'react'
 import { Circle, Group, Line as KonvaLine, Rect } from 'react-konva'
-import { distance, flatten, pointOnSegment, samplePath } from '../lines/geometry'
+import { distance, flatten, pointOnSegment } from '../lines/geometry'
 import type { Line, Point } from '../model/types'
 import { selectLines, useDrillStore, type DrillContent } from '../store/drillStore'
 import { useToolStore } from '../store/toolStore'
@@ -36,7 +37,7 @@ export function FieldLines({ lines, scale, interactive }: FieldLinesProps) {
   return (
     <Group listening={interactive}>
       {lines.map((line) => {
-        const path = flatten(samplePath(line.points, line.smooth))
+        const path = flatten(linePath(line))
         const selected = interactive && selectedIds.includes(line.id)
         return (
           <Group
@@ -132,7 +133,8 @@ function SelectedLineHandles({ line, scale }: { line: Line; scale: number }) {
   const waypointStyle = { fill: '#ffffff', stroke: '#0f172a', strokeWidth, hitStrokeWidth: size }
 
   // "+" handles in the middle of each segment that is long enough on screen.
-  const plusHandles = line.points.slice(0, -1).flatMap((point, i) => {
+  // An arc keeps exactly start, middle handle and end: no "+" handles.
+  const plusHandles = line.arc ? [] : line.points.slice(0, -1).flatMap((point, i) => {
     if (insertingSegment !== null) {
       return insertingSegment === i ? [{ segment: i, at: line.points[i + 1] }] : []
     }

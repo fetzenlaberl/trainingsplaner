@@ -87,7 +87,7 @@ export function propertyActions(set: SetDrill, _get: GetDrill): Pick<DrillState,
       return {
         ...recorded(s),
         scenes: editScene(s, (scene) => ({
-          lines: updateLine(scene.lines, id, (l) => ({ ...l, points: l.points.filter((_, i) => i !== index) })),
+          lines: updateLine(scene.lines, id, (l) => withoutArc({ ...l, points: l.points.filter((_, i) => i !== index) })),
         })),
       }
     }),
@@ -98,7 +98,7 @@ export function propertyActions(set: SetDrill, _get: GetDrill): Pick<DrillState,
       return {
         ...recorded(s),
         scenes: editScene(s, (scene) => ({
-          lines: updateLine(scene.lines, id, (l) => ({ ...l, points: [l.points[0], l.points[l.points.length - 1]] })),
+          lines: updateLine(scene.lines, id, (l) => withoutArc({ ...l, points: [l.points[0], l.points[l.points.length - 1]] })),
         })),
       }
     }),
@@ -203,9 +203,17 @@ export function propertyActions(set: SetDrill, _get: GetDrill): Pick<DrillState,
           if (index <= 0 || index >= line.points.length) return line
           const points = [...line.points]
           points.splice(index, 0, point)
-          return { ...line, points }
+          return withoutArc({ ...line, points })
         }),
       })),
     })),
   }
+}
+
+/** An arc needs exactly three points; with more or fewer the line is a normal line again. */
+function withoutArc(line: Line): Line {
+  if (!line.arc || line.points.length === 3) return line
+  const next = { ...line }
+  delete next.arc
+  return next
 }
