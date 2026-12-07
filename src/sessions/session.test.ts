@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { LibraryEntry } from '../library/library'
 import { emptyDrill } from '../model/serialize'
 import {
+  boardBlock,
   clampMinutes,
   createSession,
   DEFAULT_BLOCK_MINUTES,
@@ -147,5 +148,22 @@ describe('sessionFromData', () => {
     expect(sessionFromData({ ...session, title: 5 })).toBeNull()
     expect(sessionFromData({ ...session, blocks: [{ id: 'x' }] })).toBeNull()
     expect(sessionFromData(null)).toBeNull()
+  })
+})
+
+describe('drawing-board blocks', () => {
+  it('keeps the page reference through saving and loading, and ignores broken ones', () => {
+    const session = { ...createSession(1), blocks: [boardBlock('nb1', 'p1', 'Heft · Seite 1')] }
+    const back = sessionFromData(JSON.parse(JSON.stringify(session)))!
+    expect(back.blocks[0]).toMatchObject({ drillId: null, board: { notebookId: 'nb1', pageId: 'p1' }, durationMin: 10 })
+    const broken = { ...session, blocks: [{ ...session.blocks[0], board: { notebookId: 3 } }] }
+    expect(sessionFromData(broken)!.blocks[0].board).toBeUndefined()
+  })
+
+  it('finds the referenced page with its current title', async () => {
+    const { findBoardPage, newNotebook } = await import('../board/board')
+    const nb = newNotebook('Taktik', 1)
+    expect(findBoardPage([nb], { notebookId: nb.id, pageId: nb.pages[0].id })?.title).toBe('Taktik · Seite 1')
+    expect(findBoardPage([nb], { notebookId: nb.id, pageId: 'gone' })).toBeNull()
   })
 })

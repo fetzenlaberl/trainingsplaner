@@ -48,3 +48,14 @@ describe('drawing board', () => {
     expect(notebookFromData({ ...nb, pages: [{ ...nb.pages[0], background: { kind: 'pitch', fieldType: 'moon' } }] })!.pages[0].background).toEqual({ kind: 'pitch', fieldType: 'full', color: 'grass' })
   })
 })
+
+describe('lasso', () => {
+  it('catches strokes mostly inside the lasso and measures their box', async () => {
+    const { strokesInLasso, strokesBounds } = await import('./board')
+    const inner: Stroke = { id: 'in', tool: 'pen', color: '#111827', width: 4, points: [20, 20, 1, 40, 40, 1] }
+    const outer: Stroke = { ...inner, id: 'out', points: [20, 20, 1, 200, 200, 1, 300, 300, 1] }
+    expect(strokesInLasso([inner, outer], [0, 0, 100, 0, 100, 100, 0, 100])).toEqual(['in'])
+    expect(strokesBounds([inner])).toEqual({ x: 18, y: 18, width: 24, height: 24 })
+    expect(strokesBounds([])).toBeNull()
+  })
+})

@@ -1,19 +1,26 @@
 import type Konva from 'konva'
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Group, Layer, Rect, Shape, Stage } from 'react-konva'
-import { addPoint, pageSize, strokeHit, type BoardPage, type StrokeTool } from '../../board/board'
+import { addPoint, pageSize, strokeHit, strokesBounds, strokesInLasso, type BoardPage, type StrokeTool } from '../../board/board'
+import { recognizeShape } from '../../board/shapes'
 import { useBoardStore } from '../../board/boardStore'
 import { paintStroke } from '../../board/paintStroke'
-import { BoardPageShapes } from './BoardPageShapes'
+import { BoardPageShapes, StrokeShape } from './BoardPageShapes'
 
 // The drawing surface of the drawing board. A pen (or the mouse) draws; fingers move and zoom
 // the page with two fingers, and draw with one finger only while "Finger zeichnet" is on.
 // While a pen touches the screen, fingers are ignored (the hand resting on the tablet).
+// Holding the pen still at the end of a stroke straightens it into a shape; the lasso selects
+// strokes, which can then be dragged.
 
 const PADDING = 24
 const ERASER_RADIUS_PX = 14
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 8
+/** Pen held still this long (and within HOLD_PX) straightens the stroke */
+const HOLD_MS = 600
+const HOLD_PX = 4
+const SELECTION_PAD = 10
 
 interface View {
   scale: number
@@ -27,6 +34,8 @@ interface Live {
   color: string
   width: number
   points: number[]
+  /** Already straightened into a shape: further moves are ignored */
+  snapped?: boolean
 }
 
 const PageContent = memo(function PageContent({ page, hidden }: { page: BoardPage; hidden: Set<string> }) {
@@ -47,6 +56,17 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
   const eraser = useRef<{ pointerId: number; before: BoardPage[]; hit: Set<string> } | null>(null)
   const pan = useRef<{ pointerId: number; x: number; y: number } | null>(null)
   const pinch = useRef<{ distance: number; cx: number; cy: number; view: View } | null>(null)
+  const lasso = useRef<{ pointerId: number; points: number[] } | null>(null)
+  const drag = useRef<{ pointerId: number; x: number; y: number } | null>(null)
+  const [dragOffset, setDragOffset] = useState({ dx: 0, dy: 0 })
+  const hold = useRef<{ x: number; y: number; timer: number } | null>(null)
+  const selection = useBoardStore((s) => s.selection)
+  const selected = page.strokes.filter((s) => selection.includes(s.id))
+  const box = strokesBounds(selected)
+  const boxRef = useRef(box)
+  useEffect(() => () => {
+    if (hold.current) window.clearTimeout(hold.current.timer)
+  }, [])
 
   useLayoutEffect(() => {
     const el = containerRef.current
@@ -71,6 +91,7 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
   useLayoutEffect(() => {
     viewRef.current = view
     setViewRef.current = setView
+    boxRef.current = box
   })
 
   // Mouse wheel / trackpad: Ctrl + wheel (or pinch on the trackpad) zooms, otherwise it scrolls.
@@ -105,7 +126,31 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
 
   function cancelLive() {
     live.current = null
+    lasso.current = null
+    stopHold()
     redrawLive()
+  }
+
+  function stopHold() {
+    if (hold.current) window.clearTimeout(hold.current.timer)
+    hold.current = null
+  }
+
+  /** Restarts the hold timer whenever the pen moves more than a few pixels. */
+  function watchHold(clientX: number, clientY: number) {
+    if (!useBoardStore.getState().straighten) return
+    if (hold.current && Math.hypot(clientX - hold.current.x, clientY - hold.current.y) <= HOLD_PX) return
+    stopHold()
+    const current = live.current
+    const timer = window.setTimeout(() => {
+      if (live.current !== current || !current || current.snapped) return
+      const shape = recognizeShape(current.points)
+      if (!shape) return
+      current.points = shape.points
+      current.snapped = true
+      redrawLive()
+    }, HOLD_MS)
+    hold.current = { x: clientX, y: clientY, timer }
   }
 
   function startDrawing(e: React.PointerEvent, erase: boolean) {
@@ -116,7 +161,20 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       eraseAt(p.x, p.y)
       return
     }
+    if (s.tool === 'lasso') {
+      const b = boxRef.current
+      const pad = SELECTION_PAD / viewRef.current.scale
+      if (b && p.x >= b.x - pad && p.x <= b.x + b.width + pad && p.y >= b.y - pad && p.y <= b.y + b.height + pad) {
+        drag.current = { pointerId: e.pointerId, x: p.x, y: p.y }
+        return
+      }
+      s.setSelection([])
+      lasso.current = { pointerId: e.pointerId, points: [p.x, p.y] }
+      redrawLive()
+      return
+    }
     const tool = s.tool as StrokeTool
+    watchHold(e.clientX, e.clientY)
     live.current = {
       pointerId: e.pointerId,
       tool,
@@ -172,7 +230,11 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       const touches = [...pointers.current.values()].filter((p) => p.type === 'touch').length
       if (touches >= 2) {
         // A second finger: stop the finger stroke, zoom and move instead.
-        if (live.current) cancelLive()
+        if (live.current || lasso.current) cancelLive()
+        if (drag.current) {
+          drag.current = null
+          setDragOffset({ dx: 0, dy: 0 })
+        }
         if (eraser.current) {
           eraser.current = null
           setErased(NONE)
@@ -222,7 +284,22 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     }
     const samples = typeof e.nativeEvent.getCoalescedEvents === 'function' ? e.nativeEvent.getCoalescedEvents() : []
     const events = samples.length > 0 ? samples : [e.nativeEvent]
+    if (drag.current && drag.current.pointerId === e.pointerId) {
+      const p = toPage(e.clientX, e.clientY)
+      setDragOffset({ dx: p.x - drag.current.x, dy: p.y - drag.current.y })
+      return
+    }
+    if (lasso.current && lasso.current.pointerId === e.pointerId) {
+      for (const sample of events) {
+        const p = toPage(sample.clientX, sample.clientY)
+        lasso.current.points.push(p.x, p.y)
+      }
+      redrawLive()
+      return
+    }
     if (live.current && live.current.pointerId === e.pointerId) {
+      if (live.current.snapped) return
+      watchHold(e.clientX, e.clientY)
       let points = live.current.points
       const minStep = 0.8 / viewRef.current.scale
       for (const sample of events) {
@@ -245,9 +322,25 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     pointers.current.delete(e.pointerId)
     if (pinch.current && [...pointers.current.values()].filter((p) => p.type === 'touch').length < 2) pinch.current = null
     if (pan.current?.pointerId === e.pointerId) pan.current = null
+    if (drag.current?.pointerId === e.pointerId) {
+      const p = toPage(e.clientX, e.clientY)
+      const dx = p.x - drag.current.x
+      const dy = p.y - drag.current.y
+      drag.current = null
+      setDragOffset({ dx: 0, dy: 0 })
+      const st = useBoardStore.getState()
+      if (!cancelled) st.moveStrokes(st.selection, dx, dy)
+    }
+    if (lasso.current?.pointerId === e.pointerId) {
+      const points = lasso.current.points
+      lasso.current = null
+      if (!cancelled) useBoardStore.getState().setSelection(strokesInLasso(page.strokes, points))
+      redrawLive()
+    }
     if (live.current?.pointerId === e.pointerId) {
       const { tool, color, width, points } = live.current
       live.current = null
+      stopHold()
       if (!cancelled) useBoardStore.getState().addStroke({ tool, color, width, points })
       redrawLive()
     }
@@ -258,6 +351,8 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       setErased(NONE)
     }
   }
+
+  const hiddenStrokes = useMemo(() => (selection.length === 0 ? erased : new Set([...erased, ...selection])), [erased, selection])
 
   return (
     <div
@@ -276,12 +371,46 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
             <Group x={view.x} y={view.y} scaleX={view.scale} scaleY={view.scale}>
               <Rect width={paper.width} height={paper.height} fill="#ffffff" shadowColor="#000000" shadowBlur={24 / view.scale} shadowOpacity={0.35} />
               <Group clipX={0} clipY={0} clipWidth={paper.width} clipHeight={paper.height}>
-                <PageContent page={page} hidden={erased} />
+                <PageContent page={page} hidden={hiddenStrokes} />
+                {selected.length > 0 && (
+                  <Group x={dragOffset.dx} y={dragOffset.dy}>
+                    {selected.map((st) => (
+                      <StrokeShape key={st.id} stroke={st} />
+                    ))}
+                    {box && (
+                      <Rect
+                        x={box.x - SELECTION_PAD / view.scale}
+                        y={box.y - SELECTION_PAD / view.scale}
+                        width={box.width + (2 * SELECTION_PAD) / view.scale}
+                        height={box.height + (2 * SELECTION_PAD) / view.scale}
+                        stroke="#10b981"
+                        strokeWidth={2 / view.scale}
+                        dash={[8 / view.scale, 6 / view.scale]}
+                        fill="rgba(16,185,129,0.06)"
+                        listening={false}
+                      />
+                    )}
+                  </Group>
+                )}
                 <Shape
                   ref={liveShapeRef}
                   listening={false}
                   sceneFunc={(ctx: Konva.Context) => {
                     if (live.current) paintStroke(ctx._context, live.current)
+                    const l = lasso.current
+                    if (l && l.points.length >= 4) {
+                      const c = ctx._context
+                      c.save()
+                      c.strokeStyle = '#10b981'
+                      c.lineWidth = 2 / viewRef.current.scale
+                      c.setLineDash([6 / viewRef.current.scale, 5 / viewRef.current.scale])
+                      c.beginPath()
+                      c.moveTo(l.points[0], l.points[1])
+                      for (let i = 2; i < l.points.length; i += 2) c.lineTo(l.points[i], l.points[i + 1])
+                      c.closePath()
+                      c.stroke()
+                      c.restore()
+                    }
                   }}
                 />
               </Group>

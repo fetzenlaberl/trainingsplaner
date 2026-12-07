@@ -58,3 +58,32 @@ describe('drawing board store', () => {
     expect(store().revision).toBe(rev)
   })
 })
+
+describe('lasso actions', () => {
+  it('moves, recolors and duplicates selected strokes as undo steps', () => {
+    store().addStroke(line)
+    const id = page().strokes[0].id
+    store().setSelection([id])
+    store().moveStrokes([id], 10, -5)
+    expect(page().strokes[0].points).toEqual([10, -5, 1, 60, 45, 1])
+    store().recolorStrokes([id], '#dc2626')
+    expect(page().strokes[0].color).toBe('#dc2626')
+    store().duplicateStrokes([id])
+    expect(page().strokes).toHaveLength(2)
+    expect(store().selection).toEqual([page().strokes[1].id])
+    store().undo()
+    expect(page().strokes).toHaveLength(1)
+    expect(store().selection).toEqual([])
+  })
+
+  it('clears the selection when the page changes or the tool is not the lasso', () => {
+    store().addStroke(line)
+    store().setSelection([page().strokes[0].id])
+    store().addPage()
+    expect(store().selection).toEqual([])
+    store().setPageIndex(0)
+    store().setSelection([page().strokes[0].id])
+    store().setSettings({ tool: 'pen' })
+    expect(store().selection).toEqual([])
+  })
+})

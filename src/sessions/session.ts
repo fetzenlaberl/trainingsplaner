@@ -12,6 +12,13 @@ export interface SessionBlock {
   title: string
   durationMin: number
   notes: string
+  /** Page of the drawing board shown in this block (a reference, no copy); drillId is null then */
+  board?: BoardPageRef
+}
+
+export interface BoardPageRef {
+  notebookId: string
+  pageId: string
 }
 
 export interface TrainingSession {
@@ -73,6 +80,13 @@ export function drillBlock(entry: LibraryEntry): SessionBlock {
     durationMin: entry.drill.info.durationMin ?? DEFAULT_BLOCK_MINUTES,
     notes: '',
   }
+}
+
+export const BOARD_BLOCK_MINUTES = 10
+
+/** Block with a page of the drawing board (e.g. a sketch for the team talk). */
+export function boardBlock(notebookId: string, pageId: string, title: string): SessionBlock {
+  return { id: createId('block'), drillId: null, title, durationMin: BOARD_BLOCK_MINUTES, notes: '', board: { notebookId, pageId } }
 }
 
 export function freeBlock(title = 'Trinkpause', durationMin = 5): SessionBlock {
@@ -187,6 +201,9 @@ function parseBlock(value: unknown): SessionBlock | null {
     title: value.title,
     durationMin: clampMinutes(value.durationMin),
     notes: value.notes,
+    ...(value.drillId === null && isRecord(value.board) && typeof value.board.notebookId === 'string' && typeof value.board.pageId === 'string'
+      ? { board: { notebookId: value.board.notebookId, pageId: value.board.pageId } }
+      : {}),
   }
 }
 

@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { FIELD_TYPE_LABELS } from '../../field/dimensions'
 import {
   BOARD_COLORS,
+  boardPageTitle,
   BOARD_FIELD_TYPES,
   MARKER_WIDTHS,
   newNotebook,
   PEN_WIDTHS,
   type BoardBackground,
+  type BoardPage,
   type Notebook,
 } from '../../board/board'
 import { deleteNotebook, listNotebooks, putNotebook } from '../../board/boardDb'
@@ -15,6 +17,8 @@ import { useBoardStore, type BoardTool } from '../../board/boardStore'
 import { Popover, PopoverSection } from '../Popover'
 import { buttonClass, toggleButtonClass } from '../ui'
 import { BoardCanvas } from './BoardCanvas'
+import { boardBlock, formatDate, sortSessions, type TrainingSession } from '../../sessions/session'
+import { listSessions, putSession } from '../../sessions/sessionDb'
 
 // "Zeichenbrett": notebooks with pages to draw on freely (pitch, squared, lined or blank paper),
 // saved automatically in the browser (IndexedDB) and in the backup.
@@ -96,24 +100,51 @@ function NotebookList() {
   )
 }
 
-/** Saves the open notebook shortly after each change, with a fresh thumbnail of the current page. */
-function useAutosave(): 'saved' | 'saving' | 'error' {
+type PageLook = Pick<BoardPage, 'strokes' | 'background' | 'orientation'>
+
+/** Makes fresh thumbnails for pages whose content changed since their last picture, then stores the notebook. */
+async function saveOpenNotebook(drawn: Map<string, PageLook>): Promise<void> {
+  const nb = useBoardStore.getState().notebook
+  if (!nb) return
+  for (const page of nb.pages) {
+    const last = drawn.get(page.id)
+    const same = last && last.strokes === page.strokes && last.background === page.background && last.orientation === page.orientation
+    if (same && page.thumbnail) continue
+    if (!last && page.thumbnail) {
+      // First time seen: its stored picture is up to date.
+      drawn.set(page.id, page)
+      continue
+    }
+    useBoardStore.getState().setThumbnail(page.id, await pageThumbnail(page))
+    drawn.set(page.id, page)
+  }
+  const latest = useBoardStore.getState().notebook
+  if (latest) await putNotebook({ ...latest, updatedAt: Date.now() })
+}
+
+/** Saves the open notebook shortly after each change (and at once when the board is left). */
+function useAutosave(): { status: 'saved' | 'saving' | 'error'; flush: () => Promise<void> } {
   const revision = useBoardStore((s) => s.revision)
   const [status, setStatus] = useState<'saved' | 'saving' | 'error'>('saved')
   const first = useRef(revision)
+  const pending = useRef(false)
+  const drawn = useRef(new Map<string, PageLook>())
+  useEffect(() => {
+    // Remember the pictures the notebook came with.
+    const pictures = drawn.current
+    for (const page of useBoardStore.getState().notebook?.pages ?? []) if (page.thumbnail) pictures.set(page.id, page)
+    return () => {
+      if (pending.current) void saveOpenNotebook(pictures).catch((err) => console.error(err))
+    }
+  }, [])
   useEffect(() => {
     if (revision === first.current) return
     setStatus('saving')
+    pending.current = true
     const timer = window.setTimeout(async () => {
-      const state = useBoardStore.getState()
-      const nb = state.notebook
-      if (!nb) return
+      pending.current = false
       try {
-        const page = nb.pages[state.pageIndex]
-        const thumbnail = await pageThumbnail(page)
-        useBoardStore.getState().setThumbnail(page.id, thumbnail)
-        const latest = useBoardStore.getState().notebook
-        if (latest) await putNotebook({ ...latest, updatedAt: Date.now() })
+        await saveOpenNotebook(drawn.current)
         setStatus('saved')
       } catch (err) {
         console.error(err)
@@ -122,7 +153,12 @@ function useAutosave(): 'saved' | 'saving' | 'error' {
     }, SAVE_DELAY_MS)
     return () => window.clearTimeout(timer)
   }, [revision])
-  return status
+  const flush = async () => {
+    pending.current = false
+    await saveOpenNotebook(drawn.current)
+    setStatus('saved')
+  }
+  return { status, flush }
 }
 
 function NotebookEditor() {
@@ -130,13 +166,22 @@ function NotebookEditor() {
   const pageIndex = useBoardStore((s) => s.pageIndex)
   const page = notebook.pages[pageIndex]
   const [showPages, setShowPages] = useState(true)
-  const status = useAutosave()
+  const { status, flush } = useAutosave()
 
   // Ctrl+Z / Ctrl+Y (also Cmd on the Mac) undo and redo on the board.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       const mod = e.ctrlKey || e.metaKey
+      if (!mod && (e.key === 'Delete' || e.key === 'Backspace')) {
+        const st = useBoardStore.getState()
+        if (st.selection.length > 0) {
+          e.preventDefault()
+          st.eraseStrokes(st.selection)
+        }
+        return
+      }
+      if (e.key === 'Escape') useBoardStore.getState().setSelection([])
       if (!mod) return
       const key = e.key.toLowerCase()
       if (key === 'z') {
@@ -153,17 +198,11 @@ function NotebookEditor() {
   }, [])
 
   async function close() {
-    // Save right away (also the latest thumbnail), then back to the overview.
-    const state = useBoardStore.getState()
-    const nb = state.notebook
-    if (nb) {
-      try {
-        const current = nb.pages[state.pageIndex]
-        useBoardStore.getState().setThumbnail(current.id, await pageThumbnail(current))
-        await putNotebook({ ...useBoardStore.getState().notebook!, updatedAt: Date.now() })
-      } catch (err) {
-        console.error(err)
-      }
+    // Save right away (with fresh page pictures), then back to the overview.
+    try {
+      await flush()
+    } catch (err) {
+      console.error(err)
     }
     useBoardStore.getState().open(null)
   }
@@ -185,6 +224,7 @@ const TOOLS: { tool: BoardTool; label: string; title: string }[] = [
   { tool: 'pen', label: '✎ Stift', title: 'Stift – dünner bei weniger Druck (Apple Pencil)' },
   { tool: 'marker', label: '🖍 Marker', title: 'Textmarker – durchsichtig' },
   { tool: 'eraser', label: '⌫ Radierer', title: 'Radierer – löscht ganze Striche' },
+  { tool: 'lasso', label: '◌ Lasso', title: 'Lasso – Striche einkreisen, dann verschieben, kopieren, umfärben oder löschen' },
 ]
 
 function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: () => void; status: 'saved' | 'saving' | 'error'; showPages: boolean; onTogglePages: () => void }) {
@@ -234,7 +274,8 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
           </button>
         ))}
       </div>
-      {s.tool !== 'eraser' && (
+      {s.tool === 'lasso' && <SelectionActions />}
+      {(s.tool === 'pen' || s.tool === 'marker') && (
         <>
           <div role="group" aria-label="Farbe" className="flex items-center gap-1 rounded-lg bg-slate-800 p-1">
             {BOARD_COLORS.map((c) => (
@@ -292,6 +333,9 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
             Seite leeren
           </button>
         </PopoverSection>
+        <PopoverSection title="In eine Einheit einfügen">
+          <AddToSession notebook={notebook} pageIndex={s.pageIndex} />
+        </PopoverSection>
       </Popover>
       <button type="button" className={buttonClass} onClick={() => s.addPage()} title="Neue Seite nach dieser, mit demselben Hintergrund">
         + Seite
@@ -329,9 +373,85 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages }: { onClose: 
       >
         ☝ Finger zeichnet
       </button>
+      <button
+        type="button"
+        aria-pressed={s.straighten}
+        onClick={() => s.setSettings({ straighten: !s.straighten })}
+        className={toggleButtonClass(s.straighten)}
+        title="An: Stift am Ende des Strichs kurz stillhalten macht daraus eine saubere Form (Linie, Pfeil, Dreieck, Rechteck, Kreis)."
+      >
+        ◇ Formen
+      </button>
       <span className={`ml-auto text-sm ${status === 'error' ? 'text-red-300' : 'text-slate-400'}`}>
         {status === 'saving' ? 'Speichert …' : status === 'error' ? 'Nicht gespeichert' : '✓ Gespeichert'}
       </span>
+    </div>
+  )
+}
+
+/** Actions for the strokes chosen with the lasso. */
+function SelectionActions() {
+  const selection = useBoardStore((st) => st.selection)
+  const { duplicateStrokes, eraseStrokes, recolorStrokes, setSelection } = useBoardStore.getState()
+  if (selection.length === 0) return <span className="text-sm text-slate-400">Striche einkreisen, um sie auszuwählen</span>
+  return (
+    <div role="group" aria-label="Auswahl" className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-800 p-1">
+      <span className="px-1 text-sm text-slate-300">{selection.length} Strich{selection.length === 1 ? '' : 'e'}</span>
+      {BOARD_COLORS.map((c) => (
+        <button
+          key={c.value}
+          type="button"
+          title={`Umfärben: ${c.name}`}
+          aria-label={`Auswahl ${c.name} färben`}
+          onClick={() => recolorStrokes(selection, c.value)}
+          className="h-6 w-6 rounded-full border-2 border-slate-600"
+          style={{ backgroundColor: c.value }}
+        />
+      ))}
+      <button type="button" className={buttonClass} onClick={() => duplicateStrokes(selection)} title="Auswahl kopieren (die Kopie wird ausgewählt)">
+        ⧉ Kopieren
+      </button>
+      <button type="button" className={buttonClass} onClick={() => eraseStrokes(selection)} title="Auswahl löschen (Entf)">
+        🗑 Löschen
+      </button>
+      <button type="button" className={buttonClass} onClick={() => setSelection([])}>
+        Fertig
+      </button>
+    </div>
+  )
+}
+
+/** Adds the current page as a block to one of the latest training sessions. */
+function AddToSession({ notebook, pageIndex }: { notebook: Notebook; pageIndex: number }) {
+  const [sessions, setSessions] = useState<TrainingSession[] | null>(null)
+  const [done, setDone] = useState<string | null>(null)
+  useEffect(() => {
+    void listSessions()
+      .then((list) => setSessions(sortSessions(list).slice(0, 8)))
+      .catch(() => setSessions([]))
+  }, [])
+  async function add(session: TrainingSession) {
+    const page = notebook.pages[pageIndex]
+    const block = boardBlock(notebook.id, page.id, boardPageTitle(notebook, pageIndex))
+    try {
+      await putSession({ ...session, blocks: [...session.blocks, block], updatedAt: Date.now() })
+      setDone(session.title || 'Ohne Titel')
+    } catch (err) {
+      console.error(err)
+      window.alert('Die Einheit konnte nicht gespeichert werden.')
+    }
+  }
+  if (sessions === null) return <span className="text-sm text-slate-400">Lädt …</span>
+  if (sessions.length === 0) return <span className="text-sm text-slate-400">Noch keine Einheiten. Lege unter „Einheiten“ eine an.</span>
+  return (
+    <div className="flex w-full flex-col gap-1">
+      {done && <span className="text-sm text-emerald-300">✓ Als Block in „{done}“ eingefügt</span>}
+      {sessions.map((se) => (
+        <button key={se.id} type="button" className={`${buttonClass} justify-start text-left`} onClick={() => void add(se)} title="Diese Seite als letzten Block anhängen">
+          {se.title || 'Ohne Titel'}
+          {se.date && <span className="ml-auto pl-2 text-xs text-slate-400">{formatDate(se.date)}</span>}
+        </button>
+      ))}
     </div>
   )
 }

@@ -117,6 +117,49 @@ export function strokeHit(stroke: Stroke, x: number, y: number, radius: number):
   return false
 }
 
+function insidePolygon(x: number, y: number, polygon: number[]): boolean {
+  let inside = false
+  for (let i = 0, j = polygon.length - 2; i < polygon.length; j = i, i += 2) {
+    const xi = polygon[i]
+    const yi = polygon[i + 1]
+    const xj = polygon[j]
+    const yj = polygon[j + 1]
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside
+  }
+  return inside
+}
+
+/** Strokes caught by a lasso (flat x, y polygon): at least 60 % of their points inside. */
+export function strokesInLasso(strokes: Stroke[], lasso: number[]): string[] {
+  if (lasso.length < 6) return []
+  return strokes
+    .filter((s) => {
+      let inside = 0
+      const count = s.points.length / 3
+      for (let i = 0; i < s.points.length; i += 3) if (insidePolygon(s.points[i], s.points[i + 1], lasso)) inside++
+      return inside / count >= 0.6
+    })
+    .map((s) => s.id)
+}
+
+/** Box around strokes (including their width); null without strokes. */
+export function strokesBounds(strokes: Stroke[]): { x: number; y: number; width: number; height: number } | null {
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const s of strokes) {
+    const half = s.width / 2
+    for (let i = 0; i < s.points.length; i += 3) {
+      minX = Math.min(minX, s.points[i] - half)
+      maxX = Math.max(maxX, s.points[i] + half)
+      minY = Math.min(minY, s.points[i + 1] - half)
+      maxY = Math.max(maxY, s.points[i + 1] + half)
+    }
+  }
+  return minX === Infinity ? null : { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
+}
+
 /** Where a pitch lies on the page (page pixels): the field fitted with a margin, centered. */
 export function fitInPage(field: { width: number; height: number }, page: { width: number; height: number }, margin = 50): { scale: number; x: number; y: number } {
   const scale = Math.min((page.width - 2 * margin) / field.width, (page.height - 2 * margin) / field.height)
@@ -165,6 +208,21 @@ export function notebookFromData(v: unknown): Notebook | null {
   const pages = v.pages.map(pageFromData).filter((p): p is BoardPage => p !== null).slice(0, MAX_PAGES)
   if (pages.length === 0) return null
   return { id: v.id, title: v.title.slice(0, 120), pages, createdAt: v.createdAt, updatedAt: v.updatedAt }
+}
+
+/** A page referred to from elsewhere (e.g. a session block), with its notebook, position and title; null if gone. */
+export function findBoardPage(
+  notebooks: Notebook[],
+  ref: { notebookId: string; pageId: string },
+): { notebook: Notebook; index: number; page: BoardPage; title: string } | null {
+  const notebook = notebooks.find((n) => n.id === ref.notebookId)
+  const index = notebook ? notebook.pages.findIndex((p) => p.id === ref.pageId) : -1
+  if (!notebook || index < 0) return null
+  return { notebook, index, page: notebook.pages[index], title: boardPageTitle(notebook, index) }
+}
+
+export function boardPageTitle(notebook: Notebook, index: number): string {
+  return `${notebook.title || 'Zeichenbrett'} · Seite ${index + 1}`
 }
 
 /** Newest change first. */

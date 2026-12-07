@@ -8,6 +8,7 @@ import { listEntries } from '../library/libraryDb'
 import {
   clampMinutes,
   createSession,
+  boardBlock,
   drillBlock,
   duplicateSession,
   formatDate,
@@ -23,6 +24,10 @@ import { deleteSession, listSessions, putSession, putSessions } from '../session
 import { useViewStore } from '../store/viewStore'
 import { kindInfo, SESSION_KINDS, type SessionKind } from '../sessions/week'
 import { DrillPicker } from './DrillPicker'
+import { BoardPagePicker } from './board/BoardPagePicker'
+import { listNotebooks } from '../board/boardDb'
+import { useBoardStore } from '../board/boardStore'
+import { boardPageTitle, findBoardPage, type Notebook } from '../board/board'
 import { WeekView } from './WeekView'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
@@ -50,7 +55,7 @@ const changed = (session: TrainingSession, change: Partial<TrainingSession>): Tr
 interface SessionsViewProps {
   /** List with editor or week overview when the screen opens */
   initialMode?: 'list' | 'week'
-  /** Hides the Liste/Woche switch (the phone layout has its own tabs) */
+  /** Hides the Liste/Woche switch (the phone layout has its own tabs; it also has no drawing board) */
   hideModeTabs?: boolean
 }
 
@@ -58,17 +63,19 @@ interface SessionsViewProps {
 export function SessionsView({ initialMode = 'list', hideModeTabs = false }: SessionsViewProps = {}) {
   const [sessions, setSessions] = useState<TrainingSession[] | null>(null)
   const [entries, setEntries] = useState<LibraryEntry[]>([])
+  const [notebooks, setNotebooks] = useState<Notebook[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [mode, setMode] = useState<'list' | 'week'>(initialMode)
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([listSessions(), listEntries()]).then(
-      ([loadedSessions, loadedEntries]) => {
+    Promise.all([listSessions(), listEntries(), listNotebooks().catch(() => [])]).then(
+      ([loadedSessions, loadedEntries, loadedNotebooks]) => {
         if (cancelled) return
         setSessions(loadedSessions)
         setEntries(loadedEntries)
+        setNotebooks(loadedNotebooks)
         setSelectedId(loadedSessions[0]?.id ?? null)
       },
       (err) => {
@@ -215,6 +222,8 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
                 key={selected.id}
                 session={selected}
                 entries={entries}
+                notebooks={notebooks}
+                canOpenBoard={!hideModeTabs}
                 onChange={update}
                 saveState={stateOf(selected.id)}
                 onSave={() => update({})}
@@ -234,6 +243,9 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
 interface SessionEditorProps {
   session: TrainingSession
   entries: LibraryEntry[]
+  notebooks: Notebook[]
+  /** The drawing board exists only on tablet/PC */
+  canOpenBoard: boolean
   onChange: (change: Partial<TrainingSession>) => void
   saveState: SaveState
   onSave: () => void
@@ -241,8 +253,9 @@ interface SessionEditorProps {
   onDelete: () => void
 }
 
-function SessionEditor({ session, entries, onChange, saveState, onSave, onDuplicate, onDelete }: SessionEditorProps) {
+function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, saveState, onSave, onDuplicate, onDelete }: SessionEditorProps) {
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [boardPickerOpen, setBoardPickerOpen] = useState(false)
   const [exporting, setExporting] = useState(false)
   const setView = useViewStore((s) => s.setView)
   const byId = new Map(entries.map((e) => [e.id, e]))
@@ -251,6 +264,12 @@ function SessionEditor({ session, entries, onChange, saveState, onSave, onDuplic
   const setBlocks = (blocks: SessionBlock[]) => onChange({ blocks })
   const updateBlock = (id: string, change: Partial<SessionBlock>) =>
     setBlocks(session.blocks.map((b) => (b.id === id ? { ...b, ...change } : b)))
+
+  function openBoardPage(notebook: Notebook, index: number) {
+    useBoardStore.getState().open(notebook)
+    useBoardStore.getState().setPageIndex(index)
+    setView('board')
+  }
 
   function openInEditor(entry: LibraryEntry) {
     if (isEditorDirty()) {
@@ -371,6 +390,11 @@ function SessionEditor({ session, entries, onChange, saveState, onSave, onDuplic
           <button type="button" className={buttonClass} onClick={() => setBlocks([...session.blocks, freeBlock()])}>
             + Freier Block
           </button>
+          {canOpenBoard && (
+            <button type="button" className={buttonClass} onClick={() => setBoardPickerOpen(true)} title="Eine Seite aus dem Zeichenbrett einfügen">
+              + Zeichenbrett-Seite
+            </button>
+          )}
         </div>
       </div>
 
@@ -384,6 +408,7 @@ function SessionEditor({ session, entries, onChange, saveState, onSave, onDuplic
         {rows.map(({ block, number, time }, index) => {
           const entry = block.drillId ? byId.get(block.drillId) : undefined
           const missing = block.drillId !== null && !entry
+          const sketch = block.board ? findBoardPage(notebooks, block.board) : null
           return (
             // Phone: picture and time, texts, buttons below each other. Tablet: texts below time and
             // buttons, so they get the full width. Wide screens: everything in one row.
@@ -403,6 +428,16 @@ function SessionEditor({ session, entries, onChange, saveState, onSave, onDuplic
                   >
                     {entry?.thumbnail && <img src={entry.thumbnail} alt="" className="h-full w-full object-contain" />}
                   </button>
+                ) : block.board ? (
+                  <button
+                    type="button"
+                    disabled={!sketch || !canOpenBoard}
+                    title={sketch && canOpenBoard ? 'Im Zeichenbrett öffnen' : undefined}
+                    onClick={() => sketch && openBoardPage(sketch.notebook, sketch.index)}
+                    className="flex h-16 w-24 items-center justify-center overflow-hidden rounded bg-slate-700 text-xs text-slate-400"
+                  >
+                    {sketch?.page.thumbnail ? <img src={sketch.page.thumbnail} alt="" className="h-full w-full object-contain" /> : '✎'}
+                  </button>
                 ) : (
                   <span className="flex h-16 w-24 items-center justify-center rounded bg-slate-800 text-xs text-slate-400">
                     Freier Block
@@ -415,6 +450,11 @@ function SessionEditor({ session, entries, onChange, saveState, onSave, onDuplic
                   <div className="font-medium text-white">
                     {entry?.drill.title ?? block.title}
                     {missing && <span className="ml-2 text-xs text-amber-300">nicht mehr in der Bibliothek</span>}
+                  </div>
+                ) : block.board ? (
+                  <div className="font-medium text-white">
+                    {sketch ? sketch.title : block.title}
+                    {!sketch && <span className="ml-2 text-xs text-amber-300">nicht mehr im Zeichenbrett</span>}
                   </div>
                 ) : (
                   <input
@@ -479,6 +519,16 @@ function SessionEditor({ session, entries, onChange, saveState, onSave, onDuplic
         })}
       </ol>
 
+      {boardPickerOpen && (
+        <BoardPagePicker
+          notebooks={notebooks}
+          onClose={() => setBoardPickerOpen(false)}
+          onPick={(notebook, index) => {
+            setBlocks([...session.blocks, boardBlock(notebook.id, notebook.pages[index].id, boardPageTitle(notebook, index))])
+            setBoardPickerOpen(false)
+          }}
+        />
+      )}
       {pickerOpen && (
         <DrillPicker
           entries={entries}
@@ -492,3 +542,4 @@ function SessionEditor({ session, entries, onChange, saveState, onSave, onDuplic
     </div>
   )
 }
+

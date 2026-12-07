@@ -7,7 +7,7 @@ import { boardId, MAX_PAGES, newPage, type BoardBackground, type BoardPage, type
 const HISTORY_LIMIT = 100
 const SETTINGS_KEY = 'trainingsplaner.board'
 
-export type BoardTool = StrokeTool | 'eraser'
+export type BoardTool = StrokeTool | 'eraser' | 'lasso'
 
 interface Settings {
   tool: BoardTool
@@ -17,9 +17,11 @@ interface Settings {
   markerWidth: number
   /** Fingers draw too (off: only a pen or the mouse draws; fingers move and zoom) */
   fingerDraws: boolean
+  /** Holding the pen still at the end of a stroke straightens it into a shape */
+  straighten: boolean
 }
 
-const DEFAULT_SETTINGS: Settings = { tool: 'pen', penColor: '#111827', penWidth: 4, markerColor: '#facc15', markerWidth: 24, fingerDraws: true }
+const DEFAULT_SETTINGS: Settings = { tool: 'pen', penColor: '#111827', penWidth: 4, markerColor: '#facc15', markerWidth: 24, fingerDraws: true, straighten: true }
 
 function loadSettings(): Settings {
   try {
@@ -38,6 +40,13 @@ interface BoardState extends Settings {
   future: BoardPage[][]
   /** Raised by every change of the notebook's content (for saving) */
   revision: number
+  /** Strokes of the current page chosen with the lasso */
+  selection: string[]
+  setSelection: (ids: string[]) => void
+  moveStrokes: (ids: string[], dx: number, dy: number) => void
+  recolorStrokes: (ids: string[], color: string) => void
+  /** Copies the strokes a little offset and selects the copies */
+  duplicateStrokes: (ids: string[]) => void
   setSettings: (change: Partial<Settings>) => void
   open: (notebook: Notebook | null) => void
   setPageIndex: (index: number) => void
@@ -60,17 +69,19 @@ interface BoardState extends Settings {
 
 export const useBoardStore = create<BoardState>((set, get) => {
   /** Applies a change to the pages as one undo step. */
-  const change = (pages: (current: BoardPage[], index: number) => { pages: BoardPage[]; pageIndex?: number } | null, before?: BoardPage[]) => {
+  const change = (pages: (current: BoardPage[], index: number) => { pages: BoardPage[]; pageIndex?: number; selection?: string[] } | null, before?: BoardPage[]) => {
     const { notebook, pageIndex, past, revision } = get()
     if (!notebook) return
     const result = pages(notebook.pages, pageIndex)
     if (!result) return
+    const pageChanged = result.pageIndex !== undefined && result.pageIndex !== pageIndex
     set({
       notebook: { ...notebook, pages: result.pages },
       pageIndex: Math.min(result.pageIndex ?? pageIndex, result.pages.length - 1),
       past: [...past, before ?? notebook.pages].slice(-HISTORY_LIMIT),
       future: [],
       revision: revision + 1,
+      ...(result.selection ? { selection: result.selection } : pageChanged ? { selection: [] } : {}),
     })
   }
   const editPage = (index: number, edit: (page: BoardPage) => BoardPage) => (pages: BoardPage[]) =>
@@ -83,19 +94,42 @@ export const useBoardStore = create<BoardState>((set, get) => {
     past: [],
     future: [],
     revision: 0,
+    selection: [],
     setSettings: (c) => {
-      set(c)
-      const { tool, penColor, penWidth, markerColor, markerWidth, fingerDraws } = get()
+      set(c.tool && c.tool !== 'lasso' ? { ...c, selection: [] } : c)
+      const { tool, penColor, penWidth, markerColor, markerWidth, fingerDraws, straighten } = get()
       try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ tool, penColor, penWidth, markerColor, markerWidth, fingerDraws }))
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ tool, penColor, penWidth, markerColor, markerWidth, fingerDraws, straighten }))
       } catch {
         // not saved; the settings still apply now
       }
     },
-    open: (notebook) => set({ notebook, pageIndex: 0, past: [], future: [] }),
+    open: (notebook) => set({ notebook, pageIndex: 0, past: [], future: [], selection: [] }),
+    setSelection: (selection) => set({ selection }),
+    moveStrokes: (ids, dx, dy) =>
+      change((pages, index) => {
+        if (ids.length === 0 || (dx === 0 && dy === 0)) return null
+        const r = (v: number) => Math.round(v * 10) / 10
+        return editPage(index, (p) => ({
+          ...p,
+          strokes: p.strokes.map((s) => (ids.includes(s.id) ? { ...s, points: s.points.map((v, i) => (i % 3 === 0 ? r(v + dx) : i % 3 === 1 ? r(v + dy) : v)) } : s)),
+        }))(pages)
+      }),
+    recolorStrokes: (ids, color) =>
+      change((pages, index) =>
+        ids.length === 0 ? null : editPage(index, (p) => ({ ...p, strokes: p.strokes.map((s) => (ids.includes(s.id) ? { ...s, color } : s)) }))(pages),
+      ),
+    duplicateStrokes: (ids) =>
+      change((pages, index) => {
+        const copies = pages[index].strokes
+          .filter((s) => ids.includes(s.id))
+          .map((s) => ({ ...s, id: boardId('stroke'), points: s.points.map((v, i) => (i % 3 === 2 ? v : v + 30)) }))
+        if (copies.length === 0) return null
+        return { ...editPage(index, (p) => ({ ...p, strokes: [...p.strokes, ...copies] }))(pages), selection: copies.map((c) => c.id) }
+      }),
     setPageIndex: (index) => {
       const { notebook } = get()
-      if (notebook) set({ pageIndex: Math.max(0, Math.min(index, notebook.pages.length - 1)) })
+      if (notebook) set({ pageIndex: Math.max(0, Math.min(index, notebook.pages.length - 1)), selection: [] })
     },
     setTitle: (title) => {
       const { notebook, revision } = get()
@@ -105,7 +139,8 @@ export const useBoardStore = create<BoardState>((set, get) => {
     eraseStrokes: (ids, before) =>
       change((pages, index) => {
         if (ids.length === 0) return null
-        return editPage(index, (p) => ({ ...p, strokes: p.strokes.filter((s) => !ids.includes(s.id)) }))(pages)
+        const selection = get().selection.filter((id) => !ids.includes(id))
+        return { ...editPage(index, (p) => ({ ...p, strokes: p.strokes.filter((s) => !ids.includes(s.id)) }))(pages), selection }
       }, before),
     undo: () => {
       const { notebook, past, future, revision, pageIndex } = get()
@@ -117,6 +152,7 @@ export const useBoardStore = create<BoardState>((set, get) => {
         future: [notebook.pages, ...future],
         pageIndex: Math.min(pageIndex, pages.length - 1),
         revision: revision + 1,
+        selection: [],
       })
     },
     redo: () => {
@@ -129,6 +165,7 @@ export const useBoardStore = create<BoardState>((set, get) => {
         future: future.slice(1),
         pageIndex: Math.min(pageIndex, pages.length - 1),
         revision: revision + 1,
+        selection: [],
       })
     },
     addPage: (background, orientation) =>
