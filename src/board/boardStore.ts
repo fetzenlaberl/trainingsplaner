@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { boardId, MAX_PAGES, newPage, type BoardBackground, type BoardPage, type Notebook, type PageOrientation, type Stroke, type StrokeTool } from './board'
+import { boardId, MAX_PAGES, newPage, type ArrowStyle, type BoardBackground, type BoardPage, type Notebook, type PageOrientation, type Stroke, type StrokeTool } from './board'
 import { resizeElement, type BoardElement, type BoardSymbolKey } from './elements'
 import { isPlayerSymbol } from './lineup'
 
@@ -17,6 +17,12 @@ interface Settings {
   penWidth: number
   markerColor: string
   markerWidth: number
+  arrowColor: string
+  arrowWidth: number
+  /** Kind of new arrows */
+  arrowStyle: ArrowStyle
+  /** New arrows are straight (otherwise they follow the hand, smoothed) */
+  arrowStraight: boolean
   /** Fingers draw too (off: only a pen or the mouse draws; fingers move and zoom) */
   fingerDraws: boolean
   /** Holding the pen still at the end of a stroke straightens it into a shape */
@@ -28,7 +34,7 @@ interface Settings {
   textBold: boolean
 }
 
-const DEFAULT_SETTINGS: Settings = { tool: 'pen', penColor: '#111827', penWidth: 4, markerColor: '#facc15', markerWidth: 24, fingerDraws: true, straighten: true, symbol: 'player-red', textColor: '#111827', textSize: 44, textBold: true }
+const DEFAULT_SETTINGS: Settings = { tool: 'pen', penColor: '#111827', penWidth: 4, markerColor: '#facc15', markerWidth: 24, arrowColor: '#111827', arrowWidth: 5, arrowStyle: 'pass', arrowStraight: false, fingerDraws: true, straighten: true, symbol: 'player-red', textColor: '#111827', textSize: 44, textBold: true }
 
 function loadSettings(): Settings {
   try {
@@ -117,9 +123,12 @@ export const useBoardStore = create<BoardState>((set, get) => {
     selection: [],
     setSettings: (c) => {
       set(c.tool && c.tool !== 'lasso' ? { ...c, selection: [] } : c)
-      const { tool, penColor, penWidth, markerColor, markerWidth, fingerDraws, straighten, symbol, textColor, textSize, textBold } = get()
+      const { tool, penColor, penWidth, markerColor, markerWidth, arrowColor, arrowWidth, arrowStyle, arrowStraight, fingerDraws, straighten, symbol, textColor, textSize, textBold } = get()
       try {
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ tool, penColor, penWidth, markerColor, markerWidth, fingerDraws, straighten, symbol, textColor, textSize, textBold }))
+        localStorage.setItem(
+          SETTINGS_KEY,
+          JSON.stringify({ tool, penColor, penWidth, markerColor, markerWidth, arrowColor, arrowWidth, arrowStyle, arrowStraight, fingerDraws, straighten, symbol, textColor, textSize, textBold }),
+        )
       } catch {
         // not saved; the settings still apply now
       }

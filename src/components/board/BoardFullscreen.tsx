@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useBoardStore, type BoardTool } from '../../board/boardStore'
 import { BoardCanvas } from './BoardCanvas'
-import { SelectionActions, SymbolOptions } from './BoardToolOptions'
+import { ArrowOptions, SelectionActions, SymbolOptions } from './BoardToolOptions'
 import { LineupDialog } from './LineupDialog'
 
 // Tactics board: the page fills the whole screen; a small floating bar on the left or right
@@ -19,6 +19,7 @@ const QUICK_COLORS = [
 const TOOLS: { tool: BoardTool; icon: string; name: string }[] = [
   { tool: 'pen', icon: '✎', name: 'Stift' },
   { tool: 'marker', icon: '🖍', name: 'Marker' },
+  { tool: 'arrow', icon: '➚', name: 'Pfeil' },
   { tool: 'eraser', icon: '⌫', name: 'Radierer' },
   { tool: 'lasso', icon: '◌', name: 'Lasso' },
   { tool: 'symbol', icon: '⚑', name: 'Symbole' },
@@ -31,6 +32,10 @@ export function BoardFullscreen({ onExit }: { onExit: () => void }) {
   const pageIndex = useBoardStore((s) => s.pageIndex)
   const tool = useBoardStore((s) => s.tool)
   const penColor = useBoardStore((s) => s.penColor)
+  const arrowColor = useBoardStore((s) => s.arrowColor)
+  // The quick colors color the arrow while the arrow tool is on, otherwise they pick the pen.
+  const arrows = tool === 'arrow'
+  const quickColor = arrows ? arrowColor : tool === 'pen' ? penColor : null
   const canUndo = useBoardStore((s) => s.past.length > 0)
   const selection = useBoardStore((s) => s.selection)
   const page = notebook.pages[pageIndex]
@@ -94,10 +99,10 @@ export function BoardFullscreen({ onExit }: { onExit: () => void }) {
             key={c.value}
             type="button"
             title={c.name}
-            aria-label={`Stiftfarbe ${c.name}`}
-            aria-pressed={penColor === c.value && tool === 'pen'}
-            onClick={() => store.setSettings({ tool: 'pen', penColor: c.value })}
-            className={`h-8 w-8 shrink-0 rounded-full border-2 ${penColor === c.value && tool === 'pen' ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
+            aria-label={arrows ? `Pfeilfarbe ${c.name}` : `Stiftfarbe ${c.name}`}
+            aria-pressed={quickColor === c.value}
+            onClick={() => store.setSettings(arrows ? { arrowColor: c.value } : { tool: 'pen', penColor: c.value })}
+            className={`h-8 w-8 shrink-0 rounded-full border-2 ${quickColor === c.value ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
             style={{ backgroundColor: c.value }}
           />
         ))}
@@ -122,9 +127,9 @@ export function BoardFullscreen({ onExit }: { onExit: () => void }) {
         </button>
       </div>
       {/* Options of the symbol tool and the lasso, at the top edge */}
-      {(tool === 'symbol' || (tool === 'lasso' && selection.length > 0)) && (
-        <div className="absolute top-2 left-1/2 max-w-[90vw] -translate-x-1/2 rounded-xl bg-slate-900/90 p-1 shadow-xl" onPointerDown={(e) => e.stopPropagation()}>
-          {tool === 'symbol' ? <SymbolOptions /> : <SelectionActions />}
+      {(tool === 'symbol' || arrows || (tool === 'lasso' && selection.length > 0)) && (
+        <div className="absolute top-2 left-1/2 flex max-w-[90vw] -translate-x-1/2 flex-wrap gap-1 rounded-xl bg-slate-900/90 p-1 shadow-xl" onPointerDown={(e) => e.stopPropagation()}>
+          {tool === 'symbol' ? <SymbolOptions /> : arrows ? <ArrowOptions compact /> : <SelectionActions />}
         </div>
       )}
       {lineupOpen && <LineupDialog page={page} onClose={() => setLineupOpen(false)} />}

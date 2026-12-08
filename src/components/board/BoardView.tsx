@@ -21,7 +21,7 @@ import { PageImportDialog } from './PageImportDialog'
 import { PageTemplatesSection } from './PageTemplatesSection'
 import { BoardFullscreen } from './BoardFullscreen'
 import { LineupDialog } from './LineupDialog'
-import { SelectionActions, SymbolOptions, TextOptions } from './BoardToolOptions'
+import { ArrowOptions, SelectionActions, SymbolOptions, TextOptions } from './BoardToolOptions'
 import { boardBlock, formatDate, sortSessions, type TrainingSession } from '../../sessions/session'
 import { listSessions, putSession } from '../../sessions/sessionDb'
 
@@ -238,6 +238,7 @@ function NotebookEditor() {
 const TOOLS: { tool: BoardTool; label: string; title: string }[] = [
   { tool: 'pen', label: '✎ Stift', title: 'Stift – dünner bei weniger Druck (Apple Pencil)' },
   { tool: 'marker', label: '🖍 Marker', title: 'Textmarker – durchsichtig' },
+  { tool: 'arrow', label: '➚ Pfeil', title: 'Pfeil – Linie ziehen, die Spitze kommt von selbst (Pass, Laufweg, Dribbling, Linie)' },
   { tool: 'eraser', label: '⌫ Radierer', title: 'Radierer – löscht ganze Striche' },
   { tool: 'text', label: 'T Text', title: 'Text – auf die Seite tippen und schreiben; einen Text antippen, um ihn zu ändern' },
   { tool: 'symbol', label: '⚑ Symbole', title: 'Symbole – Spieler, Ball, Hütchen, Tore … durch Antippen setzen' },
@@ -305,6 +306,7 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
       {s.tool === 'lasso' && <SelectionActions />}
       {s.tool === 'text' && <TextOptions />}
       {s.tool === 'symbol' && <SymbolOptions />}
+      {s.tool === 'arrow' && <ArrowOptions />}
       {(s.tool === 'pen' || s.tool === 'marker') && (
         <>
           <div role="group" aria-label="Farbe" className="flex items-center gap-1 rounded-lg bg-slate-800 p-1">

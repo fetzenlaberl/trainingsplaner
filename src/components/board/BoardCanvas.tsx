@@ -1,7 +1,8 @@
 import type Konva from 'konva'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Group, Layer, Rect, Shape, Stage } from 'react-konva'
-import { addPoint, boardId, elementsInLasso, pageSize, strokeHit, strokesBounds, strokesInLasso, type BoardPage, type StrokeTool } from '../../board/board'
+import { finishArrow, straightLive } from '../../board/arrows'
+import { addPoint, boardId, elementsInLasso, pageSize, strokeHit, strokesBounds, strokesInLasso, type ArrowStyle, type BoardPage, type StrokeTool } from '../../board/board'
 import { elementBox, elementHit, makeSymbol, MAX_TEXT_LENGTH, type BoardText } from '../../board/elements'
 import { pagePxPerMeter } from '../../board/pageGeometry'
 import { recognizeShape } from '../../board/shapes'
@@ -47,6 +48,9 @@ interface Live {
   color: string
   width: number
   points: number[]
+  /** Arrows: kind and whether they stay straight */
+  arrow?: ArrowStyle
+  straight?: boolean
   /** Already straightened into a shape: further moves are ignored */
   snapped?: boolean
 }
@@ -228,6 +232,11 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       return
     }
     const tool = s.tool as StrokeTool
+    if (tool === 'arrow') {
+      live.current = { pointerId: e.pointerId, tool, color: s.arrowColor, width: s.arrowWidth, points: addPoint([], p.x, p.y, 1), arrow: s.arrowStyle, straight: s.arrowStraight }
+      redrawLive()
+      return
+    }
     watchHold(e.clientX, e.clientY)
     live.current = {
       pointerId: e.pointerId,
@@ -389,7 +398,13 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     }
     if (live.current && live.current.pointerId === e.pointerId) {
       if (live.current.snapped) return
-      watchHold(e.clientX, e.clientY)
+      if (live.current.tool === 'arrow' && live.current.straight) {
+        const p = toPage(e.clientX, e.clientY)
+        live.current.points = straightLive(live.current.points, p.x, p.y)
+        redrawLive()
+        return
+      }
+      if (live.current.tool !== 'arrow') watchHold(e.clientX, e.clientY)
       let points = live.current.points
       const minStep = 0.8 / viewRef.current.scale
       for (const sample of events) {
@@ -462,10 +477,13 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       redrawLive()
     }
     if (live.current?.pointerId === e.pointerId) {
-      const { tool, color, width, points } = live.current
+      const { tool, color, width, points, arrow, straight } = live.current
       live.current = null
       stopHold()
-      if (!cancelled) useBoardStore.getState().addStroke({ tool, color, width, points })
+      if (!cancelled && tool === 'arrow') {
+        const kept = finishArrow(points, straight === true)
+        if (kept) useBoardStore.getState().addStroke({ tool, color, width, points: kept, arrow })
+      } else if (!cancelled) useBoardStore.getState().addStroke({ tool, color, width, points })
       redrawLive()
     }
     if (eraser.current?.pointerId === e.pointerId) {

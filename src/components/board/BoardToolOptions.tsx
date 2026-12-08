@@ -1,4 +1,4 @@
-import { BOARD_COLORS } from '../../board/board'
+import { ARROW_STYLES, ARROW_WIDTHS, BOARD_COLORS } from '../../board/board'
 import { useBoardStore } from '../../board/boardStore'
 import { BOARD_SYMBOLS, TEXT_SIZES } from '../../board/elements'
 import { ITEM_EXTENT, type NewItem } from '../../items/palette'
@@ -82,6 +82,72 @@ export function TextOptions() {
         </button>
       </div>
     </>
+  )
+}
+
+/** Kind, straightness, color and width of new arrows; `compact` leaves the colors out (fullscreen has its own). */
+export function ArrowOptions({ compact = false }: { compact?: boolean }) {
+  const { arrowStyle, arrowStraight, arrowColor, arrowWidth, setSettings } = useBoardStore()
+  return (
+    <>
+      <div role="group" aria-label="Pfeilart" className="flex items-center gap-1 rounded-lg bg-slate-800 p-1">
+        {ARROW_STYLES.map((a) => (
+          <button key={a.value} type="button" title={a.title} aria-pressed={a.value === arrowStyle} onClick={() => setSettings({ arrowStyle: a.value })} className={toggleButtonClass(a.value === arrowStyle)}>
+            <ArrowIcon style={a.value} /> {a.label}
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-pressed={arrowStraight}
+          onClick={() => setSettings({ arrowStraight: !arrowStraight })}
+          className={toggleButtonClass(arrowStraight)}
+          title="An: Pfeile werden immer gerade. Aus: sie folgen der Hand und werden geglättet."
+        >
+          ⟋ gerade
+        </button>
+      </div>
+      {!compact && (
+        <div role="group" aria-label="Pfeilfarbe" className="flex items-center gap-1 rounded-lg bg-slate-800 p-1">
+          {BOARD_COLORS.map((c) => (
+            <button
+              key={c.value}
+              type="button"
+              title={c.name}
+              aria-label={`Pfeilfarbe ${c.name}`}
+              aria-pressed={c.value === arrowColor}
+              onClick={() => setSettings({ arrowColor: c.value })}
+              className={`h-7 w-7 rounded-full border-2 ${c.value === arrowColor ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
+              style={{ backgroundColor: c.value }}
+            />
+          ))}
+        </div>
+      )}
+      <div role="group" aria-label="Pfeilstärke" className="flex items-center gap-1 rounded-lg bg-slate-800 p-1">
+        {ARROW_WIDTHS.map((w) => (
+          <button
+            key={w}
+            type="button"
+            aria-label={`Stärke ${w}`}
+            aria-pressed={w === arrowWidth}
+            onClick={() => setSettings({ arrowWidth: w })}
+            className={`flex h-8 w-8 items-center justify-center rounded-md ${w === arrowWidth ? 'bg-emerald-600' : 'hover:bg-slate-700'}`}
+          >
+            <span className="block rounded-full bg-slate-100" style={{ width: 20, height: Math.max(2, w * 0.8) }} />
+          </button>
+        ))}
+      </div>
+    </>
+  )
+}
+
+/** Small picture of an arrow kind. */
+function ArrowIcon({ style }: { style: (typeof ARROW_STYLES)[number]['value'] }) {
+  const d = style === 'dribble' ? 'M2 8 q2 -4 4 0 t4 0 t4 0' : 'M2 8 H15'
+  return (
+    <svg width="22" height="16" viewBox="0 0 22 16" aria-hidden="true" className="inline-block align-middle">
+      <path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray={style === 'run' ? '3 2' : undefined} />
+      {style !== 'line' && <path d="M14 3 L21 8 L14 13 Z" fill="currentColor" />}
+    </svg>
   )
 }
 

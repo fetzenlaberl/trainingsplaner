@@ -65,7 +65,16 @@ export const BOARD_LINE_COLORS: { value: string; name: string }[] = [
   { value: '#2563eb', name: 'Blau' },
 ]
 
-export type StrokeTool = 'pen' | 'marker'
+export type StrokeTool = 'pen' | 'marker' | 'arrow'
+
+/** Kinds of arrows (like the editor's lines): pass solid, run dashed, dribble wavy, line without a head */
+export type ArrowStyle = 'pass' | 'run' | 'dribble' | 'line'
+export const ARROW_STYLES: { value: ArrowStyle; label: string; title: string }[] = [
+  { value: 'pass', label: 'Pass', title: 'Pass – durchgezogen mit Spitze' },
+  { value: 'run', label: 'Laufweg', title: 'Laufweg – gestrichelt mit Spitze' },
+  { value: 'dribble', label: 'Dribbling', title: 'Dribbling – Wellenlinie mit Spitze' },
+  { value: 'line', label: 'Linie', title: 'Linie ohne Spitze' },
+]
 
 export interface Stroke {
   id: string
@@ -75,6 +84,8 @@ export interface Stroke {
   width: number
   /** x, y, pressure (0–1) for every point, flat */
   points: number[]
+  /** Only arrows (tool 'arrow'): kind of arrow */
+  arrow?: ArrowStyle
 }
 
 export interface BoardPage {
@@ -112,6 +123,7 @@ const MAX_DRILL_FILE = 8_000_000
 export const MAX_PAGE_IMAGE = 6_000_000
 export const PEN_WIDTHS = [2, 4, 7, 12]
 export const MARKER_WIDTHS = [14, 24, 36]
+export const ARROW_WIDTHS = [3, 5, 8]
 export const BOARD_COLORS: { value: string; name: string }[] = [
   { value: '#111827', name: 'Schwarz' },
   { value: '#ffffff', name: 'Weiß' },
@@ -146,9 +158,9 @@ export function pageSize(orientation: PageOrientation): { width: number; height:
   return orientation === 'landscape' ? { width: PAGE_LONG, height: PAGE_SHORT } : { width: PAGE_SHORT, height: PAGE_LONG }
 }
 
-/** Width at a point: the pen follows the pressure (35–100 %), the marker stays even. */
+/** Width at a point: the pen follows the pressure (35–100 %), marker and arrow stay even. */
 export function widthAt(stroke: Pick<Stroke, 'tool' | 'width'>, pressure: number): number {
-  return stroke.tool === 'marker' ? stroke.width : stroke.width * (0.35 + 0.65 * Math.min(1, Math.max(0, pressure)))
+  return stroke.tool !== 'pen' ? stroke.width : stroke.width * (0.35 + 0.65 * Math.min(1, Math.max(0, pressure)))
 }
 
 /** Adds a point unless it is (almost) on the last one; pressure 0.5 from mice counts as full. */
@@ -216,7 +228,8 @@ export function strokesBounds(strokes: Stroke[]): { x: number; y: number; width:
   let maxX = -Infinity
   let maxY = -Infinity
   for (const s of strokes) {
-    const half = s.width / 2
+    // Arrows reach a little further: their head and the dribble wave.
+    const half = s.tool === 'arrow' ? Math.max(16, s.width * 4.5) * 0.5 + s.width : s.width / 2
     for (let i = 0; i < s.points.length; i += 3) {
       minX = Math.min(minX, s.points[i] - half)
       maxX = Math.max(maxX, s.points[i] + half)
@@ -297,7 +310,13 @@ function strokeFromData(v: unknown): Stroke | null {
   if (!v.points.every((n) => typeof n === 'number' && Number.isFinite(n))) return null
   if (typeof v.color !== 'string' || !COLOR.test(v.color)) return null
   if (typeof v.width !== 'number' || !(v.width > 0 && v.width <= 100)) return null
-  return { id: v.id, tool: v.tool === 'marker' ? 'marker' : 'pen', color: v.color, width: v.width, points: v.points as number[] }
+  const points = v.points as number[]
+  if (v.tool === 'arrow') {
+    if (points.length < 6) return null
+    const arrow = ARROW_STYLES.some((a) => a.value === v.arrow) ? (v.arrow as ArrowStyle) : 'pass'
+    return { id: v.id, tool: 'arrow', color: v.color, width: v.width, points, arrow }
+  }
+  return { id: v.id, tool: v.tool === 'marker' ? 'marker' : 'pen', color: v.color, width: v.width, points }
 }
 
 function pageFromData(v: unknown): BoardPage | null {

@@ -1,7 +1,12 @@
+import { paintArrow } from './arrows'
 import { widthAt, type Stroke } from './board'
 
 /** Draws one stroke onto a canvas context: the pen segment by segment (width follows the pressure), the marker in one go. */
-export function paintStroke(c: CanvasRenderingContext2D, stroke: Pick<Stroke, 'tool' | 'color' | 'width' | 'points'>): void {
+export function paintStroke(c: CanvasRenderingContext2D, stroke: Pick<Stroke, 'tool' | 'color' | 'width' | 'points' | 'arrow'>): void {
+  if (stroke.tool === 'arrow') {
+    paintArrow(c, stroke)
+    return
+  }
   const p = stroke.points
   if (p.length < 3) return
   c.save()
