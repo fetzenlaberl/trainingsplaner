@@ -241,7 +241,8 @@ const TOOLS: { tool: BoardTool; label: string; title: string }[] = [
   { tool: 'arrow', label: '➚ Pfeil', title: 'Pfeil – Linie ziehen, die Spitze kommt von selbst (Pass, Laufweg, Dribbling, Linie)' },
   { tool: 'eraser', label: '⌫ Radierer', title: 'Radierer – löscht ganze Striche' },
   { tool: 'text', label: 'T Text', title: 'Text – auf die Seite tippen und schreiben; einen Text antippen, um ihn zu ändern' },
-  { tool: 'symbol', label: '⚑ Symbole', title: 'Symbole – Spieler, Ball, Hütchen, Tore … durch Antippen setzen' },
+  { tool: 'symbol', label: '⚑ Symbole', title: 'Symbole – Spieler, Ball, Hütchen, Tore … durch Antippen setzen; ein vorhandenes Symbol anfassen und ziehen verschiebt es' },
+  { tool: 'move', label: '✋ Bewegen', title: 'Bewegen – Spieler, Symbole und Texte direkt anfassen und ziehen; daneben verschiebt es die Seite' },
   { tool: 'lasso', label: '◌ Lasso', title: 'Lasso – Striche, Texte und Symbole einkreisen oder Punkt für Punkt antippen (erster Punkt oder Doppeltipp schließt), dann verschieben, kopieren, umfärben oder löschen' },
 ]
 

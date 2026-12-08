@@ -9,7 +9,8 @@ import { isPlayerSymbol } from './lineup'
 const HISTORY_LIMIT = 100
 const SETTINGS_KEY = 'trainingsplaner.board'
 
-export type BoardTool = StrokeTool | 'eraser' | 'lasso' | 'text' | 'symbol'
+/** 'move' drags symbols and texts directly (like magnets on a tactics board); elsewhere it moves the page */
+export type BoardTool = StrokeTool | 'eraser' | 'lasso' | 'text' | 'symbol' | 'move'
 
 interface Settings {
   tool: BoardTool

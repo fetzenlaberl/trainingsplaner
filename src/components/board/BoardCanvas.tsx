@@ -29,6 +29,9 @@ const TAP_PX = 8
 /** How near the first lasso corner (screen pixels) a tap closes the lasso */
 const LASSO_CLOSE_PX = 16
 const DOUBLE_TAP_MS = 350
+/** How far beside a symbol (screen pixels) it can still be grabbed */
+const GRAB_PX = 4
+const GRAB_TOUCH_PX = 10
 
 /** Selects the strokes, texts and symbols inside a lasso outline (x/y pairs, at least 3 corners). */
 function selectInLasso(page: BoardPage, outline: number[]) {
@@ -85,8 +88,11 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
   const lastLassoTap = useRef<{ at: number; x: number; y: number } | null>(null)
   const pageRef = useRef(page)
   const boardTool = useBoardStore((s) => s.tool)
-  const drag = useRef<{ pointerId: number; x: number; y: number } | null>(null)
+  /** Dragging the selection; `grabbed` = a symbol/text taken directly (not with the lasso), deselected afterwards */
+  const drag = useRef<{ pointerId: number; x: number; y: number; grabbed?: boolean } | null>(null)
   const [dragOffset, setDragOffset] = useState({ dx: 0, dy: 0 })
+  /** A symbol/text is being dragged directly (no selection frame then) */
+  const [grabbing, setGrabbing] = useState(false)
   const hold = useRef<{ x: number; y: number; timer: number } | null>(null)
   const selection = useBoardStore((s) => s.selection)
   const selected = page.strokes.filter((s) => selection.includes(s.id))
@@ -207,12 +213,34 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     hold.current = { x: clientX, y: clientY, timer }
   }
 
+  /**
+   * Symbol tool: grabs the symbol under the pointer; move tool: the symbol or text. Returns
+   * whether something was grabbed (it is then dragged like a lasso selection).
+   */
+  function grabAt(e: React.PointerEvent): boolean {
+    const tool = useBoardStore.getState().tool
+    if (tool !== 'symbol' && tool !== 'move') return false
+    const p = toPage(e.clientX, e.clientY)
+    const pad = (e.pointerType === 'touch' ? GRAB_TOUCH_PX : GRAB_PX) / viewRef.current.scale
+    const hit = [...page.elements].reverse().find((el) => (tool === 'move' || el.kind === 'symbol') && elementHit(el, p.x, p.y, ppm, pad))
+    if (!hit) return false
+    useBoardStore.getState().setSelection([hit.id])
+    drag.current = { pointerId: e.pointerId, x: p.x, y: p.y, grabbed: true }
+    setGrabbing(true)
+    return true
+  }
+
   function startDrawing(e: React.PointerEvent, erase: boolean) {
     const s = useBoardStore.getState()
     const p = toPage(e.clientX, e.clientY)
     if (erase || s.tool === 'eraser') {
       eraser.current = { pointerId: e.pointerId, before: s.notebook!.pages, hit: new Set() }
       eraseAt(p.x, p.y)
+      return
+    }
+    if (grabAt(e)) return
+    if (s.tool === 'move') {
+      pan.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY }
       return
     }
     if (s.tool === 'text' || s.tool === 'symbol') {
@@ -328,6 +356,10 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
         // A second finger: stop the finger stroke, zoom and move instead.
         if (live.current || lasso.current) cancelLive()
         if (drag.current) {
+          if (drag.current.grabbed) {
+            s.setSelection([])
+            setGrabbing(false)
+          }
           drag.current = null
           setDragOffset({ dx: 0, dy: 0 })
         }
@@ -339,6 +371,8 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
         return
       }
       if (!s.fingerDraws) {
+        // Symbols (and with the move tool texts) can be dragged with a finger anyway.
+        if (grabAt(e)) return
         pan.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY }
         return
       }
@@ -462,10 +496,15 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       const p = toPage(e.clientX, e.clientY)
       const dx = p.x - drag.current.x
       const dy = p.y - drag.current.y
+      const { grabbed } = drag.current
       drag.current = null
       setDragOffset({ dx: 0, dy: 0 })
       const st = useBoardStore.getState()
       if (!cancelled) st.moveMarks(st.selection, dx, dy)
+      if (grabbed) {
+        st.setSelection([])
+        setGrabbing(false)
+      }
     }
     if (lasso.current?.pointerId === e.pointerId) {
       const { points, moved } = lasso.current
@@ -502,7 +541,7 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     <div
       ref={containerRef}
       className="relative h-full w-full touch-none select-none overflow-hidden bg-slate-700"
-      style={{ cursor: 'crosshair' }}
+      style={{ cursor: boardTool === 'move' ? 'grab' : 'crosshair' }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={(e) => finish(e, false)}
@@ -524,7 +563,7 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
                     {selectedElements.map((el) => (
                       <ElementShape key={el.id} element={el} pxPerMeter={ppm} />
                     ))}
-                    {box && (
+                    {box && !grabbing && (
                       <Rect
                         x={box.x - SELECTION_PAD / view.scale}
                         y={box.y - SELECTION_PAD / view.scale}

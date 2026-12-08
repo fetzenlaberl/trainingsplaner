@@ -23,6 +23,7 @@ const TOOLS: { tool: BoardTool; icon: string; name: string }[] = [
   { tool: 'eraser', icon: '⌫', name: 'Radierer' },
   { tool: 'lasso', icon: '◌', name: 'Lasso' },
   { tool: 'symbol', icon: '⚑', name: 'Symbole' },
+  { tool: 'move', icon: '✋', name: 'Bewegen – Spieler und Symbole ziehen' },
 ]
 
 const barButton = 'flex h-11 w-11 items-center justify-center rounded-lg text-lg text-slate-200 hover:bg-slate-700 disabled:opacity-40'
