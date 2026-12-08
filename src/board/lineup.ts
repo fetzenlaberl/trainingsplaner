@@ -52,9 +52,9 @@ function placement(page: BoardPage) {
   const partial = viewport.width < full.length - 0.5 || viewport.height < full.width - 0.5
   const origin = partial ? { x: viewport.x, y: viewport.y } : { x: 0, y: 0 }
   const size = partial ? { length: viewport.width, width: viewport.height } : full
-  const vr = viewRect(viewport, page.orientation)
+  const vr = viewRect(viewport, field.orientation)
   const toPage = (x: number, y: number) => {
-    const v = toView({ x, y }, page.orientation)
+    const v = toView({ x, y }, field.orientation)
     return { x: fit.x + (v.x - vr.x) * fit.scale, y: fit.y + (v.y - vr.y) * fit.scale }
   }
   return { origin, size, toPage }

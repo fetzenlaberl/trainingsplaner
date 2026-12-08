@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addPoint, fitInPage, newNotebook, notebookFromData, pageSize, PAGE_LONG, strokeHit, widthAt, type Stroke } from './board'
+import { addPoint, backgroundPitches, withLayout, withPitch, fitInPage, newNotebook, notebookFromData, pageSize, PAGE_LONG, strokeHit, widthAt, type Stroke } from './board'
 
 const stroke: Stroke = { id: 's1', tool: 'pen', color: '#111827', width: 4, points: [0, 0, 1, 100, 0, 1] }
 
@@ -68,4 +68,29 @@ describe('pitch backgrounds', () => {
     const broken = { ...nb, pages: [{ ...nb.pages[0], background: { kind: 'pitch', fieldType: 'full', color: 'pink', grid: 'custom' } }] }
     expect(notebookFromData(broken)!.pages[0].background).toEqual({ kind: 'pitch', fieldType: 'full', color: 'grass' })
   })
+
+  it('reads several pitches and line colors, repairs broken ones and changes the layout', () => {
+    const nb = notebookFromData({
+      id: 'n', title: 'T', createdAt: 1, updatedAt: 1,
+      pages: [
+        { id: 'p1', strokes: [], background: { kind: 'pitches', layout: 'four', fields: [{ fieldType: 'hall', color: 'wood', lineColor: '#111827' }, { fieldType: 'x', color: 'nope', lineColor: 'red' }] } },
+        { id: 'p2', strokes: [], background: { kind: 'pitch', fieldType: 'corridor', color: 'white', lineColor: '#111827' } },
+      ],
+    })!
+    const bg = nb.pages[0].background
+    expect(bg.kind).toBe('pitches')
+    const fields = backgroundPitches(bg)
+    expect(fields).toHaveLength(4)
+    expect(fields[0]).toEqual({ fieldType: 'hall', color: 'wood', lineColor: '#111827' })
+    expect(fields[1]).toEqual({ fieldType: 'full', color: 'grass' })
+    expect(fields[3]).toEqual(fields[0])
+    expect(nb.pages[1].background).toEqual({ kind: 'pitch', fieldType: 'corridor', color: 'white', lineColor: '#111827' })
+
+    const two = withLayout(bg, 'stacked')
+    expect(backgroundPitches(two)).toEqual(fields.slice(0, 2))
+    expect(withLayout(two, 'single')).toEqual({ kind: 'pitch', ...fields[0] })
+    expect(backgroundPitches(withPitch(two, 1, { fieldType: 'half', color: 'blue' }))[1]).toEqual({ fieldType: 'half', color: 'blue' })
+    expect(withLayout({ kind: 'grid' }, 'four')).toMatchObject({ kind: 'pitches', layout: 'four' })
+  })
 })
+

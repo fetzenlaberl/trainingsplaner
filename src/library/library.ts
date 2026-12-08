@@ -16,7 +16,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 17: notebooks of the drawing board. Version 18: pages of the drawing board as session blocks.
 // Version 19: texts, symbols and drill backgrounds on drawing-board pages.
 // Version 20: pitch colors and grids on drawing-board pages.
-export const BACKUP_VERSION = 20
+// Version 21: several pitches per page, all field types and own line colors on drawing-board pages.
+export const BACKUP_VERSION = 21
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

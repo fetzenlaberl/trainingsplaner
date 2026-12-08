@@ -2,7 +2,8 @@ import type Konva from 'konva'
 import { Group, Line, Rect, Shape, Text } from 'react-konva'
 import { pageSize, type BoardPage, type Stroke } from '../../board/board'
 import { BOARD_FONT, symbolItem, type BoardElement } from '../../board/elements'
-import { pageField, pagePxPerMeter } from '../../board/pageGeometry'
+import { pageAreas, pageField, pageFields, pagePxPerMeter } from '../../board/pageGeometry'
+import { PITCH_COLORS } from '../../field/pitchColors'
 import { paintStroke } from '../../board/paintStroke'
 import { FieldView } from '../FieldView'
 import { ItemShape } from '../ItemShape'
@@ -17,28 +18,83 @@ export function StrokeShape({ stroke }: { stroke: Stroke }) {
   return <Shape listening={false} perfectDrawEnabled={false} sceneFunc={(ctx: Konva.Context) => paintStroke(ctx._context, stroke)} />
 }
 
-/** Background of a page: paper (blank, squared, lined) or a pitch, in page pixels. */
+const SHEET_INK = '#374151'
+const SHEET_GRID = '#e5e7eb'
+
+/** Header lines (Thema, Datum, Gegner) and the squared notes box of a tactics sheet. */
+function TacticsSheet({ header, notes }: { header: RectArea; notes: RectArea }) {
+  const lines: number[][] = []
+  for (let x = notes.x + 20; x < notes.x + notes.width; x += 20) lines.push([x, notes.y, x, notes.y + notes.height])
+  for (let y = notes.y + 20; y < notes.y + notes.height; y += 20) lines.push([notes.x, y, notes.x + notes.width, y])
+  const row = (label: string, x: number, y: number, w: number) => (
+    <Group key={label}>
+      <Text x={x} y={y - 26} text={label} fontSize={24} fontFamily={BOARD_FONT} fill={SHEET_INK} />
+      <Line points={[x + label.length * 13 + 14, y, x + w, y]} stroke={SHEET_INK} strokeWidth={1.5} />
+    </Group>
+  )
+  const w = header.width
+  return (
+    <Group listening={false}>
+      <Text x={header.x} y={header.y + 4} text="TAKTIKBLATT" fontSize={18} letterSpacing={3} fontStyle="bold" fontFamily={BOARD_FONT} fill="#6b7280" />
+      {row('Thema:', header.x, header.y + 80, w)}
+      {row('Datum:', header.x, header.y + 135, w * 0.42)}
+      {row('Gegner:', header.x + w * 0.48, header.y + 135, w * 0.52)}
+      {lines.map((pts, i) => (
+        <Line key={i} points={pts} stroke={SHEET_GRID} strokeWidth={1} perfectDrawEnabled={false} />
+      ))}
+      <Rect x={notes.x} y={notes.y} width={notes.width} height={notes.height} stroke="#9ca3af" strokeWidth={2} />
+      <Rect x={notes.x + 10} y={notes.y + 8} width={84} height={26} fill="#ffffff" />
+      <Text x={notes.x + 16} y={notes.y + 12} text="Notizen" fontSize={18} fontStyle="bold" fontFamily={BOARD_FONT} fill="#4b5563" />
+    </Group>
+  )
+}
+
+type RectArea = { x: number; y: number; width: number; height: number }
+
+/** Background of a page: paper (blank, squared, lined), one or more pitches, or a drill scene, in page pixels. */
 export function PageBackground({ page }: { page: BoardPage }) {
   const { width, height } = pageSize(page.orientation)
   const bg = page.background
-  const field = pageField(page)
-  if (field) {
+  const fields = pageFields(page)
+  if (fields.length > 0) {
+    const several = bg.kind === 'pitches'
+    const areas = several ? pageAreas(bg, page.orientation) : null
     return (
       <Group listening={false}>
-        <Rect width={width} height={height} fill={field.pitch.color === 'white' ? '#ffffff' : '#1e4d2b'} />
-        <FieldView
-          fieldType={field.fieldType}
-          pitch={field.pitch}
-          items={field.scene?.items ?? NO_ITEMS}
-          lines={field.scene?.lines ?? NO_ITEMS}
-          zones={field.scene?.zones ?? NO_ITEMS}
-          viewport={field.viewport}
-          scale={field.fit.scale}
-          offsetX={field.fit.x}
-          offsetY={field.fit.y}
-          interactive={false}
-          images={field.images}
-        />
+        <Rect width={width} height={height} fill={several || fields[0].pitch.color === 'white' ? '#ffffff' : '#1e4d2b'} />
+        {areas?.header && areas.notes && <TacticsSheet header={areas.header} notes={areas.notes} />}
+        {fields.map((field, i) => (
+          <Group
+            key={i}
+            clipX={several ? field.cell.x : undefined}
+            clipY={several ? field.cell.y : undefined}
+            clipWidth={several ? field.cell.width : undefined}
+            clipHeight={several ? field.cell.height : undefined}
+          >
+            {several && (
+              <Rect x={field.cell.x} y={field.cell.y} width={field.cell.width} height={field.cell.height} fill={PITCH_COLORS[field.pitch.color].base} />
+            )}
+            <FieldView
+              fieldType={field.fieldType}
+              pitch={field.pitch}
+              items={field.scene?.items ?? NO_ITEMS}
+              lines={field.scene?.lines ?? NO_ITEMS}
+              zones={field.scene?.zones ?? NO_ITEMS}
+              viewport={field.viewport}
+              scale={field.fit.scale}
+              offsetX={field.fit.x}
+              offsetY={field.fit.y}
+              interactive={false}
+              images={field.images}
+            />
+          </Group>
+        ))}
+        {several &&
+          fields.map((field, i) =>
+            field.pitch.color === 'white' ? (
+              <Rect key={`b${i}`} x={field.cell.x} y={field.cell.y} width={field.cell.width} height={field.cell.height} stroke="#d1d5db" strokeWidth={1.5} />
+            ) : null,
+          )}
       </Group>
     )
   }

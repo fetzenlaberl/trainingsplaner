@@ -3,7 +3,7 @@
 // texts/symbols (elements.ts) on top.
 // Coordinates are page pixels of an A4 page (PAGE_LONG × PAGE_SHORT), independent of the screen.
 
-import type { FieldType } from '../field/dimensions'
+import { FIELD_TYPES, type FieldType } from '../field/dimensions'
 import { PITCH_COLORS } from '../field/pitchColors'
 import { GRID_ORDER } from '../field/pitchGrid'
 import type { GridType, PitchColor } from '../field/pitchStyle'
@@ -14,9 +14,30 @@ export const PAGE_SHORT = Math.round(PAGE_LONG / Math.SQRT2)
 
 export type PageOrientation = 'landscape' | 'portrait'
 
+/** One pitch of a page: any of the editor's fields and colors, optionally a grid and own line color */
+export interface BoardPitch {
+  fieldType: BoardFieldType
+  color: PitchColor
+  grid?: BoardGrid
+  /** Color of the markings (#rrggbb; missing = usual color of the pitch) */
+  lineColor?: string
+}
+
+/** Several pitches on one page: side by side, stacked, four, or a tactics sheet (header, notes, pitch). */
+export type PitchLayout = 'sideBySide' | 'stacked' | 'four' | 'notes'
+export const PITCH_LAYOUTS: { value: PitchLayout; label: string; fields: number }[] = [
+  { value: 'sideBySide', label: '2 nebeneinander', fields: 2 },
+  { value: 'stacked', label: '2 untereinander', fields: 2 },
+  { value: 'four', label: '4 Felder', fields: 4 },
+  { value: 'notes', label: 'Notizen + Feld', fields: 1 },
+]
+export const layoutFieldCount = (layout: PitchLayout): number => PITCH_LAYOUTS.find((l) => l.value === layout)!.fields
+
 export type BoardBackground =
-  /** A pitch in any of the editor's colors, optionally with a grid (no own grid) */
-  | { kind: 'pitch'; fieldType: BoardFieldType; color: PitchColor; grid?: BoardGrid }
+  /** One pitch filling the page */
+  | ({ kind: 'pitch' } & BoardPitch)
+  /** Several pitches (or notes and a pitch) on the page */
+  | { kind: 'pitches'; layout: PitchLayout; fields: BoardPitch[] }
   /** A copy of one scene of a library drill: `file` is a one-scene drill file (serializeDrill) */
   | { kind: 'drill'; title: string; file: string }
   | { kind: 'grid' }
@@ -28,8 +49,19 @@ export type BoardBackground =
 export type BoardGrid = Exclude<GridType, 'custom' | 'none'>
 export const BOARD_GRIDS = GRID_ORDER.filter((g): g is BoardGrid => g !== 'custom' && g !== 'none')
 
-export type BoardFieldType = Extract<FieldType, 'full' | 'half' | 'penalty' | 'quarter' | 'empty'>
-export const BOARD_FIELD_TYPES: BoardFieldType[] = ['full', 'half', 'penalty', 'quarter', 'empty']
+/** Pitches offered on pages: all of the editor's field types. */
+export type BoardFieldType = FieldType
+export const BOARD_FIELD_TYPES: BoardFieldType[] = FIELD_TYPES
+
+/** Line colors offered for board pitches (besides the pitch's usual color). */
+export const BOARD_LINE_COLORS: { value: string; name: string }[] = [
+  { value: '#111827', name: 'Schwarz' },
+  { value: '#ffffff', name: 'Weiß' },
+  { value: '#6b7280', name: 'Grau' },
+  { value: '#facc15', name: 'Gelb' },
+  { value: '#dc2626', name: 'Rot' },
+  { value: '#2563eb', name: 'Blau' },
+]
 
 export type StrokeTool = 'pen' | 'marker'
 
@@ -194,14 +226,49 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
+function pitchFromData(v: unknown): BoardPitch {
+  const r = isRecord(v) ? v : {}
+  const fieldType = BOARD_FIELD_TYPES.includes(r.fieldType as BoardFieldType) ? (r.fieldType as BoardFieldType) : 'full'
+  const color = typeof r.color === 'string' && r.color in PITCH_COLORS ? (r.color as PitchColor) : 'grass'
+  const grid = BOARD_GRIDS.includes(r.grid as BoardGrid) ? (r.grid as BoardGrid) : undefined
+  const lineColor = typeof r.lineColor === 'string' && COLOR.test(r.lineColor) ? r.lineColor : undefined
+  return { fieldType, color, ...(grid ? { grid } : {}), ...(lineColor ? { lineColor } : {}) }
+}
+
+/** The pitches of a background (none on paper and drill pages). */
+export function backgroundPitches(bg: BoardBackground): BoardPitch[] {
+  if (bg.kind === 'pitch') {
+    const { kind: _kind, ...pitch } = bg
+    void _kind
+    return [pitch]
+  }
+  return bg.kind === 'pitches' ? bg.fields : []
+}
+
+/** A background with this layout ('single' = one pitch); keeps the pitches already chosen. */
+export function withLayout(bg: BoardBackground, layout: PitchLayout | 'single'): BoardBackground {
+  const current = backgroundPitches(bg)
+  const first: BoardPitch = current[0] ?? { fieldType: 'full', color: 'grass' }
+  if (layout === 'single') return { kind: 'pitch', ...first }
+  const fields = Array.from({ length: layoutFieldCount(layout) }, (_, i) => current[i] ?? first)
+  return { kind: 'pitches', layout, fields }
+}
+
+/** The background with pitch `index` changed. */
+export function withPitch(bg: BoardBackground, index: number, pitch: BoardPitch): BoardBackground {
+  if (bg.kind === 'pitches') return { ...bg, fields: bg.fields.map((f, i) => (i === index ? pitch : f)) }
+  return { kind: 'pitch', ...pitch }
+}
+
 function backgroundFromData(v: unknown): BoardBackground {
   if (!isRecord(v)) return DEFAULT_BACKGROUND
   if (v.kind === 'grid' || v.kind === 'lined' || v.kind === 'blank') return { kind: v.kind }
-  if (v.kind === 'pitch') {
-    const fieldType = BOARD_FIELD_TYPES.includes(v.fieldType as BoardFieldType) ? (v.fieldType as BoardFieldType) : 'full'
-    const color = typeof v.color === 'string' && v.color in PITCH_COLORS ? (v.color as PitchColor) : 'grass'
-    const grid = BOARD_GRIDS.includes(v.grid as BoardGrid) ? (v.grid as BoardGrid) : undefined
-    return { kind: 'pitch', fieldType, color, ...(grid ? { grid } : {}) }
+  if (v.kind === 'pitch') return { kind: 'pitch', ...pitchFromData(v) }
+  if (v.kind === 'pitches' && PITCH_LAYOUTS.some((l) => l.value === v.layout)) {
+    const layout = v.layout as PitchLayout
+    const given = Array.isArray(v.fields) ? v.fields.map(pitchFromData) : []
+    const fields = Array.from({ length: layoutFieldCount(layout) }, (_, i) => given[i] ?? given[0] ?? pitchFromData({}))
+    return { kind: 'pitches', layout, fields }
   }
   if (v.kind === 'drill' && typeof v.file === 'string' && v.file.length < MAX_DRILL_FILE) {
     return { kind: 'drill', title: typeof v.title === 'string' ? v.title.slice(0, 120) : '', file: v.file }
