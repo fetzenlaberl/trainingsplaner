@@ -1,9 +1,9 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { CollapseButton, CollapsedStrip, MaximizeButton } from './components/CollapseControls'
 import { FieldPanel } from './components/FieldPanel'
 import { Dropdown } from './components/Dropdown'
-import { CloudStatusButton } from './components/CloudSyncControls'
-import { cloudStatusText, connectDrive, syncNow, useCloudSync } from './cloud/cloudSync'
+import { CloudStatusButton, CloudSyncDialog } from './components/CloudSyncControls'
+import { cloudStatusText, syncNow, useCloudSync } from './cloud/cloudSync'
 import { FIELD_TYPE_LABELS } from './field/dimensions'
 import { useDrillStore } from './store/drillStore'
 import { NotesPanel } from './components/NotesPanel'
@@ -70,6 +70,7 @@ function DesktopApp() {
   const fieldType = useDrillStore((s) => s.fieldType)
   const install = useInstallPrompt()
   const cloud = useCloudSync()
+  const [cloudDialog, setCloudDialog] = useState(false)
 
   return (
     <div className="flex h-full flex-col">
@@ -132,20 +133,26 @@ function DesktopApp() {
                 ...(editor
                   ? [{ label: 'Leisten einklappen', hint: 'Nur noch das Feld zeigen', onSelect: () => useLayoutStore.getState().toggleAll() }]
                   : []),
-                cloud.status === 'off'
-                  ? {
-                      label: 'Mit Google Drive verbinden',
-                      hint: cloud.message ?? 'Bibliothek, Einheiten, Woche, Designs und Hefte auf allen Geräten',
-                      section: 'Google Drive',
-                      onSelect: () => void connectDrive().catch(() => undefined),
-                    }
-                  : {
-                      label: 'Jetzt abgleichen',
-                      hint: cloudStatusText(cloud),
-                      section: 'Google Drive',
-                      disabled: cloud.status === 'syncing',
-                      onSelect: () => void syncNow(),
-                    },
+                ...(cloud.status === 'off'
+                  ? []
+                  : [
+                      {
+                        label: 'Jetzt abgleichen',
+                        hint: cloudStatusText(cloud),
+                        section: 'Google Drive',
+                        disabled: cloud.status === 'syncing',
+                        onSelect: () => void syncNow(),
+                      },
+                    ]),
+                {
+                  label: cloud.status === 'off' ? 'Mit Google Drive verbinden …' : 'Verbindung und Daten …',
+                  hint:
+                    cloud.status === 'off'
+                      ? 'Bibliothek, Einheiten, Woche, Designs und Hefte auf allen Geräten'
+                      : 'Verbindung trennen, Daten in Google Drive löschen',
+                  section: 'Google Drive',
+                  onSelect: () => setCloudDialog(true),
+                },
                 ...UI_THEMES.map(({ value, label }) => ({
                   label,
                   section: 'Darstellung',
@@ -169,6 +176,7 @@ function DesktopApp() {
               ]}
             />
             {editor && <CollapseButton bar="header" label="Menü" />}
+            {cloudDialog && <CloudSyncDialog onClose={() => setCloudDialog(false)} />}
           </div>
         </header>
       )}

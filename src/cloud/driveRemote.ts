@@ -12,7 +12,10 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 const fileName = (store: SyncedStore) => `${store}.json`
 
 /** A Drive remote for one sync run; `token` is the Google access token. */
-export function driveRemote(token: string, fetchFn: Fetch = (url, init) => fetch(url, init)): SyncRemote {
+export function driveRemote(token: string, fetchFn: Fetch = (url, init) => fetch(url, init)): SyncRemote & {
+  /** Deletes every file of the app folder; returns how many */
+  removeAll(): Promise<number>
+} {
   let ids: Promise<Map<string, string>> | null = null
 
   async function call(url: string, init: RequestInit = {}): Promise<Response> {
@@ -48,6 +51,13 @@ export function driveRemote(token: string, fetchFn: Fetch = (url, init) => fetch
   }
 
   return {
+    async removeAll() {
+      const map = await fileIds()
+      for (const id of new Set(map.values())) await call(`${FILES}/${id}`, { method: 'DELETE' })
+      const count = map.size
+      map.clear()
+      return count
+    },
     async read(store) {
       const id = (await fileIds()).get(fileName(store))
       if (!id) return null

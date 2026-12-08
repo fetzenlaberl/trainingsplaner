@@ -54,6 +54,14 @@ export function forgetToken(): void {
   localStorage.removeItem(TOKEN_KEY)
 }
 
+/** Withdraws the app's access at Google (if signed in and the script is there) and forgets the token. */
+export function revokeAccess(): void {
+  const saved = validToken()
+  forgetToken()
+  const oauth2 = typeof window === 'undefined' ? undefined : window.google?.accounts?.oauth2
+  if (saved && oauth2) oauth2.revoke(saved.token)
+}
+
 let scriptPromise: Promise<GoogleOauth2> | null = null
 
 /** Loads the Google sign-in script (once). */

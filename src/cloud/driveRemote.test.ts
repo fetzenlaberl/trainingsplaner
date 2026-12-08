@@ -23,6 +23,11 @@ function fakeDriveApi(files: Record<string, { id: string; text: string }> = {}) 
       const list = Object.entries(files).map(([name, f]) => ({ name, id: f.id }))
       return Response.json({ files: list })
     }
+    const del = u.pathname.match(/^\/drive\/v3\/files\/(.+)$/)
+    if (del && method === 'DELETE') {
+      for (const [name, f] of Object.entries(files)) if (f.id === del[1]) delete files[name]
+      return new Response(null, { status: 204 })
+    }
     const read = u.pathname.match(/^\/drive\/v3\/files\/(.+)$/)
     if (read) {
       const file = Object.values(files).find((f) => f.id === read[1])
@@ -47,6 +52,15 @@ function fakeDriveApi(files: Record<string, { id: string; text: string }> = {}) 
 }
 
 describe('Drive remote', () => {
+  it('deletes all files of the app folder', async () => {
+    const api = fakeDriveApi({ 'drills.json': { id: 'a', text: 'x' }, 'days.json': { id: 'b', text: 'y' } })
+    const remote = driveRemote('tok', api.fetchFn)
+    expect(await remote.removeAll()).toBe(2)
+    expect(Object.keys(api.files)).toEqual([])
+    expect(api.calls.filter((c) => c.method === 'DELETE')).toHaveLength(2)
+    expect(await remote.read('drills')).toBeNull()
+  })
+
   it('reads null for a missing file and creates it in the app folder on write', async () => {
     const api = fakeDriveApi()
     const remote = driveRemote('tok', api.fetchFn)

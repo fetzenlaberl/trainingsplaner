@@ -1,7 +1,6 @@
 import 'fake-indexeddb/auto'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SyncedStore } from '../storage/db'
-import type { SyncRemote } from './sync'
 
 // localStorage is not there in the test environment: a small map stands in.
 const storage = new Map<string, string>()
@@ -15,9 +14,14 @@ type CloudModule = typeof import('./cloudSync')
 let cloud: CloudModule
 let db: typeof import('../storage/db')
 const files = new Map<SyncedStore, string>()
-const remote: SyncRemote = {
-  read: async (store) => files.get(store) ?? null,
-  write: async (store, text) => void files.set(store, text),
+const remote = {
+  read: async (store: SyncedStore) => files.get(store) ?? null,
+  write: async (store: SyncedStore, text: string) => void files.set(store, text),
+  removeAll: async () => {
+    const count = files.size
+    files.clear()
+    return count
+  },
 }
 
 beforeAll(async () => {
@@ -93,6 +97,7 @@ describe('cloud sync run', () => {
         throw new AuthError('abgelaufen')
       },
       write: async () => undefined,
+      removeAll: async () => 0,
     }))
     await cloud.runSync()
     expect(cloud.useCloudSync.getState().status).toBe('login')
@@ -104,9 +109,38 @@ describe('cloud sync run', () => {
         throw new Error('Google Drive meldet einen Fehler (500).')
       },
       write: async () => undefined,
+      removeAll: async () => 0,
     }))
     await cloud.runSync()
     expect(cloud.useCloudSync.getState()).toMatchObject({ status: 'error', message: 'Google Drive meldet einen Fehler (500).' })
     cloud.setRemoteFactory(() => remote)
+  })
+})
+
+describe('disconnect and delete', () => {
+  it('disconnects: stops syncing, forgets the sign-in, keeps the data here', async () => {
+    signIn()
+    await db.putAll('drills', [{ id: 'k1' }])
+    await cloud.runSync()
+    cloud.disconnectDrive()
+    expect(cloud.useCloudSync.getState().status).toBe('off')
+    expect(storage.has('trainingsplaner-drive')).toBe(false)
+    expect(storage.has('trainingsplaner-drive-token')).toBe(false)
+    expect((await db.getAll<{ id: string }>('drills')).some((r) => r.id === 'k1')).toBe(true)
+    expect(files.size).toBeGreaterThan(0)
+  })
+
+  it('deletes the Drive files only after the confirmation, then disconnects', async () => {
+    signIn()
+    await db.putAll('drills', [{ id: 'k2' }])
+    await cloud.runSync()
+    expect(await cloud.deleteDriveData(() => false)).toBe(false)
+    expect(files.size).toBeGreaterThan(0)
+    expect(cloud.useCloudSync.getState().status).toBe('idle')
+
+    expect(await cloud.deleteDriveData(() => true)).toBe(true)
+    expect(files.size).toBe(0)
+    expect(cloud.useCloudSync.getState().status).toBe('off')
+    expect((await db.getAll<{ id: string }>('drills')).some((r) => r.id === 'k2')).toBe(true)
   })
 })

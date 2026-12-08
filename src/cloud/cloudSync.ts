@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { onSyncedChange } from '../storage/db'
 import { driveRemote } from './driveRemote'
-import { AuthError, forgetToken, loadGoogleScript, requestToken, validToken } from './googleAuth'
+import { AuthError, forgetToken, loadGoogleScript, requestToken, revokeAccess, validToken } from './googleAuth'
 import { syncAll, type SyncRemote } from './sync'
 
 // Runs the Google Drive sync: on start, a few seconds after a change, when the app comes back
@@ -70,9 +70,10 @@ export function cloudStatusText(state: Pick<CloudState, 'status' | 'lastSync' | 
 let running: Promise<void> | null = null
 let again = false
 
+type Remote = SyncRemote & { removeAll(): Promise<number> }
 /** For tests: the Drive remote (default: real Google Drive with the saved token). */
-let makeRemote: (token: string) => SyncRemote = (token) => driveRemote(token)
-export function setRemoteFactory(factory: (token: string) => SyncRemote): void {
+let makeRemote: (token: string) => Remote = (token) => driveRemote(token)
+export function setRemoteFactory(factory: (token: string) => Remote): void {
   makeRemote = factory
 }
 
@@ -104,11 +105,18 @@ async function syncOnce(): Promise<void> {
   try {
     const results = await syncAll(makeRemote(token.token))
     const changed = results.some((r) => r.received > 0 || r.removed > 0)
+    const revision = useCloudSync.getState().revision + (changed ? 1 : 0)
+    // Disconnected while the run was going on: only the reload of the views is kept.
+    if (useCloudSync.getState().status === 'off') {
+      useCloudSync.setState({ revision })
+      return
+    }
     const lastSync = Date.now()
     saveConnected(lastSync)
-    useCloudSync.setState((s) => ({ status: 'idle', lastSync, revision: changed ? s.revision + 1 : s.revision }))
+    useCloudSync.setState({ status: 'idle', lastSync, revision })
   } catch (err) {
     console.error('Drive sync failed', err)
+    if (useCloudSync.getState().status === 'off') return
     if (err instanceof AuthError) {
       forgetToken()
       useCloudSync.setState({ status: 'login', message: null })
@@ -143,6 +151,47 @@ export async function syncNow(): Promise<void> {
     }
   }
   await runSync()
+}
+
+/** What is stored where; shown before connecting. */
+export const CLOUD_NOTICE =
+  'Bibliothek, Einheiten, Wochenplan, Designs und Hefte werden zusätzlich in einem versteckten App-Ordner ' +
+  'deines eigenen Google Drive gespeichert. Nur diese App sieht den Ordner, sie sieht keine anderen Dateien. ' +
+  'Kader, Spielberichte und Journal bleiben nur auf dem Gerät. Es gibt keinen eigenen Server; ' +
+  'für die Daten in Drive gelten die Regeln von Google.'
+
+/** Stops syncing on this device. The data here and in Drive stay; Google's access is withdrawn. */
+export function disconnectDrive(): void {
+  clearTimeout(timer)
+  revokeAccess()
+  localStorage.removeItem(CONNECTED_KEY)
+  useCloudSync.setState({ status: 'off', lastSync: null, message: null })
+}
+
+/**
+ * Deletes the app's files in Google Drive and disconnects (after a tap; signs in again if needed).
+ * `confirm` asks the user once the sign-in is there. The data on this device stay.
+ */
+export async function deleteDriveData(confirm: () => boolean): Promise<boolean> {
+  let token = validToken()
+  try {
+    token ??= await requestToken()
+  } catch (err) {
+    useCloudSync.setState({ message: err instanceof Error ? err.message : null })
+    return false
+  }
+  if (!confirm()) return false
+  await running
+  useCloudSync.setState({ status: 'syncing', message: null })
+  try {
+    await makeRemote(token.token).removeAll()
+  } catch (err) {
+    if (err instanceof AuthError) forgetToken()
+    useCloudSync.setState({ status: 'error', message: err instanceof Error ? err.message : 'Löschen fehlgeschlagen' })
+    return false
+  }
+  disconnectDrive()
+  return true
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined

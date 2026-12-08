@@ -53,5 +53,5 @@ Die Client-ID an Claude geben (im Chat). Sie kommt in `src/cloud/config.ts`.
 - Kosten entstehen für diese Nutzung nicht; das Projekt braucht keine Zahlungsdaten.
 - Die Daten belegen deinen normalen Drive-Speicherplatz. Unter drive.google.com →
   ⚙ Einstellungen → **Apps verwalten** siehst du „Trainingsplaner“ und kannst die versteckten
-  Daten dort auch löschen; in der App gibt es dafür ebenfalls einen Knopf.
-- Zugriff wieder entziehen: <https://myaccount.google.com/permissions> → Trainingsplaner → Zugriff entfernen.
+  Daten dort auch löschen; in der App geht das über „⋯ → Google Drive → Verbindung und Daten … → Daten in Google Drive löschen“.
+- Zugriff wieder entziehen: in der App „Verbindung trennen“ (zieht den Zugriff mit zurück) oder <https://myaccount.google.com/permissions> → Trainingsplaner → Zugriff entfernen.
