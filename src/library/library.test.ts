@@ -1,4 +1,4 @@
-import { newNotebook } from '../board/board'
+import { newNotebook, templateFromPage } from '../board/board'
 import { describe, expect, it } from 'vitest'
 import { createJournalEntry } from '../journal/journal'
 import { DrillFileError, emptyDrill } from '../model/serialize'
@@ -104,7 +104,7 @@ describe('backup', () => {
   ]
 
   it('round-trips the library', () => {
-    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [] }))).toEqual({ entries, sessions: [], teams: [], days: [], matches: [], journal: [], designs: [], notebooks: [] })
+    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [] }))).toEqual({ entries, sessions: [], teams: [], days: [], matches: [], journal: [], designs: [], notebooks: [], pageTemplates: [] })
   })
 
   it('round-trips notebooks of the drawing board and rejects broken ones', () => {
@@ -113,6 +113,14 @@ describe('backup', () => {
     expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [], notebooks: [nb] })).notebooks).toEqual([nb])
     const data = JSON.parse(serializeBackup({ entries, sessions: [], teams: [], days: [] }))
     data.notebooks = [{ id: 'x' }]
+    expect(() => parseBackup(JSON.stringify(data))).toThrow()
+  })
+
+  it('round-trips own page templates and rejects broken ones', () => {
+    const t = templateFromPage(newNotebook('X', 1).pages[0], 'Taktikblatt', 4)
+    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [], pageTemplates: [t] })).pageTemplates).toEqual([t])
+    const data = JSON.parse(serializeBackup({ entries, sessions: [], teams: [], days: [] }))
+    data.pageTemplates = [{ id: 'x' }]
     expect(() => parseBackup(JSON.stringify(data))).toThrow()
   })
 

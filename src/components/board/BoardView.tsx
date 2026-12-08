@@ -18,6 +18,7 @@ import { BoardCanvas } from './BoardCanvas'
 import { DrillBackgroundDialog } from './DrillBackgroundDialog'
 import { BackgroundPicker } from './BackgroundPicker'
 import { PageImportDialog } from './PageImportDialog'
+import { PageTemplatesSection } from './PageTemplatesSection'
 import { BoardFullscreen } from './BoardFullscreen'
 import { LineupDialog } from './LineupDialog'
 import { SelectionActions, SymbolOptions, TextOptions } from './BoardToolOptions'
@@ -349,6 +350,9 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
             Übung aus der Bibliothek …
           </button>
           {page.background.kind === 'drill' && <span className="text-sm text-slate-400">Jetzt: {page.background.title || 'Übung'}</span>}
+        </PopoverSection>
+        <PopoverSection title="Meine Vorlagen">
+          <PageTemplatesSection page={page} onInsert={s.insertPage} />
         </PopoverSection>
         <PopoverSection title="PDF oder Bild als Seite">
           <button type="button" className={buttonClass} onClick={() => setImportingPages(true)} title="Seiten eines PDFs oder ein Bild als neue Seiten einfügen, z. B. ein Taktikblatt">

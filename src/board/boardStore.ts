@@ -70,6 +70,8 @@ interface BoardState extends Settings {
   undo: () => void
   redo: () => void
   addPage: (background?: BoardBackground, orientation?: PageOrientation) => void
+  /** A ready page (e.g. from a template) after the current one */
+  insertPage: (page: BoardPage) => void
   /** New pages after the current one (one undo step); the first of them is shown */
   addPages: (pages: { background: BoardBackground; orientation: PageOrientation }[]) => void
   duplicatePage: () => void
@@ -221,6 +223,11 @@ export const useBoardStore = create<BoardState>((set, get) => {
         const current = pages[index]
         // A new page looks like the current one unless told otherwise.
         const page = newPage(background ?? current.background, orientation ?? current.orientation)
+        return { pages: [...pages.slice(0, index + 1), page, ...pages.slice(index + 1)], pageIndex: index + 1 }
+      }),
+    insertPage: (page) =>
+      change((pages, index) => {
+        if (pages.length >= MAX_PAGES) return null
         return { pages: [...pages.slice(0, index + 1), page, ...pages.slice(index + 1)], pageIndex: index + 1 }
       }),
     addPages: (list) =>

@@ -96,6 +96,15 @@ export interface Notebook {
   updatedAt: number
 }
 
+/** A page saved as an own template ("Meine Vorlagen"): background, drawings, texts and symbols. */
+export interface PageTemplate {
+  id: string
+  name: string
+  page: BoardPage
+  createdAt: number
+  updatedAt: number
+}
+
 export const MAX_PAGES = 200
 /** Upper limit of a copied drill scene (its pictures included) */
 const MAX_DRILL_FILE = 8_000_000
@@ -301,6 +310,30 @@ function pageFromData(v: unknown): BoardPage | null {
     elements: Array.isArray(v.elements) ? v.elements.map(elementFromData).filter((e): e is BoardElement => e !== null) : [],
     ...(typeof v.thumbnail === 'string' && v.thumbnail.startsWith('data:image/') ? { thumbnail: v.thumbnail } : {}),
   }
+}
+
+/** A template from a page (with its picture for the list). */
+export function templateFromPage(page: BoardPage, name: string, now: number): PageTemplate {
+  return { id: boardId('template'), name: name.trim().slice(0, 80) || 'Vorlage', page: { ...page, id: boardId('page') }, createdAt: now, updatedAt: now }
+}
+
+/** A new page from a template (new ids, so it can be used again and again). */
+export function pageFromTemplate(template: PageTemplate): BoardPage {
+  return {
+    ...template.page,
+    id: boardId('page'),
+    strokes: template.page.strokes.map((s) => ({ ...s, id: boardId('stroke') })),
+    elements: template.page.elements.map((e) => ({ ...e, id: boardId('element') })),
+  }
+}
+
+/** Validates a stored template; null if it is broken. */
+export function pageTemplateFromData(v: unknown): PageTemplate | null {
+  if (!isRecord(v) || typeof v.id !== 'string' || typeof v.name !== 'string') return null
+  if (typeof v.createdAt !== 'number' || typeof v.updatedAt !== 'number') return null
+  const page = pageFromData(v.page)
+  if (!page) return null
+  return { id: v.id, name: v.name.slice(0, 80), page, createdAt: v.createdAt, updatedAt: v.updatedAt }
 }
 
 /** Validates a stored notebook; null if it is broken (broken strokes are left out). */

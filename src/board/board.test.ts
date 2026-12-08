@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addPoint, backgroundPitches, MAX_PAGE_IMAGE, withLayout, withPitch, fitInPage, newNotebook, notebookFromData, pageSize, PAGE_LONG, strokeHit, widthAt, type Stroke } from './board'
+import { addPoint, backgroundPitches, MAX_PAGE_IMAGE, pageFromTemplate, pageTemplateFromData, templateFromPage, withLayout, withPitch, fitInPage, newNotebook, notebookFromData, pageSize, PAGE_LONG, strokeHit, widthAt, type Stroke } from './board'
 
 const stroke: Stroke = { id: 's1', tool: 'pen', color: '#111827', width: 4, points: [0, 0, 1, 100, 0, 1] }
 
@@ -98,6 +98,21 @@ describe('pitch backgrounds', () => {
     expect(page({ kind: 'image', name: 'Taktikblatt', src: 'data:image/jpeg;base64,AAAA' })).toEqual({ kind: 'image', name: 'Taktikblatt', src: 'data:image/jpeg;base64,AAAA' })
     expect(page({ kind: 'image', name: 'x', src: 'https://example.com/a.png' }).kind).toBe('pitch')
     expect(page({ kind: 'image', name: 'x', src: 'data:image/jpeg;base64,' + 'A'.repeat(MAX_PAGE_IMAGE) }).kind).toBe('pitch')
+  })
+
+  it('saves a page as a template and makes fresh pages from it', () => {
+    const page = { ...newNotebook('H', 1).pages[0], strokes: [stroke], background: { kind: 'grid' as const } }
+    const t = templateFromPage(page, '  Taktikblatt  ', 5)
+    expect(t).toMatchObject({ name: 'Taktikblatt', createdAt: 5, updatedAt: 5 })
+    expect(t.page.id).not.toBe(page.id)
+    const a = pageFromTemplate(t)
+    const b = pageFromTemplate(t)
+    expect(a.id).not.toBe(b.id)
+    expect(a.strokes[0].id).not.toBe(b.strokes[0].id)
+    expect(a.background).toEqual({ kind: 'grid' })
+    expect(pageTemplateFromData(JSON.parse(JSON.stringify(t)))).toEqual(t)
+    expect(pageTemplateFromData({ ...t, page: null })).toBeNull()
+    expect(templateFromPage(page, '   ', 1).name).toBe('Vorlage')
   })
 })
 

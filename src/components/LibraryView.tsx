@@ -5,7 +5,7 @@ import { useIsPhone } from '../hooks/useIsPhone'
 import { listMatches, putMatches } from '../teams/matchDb'
 import { listJournal, putJournalEntries } from '../journal/journalDb'
 import { listOwnDesigns, putDesigns } from '../design/designDb'
-import { listNotebooks, putNotebooks } from '../board/boardDb'
+import { listNotebooks, listPageTemplates, putNotebooks, putPageTemplates } from '../board/boardDb'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { downloadBlob } from '../export/download'
 import { FIELD_TYPE_LABELS } from '../field/dimensions'
@@ -150,6 +150,7 @@ export function LibraryView() {
         journal: await listJournal(),
         designs: await listOwnDesigns(),
         notebooks: await listNotebooks(),
+        pageTemplates: await listPageTemplates(),
       }
       const blob = new Blob([serializeBackup(backup)], { type: 'application/json' })
       downloadBlob(blob, `trainingsplaner-sicherung-${todayStamp()}.json`)
@@ -182,6 +183,8 @@ export function LibraryView() {
       await putDesigns(designs.toStore)
       const notebooks = planImport(await listNotebooks(), backup.notebooks ?? [])
       await putNotebooks(notebooks.toStore)
+      const templates = planImport(await listPageTemplates(), backup.pageTemplates ?? [])
+      await putPageTemplates(templates.toStore)
       // Day intensities simply take the value from the backup.
       await putDayIntensities(backup.days)
       const skipped = drills.skipped + sessions.skipped + teams.skipped + matches.skipped + journal.skipped + notebooks.skipped
