@@ -9,6 +9,7 @@ import {
   type Notebook,
 } from '../../board/board'
 import { deleteNotebook, listNotebooks, putNotebook } from '../../board/boardDb'
+import { useCloudRevision } from '../../cloud/cloudSync'
 import { exportNotebookPdf, exportPagePng, pageThumbnail } from '../../board/boardExport'
 import { useBoardStore, type BoardTool } from '../../board/boardStore'
 import { Popover, PopoverSection } from '../Popover'
@@ -40,11 +41,13 @@ function dateLabel(ms: number): string {
 function NotebookList() {
   const [list, setList] = useState<Notebook[] | null>(null)
   const open = useBoardStore((s) => s.open)
+  const cloudRevision = useCloudRevision()
   const reload = () =>
     void listNotebooks()
       .then(setList)
       .catch(() => setList([]))
-  useEffect(reload, [])
+  // Again after Google Drive brought changes.
+  useEffect(reload, [cloudRevision])
 
   async function create() {
     const now = Date.now()

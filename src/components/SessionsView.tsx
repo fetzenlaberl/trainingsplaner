@@ -1,4 +1,5 @@
 import { useSaveState, type SaveState } from '../hooks/useSaveState'
+import { useCloudRevision } from '../cloud/cloudSync'
 import { AutoTextarea } from './AutoTextarea'
 import { SaveButton } from './SaveButton'
 import { useEffect, useState } from 'react'
@@ -67,6 +68,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [mode, setMode] = useState<'list' | 'week'>(initialMode)
+  const cloudRevision = useCloudRevision()
 
   useEffect(() => {
     let cancelled = false
@@ -76,7 +78,10 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
         setSessions(loadedSessions)
         setEntries(loadedEntries)
         setNotebooks(loadedNotebooks)
-        setSelectedId(loadedSessions[0]?.id ?? null)
+        // Keeps the open session when the lists come again after a Google Drive sync.
+        setSelectedId((current) =>
+          current && loadedSessions.some((s) => s.id === current) ? current : (loadedSessions[0]?.id ?? null),
+        )
       },
       (err) => {
         console.error(err)
@@ -86,7 +91,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [cloudRevision])
 
   const selected = sessions?.find((s) => s.id === selectedId) ?? null
   // Every change is written at once; the save button shows the outcome.

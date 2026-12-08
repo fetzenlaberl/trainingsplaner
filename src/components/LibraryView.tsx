@@ -33,6 +33,8 @@ import { backupReminderText, loadLastBackup, saveLastBackup } from '../settings/
 import type { Category, DrillArea } from '../model/types'
 import { useViewStore } from '../store/viewStore'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
+import { CloudSyncPanel } from './CloudSyncControls'
+import { useCloudRevision } from '../cloud/cloudSync'
 
 const LOAD_ERROR =
   'Die Bibliothek konnte nicht geladen werden. Möglicherweise erlaubt dieser Browser (z. B. im privaten Modus) keine dauerhafte Speicherung.'
@@ -52,6 +54,7 @@ function todayStamp(): string {
 /** Overview of all saved drills with search, categories and backup. */
 export function LibraryView() {
   const phone = useIsPhone()
+  const cloudRevision = useCloudRevision()
   const [entries, setEntries] = useState<LibraryEntry[] | null>(null)
   /** Entry whose design is being chosen */
   const [designFor, setDesignFor] = useState<LibraryEntry | null>(null)
@@ -78,7 +81,7 @@ export function LibraryView() {
     }
   }, [])
 
-  // Initial load; ignored if the view is closed before the data arrives.
+  // Initial load (and again after Google Drive brought changes); ignored if the view is closed before the data arrives.
   useEffect(() => {
     let cancelled = false
     listEntries().then(
@@ -93,7 +96,7 @@ export function LibraryView() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [cloudRevision])
 
   async function run(action: () => Promise<unknown>) {
     try {
@@ -293,6 +296,7 @@ export function LibraryView() {
             onChange={handleImportBackup}
           />
         </div>
+        {phone && <CloudSyncPanel />}
         </PhoneFold>
         {phone && (
           <PhoneFold label="Darstellung">

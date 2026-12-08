@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { startCloudSync } from './cloud/cloudSync'
 import { isPhoneScreen } from './hooks/useIsPhone'
 import { applyUiTheme, useUiTheme } from './settings/uiTheme'
 import { applyViewport } from './settings/layoutMode'
@@ -12,6 +13,7 @@ applyUiTheme(useUiTheme.getState().theme)
 applyViewport()
 restoreDrill()
 startAutosave()
+startCloudSync()
 
 // Phones start in the library (there is no full editor on small screens).
 if (isPhoneScreen()) useViewStore.getState().setView('library')

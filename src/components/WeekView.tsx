@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { totalMinutes, type TrainingSession } from '../sessions/session'
 import { listDayIntensities, setDayIntensity } from '../sessions/dayDb'
+import { useCloudRevision } from '../cloud/cloudSync'
 import {
   addDays,
   isoWeek,
@@ -44,6 +45,7 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany }:
   const [today] = useState(() => toIsoDate(new Date()))
   const [anchor, setAnchor] = useState(today)
   const [intensities, setIntensities] = useState<Map<string, number>>(new Map())
+  const cloudRevision = useCloudRevision()
   const days = weekDays(anchor)
   const [importing, setImporting] = useState(false)
   const [lastImport, setLastImport] = useState(loadLastImport)
@@ -78,7 +80,7 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany }:
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [cloudRevision])
 
   function changeIntensity(date: string, value: number | null) {
     setIntensities((map) => {
