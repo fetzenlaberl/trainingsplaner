@@ -116,3 +116,26 @@ describe('pitch backgrounds', () => {
   })
 })
 
+
+describe('managing notebooks', () => {
+  it('copies a notebook with fresh ids and the same content', async () => {
+    const { copyNotebook } = await import('./board')
+    const nb = newNotebook('Taktik', 1)
+    nb.pages[0].strokes.push(stroke)
+    const copy = copyNotebook(nb, 9)
+    expect(copy.title).toBe('Taktik (Kopie)')
+    expect(copy.id).not.toBe(nb.id)
+    expect(copy.pages[0].id).not.toBe(nb.pages[0].id)
+    expect(copy.pages[0].strokes[0].id).not.toBe('s1')
+    expect(copy.pages[0].strokes[0].points).toEqual(stroke.points)
+    expect(copy.createdAt).toBe(9)
+  })
+
+  it('makes a notebook of ready backgrounds', async () => {
+    const { notebookFromBackgrounds } = await import('./board')
+    expect(notebookFromBackgrounds('X', [], 1)).toBeNull()
+    const nb = notebookFromBackgrounds('  ', [{ background: { kind: 'blank' }, orientation: 'portrait' }, { background: { kind: 'grid' }, orientation: 'landscape' }], 1)!
+    expect(nb.title).toBe('Heft')
+    expect(nb.pages.map((p) => [p.background.kind, p.orientation])).toEqual([['blank', 'portrait'], ['grid', 'landscape']])
+  })
+})

@@ -338,12 +338,30 @@ export function templateFromPage(page: BoardPage, name: string, now: number): Pa
 
 /** A new page from a template (new ids, so it can be used again and again). */
 export function pageFromTemplate(template: PageTemplate): BoardPage {
+  return copyPage(template.page)
+}
+
+/** A copy of a page with fresh ids (its thumbnail stays). */
+function copyPage(page: BoardPage): BoardPage {
   return {
-    ...template.page,
+    ...page,
     id: boardId('page'),
-    strokes: template.page.strokes.map((s) => ({ ...s, id: boardId('stroke') })),
-    elements: template.page.elements.map((e) => ({ ...e, id: boardId('element') })),
+    strokes: page.strokes.map((s) => ({ ...s, id: boardId('stroke') })),
+    elements: page.elements.map((e) => ({ ...e, id: boardId('element') })),
   }
+}
+
+/** A copy of a whole notebook: new ids everywhere, title with "(Kopie)". */
+export function copyNotebook(notebook: Notebook, now: number): Notebook {
+  const title = `${notebook.title || 'Ohne Titel'} (Kopie)`.slice(0, 120)
+  return { id: boardId('notebook'), title, pages: notebook.pages.map(copyPage), createdAt: now, updatedAt: now }
+}
+
+/** A new notebook made of ready backgrounds (e.g. the pages of a PDF); null without pages. */
+export function notebookFromBackgrounds(title: string, list: { background: BoardBackground; orientation: PageOrientation }[], now: number): Notebook | null {
+  if (list.length === 0) return null
+  const pages = list.slice(0, MAX_PAGES).map((p) => newPage(p.background, p.orientation))
+  return { id: boardId('notebook'), title: (title.trim() || 'Heft').slice(0, 120), pages, createdAt: now, updatedAt: now }
 }
 
 /** Validates a stored template; null if it is broken. */

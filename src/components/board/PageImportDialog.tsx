@@ -16,8 +16,16 @@ export interface ImportedPage {
 const orientationOf = (w: number, h: number): PageOrientation => (h > w ? 'portrait' : 'landscape')
 const baseName = (name: string) => name.replace(/\.[^.]+$/, '')
 
-/** Pick a PDF or picture; chosen PDF pages (or the picture) become new pages of the notebook. */
-export function PageImportDialog({ onAdd, onClose }: { onAdd: (pages: ImportedPage[]) => void; onClose: () => void }) {
+interface Props {
+  /** The chosen pages and the file name (without extension) */
+  onAdd: (pages: ImportedPage[], name: string) => void
+  onClose: () => void
+  /** Makes a new notebook of the pages (other texts), instead of inserting them */
+  newNotebook?: boolean
+}
+
+/** Pick a PDF or picture; chosen PDF pages (or the picture) become new pages of the notebook, or a new notebook. */
+export function PageImportDialog({ onAdd, onClose, newNotebook = false }: Props) {
   const dialogRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   useFocusTrap(dialogRef)
@@ -27,6 +35,7 @@ export function PageImportDialog({ onAdd, onClose }: { onAdd: (pages: ImportedPa
   const [chosen, setChosen] = useState<Set<number>>(new Set())
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const title = newNotebook ? 'Neues Heft aus PDF oder Bild' : 'Seite aus PDF oder Bild'
 
   // Closes the PDF when the window closes or another file is picked.
   useEffect(() => () => pdf?.doc.close(), [pdf])
@@ -42,7 +51,7 @@ export function PageImportDialog({ onAdd, onClose }: { onAdd: (pages: ImportedPa
       if (!isPdf(file)) {
         setBusy('Bild wird eingelesen …')
         const img = await importPageImage(file)
-        onAdd([{ background: { kind: 'image', name: baseName(file.name), src: img.src }, orientation: orientationOf(img.width, img.height) }])
+        onAdd([{ background: { kind: 'image', name: baseName(file.name), src: img.src }, orientation: orientationOf(img.width, img.height) }], baseName(file.name))
         onClose()
         return
       }
@@ -82,7 +91,7 @@ export function PageImportDialog({ onAdd, onClose }: { onAdd: (pages: ImportedPa
       setError('Eine Seite des PDFs konnte nicht gelesen werden.')
       return
     }
-    onAdd(pages)
+    onAdd(pages, pdf.name)
     onClose()
   }
 
@@ -106,13 +115,15 @@ export function PageImportDialog({ onAdd, onClose }: { onAdd: (pages: ImportedPa
         tabIndex={-1}
         role="dialog"
         data-blocks-editing
-        aria-label="Seite aus PDF oder Bild"
+        aria-label={title}
         className="flex max-h-[90vh] w-full max-w-2xl flex-col gap-3 rounded-xl border border-slate-600 bg-slate-900 p-5 shadow-2xl outline-none"
       >
-        <h2 className="text-lg font-semibold text-white">Seite aus PDF oder Bild</h2>
+        <h2 className="text-lg font-semibold text-white">{title}</h2>
         <p className="text-sm text-slate-400">
-          Jede gewählte Seite wird nach der aktuellen Seite eingefügt und ist dann der Hintergrund, auf dem du zeichnest und schreibst. Das PDF bleibt auf diesem Gerät
-          (und in deinem Abgleich), es wird nirgends hochgeladen.
+          {newNotebook
+            ? 'Jede gewählte Seite wird eine Seite des neuen Hefts und ist dort der Hintergrund, auf dem du zeichnest und schreibst.'
+            : 'Jede gewählte Seite wird nach der aktuellen Seite eingefügt und ist dann der Hintergrund, auf dem du zeichnest und schreibst.'}{' '}
+          Das PDF bleibt auf diesem Gerät (und in deinem Abgleich), es wird nirgends hochgeladen.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => inputRef.current?.click()}>
@@ -168,7 +179,11 @@ export function PageImportDialog({ onAdd, onClose }: { onAdd: (pages: ImportedPa
               disabled={chosen.size === 0 || busy !== null}
               onClick={() => void add()}
             >
-              {chosen.size === 1 ? '1 Seite einfügen' : `${chosen.size} Seiten einfügen`}
+              {newNotebook
+                ? `Heft mit ${chosen.size === 1 ? '1 Seite' : `${chosen.size} Seiten`} anlegen`
+                : chosen.size === 1
+                  ? '1 Seite einfügen'
+                  : `${chosen.size} Seiten einfügen`}
             </button>
           )}
         </div>

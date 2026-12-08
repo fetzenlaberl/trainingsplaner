@@ -54,8 +54,8 @@ export async function exportPagePng(page: BoardPage, title: string, number: numb
   if (blob) downloadBlob(blob, `${fileName(title)}-seite-${number}.png`)
 }
 
-/** The whole notebook as a PDF, one A4 page per page (landscape or portrait like the page). */
-export async function exportNotebookPdf(notebook: Notebook): Promise<void> {
+/** The whole notebook as a PDF file, one A4 page per page (landscape or portrait like the page). */
+export async function notebookPdf(notebook: Notebook): Promise<File> {
   const { jsPDF } = await import('jspdf')
   let doc: InstanceType<typeof jsPDF> | null = null
   for (const page of notebook.pages) {
@@ -66,5 +66,36 @@ export async function exportNotebookPdf(notebook: Notebook): Promise<void> {
     const [w, h] = orientation === 'landscape' ? [297, 210] : [210, 297]
     doc.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, w, h)
   }
-  if (doc) doc.save(`${fileName(notebook.title)}.pdf`)
+  return new File([doc!.output('blob')], `${fileName(notebook.title)}.pdf`, { type: 'application/pdf' })
+}
+
+/** Downloads the notebook as a PDF. */
+export async function exportNotebookPdf(notebook: Notebook): Promise<void> {
+  const file = await notebookPdf(notebook)
+  downloadBlob(file, file.name)
+}
+
+/** Whether this device can hand files to other apps (share sheet, e.g. on tablets and phones). */
+export function canShareFiles(): boolean {
+  try {
+    return typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([''], 'x.pdf', { type: 'application/pdf' })] })
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Opens the share sheet with a file. 'done' (shared or cancelled), 'blocked' (the browser wants a
+ * fresh tap first, e.g. after a long PDF build) or 'unsupported'.
+ */
+export async function shareFile(file: File, title: string): Promise<'done' | 'blocked' | 'unsupported'> {
+  if (!canShareFiles()) return 'unsupported'
+  try {
+    await navigator.share({ files: [file], title })
+    return 'done'
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return 'done'
+    if (err instanceof DOMException && err.name === 'NotAllowedError') return 'blocked'
+    throw err
+  }
 }

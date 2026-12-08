@@ -2,22 +2,24 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   BOARD_COLORS,
   boardPageTitle,
+  copyNotebook,
   MARKER_WIDTHS,
   newNotebook,
+  notebookFromBackgrounds,
   PEN_WIDTHS,
   type BoardPage,
   type Notebook,
 } from '../../board/board'
 import { deleteNotebook, listNotebooks, putNotebook } from '../../board/boardDb'
 import { useCloudRevision } from '../../cloud/cloudSync'
-import { exportNotebookPdf, exportPagePng, pageThumbnail } from '../../board/boardExport'
+import { canShareFiles, exportNotebookPdf, exportPagePng, notebookPdf, pageThumbnail, shareFile } from '../../board/boardExport'
 import { useBoardStore, type BoardTool } from '../../board/boardStore'
 import { Popover, PopoverSection } from '../Popover'
 import { buttonClass, toggleButtonClass } from '../ui'
 import { BoardCanvas } from './BoardCanvas'
 import { DrillBackgroundDialog } from './DrillBackgroundDialog'
 import { BackgroundPicker } from './BackgroundPicker'
-import { PageImportDialog } from './PageImportDialog'
+import { PageImportDialog, type ImportedPage } from './PageImportDialog'
 import { PageTemplatesSection } from './PageTemplatesSection'
 import { BoardFullscreen } from './BoardFullscreen'
 import { LineupDialog } from './LineupDialog'
@@ -39,9 +41,10 @@ function dateLabel(ms: number): string {
   return new Date(ms).toLocaleDateString('de-AT', { day: 'numeric', month: 'numeric', year: 'numeric' })
 }
 
-/** Overview of all notebooks: open, create, delete. */
+/** Overview of all notebooks: open, create (empty or from a PDF), rename, copy, delete. */
 function NotebookList() {
   const [list, setList] = useState<Notebook[] | null>(null)
+  const [importing, setImporting] = useState(false)
   const open = useBoardStore((s) => s.open)
   const cloudRevision = useCloudRevision()
   const reload = () =>
@@ -58,6 +61,35 @@ function NotebookList() {
     open(notebook)
   }
 
+  async function createFrom(pages: ImportedPage[], name: string) {
+    const notebook = notebookFromBackgrounds(name, pages, Date.now())
+    if (!notebook) return
+    try {
+      await putNotebook(notebook)
+      open(notebook)
+    } catch (err) {
+      console.error(err)
+      window.alert('Das Heft konnte nicht gespeichert werden (zu wenig Speicherplatz?).')
+    }
+  }
+
+  async function rename(nb: Notebook) {
+    const title = window.prompt('Neuer Name des Hefts:', nb.title)
+    if (title === null || title.trim() === '' || title.trim() === nb.title) return
+    await putNotebook({ ...nb, title: title.trim().slice(0, 120), updatedAt: Date.now() })
+    reload()
+  }
+
+  async function copy(nb: Notebook) {
+    try {
+      await putNotebook(copyNotebook(nb, Date.now()))
+      reload()
+    } catch (err) {
+      console.error(err)
+      window.alert('Das Heft konnte nicht kopiert werden (zu wenig Speicherplatz?).')
+    }
+  }
+
   async function remove(nb: Notebook) {
     if (!window.confirm(`Heft „${nb.title}“ mit ${nb.pages.length} Seite(n) löschen?`)) return
     await deleteNotebook(nb.id)
@@ -70,6 +102,9 @@ function NotebookList() {
         <h1 className="text-lg font-semibold text-white">Zeichenbrett</h1>
         <button type="button" onClick={() => void create()} className="min-h-10 rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-500">
           + Neues Heft
+        </button>
+        <button type="button" onClick={() => setImporting(true)} className={buttonClass} title="Aus den Seiten eines PDFs (oder einem Bild) ein neues Heft machen">
+          Neues Heft aus PDF …
         </button>
         <span className="text-sm text-slate-400">Freihand auf Spielfeldern und Papier – mit Stift, Finger oder Maus.</span>
       </div>
@@ -95,7 +130,13 @@ function NotebookList() {
                     {nb.pages.length} Seite{nb.pages.length === 1 ? '' : 'n'} · {dateLabel(nb.updatedAt)}
                   </div>
                 </button>
-                <button type="button" onClick={() => void remove(nb)} className="rounded-md px-2 py-1 text-sm text-slate-400 hover:bg-slate-700 hover:text-red-300" title="Heft löschen" aria-label={`Heft ${nb.title} löschen`}>
+                <button type="button" onClick={() => void rename(nb)} className={listIconClass} title="Heft umbenennen" aria-label={`Heft ${nb.title} umbenennen`}>
+                  ✎
+                </button>
+                <button type="button" onClick={() => void copy(nb)} className={listIconClass} title="Heft kopieren" aria-label={`Heft ${nb.title} kopieren`}>
+                  ⧉
+                </button>
+                <button type="button" onClick={() => void remove(nb)} className={`${listIconClass} hover:text-red-300`} title="Heft löschen" aria-label={`Heft ${nb.title} löschen`}>
                   🗑
                 </button>
               </div>
@@ -103,9 +144,12 @@ function NotebookList() {
           ))}
         </ul>
       )}
+      {importing && <PageImportDialog newNotebook onAdd={(pages, name) => void createFrom(pages, name)} onClose={() => setImporting(false)} />}
     </div>
   )
 }
+
+const listIconClass = 'rounded-md px-2 py-1 text-sm text-slate-400 hover:bg-slate-700 hover:text-white'
 
 type PageLook = Pick<BoardPage, 'strokes' | 'background' | 'orientation'>
 
@@ -265,6 +309,16 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
   const [choosingDrill, setChoosingDrill] = useState(false)
   const [importingPages, setImportingPages] = useState(false)
   const [lineupOpen, setLineupOpen] = useState(false)
+  /** PDF built, but the browser wants a fresh tap before sharing it */
+  const [readyToShare, setReadyToShare] = useState<File | null>(null)
+
+  async function share() {
+    const nb = useBoardStore.getState().notebook!
+    const file = await notebookPdf(nb)
+    const result = await shareFile(file, nb.title)
+    if (result === 'blocked') setReadyToShare(file)
+    else if (result === 'unsupported') await exportNotebookPdf(nb)
+  }
 
   async function run(task: () => Promise<void>) {
     setExporting(true)
@@ -419,6 +473,11 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
           <button type="button" className={buttonClass} disabled={exporting} onClick={() => void run(() => exportNotebookPdf(useBoardStore.getState().notebook!))}>
             Ganzes Heft als PDF
           </button>
+          {canShareFiles() && (
+            <button type="button" className={buttonClass} disabled={exporting} onClick={() => void run(share)} title="Das Heft als PDF an eine andere App geben, z. B. Mail oder Messenger">
+              Heft teilen …
+            </button>
+          )}
         </PopoverSection>
       </Popover>
       <button
@@ -439,6 +498,28 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
       >
         ◇ Formen
       </button>
+      {readyToShare && (
+        <div role="status" className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-slate-600 bg-slate-900 p-2 pl-4 text-sm text-slate-200 shadow-2xl">
+          PDF ist fertig.
+          <button
+            type="button"
+            className="min-h-10 rounded-md bg-emerald-600 px-4 font-semibold text-white hover:bg-emerald-500"
+            onClick={() => {
+              const file = readyToShare
+              setReadyToShare(null)
+              void shareFile(file, notebook.title).catch((err) => {
+                console.error(err)
+                window.alert('Teilen ist fehlgeschlagen.')
+              })
+            }}
+          >
+            Jetzt teilen
+          </button>
+          <button type="button" className={buttonClass} onClick={() => setReadyToShare(null)} aria-label="Schließen">
+            ✕
+          </button>
+        </div>
+      )}
       {lineupOpen && <LineupDialog page={page} onClose={() => setLineupOpen(false)} />}
       {importingPages && <PageImportDialog onAdd={s.addPages} onClose={() => setImportingPages(false)} />}
       {choosingDrill && (
@@ -492,11 +573,40 @@ function AddToSession({ notebook, pageIndex }: { notebook: Notebook; pageIndex: 
   )
 }
 
-/** Page overview on the left: thumbnails; move, duplicate and delete the current page. */
+/** Index of the page whose thumbnail lies under a screen height (the nearest one above or below). */
+function pageIndexAt(list: HTMLOListElement, clientY: number): number {
+  const items = [...list.querySelectorAll<HTMLElement>('[data-page-item]')]
+  for (const [i, el] of items.entries()) {
+    const r = el.getBoundingClientRect()
+    if (clientY < r.top + r.height / 2) return i
+    if (clientY <= r.bottom) return i
+  }
+  return items.length - 1
+}
+
+/** Page overview on the left: thumbnails; move (also by dragging ⠿), duplicate and delete the current page. */
 function PageStrip() {
   const notebook = useBoardStore((s) => s.notebook)!
   const pageIndex = useBoardStore((s) => s.pageIndex)
   const { setPageIndex, movePage, deletePage } = useBoardStore.getState()
+  const listRef = useRef<HTMLOListElement>(null)
+  /** Page being dragged by its handle and where it would land */
+  const [dragging, setDragging] = useState<{ from: number; to: number; pointerId: number } | null>(null)
+  const dragTo = (e: React.PointerEvent) => {
+    if (!dragging || e.pointerId !== dragging.pointerId || !listRef.current) return
+    const list = listRef.current
+    const to = pageIndexAt(list, e.clientY)
+    if (to !== dragging.to) setDragging({ ...dragging, to })
+    // Near the edges the list scrolls along.
+    const r = list.getBoundingClientRect()
+    if (e.clientY < r.top + 30) list.scrollTop -= 12
+    else if (e.clientY > r.bottom - 30) list.scrollTop += 12
+  }
+  const drop = (e: React.PointerEvent, cancelled: boolean) => {
+    if (!dragging || e.pointerId !== dragging.pointerId) return
+    setDragging(null)
+    if (!cancelled && dragging.to !== dragging.from) movePage(dragging.from, dragging.to)
+  }
   // Pages without a picture yet (e.g. from older states) get one, one after the other.
   const missing = notebook.pages.find((p) => !p.thumbnail)
   useEffect(() => {
@@ -513,9 +623,15 @@ function PageStrip() {
   }, [missing])
   return (
     <aside className="flex w-36 shrink-0 flex-col border-r border-slate-700 bg-slate-900">
-      <ol className="flex-1 space-y-2 overflow-y-auto p-2">
+      <ol ref={listRef} className="flex-1 space-y-2 overflow-y-auto p-2">
         {notebook.pages.map((p, i) => (
-          <li key={p.id}>
+          <li
+            key={p.id}
+            data-page-item
+            className={`rounded-md ${dragging?.from === i ? 'opacity-40' : ''} ${
+              dragging && dragging.to === i && dragging.to !== dragging.from ? (dragging.to > dragging.from ? 'shadow-[0_3px_0_0_#10b981]' : 'shadow-[0_-3px_0_0_#10b981]') : ''
+            }`}
+          >
             <button
               type="button"
               onClick={() => setPageIndex(i)}
@@ -529,7 +645,22 @@ function PageStrip() {
                 <div className={`flex w-full items-center justify-center text-slate-400 ${p.orientation === 'portrait' ? 'aspect-[0.707]' : 'aspect-[1.414]'}`}>{i + 1}</div>
               )}
             </button>
-            <div className="mt-0.5 text-center text-xs text-slate-400">{i + 1}</div>
+            <div
+              role="button"
+              tabIndex={-1}
+              aria-label={`Seite ${i + 1} ziehen, um sie zu verschieben`}
+              title="Ziehen, um die Seite zu verschieben"
+              className="mt-0.5 flex cursor-grab touch-none items-center justify-center gap-1 rounded py-0.5 text-xs text-slate-400 select-none hover:bg-slate-800 active:cursor-grabbing"
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture(e.pointerId)
+                setDragging({ from: i, to: i, pointerId: e.pointerId })
+              }}
+              onPointerMove={dragTo}
+              onPointerUp={(e) => drop(e, false)}
+              onPointerCancel={(e) => drop(e, true)}
+            >
+              <span aria-hidden="true">⠿</span> {i + 1}
+            </div>
           </li>
         ))}
       </ol>
