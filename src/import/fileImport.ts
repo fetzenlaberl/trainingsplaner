@@ -30,8 +30,8 @@ export function fitImageSize(width: number, height: number, max = MAX_IMAGE_SIDE
   return { width: Math.max(1, Math.round(width * factor)), height: Math.max(1, Math.round(height * factor)) }
 }
 
-function canvasToImage(source: CanvasImageSource, width: number, height: number, keepTransparency: boolean): ImportedImage {
-  const size = fitImageSize(width, height)
+function canvasToImage(source: CanvasImageSource, width: number, height: number, keepTransparency: boolean, max = MAX_IMAGE_SIDE): ImportedImage {
+  const size = fitImageSize(width, height, max)
   const canvas = document.createElement('canvas')
   canvas.width = size.width
   canvas.height = size.height
@@ -124,4 +124,65 @@ export function importPictureFile(file: File): Promise<ImportedImage> {
 export async function importTextFile(file: File): Promise<string> {
   const text = (await file.text()).replace(/\r\n/g, '\n').trim()
   return text.length > MAX_TEXT_LENGTH ? `${text.slice(0, MAX_TEXT_LENGTH)} …` : text
+}
+
+/** Longest side of a picture used as a drawing-board page (sharp enough for A4 exports). */
+export const PAGE_IMAGE_SIDE = 2000
+
+/** The pages of a PDF, rendered one by one as pictures (for drawing-board pages). */
+export interface PdfPages {
+  count: number
+  /** Page `n` (from 1) as a JPEG picture whose longer side is `maxSide` */
+  render(n: number, maxSide: number): Promise<ImportedImage>
+  close(): void
+}
+
+export async function openPdfPages(file: File): Promise<PdfPages> {
+  const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')])
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
+  let pdf: Awaited<typeof task.promise>
+  try {
+    pdf = await task.promise
+  } catch (err) {
+    console.error(err)
+    void task.destroy()
+    throw new ImportError('Das PDF konnte nicht geöffnet werden.')
+  }
+  return {
+    count: pdf.numPages,
+    async render(n, maxSide) {
+      const page = await pdf.getPage(n)
+      const base = page.getViewport({ scale: 1 })
+      const viewport = page.getViewport({ scale: maxSide / Math.max(base.width, base.height) })
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(viewport.width)
+      canvas.height = Math.round(viewport.height)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new ImportError('Das PDF konnte nicht verarbeitet werden.')
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      await page.render({ canvasContext: ctx, viewport, canvas }).promise
+      return { src: canvas.toDataURL('image/jpeg', 0.85), width: canvas.width, height: canvas.height }
+    },
+    close() {
+      void task.destroy()
+    },
+  }
+}
+
+/** A picture file as a drawing-board page (on white, JPEG, longer side PAGE_IMAGE_SIDE at most). */
+export async function importPageImage(file: File): Promise<ImportedImage> {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image()
+      image.onload = () => resolve(image)
+      image.onerror = () => reject(new ImportError('Dieses Bildformat kann der Browser nicht öffnen.'))
+      image.src = url
+    })
+    return canvasToImage(img, img.naturalWidth || 800, img.naturalHeight || 600, false, PAGE_IMAGE_SIDE)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }

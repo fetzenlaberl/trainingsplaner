@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addPoint, backgroundPitches, withLayout, withPitch, fitInPage, newNotebook, notebookFromData, pageSize, PAGE_LONG, strokeHit, widthAt, type Stroke } from './board'
+import { addPoint, backgroundPitches, MAX_PAGE_IMAGE, withLayout, withPitch, fitInPage, newNotebook, notebookFromData, pageSize, PAGE_LONG, strokeHit, widthAt, type Stroke } from './board'
 
 const stroke: Stroke = { id: 's1', tool: 'pen', color: '#111827', width: 4, points: [0, 0, 1, 100, 0, 1] }
 
@@ -91,6 +91,13 @@ describe('pitch backgrounds', () => {
     expect(withLayout(two, 'single')).toEqual({ kind: 'pitch', ...fields[0] })
     expect(backgroundPitches(withPitch(two, 1, { fieldType: 'half', color: 'blue' }))[1]).toEqual({ fieldType: 'half', color: 'blue' })
     expect(withLayout({ kind: 'grid' }, 'four')).toMatchObject({ kind: 'pitches', layout: 'four' })
+  })
+
+  it('keeps picture backgrounds and drops broken ones', () => {
+    const page = (background: unknown) => notebookFromData({ id: 'n', title: 'T', createdAt: 1, updatedAt: 1, pages: [{ id: 'p', strokes: [], background }] })!.pages[0].background
+    expect(page({ kind: 'image', name: 'Taktikblatt', src: 'data:image/jpeg;base64,AAAA' })).toEqual({ kind: 'image', name: 'Taktikblatt', src: 'data:image/jpeg;base64,AAAA' })
+    expect(page({ kind: 'image', name: 'x', src: 'https://example.com/a.png' }).kind).toBe('pitch')
+    expect(page({ kind: 'image', name: 'x', src: 'data:image/jpeg;base64,' + 'A'.repeat(MAX_PAGE_IMAGE) }).kind).toBe('pitch')
   })
 })
 

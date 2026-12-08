@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { Layer, Stage } from 'react-konva'
 import { BoardPageShapes } from '../components/board/BoardPageShapes'
 import { downloadBlob } from '../export/download'
+import { preloadImages } from '../import/imageCache'
 import { pageSize, type BoardPage, type Notebook } from './board'
 
 /** Draws a page off screen into a canvas `pixelWidth` wide (the height follows the page). */
@@ -15,6 +16,7 @@ export async function renderBoardPage(page: BoardPage, pixelWidth: number): Prom
   container.style.top = '0'
   document.body.appendChild(container)
   const root = createRoot(container)
+  if (page.background.kind === 'image') await preloadImages([page.background.src])
   try {
     const stage = await new Promise<Konva.Stage>((resolve) => {
       root.render(

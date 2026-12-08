@@ -39,6 +39,19 @@ describe('drawing board store', () => {
     expect(store().notebook!.pages).toHaveLength(1)
   })
 
+  it('inserts imported pages after the current one in one undo step', () => {
+    store().addPage({ kind: 'grid' })
+    useBoardStore.setState({ pageIndex: 0 })
+    const img = (n: number) => ({ background: { kind: 'image' as const, name: `S${n}`, src: `data:image/jpeg;base64,${n}` }, orientation: 'portrait' as const })
+    store().addPages([img(1), img(2)])
+    const pages = store().notebook!.pages
+    expect(pages.map((p) => (p.background.kind === 'image' ? p.background.name : p.background.kind))).toEqual(['pitch', 'S1', 'S2', 'grid'])
+    expect(store().pageIndex).toBe(1)
+    expect(page().orientation).toBe('portrait')
+    store().undo()
+    expect(store().notebook!.pages).toHaveLength(2)
+  })
+
   it('duplicates a page with new ids and clears a page', () => {
     store().addStroke(line)
     store().duplicatePage()

@@ -17,6 +17,7 @@ import { buttonClass, toggleButtonClass } from '../ui'
 import { BoardCanvas } from './BoardCanvas'
 import { DrillBackgroundDialog } from './DrillBackgroundDialog'
 import { BackgroundPicker } from './BackgroundPicker'
+import { PageImportDialog } from './PageImportDialog'
 import { BoardFullscreen } from './BoardFullscreen'
 import { LineupDialog } from './LineupDialog'
 import { SelectionActions, SymbolOptions, TextOptions } from './BoardToolOptions'
@@ -259,6 +260,7 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
   const width = marker ? s.markerWidth : s.penWidth
   const [exporting, setExporting] = useState(false)
   const [choosingDrill, setChoosingDrill] = useState(false)
+  const [importingPages, setImportingPages] = useState(false)
   const [lineupOpen, setLineupOpen] = useState(false)
 
   async function run(task: () => Promise<void>) {
@@ -348,6 +350,12 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
           </button>
           {page.background.kind === 'drill' && <span className="text-sm text-slate-400">Jetzt: {page.background.title || 'Übung'}</span>}
         </PopoverSection>
+        <PopoverSection title="PDF oder Bild als Seite">
+          <button type="button" className={buttonClass} onClick={() => setImportingPages(true)} title="Seiten eines PDFs oder ein Bild als neue Seiten einfügen, z. B. ein Taktikblatt">
+            Seite aus PDF/Bild …
+          </button>
+          {page.background.kind === 'image' && <span className="text-sm text-slate-400">Jetzt: {page.background.name || 'Bild'}</span>}
+        </PopoverSection>
         <PopoverSection title="Format">
           <div className="flex gap-1">
             <button type="button" aria-pressed={page.orientation === 'landscape'} onClick={() => s.setOrientation('landscape')} className={toggleButtonClass(page.orientation === 'landscape')}>
@@ -425,6 +433,7 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
         ◇ Formen
       </button>
       {lineupOpen && <LineupDialog page={page} onClose={() => setLineupOpen(false)} />}
+      {importingPages && <PageImportDialog onAdd={s.addPages} onClose={() => setImportingPages(false)} />}
       {choosingDrill && (
         <DrillBackgroundDialog
           onClose={() => setChoosingDrill(false)}

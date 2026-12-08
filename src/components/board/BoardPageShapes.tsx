@@ -1,5 +1,6 @@
 import type Konva from 'konva'
-import { Group, Line, Rect, Shape, Text } from 'react-konva'
+import { Group, Image as KonvaImage, Line, Rect, Shape, Text } from 'react-konva'
+import { useLoadedImage } from '../../import/imageCache'
 import { pageSize, type BoardPage, type Stroke } from '../../board/board'
 import { BOARD_FONT, symbolItem, type BoardElement } from '../../board/elements'
 import { pageAreas, pageField, pageFields, pagePxPerMeter } from '../../board/pageGeometry'
@@ -51,10 +52,31 @@ function TacticsSheet({ header, notes }: { header: RectArea; notes: RectArea }) 
 
 type RectArea = { x: number; y: number; width: number; height: number }
 
+/** A picture background (e.g. a PDF page), as large as fits, centred on white. */
+function ImageBackground({ src, width, height }: { src: string; width: number; height: number }) {
+  const img = useLoadedImage(src)
+  const factor = img ? Math.min(width / img.naturalWidth, height / img.naturalHeight) : 1
+  return (
+    <Group listening={false}>
+      <Rect width={width} height={height} fill="#ffffff" />
+      {img && (
+        <KonvaImage
+          image={img}
+          x={(width - img.naturalWidth * factor) / 2}
+          y={(height - img.naturalHeight * factor) / 2}
+          width={img.naturalWidth * factor}
+          height={img.naturalHeight * factor}
+        />
+      )}
+    </Group>
+  )
+}
+
 /** Background of a page: paper (blank, squared, lined), one or more pitches, or a drill scene, in page pixels. */
 export function PageBackground({ page }: { page: BoardPage }) {
   const { width, height } = pageSize(page.orientation)
   const bg = page.background
+  if (bg.kind === 'image') return <ImageBackground src={bg.src} width={width} height={height} />
   const fields = pageFields(page)
   if (fields.length > 0) {
     const several = bg.kind === 'pitches'

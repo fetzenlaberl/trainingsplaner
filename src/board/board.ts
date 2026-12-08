@@ -40,6 +40,8 @@ export type BoardBackground =
   | { kind: 'pitches'; layout: PitchLayout; fields: BoardPitch[] }
   /** A copy of one scene of a library drill: `file` is a one-scene drill file (serializeDrill) */
   | { kind: 'drill'; title: string; file: string }
+  /** A picture (e.g. a page of a PDF) filling the page: JPEG/PNG data URL, file name for the user */
+  | { kind: 'image'; name: string; src: string }
   | { kind: 'grid' }
   | { kind: 'lined' }
   | { kind: 'blank' }
@@ -97,6 +99,8 @@ export interface Notebook {
 export const MAX_PAGES = 200
 /** Upper limit of a copied drill scene (its pictures included) */
 const MAX_DRILL_FILE = 8_000_000
+/** Upper limit of a picture background (data URL) */
+export const MAX_PAGE_IMAGE = 6_000_000
 export const PEN_WIDTHS = [2, 4, 7, 12]
 export const MARKER_WIDTHS = [14, 24, 36]
 export const BOARD_COLORS: { value: string; name: string }[] = [
@@ -272,6 +276,9 @@ function backgroundFromData(v: unknown): BoardBackground {
   }
   if (v.kind === 'drill' && typeof v.file === 'string' && v.file.length < MAX_DRILL_FILE) {
     return { kind: 'drill', title: typeof v.title === 'string' ? v.title.slice(0, 120) : '', file: v.file }
+  }
+  if (v.kind === 'image' && typeof v.src === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(v.src) && v.src.length < MAX_PAGE_IMAGE) {
+    return { kind: 'image', name: typeof v.name === 'string' ? v.name.slice(0, 120) : '', src: v.src }
   }
   return DEFAULT_BACKGROUND
 }
