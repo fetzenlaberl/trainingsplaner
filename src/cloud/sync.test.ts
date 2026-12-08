@@ -1,0 +1,104 @@
+import 'fake-indexeddb/auto'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { applySynced, getAll, getChangeMarks, putAll, removeOne, resetDbConnection, type SyncedStore } from '../storage/db'
+import { syncAll, syncStore, type SyncRemote } from './sync'
+
+function deleteDatabase(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('trainingsplaner')
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+    request.onblocked = () => resolve()
+  })
+}
+
+/** Drive as a plain map of files. */
+function fakeDrive() {
+  const files = new Map<SyncedStore, string>()
+  let writes = 0
+  const remote: SyncRemote = {
+    read: async (store) => files.get(store) ?? null,
+    write: async (store, text) => {
+      writes++
+      files.set(store, text)
+    },
+  }
+  return { remote, files, writes: () => writes }
+}
+
+/** Switches to "another device": an empty database (Drive stays). */
+async function otherDevice() {
+  resetDbConnection()
+  await deleteDatabase()
+}
+
+beforeEach(otherDevice)
+
+const ids = async (store: SyncedStore) => (await getAll<{ id: string }>(store)).map((r) => r.id).sort()
+
+describe('sync with Drive', () => {
+  it('keeps a record saved again after an older deletion elsewhere', async () => {
+    const drive = fakeDrive()
+    await putAll('sessions', [{ id: 's1', updatedAt: 1 }])
+    await removeOne('sessions', 's1')
+    await syncStore('sessions', drive.remote)
+    await otherDevice()
+    await new Promise((r) => setTimeout(r, 5))
+    await putAll('sessions', [{ id: 's1', updatedAt: 2 }])
+    await syncStore('sessions', drive.remote)
+    expect(await ids('sessions')).toEqual(['s1'])
+    expect(await drive.remote.read('sessions')).not.toContain('"deleted":true')
+  })
+
+  it('brings records and deletions from one device to another', async () => {
+    const drive = fakeDrive()
+    await putAll('sessions', [{ id: 's1', updatedAt: 1 }, { id: 's2', updatedAt: 1 }])
+    await syncStore('sessions', drive.remote)
+
+    await otherDevice()
+    expect((await syncStore('sessions', drive.remote)).received).toBe(2)
+    expect(await ids('sessions')).toEqual(['s1', 's2'])
+    await removeOne('sessions', 's1')
+    await syncStore('sessions', drive.remote)
+
+    // A device that still has the old s1 from an earlier sync: it goes away there too.
+    await otherDevice()
+    const old = (await drive.remote.read('sessions'))!
+    expect(old).toContain('"deleted":true')
+    await applySynced('sessions', [{ record: { id: 's1', updatedAt: 1 }, at: 1 }], [])
+    const result = await syncStore('sessions', drive.remote)
+    expect(await ids('sessions')).toEqual(['s2'])
+    expect(result.removed).toBe(1)
+  })
+
+  it('leaves squad, match reports and journal out', async () => {
+    const drive = fakeDrive()
+    await putAll('teams', [{ id: 't' }])
+    await putAll('journal', [{ id: 'j' }])
+    await putAll('matches', [{ id: 'm' }])
+    await syncAll(drive.remote)
+    expect([...drive.files.values()].join('')).not.toMatch(/"id":"(t|j|m)"/)
+    expect([...drive.files.keys()].sort()).toEqual([])
+  })
+
+  it('does not write Drive when nothing changed', async () => {
+    const drive = fakeDrive()
+    await putAll('designs', [{ id: 'd', updatedAt: 3 }])
+    await syncStore('designs', drive.remote)
+    const after = drive.writes()
+    await syncStore('designs', drive.remote)
+    expect(drive.writes()).toBe(after)
+  })
+
+  it('remembers the change time of received records, so they are not sent back', async () => {
+    const drive = fakeDrive()
+    await putAll('days', [{ id: '2026-12-08', intensity: 3 }])
+    await syncStore('days', drive.remote)
+    await otherDevice()
+    await syncStore('days', drive.remote)
+    expect((await getChangeMarks('days')).map((m) => m.recordId)).toEqual(['2026-12-08'])
+    const writes = drive.writes()
+    expect((await syncStore('days', drive.remote)).sent).toBe(false)
+    expect(drive.writes()).toBe(writes)
+  })
+})

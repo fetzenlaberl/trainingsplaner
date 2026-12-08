@@ -1,10 +1,38 @@
 const DB_NAME = 'trainingsplaner'
 // Version 1: drills. Version 2: sessions. Version 3: teams. Version 4: day intensities. Version 5: match reports.
 // Version 6: journal. Version 7: design templates. Version 8: notebooks of the drawing board.
-const DB_VERSION = 8
+// Version 9: change log of the stores that are synced with Google Drive ('changes').
+const DB_VERSION = 9
 
 export type StoreName = 'drills' | 'sessions' | 'teams' | 'days' | 'matches' | 'journal' | 'designs' | 'notebooks'
 const STORES: StoreName[] = ['drills', 'sessions', 'teams', 'days', 'matches', 'journal', 'designs', 'notebooks']
+
+/** Stores synced with Google Drive. Squad, match reports and journal stay on the device only. */
+export type SyncedStore = 'drills' | 'sessions' | 'days' | 'designs' | 'notebooks'
+export const SYNCED_STORES: SyncedStore[] = ['drills', 'sessions', 'days', 'designs', 'notebooks']
+export const isSynced = (store: StoreName): store is SyncedStore => (SYNCED_STORES as StoreName[]).includes(store)
+
+/** When a record of a synced store was last saved or deleted on this device (key `store:id`). */
+export interface ChangeMark {
+  id: string
+  store: SyncedStore
+  recordId: string
+  /** Milliseconds since 1970 */
+  at: number
+  /** The record was deleted */
+  deleted?: true
+}
+const CHANGES = 'changes'
+const markKey = (store: SyncedStore, id: string) => `${store}:${id}`
+
+type Listener = (store: SyncedStore) => void
+const listeners = new Set<Listener>()
+
+/** Called after a synced store changed on this device (not for changes the sync itself writes). */
+export function onSyncedChange(listener: Listener): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
@@ -17,7 +45,7 @@ function openDb(): Promise<IDBDatabase> {
     const request = indexedDB.open(DB_NAME, DB_VERSION)
     request.onupgradeneeded = () => {
       const db = request.result
-      for (const name of STORES) {
+      for (const name of [...STORES, CHANGES]) {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' })
       }
     }
@@ -38,7 +66,7 @@ function promisify<T>(request: IDBRequest<T>): Promise<T> {
 }
 
 async function withStore<T>(
-  storeName: StoreName,
+  storeName: StoreName | typeof CHANGES,
   mode: IDBTransactionMode,
   action: (store: IDBObjectStore) => IDBRequest<T> | void,
 ): Promise<T | undefined> {
@@ -55,6 +83,24 @@ async function withStore<T>(
   return result
 }
 
+/** Writes to a store and, for synced stores, its change marks in one transaction. */
+async function writeWithMarks(store: StoreName, write: (records: IDBObjectStore) => void, marks: ChangeMark[]): Promise<void> {
+  const db = await openDb()
+  const names = marks.length > 0 ? [store, CHANGES] : [store]
+  const tx = db.transaction(names, 'readwrite')
+  const done = new Promise<void>((resolve, reject) => {
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+    tx.onabort = () => reject(tx.error)
+  })
+  write(tx.objectStore(store))
+  if (marks.length > 0) {
+    const changes = tx.objectStore(CHANGES)
+    for (const mark of marks) changes.put(mark)
+  }
+  await done
+}
+
 export async function getAll<T>(storeName: StoreName): Promise<T[]> {
   return (await withStore<T[]>(storeName, 'readonly', (store) => store.getAll())) ?? []
 }
@@ -64,13 +110,58 @@ export function getOne<T>(storeName: StoreName, id: string): Promise<T | undefin
 }
 
 export async function putAll(storeName: StoreName, values: unknown[]): Promise<void> {
-  await withStore(storeName, 'readwrite', (store) => {
+  const at = Date.now()
+  const marks: ChangeMark[] = isSynced(storeName)
+    ? values.map((v) => {
+        const recordId = String((v as { id: unknown }).id)
+        return { id: markKey(storeName, recordId), store: storeName, recordId, at }
+      })
+    : []
+  await writeWithMarks(storeName, (store) => {
     for (const value of values) store.put(value)
-  })
+  }, marks)
+  if (isSynced(storeName) && values.length > 0) for (const l of listeners) l(storeName)
 }
 
 export async function removeOne(storeName: StoreName, id: string): Promise<void> {
-  await withStore(storeName, 'readwrite', (store) => store.delete(id))
+  const marks: ChangeMark[] = isSynced(storeName) ? [{ id: markKey(storeName, id), store: storeName, recordId: id, at: Date.now(), deleted: true }] : []
+  await writeWithMarks(storeName, (store) => store.delete(id), marks)
+  if (isSynced(storeName)) for (const l of listeners) l(storeName)
+}
+
+/** Change marks of a synced store. */
+export async function getChangeMarks(store: SyncedStore): Promise<ChangeMark[]> {
+  const all = (await withStore<ChangeMark[]>(CHANGES, 'readonly', (s) => s.getAll())) ?? []
+  return all.filter((m) => m.store === store)
+}
+
+/**
+ * Applies the result of a sync: records to save and ids to delete, with the change times they
+ * had elsewhere (so the next sync sees them as known); listeners are not called.
+ */
+export async function applySynced(store: SyncedStore, put: { record: unknown; at: number }[], remove: { id: string; at: number }[]): Promise<void> {
+  const marks: ChangeMark[] = [
+    ...put.map(({ record, at }) => {
+      const recordId = String((record as { id: unknown }).id)
+      return { id: markKey(store, recordId), store, recordId, at }
+    }),
+    ...remove.map(({ id, at }) => ({ id: markKey(store, id), store, recordId: id, at, deleted: true as const })),
+  ]
+  if (marks.length === 0) return
+  await writeWithMarks(store, (records) => {
+    for (const { record } of put) records.put(record)
+    for (const { id } of remove) records.delete(id)
+  }, marks)
+}
+
+/** Forgets change marks of deleted records older than this time (they no longer need to travel). */
+export async function pruneChangeMarks(before: number): Promise<void> {
+  const all = (await withStore<ChangeMark[]>(CHANGES, 'readonly', (s) => s.getAll())) ?? []
+  const old = all.filter((m) => m.deleted && m.at < before)
+  if (old.length === 0) return
+  await withStore(CHANGES, 'readwrite', (s) => {
+    for (const m of old) s.delete(m.id)
+  })
 }
 
 /** For tests: closes and forgets the connection. */
