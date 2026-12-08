@@ -8,7 +8,7 @@ export function historyActions(set: SetDrill, get: GetDrill): Pick<DrillState, '
   pushHistory: (before) =>
     set((s) => {
       const changed =
-        before.fieldType !== s.fieldType || before.pitch !== s.pitch || before.scenes !== s.scenes
+        before.fieldType !== s.fieldType || before.pitch !== s.pitch || before.scenes !== s.scenes || before.titleCard !== s.titleCard
       return changed ? recorded(s, before) : {}
     }),
   undo: () =>

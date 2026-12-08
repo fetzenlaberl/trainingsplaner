@@ -19,6 +19,9 @@ import { useToolStore } from '../store/toolStore'
 import { ColorSwatches } from './controls'
 import { Section } from './FieldPanel'
 import { buttonClass } from './ui'
+import { useLiveStep } from './selectionBar/useLiveStep'
+
+type LiveStep = ReturnType<typeof useLiveStep>
 
 const selectClass = 'min-h-9 w-full rounded-md border border-slate-700 bg-slate-800 px-2 text-sm text-slate-200'
 const label = 'text-xs font-medium text-slate-400'
@@ -34,9 +37,16 @@ export function TitleCardSection({ open, onToggle }: { open: boolean; onToggle: 
   const sceneCount = useDrillStore((s) => s.scenes.length)
   const editCards = useToolStore((s) => s.editCards)
   const setEditCards = useToolStore((s) => s.setEditCards)
-  const change = (c: Partial<TitleCard>) => setTitleCard({ ...(card ?? DEFAULT_TITLE_CARD), ...c })
+  // Typing and sliders change the card live; focus/press starts and leaving/release ends one undo step.
+  const step = useLiveStep()
+  const put = (next: TitleCard, live: boolean) => {
+    if (live) step.begin()
+    setTitleCard(next, live)
+  }
+  const change = (c: Partial<TitleCard>, live = false) => put({ ...(card ?? DEFAULT_TITLE_CARD), ...c }, live)
   const cards = card?.cards ?? []
-  const setCards = (next: InfoCard[]) => change({ cards: next.length > 0 ? next : undefined })
+  const setCards = (next: InfoCard[], live = false) => change({ cards: next.length > 0 ? next : undefined }, live)
+  const typing = { onFocus: step.begin, onBlur: step.finish }
   const summary = card ? `${card.kicker || 'an'}${cards.length ? ` + ${cards.length}` : ''}` : 'aus'
   return (
     <Section title="Titelkarte" summary={summary} open={open} onToggle={onToggle}>
@@ -67,7 +77,8 @@ export function TitleCardSection({ open, onToggle }: { open: boolean; onToggle: 
             title="Titelkarte"
             look={card}
             sceneCount={sceneCount}
-            onLook={(c) => setTitleCard(withCardLook(card, 'title', c))}
+            onLook={(c, live) => put(withCardLook(card, 'title', c), !!live)}
+            step={step}
             home={{ x: undefined, y: undefined }}
           >
             <label className="flex flex-col gap-1">
@@ -77,7 +88,8 @@ export function TitleCardSection({ open, onToggle }: { open: boolean; onToggle: 
                 maxLength={MAX_KICKER_LENGTH}
                 placeholder="z. B. Einheit 12 · Funktion"
                 value={card.kicker}
-                onChange={(e) => change({ kicker: e.target.value })}
+                {...typing}
+                onChange={(e) => change({ kicker: e.target.value }, true)}
               />
             </label>
             <ColorSwatches label="Akzent" colors={TITLE_CARD_ACCENTS} value={card.accent} onSelect={(accent) => change({ accent })} />
@@ -89,7 +101,8 @@ export function TitleCardSection({ open, onToggle }: { open: boolean; onToggle: 
               title={`Unterkarte ${i + 1}${info.heading ? ` · ${info.heading}` : ''}`}
               look={info}
               sceneCount={sceneCount}
-              onLook={(c) => setTitleCard(withCardLook(card, info.id, c))}
+              onLook={(c, live) => put(withCardLook(card, info.id, c), !!live)}
+              step={step}
               onRemove={() => setCards(cards.filter((c) => c.id !== info.id))}
             >
               <label className="flex flex-col gap-1">
@@ -99,7 +112,8 @@ export function TitleCardSection({ open, onToggle }: { open: boolean; onToggle: 
                   maxLength={MAX_HEADING_LENGTH}
                   placeholder="z. B. Ziel, Regeln, Coaching"
                   value={info.heading}
-                  onChange={(e) => setCards(cards.map((c) => (c.id === info.id ? { ...c, heading: e.target.value } : c)))}
+                  {...typing}
+                  onChange={(e) => setCards(cards.map((c) => (c.id === info.id ? { ...c, heading: e.target.value } : c)), true)}
                 />
               </label>
               <label className="flex flex-col gap-1">
@@ -109,7 +123,8 @@ export function TitleCardSection({ open, onToggle }: { open: boolean; onToggle: 
                   maxLength={MAX_BODY_LENGTH}
                   placeholder="Stichpunkte, je Zeile einer"
                   value={info.body}
-                  onChange={(e) => setCards(cards.map((c) => (c.id === info.id ? { ...c, body: e.target.value } : c)))}
+                  {...typing}
+                  onChange={(e) => setCards(cards.map((c) => (c.id === info.id ? { ...c, body: e.target.value } : c)), true)}
                 />
               </label>
               <ColorSwatches
@@ -138,6 +153,7 @@ function CardBlock({
   look,
   sceneCount,
   onLook,
+  step,
   onRemove,
   home = {},
   children,
@@ -147,7 +163,8 @@ function CardBlock({
   home?: Partial<CardLook>
   look: CardLook
   sceneCount: number
-  onLook: (change: Partial<CardLook>) => void
+  onLook: (change: Partial<CardLook>, live?: boolean) => void
+  step: LiveStep
   onRemove?: () => void
   children: React.ReactNode
 }) {
@@ -184,11 +201,11 @@ function CardBlock({
             <div className="flex flex-col gap-2">
               <ColorSwatches label="Hintergrund" colors={CARD_BACKGROUNDS} value={look.background ?? CARD_BACKGROUNDS[0].value} onSelect={(background) => onLook({ background })} />
               <ColorSwatches label="Schrift" colors={CARD_TEXT_COLORS} value={look.text ?? CARD_TEXT_COLORS[0].value} onSelect={(text) => onLook({ text })} />
-              <Slider label="Deckkraft" min={0} max={1} step={0.05} value={look.opacity ?? 0.82} shown={`${Math.round((look.opacity ?? 0.82) * 100)} %`} onChange={(opacity) => onLook({ opacity })} />
-              <Slider label="Größe" min={MIN_CARD_SCALE} max={MAX_CARD_SCALE} step={0.05} value={look.scale ?? 1} shown={`${Math.round((look.scale ?? 1) * 100)} %`} onChange={(scale) => onLook({ scale })} />
-              <Slider label="Drehung" min={-180} max={180} step={1} value={look.rotation ?? 0} shown={`${Math.round(look.rotation ?? 0)}°`} onChange={(rotation) => onLook({ rotation })} />
-              <Slider label="Links ↔ rechts" min={-0.3} max={0.98} step={0.01} value={look.x ?? 0} shown={`${Math.round((look.x ?? 0) * 100)} %`} onChange={(x) => onLook({ x })} />
-              <Slider label="Oben ↕ unten" min={-0.3} max={0.98} step={0.01} value={look.y ?? 0} shown={`${Math.round((look.y ?? 0) * 100)} %`} onChange={(y) => onLook({ y })} />
+              <Slider label="Deckkraft" min={0} max={1} step={0.05} value={look.opacity ?? 0.82} shown={`${Math.round((look.opacity ?? 0.82) * 100)} %`} live={step} onChange={(opacity) => onLook({ opacity }, true)} />
+              <Slider label="Größe" min={MIN_CARD_SCALE} max={MAX_CARD_SCALE} step={0.05} value={look.scale ?? 1} shown={`${Math.round((look.scale ?? 1) * 100)} %`} live={step} onChange={(scale) => onLook({ scale }, true)} />
+              <Slider label="Drehung" min={-180} max={180} step={1} value={look.rotation ?? 0} shown={`${Math.round(look.rotation ?? 0)}°`} live={step} onChange={(rotation) => onLook({ rotation }, true)} />
+              <Slider label="Links ↔ rechts" min={-0.3} max={0.98} step={0.01} value={look.x ?? 0} shown={`${Math.round((look.x ?? 0) * 100)} %`} live={step} onChange={(x) => onLook({ x }, true)} />
+              <Slider label="Oben ↕ unten" min={-0.3} max={0.98} step={0.01} value={look.y ?? 0} shown={`${Math.round((look.y ?? 0) * 100)} %`} live={step} onChange={(y) => onLook({ y }, true)} />
               <div className="flex flex-col gap-1">
                 <span className={label}>Zeigen in</span>
                 <div className="flex flex-wrap gap-1">
@@ -225,11 +242,43 @@ function CardBlock({
   )
 }
 
-function Slider({ label: text, min, max, step, value, shown, onChange }: { label: string; min: number; max: number; step: number; value: number; shown: string; onChange: (v: number) => void }) {
+function Slider({
+  label: text,
+  min,
+  max,
+  step,
+  value,
+  shown,
+  live,
+  onChange,
+}: {
+  label: string
+  min: number
+  max: number
+  step: number
+  value: number
+  shown: string
+  /** One undo step per slider move */
+  live: LiveStep
+  onChange: (v: number) => void
+}) {
   return (
     <label className="flex items-center gap-2 text-sm text-slate-300">
       <span className="w-28 shrink-0">{text}</span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="min-w-0 flex-1 accent-emerald-500" />
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onPointerDown={live.begin}
+        onKeyDown={live.begin}
+        onChange={(e) => onChange(Number(e.target.value))}
+        onPointerUp={live.finish}
+        onKeyUp={live.finish}
+        onBlur={live.finish}
+        className="min-w-0 flex-1 accent-emerald-500"
+      />
       <span className="w-12 text-right tabular-nums">{shown}</span>
     </label>
   )

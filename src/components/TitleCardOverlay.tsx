@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { cardLookOf, stampTitleCards, titleCardBoxes, withCardLook, type CardBox } from '../animation/titleCard'
 import type { CardLook, TitleCard } from '../model/types'
-import { useDrillStore } from '../store/drillStore'
+import { useDrillStore, type DrillContent } from '../store/drillStore'
 import { useToolStore } from '../store/toolStore'
 
 type Box = { left: number; top: number; width: number; height: number }
@@ -56,9 +56,18 @@ function CardFrame({ cardBox: b, picture }: { cardBox: CardBox; picture: Box }) 
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const gesture = useRef<{ look: CardLook; points: Map<number, { x: number; y: number }> } | null>(null)
 
+  // Live changes while dragging; one undo step from the first touch to the last release.
+  const before = useRef<DrillContent | null>(null)
+  const begin = () => {
+    before.current ??= useDrillStore.getState().snapshot()
+  }
+  const finish = () => {
+    if (before.current) useDrillStore.getState().pushHistory(before.current)
+    before.current = null
+  }
   const update = (change: Partial<CardLook>) => {
     const card = useDrillStore.getState().titleCard
-    if (card) useDrillStore.getState().setTitleCard(withCardLook(card, b.key, change))
+    if (card) useDrillStore.getState().setTitleCard(withCardLook(card, b.key, change), true)
   }
   const startLook = (): CardLook => {
     const card = useDrillStore.getState().titleCard
@@ -75,6 +84,7 @@ function CardFrame({ cardBox: b, picture }: { cardBox: CardBox; picture: Box }) 
     e.preventDefault()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    begin()
     gesture.current = { look: startLook(), points: new Map(pointers.current) }
   }
   function onMove(e: React.PointerEvent) {
@@ -102,6 +112,7 @@ function CardFrame({ cardBox: b, picture }: { cardBox: CardBox; picture: Box }) 
   function onUp(e: React.PointerEvent) {
     pointers.current.delete(e.pointerId)
     gesture.current = pointers.current.size > 0 ? { look: startLook(), points: new Map(pointers.current) } : null
+    if (!gesture.current) finish()
   }
 
   /** ↻ and ⤡: turn or zoom around the middle of the card. */
@@ -111,6 +122,7 @@ function CardFrame({ cardBox: b, picture }: { cardBox: CardBox; picture: Box }) 
       e.preventDefault()
       const target = e.currentTarget as HTMLElement
       target.setPointerCapture(e.pointerId)
+      begin()
       const look = startLook()
       const c = middle()
       const angle0 = Math.atan2(e.clientY - c.y, e.clientX - c.x)
@@ -120,6 +132,7 @@ function CardFrame({ cardBox: b, picture }: { cardBox: CardBox; picture: Box }) 
         else update({ scale: (look.scale ?? 1) * (Math.hypot(ev.clientX - c.x, ev.clientY - c.y) / dist0) })
       }
       const up = () => {
+        finish()
         target.removeEventListener('pointermove', move)
         target.removeEventListener('pointerup', up)
         target.removeEventListener('pointercancel', up)
@@ -144,7 +157,10 @@ function CardFrame({ cardBox: b, picture }: { cardBox: CardBox; picture: Box }) 
       onPointerUp={onUp}
       onPointerCancel={onUp}
     >
-      <span className={knob} style={{ right: -16, top: -16 }} title="Drehen (Doppelklick = gerade)" onPointerDown={handle('turn')} onDoubleClick={() => update({ rotation: undefined })}>
+      <span className={knob} style={{ right: -16, top: -16 }} title="Drehen (Doppelklick = gerade)" onPointerDown={handle('turn')} onDoubleClick={() => {
+          const card = useDrillStore.getState().titleCard
+          if (card) useDrillStore.getState().setTitleCard(withCardLook(card, b.key, { rotation: undefined }))
+        }}>
         ↻
       </span>
       <span className={knob} style={{ right: -16, bottom: -16 }} title="Größer oder kleiner ziehen" onPointerDown={handle('zoom')}>

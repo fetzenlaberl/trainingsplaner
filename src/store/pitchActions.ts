@@ -97,6 +97,6 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
       return { pitch }
     }),
   setHideFootnote: (hideFootnote) => set({ hideFootnote }),
-  setTitleCard: (titleCard) => set({ titleCard }),
+  setTitleCard: (titleCard, live = false) => set((s) => (s.titleCard === titleCard ? {} : { ...(live ? {} : recorded(s)), titleCard })),
   }
 }

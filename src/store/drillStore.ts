@@ -50,6 +50,8 @@ export interface DrillContent {
   pitch: PitchStyle
   scenes: Scene[]
   sceneIndex: number
+  /** Title card in pictures and videos (null = none); undoable since the title cards got their own place and look */
+  titleCard: TitleCard | null
 }
 
 /** Look settings for several items at once (missing = unchanged). */
@@ -64,8 +66,6 @@ export interface ItemsLook {
 export interface DrillState extends DrillContent {
   /** Camera (3D view, tilt, turn): saved with the drill, but not part of the undo history */
   camera: Camera
-  /** Title card in pictures and videos (null = none): saved with the drill, not part of the undo history */
-  titleCard: TitleCard | null
   /** Guide lines of the editor: saved with the drill, the same in every scene, not part of the undo history */
   guides: Guide[]
   title: string
@@ -284,7 +284,8 @@ export interface DrillState extends DrillContent {
   loadDrill: (drill: Drill) => void
   newDrill: () => void
   setHideFootnote: (hide: boolean) => void
-  setTitleCard: (card: TitleCard | null) => void
+  /** Sets the title card as one undo step (`live`: no step, for dragging, sliders and typing between snapshot and pushHistory) */
+  setTitleCard: (card: TitleCard | null, live?: boolean) => void
   /**
    * Changes the camera (3D on/off, tilt, turn): the own camera of the current scene if it has one,
    * otherwise the base camera of the drill. Marks the drill as changed, no undo step.

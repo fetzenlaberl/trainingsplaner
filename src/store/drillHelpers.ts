@@ -138,7 +138,7 @@ export function turnTailTip(item: Item, to: Orientation): Item {
 }
 
 export function contentOf(state: DrillContent): DrillContent {
-  return { fieldType: state.fieldType, pitch: state.pitch, scenes: state.scenes, sceneIndex: state.sceneIndex }
+  return { fieldType: state.fieldType, pitch: state.pitch, scenes: state.scenes, sceneIndex: state.sceneIndex, titleCard: state.titleCard }
 }
 
 /** History fields for a state change that should be undoable. */
