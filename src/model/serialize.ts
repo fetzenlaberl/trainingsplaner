@@ -131,7 +131,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 53: title card placed, turned, sized and colored, shown in chosen scenes, info cards (`titleCard.cards`).
 // Version 54: own camera distance (`camera.distance`, strength of the perspective).
 // Version 55: numbered lines run one step after the other (`stepTiming`).
-export const FILE_VERSION = 55
+// Version 56: moving players look where they run (`faceRun`).
+export const FILE_VERSION = 56
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -213,6 +214,7 @@ export function emptyDrill(): Drill {
     scenes: [{ durationMs: DEFAULT_SCENE_DURATION_MS, items: [], lines: [], zones: [] }],
     // New drills play numbered steps one after the other; older files keep playing everything at once.
     stepTiming: true,
+    faceRun: true,
   }
 }
 
@@ -271,6 +273,8 @@ export function drillFromData(data: unknown): Drill {
     ...(data.hideFootnote === true ? { hideFootnote: true } : {}),
     // Version 55.
     ...(data.stepTiming === true ? { stepTiming: true as const } : {}),
+    // Version 56.
+    ...(data.faceRun === true ? { faceRun: true as const } : {}),
     ...parseCamera(data.camera),
     ...parseGuides(data.guides),
     ...parseTitleCard(data.titleCard),

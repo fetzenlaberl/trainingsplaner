@@ -311,6 +311,8 @@ export interface Drill {
   hideFootnote?: boolean
   /** "Schritte nacheinander": numbered lines run one step after the other in the animation (missing = all at once) */
   stepTiming?: true
+  /** "Blickrichtung": moving players look where they run in the animation (missing = keep their facing) */
+  faceRun?: true
 }
 
 /**

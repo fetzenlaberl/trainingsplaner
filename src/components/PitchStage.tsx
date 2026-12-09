@@ -279,7 +279,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const locked = animating || perspective !== null
   const drawing = tool !== 'select' && !animating
   const stepTiming = useDrillStore((s) => s.stepTiming)
-  const frame = animating ? frameAt(scenes, time, { steps: stepTiming }) : null
+  const faceRun = useDrillStore((s) => s.faceRun)
+  const frame = animating ? frameAt(scenes, time, { steps: stepTiming, face: faceRun }) : null
   const items = frame ? frame.items : scenes[sceneIndex].items
   const lines = frame ? frame.lines : scenes[sceneIndex].lines
   const zones = frame ? frame.zones : scenes[sceneIndex].zones

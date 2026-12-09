@@ -264,7 +264,9 @@ export function Timeline() {
             ))}
           </select>
         </label>
+        <FitDurationsButton onBefore={stop} />
         <StepTimingButton />
+        <FaceRunButton />
         <CaptionInput />
       </div>
     </div>
@@ -371,6 +373,45 @@ function GhostButton() {
       className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
     >
       👻<span className="hidden lg:inline">Vorherige Szenen</span>
+    </button>
+  )
+}
+
+/** "⏱ passend": every scene gets the length its ways need. */
+function FitDurationsButton({ onBefore }: { onBefore: () => void }) {
+  const many = useDrillStore((s) => s.scenes.length > 1)
+  const fit = useDrillStore((s) => s.fitSceneDurations)
+  return (
+    <button
+      type="button"
+      className={buttonClass}
+      disabled={!many}
+      aria-label="Dauer aller Szenen passend zu den Wegen setzen"
+      title="Setzt die Dauer jeder Szene nach ihren Wegen (Spieler ca. 5 m/s, Pass und Schuss dreimal so schnell; bei „Schritte nacheinander“ zählen die Schritte zusammen), 1–10 s"
+      onClick={() => {
+        onBefore()
+        fit()
+      }}
+    >
+      ⏱<span className="hidden lg:inline">passend</span>
+    </button>
+  )
+}
+
+/** "↗ Blickrichtung": moving players look where they run (saved with the drill). */
+function FaceRunButton() {
+  const on = useDrillStore((s) => s.faceRun)
+  const setOn = useDrillStore((s) => s.setFaceRun)
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label="Spieler schauen in Laufrichtung"
+      title="Beim Abspielen drehen sich laufende Spieler in ihre Laufrichtung und am Ende wieder in ihre eingestellte Richtung. Gilt für die ganze Übung, auch im Video."
+      onClick={() => setOn(!on)}
+      className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+    >
+      ↗<span className="hidden lg:inline">Blickrichtung</span>
     </button>
   )
 }

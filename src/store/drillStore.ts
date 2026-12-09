@@ -83,6 +83,8 @@ export interface DrillState extends DrillContent {
   hideFootnote: boolean
   /** "Schritte nacheinander" in the animation */
   stepTiming: boolean
+  /** "Blickrichtung" in the animation */
+  faceRun: boolean
   /** The single selected element, or null when nothing or several elements are selected */
   selectedId: string | null
   /** All selected elements (rectangle, Shift/Ctrl + click, "Mehrfach") */
@@ -293,6 +295,9 @@ export interface DrillState extends DrillContent {
   newDrill: () => void
   setHideFootnote: (hide: boolean) => void
   setStepTiming: (on: boolean) => void
+  setFaceRun: (on: boolean) => void
+  /** "⏱ Dauer passend": every scene gets the length its ways need (one undo step) */
+  fitSceneDurations: () => void
   /** "Szenen aus Schritten": the current scene's numbered steps become a series of scenes; later scenes are replaced (one undo step) */
   addScenesFromSteps: () => void
   /** Sets the title card as one undo step (`live`: no step, for dragging, sliders and typing between snapshot and pushHistory) */

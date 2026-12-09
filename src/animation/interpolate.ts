@@ -4,7 +4,7 @@ import type { Item, Line, Scene, Zone } from '../model/types'
 import { zoneCorners } from '../items/zones'
 import { ATTACH_DISTANCE } from './scenes'
 import { ballHeightAt, hasBallHeight } from '../lines/ballHeight'
-import { stepWindows, windowProgress, type MotionOptions } from './stepTiming'
+import { faceWeight, headingBetween, lineWindows, shouldFace, windowProgress, type MotionOptions } from './stepTiming'
 
 /** An item as shown in an animation frame; opacity < 1 while fading in or out. */
 export interface FrameItem extends Item {
@@ -96,24 +96,36 @@ function flightHeight(path: Line, t: number): number {
   return ballHeightAt(path.height, polylineLength(linePath(path)), t)
 }
 
+/** Rotation of an item; with "Blickrichtung" a moving player looks where he runs. */
+function facing(item: Item, target: Item, path: Line | undefined, p: number, at: { x: number; y: number }, face: boolean): number {
+  const own = lerpAngle(item.rotation, target.rotation, p)
+  const weight = face && shouldFace(item, target) ? faceWeight(p) : 0
+  if (weight === 0) return own
+  // Direction of the way at this moment: a little further along it.
+  const ahead = positionAt(item, target, path, Math.min(1, p + 0.02))
+  const heading = headingBetween(at, ahead) ?? headingBetween(item, target)
+  return heading === null ? own : lerpAngle(own, heading, weight)
+}
+
 /** Item states between two scenes at progress t (0..1). */
 export function interpolateScenes(from: Scene, to: Scene, t: number, options: MotionOptions = {}): FrameItem[] {
   const targets = new Map(to.items.map((item) => [item.id, item]))
-  const windows = options.steps ? stepWindows(from.lines) : null
+  const windows = options.steps ? lineWindows(from.lines) : null
   const result: FrameItem[] = from.items.map((item) => {
     const target = targets.get(item.id)
     if (!target) return { ...item, opacity: 1 - t, glow: glowOf(item) }
     const path = findPathLine(from.lines, item, target)
     // With "Schritte nacheinander" an item on a numbered line moves only in the time of its step.
-    const window = path?.step != null ? windows?.get(path.step) : undefined
+    const window = path ? windows?.get(path.id) : undefined
     const p = window ? windowProgress(t, window) : t
+    const position = positionAt(item, target, path, p)
     // A ball on a lofted pass or shot flies a parabola above its line.
     const lift = item.type === 'ball' && path?.height && hasBallHeight(path.type) ? flightHeight(path, p) : 0
     return {
       ...item,
-      ...positionAt(item, target, path, p),
+      ...position,
       ...(lift > 0 ? { lift } : {}),
-      rotation: lerpAngle(item.rotation, target.rotation, p),
+      rotation: facing(item, target, path, p, position, options.face === true),
       size: item.size + (target.size - item.size) * t,
       glow: glowOf(item) + (glowOf(target) - glowOf(item)) * t,
       opacity: 1,

@@ -21,7 +21,7 @@ export async function exportVideo(
   signal: AbortSignal,
 ): Promise<void> {
   // Take a copy of the drill now, so edits during the export do not affect the video.
-  const { title, fieldType, pitch, scenes, images, changedAt, hideFootnote, camera, titleCard, stepTiming } = useDrillStore.getState()
+  const { title, fieldType, pitch, scenes, images, changedAt, hideFootnote, camera, titleCard, stepTiming, faceRun } = useDrillStore.getState()
   await preloadImages(Object.values(images))
   const { speed } = usePlaybackStore.getState()
 
@@ -32,7 +32,7 @@ export async function exportVideo(
     images,
     speed,
     camera,
-    motion: { steps: stepTiming },
+    motion: { steps: stepTiming, face: faceRun },
     footnote: currentFootnote({ changedAt, hideFootnote }),
     titleCard: titleCard ? { card: titleCard, title } : null,
     signal,

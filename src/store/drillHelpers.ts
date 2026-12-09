@@ -88,7 +88,7 @@ export function findElement(
 /** Builds the drill (as saved to a file) from the current state. */
 export function currentDrill(
   state: Pick<DrillState, 'title' | 'description' | 'category' | 'area' | 'info' | 'fieldType' | 'pitch' | 'scenes'> &
-    Partial<Pick<DrillState, 'images' | 'changedAt' | 'hideFootnote' | 'stepTiming' | 'camera' | 'guides' | 'titleCard'>>,
+    Partial<Pick<DrillState, 'images' | 'changedAt' | 'hideFootnote' | 'stepTiming' | 'faceRun' | 'camera' | 'guides' | 'titleCard'>>,
 ): Drill {
   const images = usedImages(state.images ?? {}, state.pitch, state.scenes)
   return {
@@ -104,6 +104,7 @@ export function currentDrill(
     ...(state.changedAt ? { changedAt: state.changedAt } : {}),
     ...(state.hideFootnote ? { hideFootnote: true } : {}),
     ...(state.stepTiming ? { stepTiming: true as const } : {}),
+    ...(state.faceRun ? { faceRun: true as const } : {}),
     // The usual flat view is not written, so older drills stay exactly as they were.
     ...(state.camera && !isDefaultCamera(state.camera) ? { camera: state.camera } : {}),
     ...(state.guides && state.guides.length > 0 ? { guides: state.guides } : {}),
@@ -246,6 +247,7 @@ export function stateFromDrill(drill: Drill) {
     changedAt: drill.changedAt,
     hideFootnote: drill.hideFootnote === true,
     stepTiming: drill.stepTiming === true,
+    faceRun: drill.faceRun === true,
     camera: drill.camera ? normalizeCamera(drill.camera) : { ...DEFAULT_CAMERA },
     guides: drill.guides ?? [],
     titleCard: drill.titleCard ?? null,
@@ -258,7 +260,7 @@ export function stateFromDrill(drill: Drill) {
 }
 
 /** Parts of the state that belong to the drill itself; changing one of them is a change of the drill. */
-const DRILL_KEYS: (keyof DrillState)[] = ['title', 'description', 'category', 'area', 'info', 'fieldType', 'pitch', 'scenes', 'images', 'hideFootnote', 'stepTiming', 'camera', 'guides', 'titleCard']
+const DRILL_KEYS: (keyof DrillState)[] = ['title', 'description', 'category', 'area', 'info', 'fieldType', 'pitch', 'scenes', 'images', 'hideFootnote', 'stepTiming', 'faceRun', 'camera', 'guides', 'titleCard']
 
 /** Today as YYYY-MM-DD (local time). */
 export function todayIso(now = new Date()): string {

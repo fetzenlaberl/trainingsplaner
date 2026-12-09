@@ -1,4 +1,6 @@
 import { nextSceneFrom, scenesFromSteps } from '../animation/scenes'
+import { suggestedDuration } from '../animation/stepTiming'
+import { findPathLine } from '../animation/interpolate'
 import { MAX_CAPTION_LENGTH } from '../animation/caption'
 import { equalCameras, normalizeCamera } from '../perspective/camera'
 import type { Item, Line, Scene, Zone } from '../model/types'
@@ -6,7 +8,7 @@ import { MIN_SCENE_DURATION_MS, MAX_SCENE_DURATION_MS, currentScene, recorded, e
 import type { DrillState } from './drillStore'
 
 /** Scenes: choosing, adding, deleting, duration, caption, content and the camera (also per scene). */
-export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'replaceSceneContent' | 'replaceSceneContentShared' | 'selectScene' | 'addScene' | 'addScenesFromSteps' | 'deleteScene' | 'setSceneCaptionLive' | 'setSceneDuration' | 'setCamera' | 'setSceneOwnCamera'> {
+export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'replaceSceneContent' | 'replaceSceneContentShared' | 'selectScene' | 'addScene' | 'addScenesFromSteps' | 'fitSceneDurations' | 'deleteScene' | 'setSceneCaptionLive' | 'setSceneDuration' | 'setCamera' | 'setSceneOwnCamera'> {
   return {
   replaceSceneContent: ({ items, lines, zones }) =>
     set((s) => ({ ...recorded(s), scenes: editScene(s, () => ({ items, lines, zones })), ...selection([]) })),
@@ -49,6 +51,15 @@ export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'r
       // The current scene becomes the first of the series; later scenes are replaced.
       const scenes = [...s.scenes.slice(0, s.sceneIndex), ...made]
       return { ...recorded(s), scenes, ...selection([]) }
+    }),
+  fitSceneDurations: () =>
+    set((s) => {
+      const scenes = s.scenes.map((scene, i) => {
+        const durationMs = suggestedDuration(scene, s.scenes[i + 1], s.stepTiming, findPathLine)
+        return durationMs === scene.durationMs ? scene : { ...scene, durationMs }
+      })
+      if (scenes.every((scene, i) => scene === s.scenes[i])) return {}
+      return { ...recorded(s), scenes }
     }),
   deleteScene: () =>
     set((s) => {
