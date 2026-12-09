@@ -22,7 +22,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // pages; own page templates of the drawing board.
 // Version 22: arrows on drawing-board pages, phases of session blocks and week foci of the season planning.
 // Version 23: training attendance; match length.
-export const BACKUP_VERSION = 23
+// Version 24: favourites and tags of library entries.
+export const BACKUP_VERSION = 24
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',
@@ -41,6 +42,67 @@ export interface LibraryEntry {
   thumbnail: string | null
   createdAt: number
   updatedAt: number
+  /** Marked with a star (missing = not) */
+  favorite?: true
+  /** Own tags, e.g. "U15" or "Vorbereitung" (missing = none) */
+  tags?: string[]
+}
+
+export const MAX_TAGS = 20
+export const MAX_TAG_LENGTH = 30
+
+/** Cleans tags: trimmed, inner spaces collapsed, at most 30 characters, no doubles (case ignored), at most 20. */
+export function normalizeTags(list: unknown): string[] {
+  if (!Array.isArray(list)) return []
+  const out: string[] = []
+  const seen = new Set<string>()
+  for (const value of list) {
+    if (typeof value !== 'string') continue
+    const tag = value.replace(/\s+/g, ' ').trim().slice(0, MAX_TAG_LENGTH).trim()
+    const key = tag.toLocaleLowerCase('de')
+    if (!tag || seen.has(key)) continue
+    seen.add(key)
+    out.push(tag)
+    if (out.length >= MAX_TAGS) break
+  }
+  return out
+}
+
+/** Favourite and tags in their stored form (left out when empty). */
+export function entryMeta(value: { favorite?: unknown; tags?: unknown }): Pick<LibraryEntry, 'favorite' | 'tags'> {
+  const tags = normalizeTags(value.tags)
+  return { ...(value.favorite === true ? { favorite: true as const } : {}), ...(tags.length > 0 ? { tags } : {}) }
+}
+
+/** Star on or off. */
+export function withFavorite(entry: LibraryEntry, favorite: boolean, now: number): LibraryEntry {
+  const next = { ...entry, updatedAt: now }
+  if (favorite) next.favorite = true
+  else delete next.favorite
+  return next
+}
+
+/** New tags of an entry. */
+export function withTags(entry: LibraryEntry, tags: string[], now: number): LibraryEntry {
+  const clean = normalizeTags(tags)
+  const next = { ...entry, updatedAt: now }
+  if (clean.length > 0) next.tags = clean
+  else delete next.tags
+  return next
+}
+
+/** All tags of the library with how many drills have them, by name. */
+export function allTags(entries: LibraryEntry[]): { tag: string; count: number }[] {
+  const counts = new Map<string, { tag: string; count: number }>()
+  for (const entry of entries) {
+    for (const tag of entry.tags ?? []) {
+      const key = tag.toLocaleLowerCase('de')
+      const found = counts.get(key)
+      if (found) found.count++
+      else counts.set(key, { tag, count: 1 })
+    }
+  }
+  return [...counts.values()].sort((a, b) => a.tag.localeCompare(b.tag, 'de'))
 }
 
 let idCounter = 0
@@ -64,8 +126,9 @@ export function updateEntry(
 }
 
 export function duplicateEntry(entry: LibraryEntry, now: number): LibraryEntry {
+  const { favorite: _favorite, ...rest } = entry
   return {
-    ...entry,
+    ...rest,
     id: createLibraryId(),
     drill: { ...entry.drill, title: `${entry.drill.title} (Kopie)` },
     createdAt: now,
@@ -87,9 +150,13 @@ export interface LibraryFilter {
   area?: DrillArea | null
   ageGroup?: AgeGroup | null
   players?: PlayerRange | null
+  /** Only drills with a star */
+  favorites?: boolean
+  /** Only drills with this tag (case ignored) */
+  tag?: string | null
 }
 
-/** Filters by search text (title and description, case-insensitive), category, age group and players. */
+/** Filters by search text (title, description and tags, case-insensitive), category, age group, players, favourites and tag. */
 export function filterEntries(
   entries: LibraryEntry[],
   query: string,
@@ -102,8 +169,13 @@ export function filterEntries(
     if (filter.area && entry.drill.area !== filter.area) return false
     if (filter.ageGroup && entry.drill.info.ageGroup !== filter.ageGroup) return false
     if (filter.players && !inPlayerRange(entry.drill.info.players, filter.players)) return false
+    if (filter.favorites && !entry.favorite) return false
+    if (filter.tag) {
+      const wanted = filter.tag.toLocaleLowerCase('de')
+      if (!(entry.tags ?? []).some((t) => t.toLocaleLowerCase('de') === wanted)) return false
+    }
     if (!needle) return true
-    const haystack = `${entry.drill.title} ${entry.drill.description}`.toLocaleLowerCase('de')
+    const haystack = `${entry.drill.title} ${entry.drill.description} ${(entry.tags ?? []).join(' ')}`.toLocaleLowerCase('de')
     return haystack.includes(needle)
   })
 }
@@ -239,6 +311,7 @@ export function parseBackup(text: string): Backup {
       thumbnail: value.thumbnail,
       createdAt: value.createdAt,
       updatedAt: value.updatedAt,
+      ...entryMeta(value),
     }
   })
   return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance }

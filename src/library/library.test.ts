@@ -4,16 +4,20 @@ import { createJournalEntry } from '../journal/journal'
 import { DrillFileError, emptyDrill } from '../model/serialize'
 import type { Category, Drill } from '../model/types'
 import {
+  allTags,
   BACKUP_FORMAT,
   BACKUP_VERSION,
   createEntry,
   duplicateEntry,
   filterEntries,
+  normalizeTags,
   parseBackup,
   planImport,
   serializeBackup,
   sortEntries,
   updateEntry,
+  withFavorite,
+  withTags,
   type LibraryEntry,
 } from './library'
 import { createSession, freeBlock } from '../sessions/session'
@@ -219,5 +223,68 @@ describe('backup with journal', () => {
     const journal = [createJournalEntry(5, { title: 'Idee', text: 'Text', tags: ['Idee'] })]
     const back = parseBackup(serializeBackup({ entries: [], sessions: [], teams: [], days: [], journal }))
     expect(back.journal).toEqual(journal)
+  })
+})
+
+describe('favourites and tags', () => {
+  it('cleans tags: trims, collapses spaces, drops doubles and empty ones, cuts long ones', () => {
+    expect(normalizeTags(['  U15 ', 'u15', '', 'Vor  bereitung', 7, 'x'.repeat(40)])).toEqual([
+      'U15',
+      'Vor bereitung',
+      'x'.repeat(30),
+    ])
+    expect(normalizeTags('U15')).toEqual([])
+    expect(normalizeTags(Array.from({ length: 30 }, (_, i) => `T${i}`))).toHaveLength(20)
+  })
+
+  it('sets and clears the star and tags, leaving empty values out', () => {
+    const e = createEntry(drill('Rondo'), null, 1000)
+    const starred = withFavorite(e, true, 2000)
+    expect(starred.favorite).toBe(true)
+    expect(starred.updatedAt).toBe(2000)
+    expect('favorite' in withFavorite(starred, false, 3000)).toBe(false)
+    const tagged = withTags(e, ['Pressing', ' pressing '], 2000)
+    expect(tagged.tags).toEqual(['Pressing'])
+    expect('tags' in withTags(tagged, [], 3000)).toBe(false)
+  })
+
+  it('keeps tags but not the star when duplicating', () => {
+    const e = withTags(withFavorite(createEntry(drill('Rondo'), null, 1), true, 2), ['U15'], 3)
+    const copy = duplicateEntry(e, 4)
+    expect(copy.favorite).toBeUndefined()
+    expect(copy.tags).toEqual(['U15'])
+  })
+
+  it('filters by favourites and tag (case ignored) and finds tags in the search', () => {
+    const entries = [
+      withTags(entry('1', drill('Rondo'), 1), ['U15', 'Aufwärmen'], 1),
+      withFavorite(entry('2', drill('Torschuss'), 2), true, 2),
+      entry('3', drill('Überzahl'), 3),
+    ]
+    expect(filterEntries(entries, '', null, { favorites: true }).map((e) => e.id)).toEqual(['2'])
+    expect(filterEntries(entries, '', null, { tag: 'u15' }).map((e) => e.id)).toEqual(['1'])
+    expect(filterEntries(entries, 'aufwärm', null).map((e) => e.id)).toEqual(['1'])
+  })
+
+  it('counts tags across the library, by name', () => {
+    const entries = [
+      withTags(entry('1', drill('A'), 1), ['U15', 'Pressing'], 1),
+      withTags(entry('2', drill('B'), 2), ['pressing'], 2),
+    ]
+    expect(allTags(entries)).toEqual([
+      { tag: 'Pressing', count: 2 },
+      { tag: 'U15', count: 1 },
+    ])
+  })
+
+  it('keeps star and tags in the backup and drops broken values', () => {
+    const e = withTags(withFavorite(entry('1', drill('A'), 1), true, 5), ['U15'], 5)
+    expect(parseBackup(serializeBackup({ entries: [e], sessions: [], teams: [], days: [] })).entries[0]).toEqual(e)
+    const data = JSON.parse(serializeBackup({ entries: [e], sessions: [], teams: [], days: [] }))
+    data.entries[0].favorite = 'ja'
+    data.entries[0].tags = 'U15'
+    const loaded = parseBackup(JSON.stringify(data)).entries[0]
+    expect(loaded.favorite).toBeUndefined()
+    expect(loaded.tags).toBeUndefined()
   })
 })

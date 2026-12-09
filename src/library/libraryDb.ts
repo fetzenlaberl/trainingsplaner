@@ -1,7 +1,7 @@
 import { drillFromData } from '../model/serialize'
 import { getAll, getOne, putAll, removeOne } from '../storage/db'
 import type { LibraryEntry } from './library'
-import { sortEntries } from './library'
+import { entryMeta, sortEntries } from './library'
 
 export { resetDbConnection } from '../storage/db'
 
@@ -11,7 +11,8 @@ export { resetDbConnection } from '../storage/db'
  */
 function normalizeEntry(entry: LibraryEntry): LibraryEntry | null {
   try {
-    return { ...entry, drill: drillFromData(entry.drill) }
+    const { favorite: _favorite, tags: _tags, ...rest } = entry
+    return { ...rest, drill: drillFromData(entry.drill), ...entryMeta(entry) }
   } catch (err) {
     console.error('Skipping broken library entry', entry.id, err)
     return null

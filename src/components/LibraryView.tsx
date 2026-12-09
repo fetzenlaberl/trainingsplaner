@@ -9,7 +9,9 @@ import { listNotebooks, listPageTemplates, putNotebooks, putPageTemplates } from
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { downloadBlob } from '../export/download'
 import { FIELD_TYPE_LABELS } from '../field/dimensions'
+import { LibraryTagEditor } from './LibraryTagEditor'
 import {
+  allTags,
   AREA_LABELS,
   CATEGORY_LABELS,
   duplicateEntry,
@@ -17,6 +19,8 @@ import {
   parseBackup,
   planImport,
   serializeBackup,
+  withFavorite,
+  withTags,
   type LibraryEntry,
 } from '../library/library'
 import { applyDesignToEntry, isEditorDirty, openEntryInEditor, unlinkEditor } from '../library/libraryActions'
@@ -66,6 +70,10 @@ export function LibraryView() {
   const [area, setArea] = useState<DrillArea | null>(null)
   const [ageGroup, setAgeGroup] = useState<AgeGroup | null>(null)
   const [players, setPlayers] = useState<PlayerRange | null>(null)
+  const [favorites, setFavorites] = useState(false)
+  const [tag, setTag] = useState<string | null>(null)
+  /** Entry whose tags are being edited */
+  const [tagsFor, setTagsFor] = useState<string | null>(null)
   const linkedId = useLibraryLink((s) => s.libraryId)
   const setView = useViewStore((s) => s.setView)
   const importInputRef = useRef<HTMLInputElement>(null)
@@ -209,7 +217,22 @@ export function LibraryView() {
     await reload()
   }
 
-  const visible = entries ? filterEntries(entries, query, category, { area, ageGroup, players }) : []
+  const tagList = entries ? allTags(entries) : []
+  // A tag that no drill has any more is no filter.
+  const activeTag = tag && tagList.some((t) => t.tag.toLocaleLowerCase('de') === tag.toLocaleLowerCase('de')) ? tag : null
+  const visible = entries
+    ? filterEntries(entries, query, category, { area, ageGroup, players, favorites, tag: activeTag })
+    : []
+  const activeFilters =
+    (category ? 1 : 0) + (ageGroup ? 1 : 0) + (players ? 1 : 0) + (favorites ? 1 : 0) + (activeTag ? 1 : 0)
+
+  function toggleFavorite(entry: LibraryEntry) {
+    void run(() => putEntry(withFavorite(entry, !entry.favorite, Date.now())))
+  }
+
+  function changeTags(entry: LibraryEntry, tags: string[]) {
+    void run(() => putEntry(withTags(entry, tags, Date.now())))
+  }
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -248,7 +271,17 @@ export function LibraryView() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <PhoneFold label="Filter" activeCount={(category ? 1 : 0) + (ageGroup ? 1 : 0) + (players ? 1 : 0)}>
+        <PhoneFold label="Filter" activeCount={activeFilters}>
+        <button
+          type="button"
+          aria-pressed={favorites}
+          onClick={() => setFavorites(!favorites)}
+          className={`min-h-9 rounded-full px-3 text-sm ${
+            favorites ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+          }`}
+        >
+          {favorites ? '★' : '☆'} Favoriten
+        </button>
         <div role="group" aria-label="Kategorie" className="flex flex-wrap gap-1">
           {[null, ...CATEGORIES].map((c) => (
             <button
@@ -290,6 +323,27 @@ export function LibraryView() {
             </option>
           ))}
         </select>
+        {tagList.length > 0 && (
+          <div role="group" aria-label="Schlagwörter" className="flex w-full flex-wrap items-center gap-1">
+            <span className="mr-1 text-xs text-slate-400">🏷 Schlagwörter:</span>
+            {tagList.map(({ tag: t, count }) => {
+              const on = activeTag !== null && activeTag.toLocaleLowerCase('de') === t.toLocaleLowerCase('de')
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setTag(on ? null : t)}
+                  className={`min-h-8 rounded-full px-2.5 text-xs ${
+                    on ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                  }`}
+                >
+                  {t} <span className="opacity-60">{count}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
         </PhoneFold>
         <PhoneFold label="Sicherung">
         <div className="ml-auto flex flex-wrap gap-1.5">
@@ -341,7 +395,9 @@ export function LibraryView() {
           </p>
         )}
         {!error && entries && entries.length > 0 && visible.length === 0 && (
-          <p className="text-sm text-slate-400">Keine Übung passt zur Suche.</p>
+          <p className="text-sm text-slate-400">
+            Keine Übung passt zur Suche{activeFilters > 0 ? ' und den Filtern' : ''}.
+          </p>
         )}
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
           {visible.map((entry) => (
@@ -351,18 +407,32 @@ export function LibraryView() {
                 entry.id === linkedId ? 'border-emerald-500' : 'border-slate-700'
               }`}
             >
-              <button
-                type="button"
-                className="aspect-[3/2] w-full bg-emerald-900"
-                title="Im Editor öffnen"
-                onClick={() => handleOpen(entry)}
-              >
-                {entry.thumbnail ? (
-                  <img src={entry.thumbnail} alt="" className="h-full w-full object-contain" />
-                ) : (
-                  <span className="text-sm text-emerald-200">Keine Vorschau</span>
-                )}
-              </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  className="aspect-[3/2] w-full bg-emerald-900"
+                  title="Im Editor öffnen"
+                  onClick={() => handleOpen(entry)}
+                >
+                  {entry.thumbnail ? (
+                    <img src={entry.thumbnail} alt="" className="h-full w-full object-contain" />
+                  ) : (
+                    <span className="text-sm text-emerald-200">Keine Vorschau</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={entry.favorite === true}
+                  aria-label={entry.favorite ? 'Aus den Favoriten nehmen' : 'Zu den Favoriten'}
+                  title={entry.favorite ? 'Aus den Favoriten nehmen' : 'Zu den Favoriten'}
+                  onClick={() => toggleFavorite(entry)}
+                  className={`absolute top-1.5 right-1.5 flex h-10 w-10 items-center justify-center rounded-full text-xl shadow ${
+                    entry.favorite ? 'bg-amber-500 text-slate-950' : 'bg-slate-900/70 text-white hover:bg-slate-900'
+                  }`}
+                >
+                  {entry.favorite ? '★' : '☆'}
+                </button>
+              </div>
               <div className="flex flex-1 flex-col gap-1 p-3">
                 <div className="flex items-start justify-between gap-2">
                   <h3 className="font-semibold break-words text-white">{entry.drill.title}</h3>
@@ -388,6 +458,31 @@ export function LibraryView() {
                 {entry.drill.description && (
                   <p className="line-clamp-2 text-sm text-slate-300">{entry.drill.description}</p>
                 )}
+                {tagsFor === entry.id ? (
+                  <LibraryTagEditor
+                    tags={entry.tags ?? []}
+                    suggestions={tagList.map((t) => t.tag)}
+                    onChange={(tags) => changeTags(entry, tags)}
+                    onClose={() => setTagsFor(null)}
+                  />
+                ) : (
+                  (entry.tags ?? []).length > 0 && (
+                    <ul className="flex flex-wrap gap-1" aria-label="Schlagwörter">
+                      {(entry.tags ?? []).map((t) => (
+                        <li key={t}>
+                          <button
+                            type="button"
+                            title={`Nur Übungen mit „${t}“ zeigen`}
+                            onClick={() => setTag(t)}
+                            className="min-h-7 rounded-full bg-sky-900/70 px-2 text-xs text-sky-100 hover:bg-sky-800"
+                          >
+                            {t}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )
+                )}
                 <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
                   <button type="button" className={buttonClass} onClick={() => handleOpen(entry)}>
                     Öffnen
@@ -406,6 +501,14 @@ export function LibraryView() {
                     onClick={() => setDesignFor(entry)}
                   >
                     🎨 Design
+                  </button>
+                  <button
+                    type="button"
+                    className={buttonClass}
+                    aria-expanded={tagsFor === entry.id}
+                    onClick={() => setTagsFor(tagsFor === entry.id ? null : entry.id)}
+                  >
+                    🏷 Schlagwörter
                   </button>
                   <button type="button" className={dangerButtonClass} onClick={() => handleDelete(entry)}>
                     Löschen
