@@ -44,6 +44,7 @@ import { SeasonView } from './SeasonView'
 import { AttendancePanel } from './AttendancePanel'
 import { TodayAttendanceCard } from './TodayAttendanceCard'
 import { deleteAttendance } from '../teams/attendanceDb'
+import { SessionPdfMenu } from './SessionPdfMenu'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
 const MINUTE_OPTIONS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90]
@@ -392,7 +393,6 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
   const isTemplate = session.template === true
   const [pickerOpen, setPickerOpen] = useState(false)
   const [boardPickerOpen, setBoardPickerOpen] = useState(false)
-  const [exporting, setExporting] = useState<'full' | 'sheet' | null>(null)
   const setView = useViewStore((s) => s.setView)
   const byId = new Map(entries.map((e) => [e.id, e]))
   const rows = scheduleRows(session)
@@ -421,19 +421,6 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
     setView('editor')
   }
 
-  async function handlePdf(kind: 'full' | 'sheet') {
-    setExporting(kind)
-    try {
-      const { exportSessionPdf, exportSessionSheet } = await import('../sessions/sessionPdf')
-      await (kind === 'full' ? exportSessionPdf(session) : exportSessionSheet(session))
-    } catch (err) {
-      console.error(err)
-      window.alert('Das PDF konnte nicht erstellt werden.')
-    } finally {
-      setExporting(null)
-    }
-  }
-
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
       {/* Stays in view while scrolling, except on the phone (too little room). */}
@@ -445,12 +432,7 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
           onChange={(e) => onChange({ title: e.target.value })}
         />
         <SaveButton dirty={saveState === 'failed'} saving={saveState === 'saving'} onSave={onSave} savedTitle="Einheit gespeichert" />
-        <button type="button" className={buttonClass} disabled={exporting !== null} onClick={() => void handlePdf('full')} title="Ausführliches PDF: Ablauf, danach jede Übung auf einer eigenen Seite">
-          {exporting === 'full' ? 'PDF wird erstellt …' : 'PDF'}
-        </button>
-        <button type="button" className={buttonClass} disabled={exporting !== null} onClick={() => void handlePdf('sheet')} title="Trainingsplan auf einer Seite für den Platz: Ablauf mit Uhrzeiten, kleine Bilder, Material">
-          {exporting === 'sheet' ? 'PDF wird erstellt …' : 'Plan (1 Seite)'}
-        </button>
+        <SessionPdfMenu session={session} />
         {isTemplate ? (
           <button type="button" className={buttonClass} onClick={onUseTemplate} title="Eine neue Einheit (heute) aus dieser Vorlage anlegen">
             Einheit daraus anlegen

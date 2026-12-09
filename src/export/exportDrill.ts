@@ -69,9 +69,11 @@ export function drawDrillPage(
   title: string,
   canvas: HTMLCanvasElement,
   description: string | DescriptionBlock[],
+  titleSize = 18,
+  textSize = DESCRIPTION_FONT_SIZE,
 ): void {
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(18)
+  doc.setFontSize(titleSize)
   doc.setTextColor(0)
   const titleLine = doc.splitTextToSize(title, layout.title.maxWidth)[0] ?? ''
   doc.text(titleLine, layout.title.x, layout.title.y)
@@ -85,7 +87,7 @@ export function drawDrillPage(
     layout.image.height,
   )
   const blocks = typeof description === 'string' ? (description.trim() ? [{ text: description.trim() }] : []) : description
-  if (layout.description && blocks.length > 0) drawBlocks(doc, layout.description, blocks)
+  if (layout.description && blocks.length > 0) drawBlocks(doc, layout.description, blocks, textSize)
 }
 
 const BULLET_INDENT = 4
@@ -170,6 +172,11 @@ export async function drillCardPdf(mode: CardMode): Promise<{ blob: Blob; fileNa
   }
   const suffix = mode === 'a5' ? 'Karte' : 'Karten'
   return { blob: doc.output('blob'), fileName: `${fileNameFromTitle(title)} ${suffix}.pdf` }
+}
+
+export async function shareableDrillCard(mode: CardMode): Promise<File> {
+  const { blob, fileName } = await drillCardPdf(mode)
+  return new File([blob], fileName, { type: 'application/pdf' })
 }
 
 export async function exportDrillCard(mode: CardMode): Promise<void> {

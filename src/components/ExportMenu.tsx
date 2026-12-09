@@ -5,6 +5,8 @@ import { useDrillStore } from '../store/drillStore'
 import type { VideoFormat, VideoProgress } from '../video/exportVideo'
 import type { DropdownItem } from './Dropdown'
 import { TacticSheetDialog } from './TacticSheetDialog'
+import { ShareReady } from './ShareReady'
+import { canShareFiles, shareFile } from '../export/share'
 import { buttonClass } from './ui'
 
 type ExportKind = 'png' | 'pdf' | 'card' | 'cards' | VideoFormat
@@ -30,6 +32,22 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
   const [videoProgress, setVideoProgress] = useState<VideoProgress | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [readyToShare, setReadyToShare] = useState<File | null>(null)
+  const title = useDrillStore((s) => s.title)
+
+  async function shareCard() {
+    setBusy(true)
+    try {
+      const { shareableDrillCard } = await import('../export/exportDrill')
+      const file = await shareableDrillCard('a5')
+      if ((await shareFile(file, title)) === 'blocked') setReadyToShare(file)
+    } catch (err) {
+      console.error(err)
+      window.alert('Teilen hat nicht geklappt. Bitte versuche es noch einmal.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function runExport(kind: ExportKind) {
     setBusy(true)
@@ -89,6 +107,17 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
       disabled: busy,
       onSelect: () => void runExport('cards'),
     },
+    ...(canShareFiles()
+      ? [
+          {
+            section: 'Exportieren',
+            label: 'Übungskarte teilen …',
+            hint: 'A5-Karte als PDF an WhatsApp, Mail, AirDrop …',
+            disabled: busy,
+            onSelect: () => void shareCard(),
+          },
+        ]
+      : []),
     {
       section: 'Exportieren',
       label: 'Taktikblatt (PDF) …',
@@ -100,6 +129,7 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
   const dialogs = (
     <>
       {sheetOpen && <TacticSheetDialog onClose={() => setSheetOpen(false)} />}
+      {readyToShare && <ShareReady file={readyToShare} title={title} onClose={() => setReadyToShare(null)} />}
       {videoProgress && <VideoProgressDialog progress={videoProgress} onCancel={() => abortRef.current?.abort()} />}
     </>
   )

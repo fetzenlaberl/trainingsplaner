@@ -1,5 +1,7 @@
 import { descriptionHeight, drawDrillPage } from '../export/exportDrill'
-import { pdfLayout } from '../export/layout'
+import { halfPageLayout, pdfLayout } from '../export/layout'
+import { downloadBlob } from '../export/download'
+import type { DescriptionBlock } from '../model/descriptionBlocks'
 import { renderSceneToCanvas } from '../export/renderDrill'
 import type { LibraryEntry } from '../library/library'
 import { listEntries } from '../library/libraryDb'
@@ -20,11 +22,28 @@ const DURATION_COL = PAGE_WIDTH - MARGIN
 const TITLE_WIDTH = DURATION_COL - 20 - TITLE_COL
 const MM_PER_PT = 0.3528
 
+/** A finished PDF and its file name. */
+export interface PdfResult {
+  blob: Blob
+  fileName: string
+}
+
+export async function exportSessionPdf(session: TrainingSession, compact = false): Promise<void> {
+  const { blob, fileName } = await sessionPdf(session, compact)
+  downloadBlob(blob, fileName)
+}
+
+export async function exportSessionSheet(session: TrainingSession): Promise<void> {
+  const { blob, fileName } = await sessionSheetPdf(session)
+  downloadBlob(blob, fileName)
+}
+
 /**
  * PDF of a training session: an overview page with the schedule, followed by one page
- * per drill (image, description and the block's notes) and per page of the drawing board.
+ * per drill (image, description and the block's notes) and per page of the drawing board –
+ * or, `compact`, two of them per page.
  */
-export async function exportSessionPdf(session: TrainingSession): Promise<void> {
+export async function sessionPdf(session: TrainingSession, compact = false): Promise<PdfResult> {
   const [{ jsPDF }, entries, notebooks] = await Promise.all([import('jspdf'), listEntries(), listNotebooks().catch((): Notebook[] => [])])
   const byId = new Map<string, LibraryEntry>(entries.map((e) => [e.id, e]))
   const sketchOf = (block: SessionBlock) => (block.board ? findBoardPage(notebooks, block.board) : null)
@@ -115,16 +134,31 @@ export async function exportSessionPdf(session: TrainingSession): Promise<void> 
   doc.setTextColor(0)
   doc.text(`Gesamtdauer: ${totalMinutes(session)} min`, DURATION_COL, y + 2, { align: 'right' })
 
-  // One page per drill and per page of the drawing board
+  // One page (compact: half a page) per drill and per page of the drawing board
+  let slot: 0 | 1 = 1
+  const place = (canvas: HTMLCanvasElement, title: string, description: string | DescriptionBlock[]) => {
+    if (compact) {
+      slot = slot === 0 ? 1 : 0
+      if (slot === 0) doc.addPage('a4', 'portrait')
+      drawDrillPage(doc, halfPageLayout(slot, canvas.width, canvas.height), title, canvas, description, 13, 9)
+      if (slot === 0) {
+        doc.setDrawColor(200)
+        doc.setLineWidth(0.2)
+        doc.line(MARGIN, 297 / 2, PAGE_WIDTH - MARGIN, 297 / 2)
+      }
+      return
+    }
+    const hasText = typeof description === 'string' ? description !== '' : description.length > 0
+    const layout = pdfLayout(canvas.width, canvas.height, hasText, descriptionHeight(doc, description))
+    doc.addPage('a4', layout.orientation)
+    drawDrillPage(doc, layout, title, canvas, description)
+  }
   for (const row of rows) {
     const sketch = sketchOf(row.block)
     if (sketch) {
       const { renderBoardPage } = await import('../board/boardExport')
       const canvas = await renderBoardPage(sketch.page, pageSize(sketch.page.orientation).width * 1.25)
-      const notes = row.block.notes.trim()
-      const layout = pdfLayout(canvas.width, canvas.height, notes !== '')
-      doc.addPage('a4', layout.orientation)
-      drawDrillPage(doc, layout, `${row.number}. ${sketch.title} (${row.time})`, canvas, notes)
+      place(canvas, `${row.number}. ${sketch.title} (${row.time})`, row.block.notes.trim())
       continue
     }
     const entry = row.block.drillId ? byId.get(row.block.drillId) : undefined
@@ -134,12 +168,10 @@ export async function exportSessionPdf(session: TrainingSession): Promise<void> 
       ...descriptionBlocks(entry.drill.description, entry.drill.sections, drillInfoLine(entry.drill.info)),
       ...(row.block.notes.trim() ? [{ heading: 'Hinweis für diese Einheit', text: row.block.notes.trim() }] : []),
     ]
-    const layout = pdfLayout(canvas.width, canvas.height, description.length > 0, descriptionHeight(doc, description))
-    doc.addPage('a4', layout.orientation)
-    drawDrillPage(doc, layout, `${row.number}. ${entry.drill.title} (${row.time})`, canvas, description)
+    place(canvas, `${row.number}. ${entry.drill.title} (${row.time})`, description)
   }
 
-  doc.save(`${fileNameFromTitle(session.title)}.pdf`)
+  return { blob: doc.output('blob'), fileName: `${fileNameFromTitle(session.title)}${compact ? '-kompakt' : ''}.pdf` }
 }
 
 
@@ -161,7 +193,7 @@ function drawThumb(doc: import('jspdf').jsPDF, src: string, x: number, y: number
  * small pictures of the drills and sketches, the material and players needed. Very long
  * sessions continue on a second page.
  */
-export async function exportSessionSheet(session: TrainingSession): Promise<void> {
+export async function sessionSheetPdf(session: TrainingSession): Promise<PdfResult> {
   const [{ jsPDF }, entries, notebooks] = await Promise.all([import('jspdf'), listEntries(), listNotebooks().catch((): Notebook[] => [])])
   const byId = new Map<string, LibraryEntry>(entries.map((e) => [e.id, e]))
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
@@ -288,5 +320,5 @@ export async function exportSessionSheet(session: TrainingSession): Promise<void
     doc.setTextColor(0)
     doc.text(footerLines, MARGIN, y)
   }
-  doc.save(`${fileNameFromTitle(session.title)}-plan.pdf`)
+  return { blob: doc.output('blob'), fileName: `${fileNameFromTitle(session.title)}-plan.pdf` }
 }

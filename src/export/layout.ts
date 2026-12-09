@@ -88,3 +88,46 @@ export function pdfLayout(
   if (!fits(larger) && other.description && larger.description && other.description.maxHeight > larger.description.maxHeight) return other
   return larger
 }
+
+/**
+ * One of two drills on an A4 portrait page ("kompakt"): slot 0 = upper half, 1 = lower half.
+ * A wide picture takes at most 55 % of the half with the text below; a tall one stands on the left with the text next to it.
+ */
+export function halfPageLayout(slot: 0 | 1, imageWidth: number, imageHeight: number): PdfLayout {
+  const pageWidth = A4_SHORT
+  const pageHeight = A4_LONG
+  const half = pageHeight / 2
+  const top = slot * half + (slot === 0 ? PAGE_MARGIN : PAGE_MARGIN / 2)
+  const bottom = (slot + 1) * half - (slot === 0 ? PAGE_MARGIN / 2 : PAGE_MARGIN)
+  const boxWidth = pageWidth - 2 * PAGE_MARGIN
+  const titleArea = 10
+  // A tall picture (field upright) goes to the left, the text next to it.
+  if (imageHeight > imageWidth * 0.9) {
+    const sideGap = 6
+    const factor = Math.min((boxWidth * 0.45) / imageWidth, (bottom - top - titleArea) / imageHeight)
+    const width = imageWidth * factor
+    const imageY = top + titleArea
+    const textX = PAGE_MARGIN + width + sideGap
+    return {
+      orientation: 'portrait',
+      pageWidth,
+      pageHeight,
+      title: { x: PAGE_MARGIN, y: top + 6, maxWidth: boxWidth },
+      image: { x: PAGE_MARGIN, y: imageY, width, height: imageHeight * factor },
+      description: { x: textX, y: imageY - 3, maxWidth: pageWidth - PAGE_MARGIN - textX, maxHeight: bottom - imageY + 3 },
+    }
+  }
+  const factor = Math.min(boxWidth / imageWidth, ((bottom - top - titleArea) * 0.55) / imageHeight)
+  const width = imageWidth * factor
+  const height = imageHeight * factor
+  const imageY = top + titleArea
+  const textY = imageY + height + 4
+  return {
+    orientation: 'portrait',
+    pageWidth,
+    pageHeight,
+    title: { x: PAGE_MARGIN, y: top + 6, maxWidth: boxWidth },
+    image: { x: (pageWidth - width) / 2, y: imageY, width, height },
+    description: { x: PAGE_MARGIN, y: textY, maxWidth: boxWidth, maxHeight: bottom - textY },
+  }
+}

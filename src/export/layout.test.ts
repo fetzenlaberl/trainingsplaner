@@ -83,3 +83,28 @@ describe('pdfLayout with a long description', () => {
     expect(portrait.description!.maxHeight).toBeGreaterThan(120)
   })
 })
+
+describe('halfPageLayout (two drills per page)', () => {
+  it('puts the first drill in the upper and the second in the lower half', async () => {
+    const { halfPageLayout } = await import('./layout')
+    const top = halfPageLayout(0, 1050, 680)
+    const bottom = halfPageLayout(1, 1050, 680)
+    expect(top.orientation).toBe('portrait')
+    expect(top.description!.y + top.description!.maxHeight).toBeLessThanOrEqual(297 / 2)
+    expect(bottom.title.y).toBeGreaterThan(297 / 2)
+    expect(bottom.description!.y + bottom.description!.maxHeight).toBeCloseTo(297 - 15)
+    // The picture keeps its proportions and leaves room for text.
+    expect(top.image.height / top.image.width).toBeCloseTo(680 / 1050)
+    expect(top.description!.maxHeight).toBeGreaterThan(30)
+  })
+})
+
+describe('halfPageLayout with a tall picture', () => {
+  it('puts the picture left and the text next to it', async () => {
+    const { halfPageLayout } = await import('./layout')
+    const l = halfPageLayout(0, 680, 1050)
+    expect(l.description!.x).toBeGreaterThan(l.image.x + l.image.width)
+    expect(l.image.width).toBeLessThanOrEqual(180 * 0.45 + 0.01)
+    expect(l.description!.y + l.description!.maxHeight).toBeLessThanOrEqual(297 / 2)
+  })
+})
