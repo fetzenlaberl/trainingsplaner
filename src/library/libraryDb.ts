@@ -11,7 +11,7 @@ export { resetDbConnection } from '../storage/db'
  */
 function normalizeEntry(entry: LibraryEntry): LibraryEntry | null {
   try {
-    const { favorite: _favorite, tags: _tags, ...rest } = entry
+    const { favorite: _favorite, tags: _tags, rating: _rating, notes: _notes, ...rest } = entry
     return { ...rest, drill: drillFromData(entry.drill), ...entryMeta(entry) }
   } catch (err) {
     console.error('Skipping broken library entry', entry.id, err)

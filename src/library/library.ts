@@ -23,7 +23,7 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // pages; own page templates of the drawing board.
 // Version 22: arrows on drawing-board pages, phases of session blocks and week foci of the season planning.
 // Version 23: training attendance; match length.
-// Version 24: favourites and tags of library entries.
+// Version 24: favourites, tags, rating and notes ("Erfahrungen") of library entries.
 export const BACKUP_VERSION = 24
 
 export const CATEGORY_LABELS: Record<Category, string> = {
@@ -47,7 +47,13 @@ export interface LibraryEntry {
   favorite?: true
   /** Own tags, e.g. "U15" or "Vorbereitung" (missing = none) */
   tags?: string[]
+  /** How well the drill worked, 1–5 stars (missing = not rated) */
+  rating?: number
+  /** Experiences after training, e.g. "Feld zu klein für 14" (missing = none) */
+  notes?: string
 }
+
+export const MAX_NOTES_LENGTH = 2000
 
 export const MAX_TAGS = 20
 export const MAX_TAG_LENGTH = 30
@@ -69,10 +75,49 @@ export function normalizeTags(list: unknown): string[] {
   return out
 }
 
-/** Favourite and tags in their stored form (left out when empty). */
-export function entryMeta(value: { favorite?: unknown; tags?: unknown }): Pick<LibraryEntry, 'favorite' | 'tags'> {
+/** A rating of 1–5 stars, or undefined for anything else. */
+export function normalizeRating(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 5 ? value : undefined
+}
+
+/** Notes cut to their maximum length, undefined when empty. */
+export function normalizeNotes(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const text = value.slice(0, MAX_NOTES_LENGTH)
+  return text.trim() === '' ? undefined : text
+}
+
+type EntryMeta = Pick<LibraryEntry, 'favorite' | 'tags' | 'rating' | 'notes'>
+
+/** Favourite, tags, rating and notes in their stored form (left out when empty or invalid). */
+export function entryMeta(value: { favorite?: unknown; tags?: unknown; rating?: unknown; notes?: unknown }): EntryMeta {
   const tags = normalizeTags(value.tags)
-  return { ...(value.favorite === true ? { favorite: true as const } : {}), ...(tags.length > 0 ? { tags } : {}) }
+  const rating = normalizeRating(value.rating)
+  const notes = normalizeNotes(value.notes)
+  return {
+    ...(value.favorite === true ? { favorite: true as const } : {}),
+    ...(tags.length > 0 ? { tags } : {}),
+    ...(rating !== undefined ? { rating } : {}),
+    ...(notes !== undefined ? { notes } : {}),
+  }
+}
+
+/** Rating 1–5, or null to clear it. */
+export function withRating(entry: LibraryEntry, rating: number | null, now: number): LibraryEntry {
+  const next = { ...entry, updatedAt: now }
+  const clean = normalizeRating(rating)
+  if (clean !== undefined) next.rating = clean
+  else delete next.rating
+  return next
+}
+
+/** New notes ("Erfahrungen"). */
+export function withNotes(entry: LibraryEntry, notes: string, now: number): LibraryEntry {
+  const next = { ...entry, updatedAt: now }
+  const clean = normalizeNotes(notes)
+  if (clean !== undefined) next.notes = clean
+  else delete next.notes
+  return next
 }
 
 /** Star on or off. */
@@ -159,11 +204,13 @@ export interface LibraryFilter {
   material?: string | null
   /** Only drills on a field of this size */
   size?: FieldSizeClass | null
+  /** Only drills with at least this many stars, or 'unrated' for drills without a rating */
+  rating?: number | 'unrated' | null
 }
 
 /**
- * Filters by search text (title, description, texts on the field, captions and tags; case-insensitive),
- * category, age group, players, favourites, tag, material and field size.
+ * Filters by search text (title, description, texts on the field, captions, tags and notes; case-insensitive),
+ * category, age group, players, favourites, tag, material, field size and rating.
  */
 export function filterEntries(
   entries: LibraryEntry[],
@@ -184,8 +231,10 @@ export function filterEntries(
     }
     if (filter.material && !matchesMaterial(entry.drill, filter.material)) return false
     if (filter.size && fieldSizeClass(entry.drill) !== filter.size) return false
+    if (filter.rating === 'unrated' && entry.rating !== undefined) return false
+    if (typeof filter.rating === 'number' && (entry.rating ?? 0) < filter.rating) return false
     if (!needle) return true
-    const haystack = `${drillSearchText(entry.drill)} ${(entry.tags ?? []).join(' ')}`.toLocaleLowerCase('de')
+    const haystack = `${drillSearchText(entry.drill)} ${(entry.tags ?? []).join(' ')} ${entry.notes ?? ''}`.toLocaleLowerCase('de')
     return haystack.includes(needle)
   })
 }

@@ -10,17 +10,21 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'reac
 import { downloadBlob } from '../export/download'
 import { FIELD_TYPE_LABELS } from '../field/dimensions'
 import { LibraryTagEditor } from './LibraryTagEditor'
+import { LibraryNotesEditor, RatingStars } from './LibraryEntryNotes'
 import {
   drillUsage,
   FIELD_SIZE_CLASSES,
   LIBRARY_SORTS,
   loadLibrarySort,
   MATERIAL_FILTERS,
+  matchesUsage,
+  USAGE_FILTERS,
   saveLibrarySort,
   sortLibrary,
   usageText,
   type FieldSizeClass,
   type LibrarySort,
+  type UsageFilter,
 } from '../library/libraryFind'
 import type { TrainingSession } from '../sessions/session'
 import { toIsoDate } from '../sessions/week'
@@ -34,6 +38,8 @@ import {
   planImport,
   serializeBackup,
   withFavorite,
+  withNotes,
+  withRating,
   withTags,
   type LibraryEntry,
 } from '../library/library'
@@ -88,6 +94,10 @@ export function LibraryView() {
   const [tag, setTag] = useState<string | null>(null)
   const [material, setMaterial] = useState<string | null>(null)
   const [size, setSize] = useState<FieldSizeClass | null>(null)
+  const [rating, setRating] = useState<number | 'unrated' | null>(null)
+  const [usageFilter, setUsageFilter] = useState<UsageFilter | null>(null)
+  /** Entry whose experiences are being edited */
+  const [notesFor, setNotesFor] = useState<string | null>(null)
   const [sort, setSort] = useState<LibrarySort>(loadLibrarySort)
   /** Training sessions, to show how often a drill was used */
   const [sessions, setSessions] = useState<TrainingSession[]>([])
@@ -247,10 +257,20 @@ export function LibraryView() {
   const tagList = entries ? allTags(entries) : []
   // A tag that no drill has any more is no filter.
   const activeTag = tag && tagList.some((t) => t.tag.toLocaleLowerCase('de') === tag.toLocaleLowerCase('de')) ? tag : null
-  const usage = drillUsage(sessions, toIsoDate(new Date(now)))
+  const today = toIsoDate(new Date(now))
+  const usage = drillUsage(sessions, today)
   const visible = entries
     ? sortLibrary(
-        filterEntries(entries, query, category, { area, ageGroup, players, favorites, tag: activeTag, material, size }),
+        filterEntries(entries, query, category, {
+          area,
+          ageGroup,
+          players,
+          favorites,
+          tag: activeTag,
+          material,
+          size,
+          rating,
+        }).filter((e) => !usageFilter || matchesUsage(usage.get(e.id), usageFilter, today)),
         sort,
         usage,
       )
@@ -262,7 +282,9 @@ export function LibraryView() {
     (favorites ? 1 : 0) +
     (activeTag ? 1 : 0) +
     (material ? 1 : 0) +
-    (size ? 1 : 0)
+    (size ? 1 : 0) +
+    (rating ? 1 : 0) +
+    (usageFilter ? 1 : 0)
 
   function toggleFavorite(entry: LibraryEntry) {
     void run(() => putEntry(withFavorite(entry, !entry.favorite, Date.now())))
@@ -270,6 +292,14 @@ export function LibraryView() {
 
   function changeTags(entry: LibraryEntry, tags: string[]) {
     void run(() => putEntry(withTags(entry, tags, Date.now())))
+  }
+
+  function changeRating(entry: LibraryEntry, value: number | null) {
+    void run(() => putEntry(withRating(entry, value, Date.now())))
+  }
+
+  function changeNotes(entry: LibraryEntry, notes: string) {
+    void run(() => putEntry(withNotes(entry, notes, Date.now())))
   }
 
   return (
@@ -404,6 +434,34 @@ export function LibraryView() {
             </option>
           ))}
         </select>
+        <select
+          className={inputClass}
+          aria-label="Bewertung"
+          value={rating ?? ''}
+          onChange={(e) => {
+            const v = e.target.value
+            setRating(v === '' ? null : v === 'unrated' ? 'unrated' : Number(v))
+          }}
+        >
+          <option value="">Jede Bewertung</option>
+          <option value="3">ab ★★★</option>
+          <option value="4">ab ★★★★</option>
+          <option value="5">★★★★★</option>
+          <option value="unrated">noch nicht bewertet</option>
+        </select>
+        <select
+          className={inputClass}
+          aria-label="Nutzung im Training"
+          value={usageFilter ?? ''}
+          onChange={(e) => setUsageFilter(e.target.value === '' ? null : (e.target.value as UsageFilter))}
+        >
+          <option value="">Jede Nutzung</option>
+          {USAGE_FILTERS.map((u) => (
+            <option key={u.key} value={u.key}>
+              {u.name}
+            </option>
+          ))}
+        </select>
         {activeFilters > 0 && (
           <button
             type="button"
@@ -416,6 +474,8 @@ export function LibraryView() {
               setTag(null)
               setMaterial(null)
               setSize(null)
+              setRating(null)
+              setUsageFilter(null)
             }}
           >
             Filter zurücksetzen
@@ -552,12 +612,31 @@ export function LibraryView() {
                 {drillInfoLine(entry.drill.info) && (
                   <p className="text-xs text-slate-300">{drillInfoLine(entry.drill.info)}</p>
                 )}
+                <RatingStars rating={entry.rating} onChange={(value) => changeRating(entry, value)} />
                 {usageText(usage.get(entry.id)) && (
                   <p className="text-xs text-sky-300">📅 {usageText(usage.get(entry.id))}</p>
                 )}
                 {entry.id === linkedId && <p className="text-xs text-emerald-300">Gerade im Editor geöffnet</p>}
                 {entry.drill.description && (
                   <p className="line-clamp-2 text-sm text-slate-300">{entry.drill.description}</p>
+                )}
+                {notesFor === entry.id ? (
+                  <LibraryNotesEditor
+                    notes={entry.notes ?? ''}
+                    onSave={(notes) => changeNotes(entry, notes)}
+                    onClose={() => setNotesFor(null)}
+                  />
+                ) : (
+                  entry.notes && (
+                    <button
+                      type="button"
+                      title="Erfahrungen bearbeiten"
+                      onClick={() => setNotesFor(entry.id)}
+                      className="rounded-md border-l-2 border-amber-500/70 bg-slate-800/60 px-2 py-1 text-left text-xs whitespace-pre-line text-slate-300 hover:bg-slate-800"
+                    >
+                      <span className="line-clamp-3">📝 {entry.notes}</span>
+                    </button>
+                  )
                 )}
                 {tagsFor === entry.id ? (
                   <LibraryTagEditor
@@ -610,6 +689,14 @@ export function LibraryView() {
                     onClick={() => setTagsFor(tagsFor === entry.id ? null : entry.id)}
                   >
                     🏷 Schlagwörter
+                  </button>
+                  <button
+                    type="button"
+                    className={buttonClass}
+                    aria-expanded={notesFor === entry.id}
+                    onClick={() => setNotesFor(notesFor === entry.id ? null : entry.id)}
+                  >
+                    📝 Erfahrungen
                   </button>
                   <button type="button" className={dangerButtonClass} onClick={() => handleDelete(entry)}>
                     Löschen

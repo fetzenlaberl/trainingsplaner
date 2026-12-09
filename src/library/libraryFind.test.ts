@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { emptyDrill } from '../model/serialize'
 import type { Drill, Item, ItemType } from '../model/types'
 import { createSession, drillBlock, freeBlock } from '../sessions/session'
-import { createEntry, filterEntries, type LibraryEntry } from './library'
+import { createEntry, filterEntries, withRating, type LibraryEntry } from './library'
 import {
   drillSearchText,
   drillUsage,
   fieldSizeClass,
   matchesMaterial,
+  matchesUsage,
   sortLibrary,
   usageText,
 } from './libraryFind'
@@ -117,5 +118,20 @@ describe('usage in sessions', () => {
     expect(sortLibrary(named, 'name', usage).map((e) => e.id)).toEqual(['c', 'b', 'a'])
     expect(sortLibrary(named, 'lastUsed', usage).map((e) => e.id)).toEqual(['b', 'a', 'c'])
     expect(sortLibrary(named, 'mostUsed', usage).map((e) => e.id)).toEqual(['b', 'a', 'c'])
+  })
+
+  it('sorts by best rating', () => {
+    const rated = [a, withRating(b, 5, b.updatedAt), withRating(c, 3, c.updatedAt)]
+    expect(sortLibrary(rated, 'rating', usage).map((e) => e.id)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('finds drills not used for more than 8 weeks and drills never used', () => {
+    const today = '2026-12-09'
+    expect(matchesUsage({ count: 2, last: '2026-10-01', next: null }, 'longAgo', today)).toBe(true)
+    expect(matchesUsage({ count: 2, last: '2026-10-20', next: null }, 'longAgo', today)).toBe(false)
+    expect(matchesUsage({ count: 2, last: '2026-10-01', next: '2026-12-20' }, 'longAgo', today)).toBe(false)
+    expect(matchesUsage(undefined, 'longAgo', today)).toBe(false)
+    expect(matchesUsage(undefined, 'never', today)).toBe(true)
+    expect(matchesUsage({ count: 1, last: null, next: '2026-12-20' }, 'never', today)).toBe(false)
   })
 })

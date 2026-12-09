@@ -102,13 +102,14 @@ export function drillUsage(sessions: TrainingSession[], today: string): Map<stri
   return result
 }
 
-export type LibrarySort = 'changed' | 'name' | 'lastUsed' | 'mostUsed'
+export type LibrarySort = 'changed' | 'name' | 'lastUsed' | 'mostUsed' | 'rating'
 
 export const LIBRARY_SORTS: { key: LibrarySort; name: string }[] = [
   { key: 'changed', name: 'Zuletzt geändert' },
   { key: 'name', name: 'Name A–Z' },
   { key: 'lastUsed', name: 'Zuletzt im Training' },
   { key: 'mostUsed', name: 'Am häufigsten benutzt' },
+  { key: 'rating', name: 'Beste Bewertung' },
 ]
 
 /** Sorted copy; ties (and drills never used) keep "newest change first". */
@@ -124,11 +125,41 @@ export function sortLibrary(entries: LibraryEntry[], sort: LibrarySort, usage: M
         const lb = usage.get(b.id)?.last ?? ''
         return lb.localeCompare(la) || byChange(a, b)
       })
+    case 'rating':
+      return list.sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0) || byChange(a, b))
     case 'mostUsed':
       return list.sort((a, b) => (usage.get(b.id)?.count ?? 0) - (usage.get(a.id)?.count ?? 0) || byChange(a, b))
     default:
       return list.sort(byChange)
   }
+}
+
+export type UsageFilter = 'longAgo' | 'never'
+
+export const USAGE_FILTERS: { key: UsageFilter; name: string }[] = [
+  { key: 'longAgo', name: 'Lange nicht benutzt (über 8 Wochen)' },
+  { key: 'never', name: 'Noch nie im Training' },
+]
+
+/** Days without the drill in a session after which it counts as "long ago". */
+export const LONG_AGO_DAYS = 56
+
+/**
+ * Whether a drill fits a usage filter: "long ago" = used before, but the last time more than
+ * 8 weeks before today and nothing planned; "never" = in no session at all (planned ones count).
+ */
+export function matchesUsage(usage: DrillUsage | undefined, filter: UsageFilter, today: string): boolean {
+  if (filter === 'never') return !usage || usage.count === 0
+  if (!usage || usage.last === null || usage.next !== null) return false
+  return daysBetween(usage.last, today) > LONG_AGO_DAYS
+}
+
+function daysBetween(from: string, to: string): number {
+  const toUtc = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number)
+    return Date.UTC(y, m - 1, d)
+  }
+  return Math.round((toUtc(to) - toUtc(from)) / 86_400_000)
 }
 
 const SORT_KEY = 'trainingsplaner.librarySort'

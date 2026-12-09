@@ -17,6 +17,8 @@ import {
   sortEntries,
   updateEntry,
   withFavorite,
+  withNotes,
+  withRating,
   withTags,
   type LibraryEntry,
 } from './library'
@@ -286,5 +288,41 @@ describe('favourites and tags', () => {
     const loaded = parseBackup(JSON.stringify(data)).entries[0]
     expect(loaded.favorite).toBeUndefined()
     expect(loaded.tags).toBeUndefined()
+  })
+})
+
+describe('rating and notes', () => {
+  it('sets and clears rating and notes, ignoring invalid values', () => {
+    const e = createEntry(drill('Rondo'), null, 1)
+    expect(withRating(e, 4, 2).rating).toBe(4)
+    expect('rating' in withRating(withRating(e, 4, 2), null, 3)).toBe(false)
+    expect('rating' in withRating(e, 7, 2)).toBe(false)
+    expect('rating' in withRating(e, 2.5, 2)).toBe(false)
+    expect(withNotes(e, 'Feld zu klein', 2).notes).toBe('Feld zu klein')
+    expect('notes' in withNotes(e, '   ', 2)).toBe(false)
+    expect(withNotes(e, 'x'.repeat(3000), 2).notes).toHaveLength(2000)
+  })
+
+  it('filters by rating and finds notes in the search', () => {
+    const entries = [
+      withRating(entry('1', drill('A'), 1), 5, 1),
+      withNotes(withRating(entry('2', drill('B'), 2), 3, 2), 'Feld war zu klein', 2),
+      entry('3', drill('C'), 3),
+    ]
+    expect(filterEntries(entries, '', null, { rating: 4 }).map((e) => e.id)).toEqual(['1'])
+    expect(filterEntries(entries, '', null, { rating: 3 }).map((e) => e.id)).toEqual(['1', '2'])
+    expect(filterEntries(entries, '', null, { rating: 'unrated' }).map((e) => e.id)).toEqual(['3'])
+    expect(filterEntries(entries, 'zu klein', null).map((e) => e.id)).toEqual(['2'])
+  })
+
+  it('keeps rating and notes in the backup and drops broken values', () => {
+    const e = withNotes(withRating(entry('1', drill('A'), 1), 4, 5), 'Gut', 5)
+    expect(parseBackup(serializeBackup({ entries: [e], sessions: [], teams: [], days: [] })).entries[0]).toEqual(e)
+    const data = JSON.parse(serializeBackup({ entries: [e], sessions: [], teams: [], days: [] }))
+    data.entries[0].rating = 9
+    data.entries[0].notes = 42
+    const loaded = parseBackup(JSON.stringify(data)).entries[0]
+    expect(loaded.rating).toBeUndefined()
+    expect(loaded.notes).toBeUndefined()
   })
 })
