@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultPhaseOptions, phaseOfPlayDrill } from './phaseOfPlay'
 import { changePhaseArea, clampTargetCount, gameFormLine, targetHasCount } from './phaseOfPlayForm'
+import { fullText } from './phaseOfPlayTestText'
 
 describe('Phase-of-Play dialog rules', () => {
   it('takes the starting values of the new part of the pitch but keeps both teams, labels and names', () => {
@@ -53,7 +54,7 @@ describe('Phase-of-Play dialog rules', () => {
     const options = { ...defaultPhaseOptions('twoThirds'), jokers: 2 }
     options.attack = { ...options.attack, players: 8 }
     options.defence = { ...options.defence, players: 6 }
-    const line = gameFormLine(phaseOfPlayDrill(options).description)
+    const line = gameFormLine(fullText(phaseOfPlayDrill(options)))
     expect(line).toMatch(/^Spielform: 8 \+ TW gegen 6 plus 2 Joker/)
     expect(gameFormLine('nur Text')).toBe('')
   })

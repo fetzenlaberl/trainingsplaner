@@ -14,6 +14,7 @@ import {
 } from './phaseOfPlay'
 import { parseDrill, serializeDrill } from './serialize'
 import type { Drill, Item } from './types'
+import { fullText } from './phaseOfPlayTestText'
 
 const FORMATION_KEYS = ['4-2-3-1', '4-4-2', '3-5-2', '4-3-3', '5-3-2', '3-2-4-1', '2-3-5']
 
@@ -174,7 +175,7 @@ describe('Phase-of-Play builder', () => {
     expect(count(TEAM_COLORS.blue)).toBe(6)
     expect(count(TEAM_COLORS.neutral)).toBe(2)
     expect(count(TEAM_COLORS.keeper)).toBe(1)
-    expect(drill.description).toContain('8 + TW gegen 6 plus 2 Joker')
+    expect(fullText(drill)).toContain('8 + TW gegen 6 plus 2 Joker')
   })
 
   it('fills up from outside when the area is too small for the chosen number', () => {
@@ -227,15 +228,15 @@ describe('Phase-of-Play builder', () => {
   })
 
   it('explains the ball side in the description', () => {
-    expect(phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), ballSide: 'left' }).description).toContain('linken Seite')
-    expect(phaseOfPlayDrill(defaultPhaseOptions('twoThirds')).description).not.toContain('Ballseite')
+    expect(fullText(phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), ballSide: 'left' }))).toContain('linken Seite')
+    expect(fullText(phaseOfPlayDrill(defaultPhaseOptions('twoThirds')))).not.toContain('Ballseite')
   })
 
   it('writes a description with organisation, points and coaching points', () => {
     const drill = phaseOfPlayDrill(defaultPhaseOptions('twoThirds'))
-    expect(drill.description).toContain('Organisation')
-    expect(drill.description).toContain('Punkte')
-    expect(drill.description).toContain('Coaching')
+    expect(fullText(drill)).toContain('Organisation')
+    expect(fullText(drill)).toContain('Punkte')
+    expect(fullText(drill)).toContain('Coaching')
     expect(drill.category).toBe('tactics')
   })
 })
@@ -290,7 +291,7 @@ describe('Phase-of-Play scene sequence', () => {
   })
 
   it('describes the three phases', () => {
-    expect(sequence().description).toContain('Ablauf in 3 Szenen')
+    expect(fullText(sequence())).toContain('Ablauf in 3 Szenen')
   })
 
   it('makes 4 to 6 phases with numbered captions, same items and the ball moving on', () => {
@@ -300,7 +301,7 @@ describe('Phase-of-Play scene sequence', () => {
       expect(drill.scenes.map((s) => s.caption?.split(' · ')[0])).toEqual(Array.from({ length: phases }, (_, i) => String(i + 1)))
       expect(drill.scenes[1].caption).toContain('Spieleröffnung')
       expect(drill.info?.fieldSize).toBe(`ganzes Feld, ${phases} Phasen`)
-      expect(drill.description).toContain(`Ablauf in ${phases} Szenen`)
+      expect(fullText(drill)).toContain(`Ablauf in ${phases} Szenen`)
       const ids = drill.scenes[0].items.map((i) => i.id)
       for (const scene of drill.scenes) expect(scene.items.map((i) => i.id)).toEqual(ids)
       expect(parseDrill(serializeDrill(drill))).toEqual(drill)

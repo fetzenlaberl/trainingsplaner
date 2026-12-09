@@ -7,6 +7,7 @@ import { MAX_SECTION_LENGTH, SECTION_FIELDS } from '../model/drillSections'
 import type { Category, DrillArea } from '../model/types'
 import { useDrillStore } from '../store/drillStore'
 import { AutoTextarea } from './AutoTextarea'
+import { SplitDescription } from './SplitDescription'
 import { buttonClass, inputClass } from './ui'
 
 /** Title, category and description of the drill in the editor. */
@@ -160,6 +161,7 @@ export function DetailsDialog({ onClose }: { onClose: () => void }) {
               onChange={setDescription}
             />
           </label>
+          <SplitDescription />
           {SECTION_FIELDS.map((field) => (
             <label key={field.key} className="flex flex-col gap-1 text-sm text-slate-400">
               {field.label}

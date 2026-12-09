@@ -1,3 +1,4 @@
+import type { DrillSections } from './drillSections'
 // Phase-of-Play builder: turns a few choices (part of the pitch, both formations, block height
 // of the opponent, targets) into one scene with a fixed set-up and both teams in position.
 // Pure function, no store access: the dialog only collects the options and opens the drill.
@@ -14,7 +15,7 @@ import { mark, pitchDrill, rect, YELLOW } from './extraTemplates/helpers'
 import { applyBuildUp, buildUpFits, buildUpText, type BuildUpShape } from './phaseOfPlayShapes'
 import {
   addZoneMarkings,
-  coachingText,
+  coachingList,
   DEFAULT_RULES,
   materialText,
   pointsText,
@@ -498,18 +499,25 @@ function description(
   /** Captions of the phases of a scene sequence (null = one scene) */
   phases: string[] | null,
   drawn: { items: Item[]; lines: Line[]; zones: Zone[] },
-): string {
+): { description: string; sections: DrillSections } {
   const n = (k: number) => Math.min(4, Math.max(1, Math.round(k)))
   const count = (team: Placed['team']) => players.filter((p) => p.team === team && !p.keeper).length
   const keepers = (team: Placed['team']) => (players.some((p) => p.team === team && p.keeper) ? ' + TW' : '')
   const jokers = count('joker')
-  const lines = [
+  // Introduction and game form stay in the description (the dialog reads the "Spielform:" line).
+  const intro = [
     phases
       ? `Phase of Play – ganzes Feld, ${phases.length} Phasen. ${attack.name} in Ballbesitz gegen ${defence.name}, dessen Block von hoch nach tief zurückfällt.`
       : `Phase of Play – ${label}. ${attack.name} in Ballbesitz gegen ${defence.name} im ${BLOCK_TEXT[o.block]} Block.`,
     `Spielform: ${count('attack')}${keepers('attack')} gegen ${count('defence')}${keepers('defence')}` +
       (jokers > 0 ? ` plus ${jokers} Joker (${o.jokerPlace === 'wide' ? 'außen an den Seitenlinien' : 'im Zentrum'}; spielen immer mit dem Team in Ballbesitz, höchstens 2 Kontakte).` : '.'),
-    `Organisation: Ball beginnt beim ${BALL_STARTS.find((b) => b.value === o.ballStart)?.label ?? 'Torwart'}. Ziel für das Team in Ballbesitz: ${TARGET_TEXT[o.target](n(o.targetCount))}. Ziel nach Ballgewinn: ${TARGET_TEXT[o.counter](n(o.counterCount))}.`,
+  ]
+  const organisation = [
+    `Ball beginnt beim ${BALL_STARTS.find((b) => b.value === o.ballStart)?.label ?? 'Torwart'}. Ziel für das Team in Ballbesitz: ${TARGET_TEXT[o.target](n(o.targetCount))}. Ziel nach Ballgewinn: ${TARGET_TEXT[o.counter](n(o.counterCount))}.`,
+    ...(zoneText(o.zones) ? [zoneText(o.zones)] : []),
+    materialText(drawn.items, drawn.lines, drawn.zones),
+  ]
+  const procedure = [
     ...(phases
       ? [
           `Ablauf in ${phases.length} Szenen: ${phases.map((c) => c.replace(' · ', ' ')).join(', ')}. ` +
@@ -524,12 +532,16 @@ function description(
     ...(o.ballSide && o.ballSide !== 'centre'
       ? [`Ball auf der ${o.ballSide === 'left' ? 'linken' : 'rechten'} Seite: Der Gegner schiebt zur Ballseite und macht sie eng – die andere Seite ist offen. Spieler auf der ballfernen Seite bleiben breit, die Verlagerung ist das Ziel.`]
       : []),
-    ...(zoneText(o.zones) ? [zoneText(o.zones)] : []),
     pointsText(o.rules),
-    coachingText({ block: o.block, sequence: phases !== null, phases: phases?.length, jokers }),
-    materialText(drawn.items, drawn.lines, drawn.zones),
   ]
-  return lines.join('\n')
+  return {
+    description: intro.join('\n'),
+    sections: {
+      organisation: organisation.join('\n'),
+      procedure: procedure.join('\n'),
+      coaching: coachingList({ block: o.block, sequence: phases !== null, phases: phases?.length, jokers }).join('\n'),
+    },
+  }
 }
 
 /** The Phase-of-Play scene as a ready drill (set-up fixed, players movable); with `sequence` 3–6 scenes (`phases`). */
@@ -656,13 +668,17 @@ export function phaseOfPlayDrill(o: PhaseOptions): Drill {
   b.items = mirror(sceneItems[0])
 
   const title = o.title?.trim() || `Phase of Play – ${attack.name} gegen ${defence.name}`
-  const drill = pitchDrill(title, half ? 'half' : 'full', b, {
-    area: 'drill',
-    category: 'tactics',
-    players: first.players.length,
-    fieldSize: sequence ? `ganzes Feld, ${phases} Phasen` : label.replace(/^.*– /, ''),
-    description: description(o, attack, defence, label, first.players, sequence ? steps.map((step) => step!.caption) : null, { items: b.items, lines: b.lines, zones: b.zones }),
-  })
+  const text = description(o, attack, defence, label, first.players, sequence ? steps.map((step) => step!.caption) : null, { items: b.items, lines: b.lines, zones: b.zones })
+  const drill = {
+    ...pitchDrill(title, half ? 'half' : 'full', b, {
+      area: 'drill',
+      category: 'tactics',
+      players: first.players.length,
+      fieldSize: sequence ? `ganzes Feld, ${phases} Phasen` : label.replace(/^.*– /, ''),
+      description: text.description,
+    }),
+    sections: text.sections,
+  }
   if (!sequence) return drill
   const base = drill.scenes[0]
   return {

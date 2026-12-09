@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defaultPhaseOptions, phaseOfPlayDrill } from './phaseOfPlay'
 import { LANE_LINES, materialText, PHASE_RULES, pointsText } from './phaseOfPlayRules'
+import { fullText } from './phaseOfPlayTestText'
 
 const lineXs = (drill: ReturnType<typeof phaseOfPlayDrill>) => drill.scenes[0].lines.map((l) => Math.round(l.points[0].x))
 
@@ -9,14 +10,14 @@ describe('Phase-of-Play rules, zones, material and coaching', () => {
     expect(pointsText(undefined)).toBe(
       'Punkte: 1 Punkt pro Treffer. 2 Punkte, wenn der Angriff über eine Verlagerung kam. Nach Ballgewinn 8 Sekunden Zeit für den Konter.',
     )
-    expect(phaseOfPlayDrill(defaultPhaseOptions('twoThirds')).description).toContain('Verlagerung kam')
+    expect(fullText(phaseOfPlayDrill(defaultPhaseOptions('twoThirds')))).toContain('Verlagerung kam')
   })
 
   it('writes every chosen rule into the description and leaves out the others', () => {
     const drill = phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), rules: ['twoTouch', 'lineBreak'] })
     for (const rule of PHASE_RULES) {
-      if (rule.value === 'twoTouch' || rule.value === 'lineBreak') expect(drill.description).toContain(rule.text)
-      else expect(drill.description).not.toContain(rule.text)
+      if (rule.value === 'twoTouch' || rule.value === 'lineBreak') expect(fullText(drill)).toContain(rule.text)
+      else expect(fullText(drill)).not.toContain(rule.text)
     }
     expect(pointsText([])).toBe('Punkte: 1 Punkt pro Treffer.')
   })
@@ -26,7 +27,7 @@ describe('Phase-of-Play rules, zones, material and coaching', () => {
     const lanes = drill.scenes[0].lines.filter((l) => l.points[0].y === l.points[1].y)
     expect(lanes.map((l) => l.points[0].y)).toEqual(LANE_LINES)
     for (const lane of lanes) expect(lane.locked).toBe(true)
-    expect(drill.description).toContain('5 Korridore')
+    expect(fullText(drill)).toContain('5 Korridore')
   })
 
   it('draws thirds of a small area and no doubled third lines on a large one', () => {
@@ -48,7 +49,7 @@ describe('Phase-of-Play rules, zones, material and coaching', () => {
       counterCount: 2,
       jokers: 2,
     })
-    const material = drill.description.split('\n').find((l) => l.startsWith('Material:'))!
+    const material = fullText(drill).split('\n').find((l) => l.startsWith('Material:'))!
     expect(material).toContain('3 Minitore')
     expect(material).toContain('davon 4 für Hütchentore')
     expect(material).toContain('2 × grau')
@@ -57,15 +58,15 @@ describe('Phase-of-Play rules, zones, material and coaching', () => {
   })
 
   it('gives coaching points that fit the block height, and all three in a sequence', () => {
-    const high = phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), block: 'high' }).description
-    const low = phaseOfPlayDrill({ ...defaultPhaseOptions('finalThird'), block: 'low' }).description
-    expect(high).toContain('gegen hohen Block')
-    expect(high).not.toContain('gegen tiefen Block')
-    expect(low).toContain('gegen tiefen Block')
-    const sequence = phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), sequence: true, jokers: 1 }).description
-    for (const text of ['gegen hohen Block', 'gegen mittleren Block', 'gegen tiefen Block', 'Joker aktiv']) expect(sequence).toContain(text)
+    const high = fullText(phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), block: 'high' }))
+    const low = fullText(phaseOfPlayDrill({ ...defaultPhaseOptions('finalThird'), block: 'low' }))
+    expect(high).toContain('Gegen hohen Block')
+    expect(high).not.toContain('Gegen tiefen Block')
+    expect(low).toContain('Gegen tiefen Block')
+    const sequence = fullText(phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), sequence: true, jokers: 1 }))
+    for (const text of ['Gegen hohen Block', 'Gegen mittleren Block', 'Gegen tiefen Block', 'Joker aktiv']) expect(sequence).toContain(text)
     expect(sequence).not.toContain('Gegenpressing')
-    const six = phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), sequence: true, phases: 6 }).description
+    const six = fullText(phaseOfPlayDrill({ ...defaultPhaseOptions('twoThirds'), sequence: true, phases: 6 }))
     for (const text of ['Spieleröffnung:', 'Abschluss:', 'Umschalten nach Ballverlust:']) expect(six).toContain(text)
   })
 })

@@ -83,8 +83,17 @@ const BLOCK_COACHING: Record<'high' | 'mid' | 'low', string> = {
   low: 'gegen tiefen Block: Geduld und schneller Ballumlauf, Breite bis an die Seitenlinie, Läufe hinter die Kette, Flanken mit besetztem Rückraum, Restverteidigung gegen den Konter',
 }
 
-/** Coaching points that fit the situation (block height, scene sequence, jokers). */
+/** Coaching points that fit the situation, one per entry, each starting with a capital letter. */
+export function coachingList(s: CoachingSituation): string[] {
+  return coachingParts(s).map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+}
+
+/** Coaching points that fit the situation (block height, scene sequence, jokers), as one sentence. */
 export function coachingText(s: CoachingSituation): string {
+  return `Coaching-Punkte – ${coachingParts(s).join('; ')}.`
+}
+
+function coachingParts(s: CoachingSituation): string[] {
   const blocks = s.sequence ? (['high', 'mid', 'low'] as const) : [s.block]
   const parts = blocks.map((b) => BLOCK_COACHING[b])
   const phases = s.sequence ? (s.phases ?? 3) : 0
@@ -92,7 +101,7 @@ export function coachingText(s: CoachingSituation): string {
   if (phases >= 5) parts.push('Abschluss: Strafraum mit drei Spielern besetzen (erster Pfosten, zweiter Pfosten, Elfmeterpunkt), Rückraum sichern, flach und scharf vor das Tor')
   if (phases >= 6) parts.push('Umschalten nach Ballverlust: sofort anlaufen (5 Sekunden), Passwege zumachen, der Rest sichert ab; geht der Ball durch, schnell hinter den Ball')
   if (s.jokers > 0) parts.push('Joker aktiv einbinden, um im Zentrum Überzahl zu schaffen')
-  return `Coaching-Punkte – ${parts.join('; ')}.`
+  return parts
 }
 
 /** Colour names for the bib list. */

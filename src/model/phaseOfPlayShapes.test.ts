@@ -4,6 +4,7 @@ import { FORMATIONS } from '../teams/formations'
 import { defaultPhaseOptions, effectiveBuildUp, findFormation, phaseOfPlayDrill } from './phaseOfPlay'
 import { applyBuildUp, BUILD_UPS, buildUpFits, buildUpsFor } from './phaseOfPlayShapes'
 import type { Item } from './types'
+import { fullText } from './phaseOfPlayTestText'
 
 const SHAPES = BUILD_UPS.map((b) => b.value)
 
@@ -33,7 +34,7 @@ describe('Build-up structures', () => {
     expect(buildUpFits(slots, 'sixDrops')).toBe(false)
     const options = { ...defaultPhaseOptions('twoThirds'), attack: { formation: '6-3-1', color: TEAM_COLORS.red }, buildUp: 'sixDrops' as const }
     expect(effectiveBuildUp(options)).toBe('none')
-    expect(phaseOfPlayDrill(options).description).not.toContain('Aufbau-Struktur')
+    expect(fullText(phaseOfPlayDrill(options))).not.toContain('Aufbau-Struktur')
   })
 
   it('"Sechser kippt ab": a holding midfielder stands between the centre-backs, the full-backs push up', () => {
@@ -47,7 +48,7 @@ describe('Build-up structures', () => {
     expect(dropped.y).toBeGreaterThan(Math.min(...ivs.map((p) => p.y)))
     expect(dropped.y).toBeLessThan(Math.max(...ivs.map((p) => p.y)))
     for (const fullback of [...by('LV'), ...by('RV')]) expect(fullback.x).toBeGreaterThan(dropped.x + 8)
-    expect(drill.description).toContain('Sechser kippt')
+    expect(fullText(drill)).toContain('Sechser kippt')
   })
 
   it('"3-2-5": five players on the last line', () => {
