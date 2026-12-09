@@ -21,6 +21,8 @@ import { propertyActions } from './propertyActions'
 import { guideActions } from './guideActions'
 import { textActions, type TextLook } from './textActions'
 import { arcActions } from './arcActions'
+import { arrangeActions } from './arrangeActions'
+import type { Selection } from '../items/arrange'
 
 // Everything that was public before stays importable from here.
 export {
@@ -248,6 +250,8 @@ export interface DrillState extends DrillContent {
   setLineSmooth: (id: string, smooth: boolean) => void
   /** "◠ Bogen": turns a line into a circular arc (start, middle handle, end) or back */
   setLineArc: (id: string, on: boolean) => void
+  /** Arranged elements (align, distribute, mirror, row/circle/grid) into the current scene, one undo step */
+  applyArrangement: (changed: Selection, follow?: boolean) => void
   /** Radius of an arc line in meters; the middle handle moves, start and end stay */
   setLineArcRadius: (id: string, radius: number) => void
   /** Adds a zone from a template, centered at the given position (meters), and returns its id. */
@@ -326,6 +330,7 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
   ...guideActions(set),
   ...textActions(set),
   ...arcActions(set),
+  ...arrangeActions(set),
   ...propertyActions(set, get),
 
   loadDrill: (drill) => rawSet(stateFromDrill(drill)),
