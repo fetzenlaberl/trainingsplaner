@@ -54,3 +54,31 @@ export function nextSceneFrom(scene: Scene): Scene {
     zones: scene.zones,
   }
 }
+
+/** Step numbers of lines that move something (pass, shot, run, dribble), in order. */
+export function movingSteps(scene: Scene): number[] {
+  return [...new Set(scene.lines.filter((l) => l.step !== null && MOVERS[l.type].length > 0).map((l) => l.step as number))].sort((a, b) => a - b)
+}
+
+/**
+ * "Szenen aus Schritten": one scene with the whole sequence drawn as numbered lines becomes a
+ * series of scenes – the first shows the lines of the first step (and all lines without a number),
+ * each next one the items after the previous step with the lines of its own step, the last one the
+ * end positions without lines. Fixed lines stay in every scene. Returns [] without numbered steps.
+ */
+export function scenesFromSteps(scene: Scene): Scene[] {
+  const steps = movingSteps(scene)
+  if (steps.length === 0) return []
+  const fixed = scene.lines.filter((l) => l.locked === true)
+  const result: Scene[] = []
+  let current: Scene = scene
+  steps.forEach((step, i) => {
+    const own = scene.lines.filter((l) => l.locked !== true && (l.step === step || (i === 0 && l.step === null)))
+    // Keep the first scene's caption and camera; later scenes only take the content.
+    const shown: Scene = i === 0 ? { ...scene, lines: [...fixed, ...own] } : { durationMs: scene.durationMs, items: current.items, lines: [...fixed, ...own], zones: scene.zones }
+    result.push(shown)
+    current = nextSceneFrom(shown)
+  })
+  result.push(current)
+  return result
+}

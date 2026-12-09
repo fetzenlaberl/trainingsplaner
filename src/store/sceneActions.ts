@@ -1,4 +1,4 @@
-import { nextSceneFrom } from '../animation/scenes'
+import { nextSceneFrom, scenesFromSteps } from '../animation/scenes'
 import { MAX_CAPTION_LENGTH } from '../animation/caption'
 import { equalCameras, normalizeCamera } from '../perspective/camera'
 import type { Item, Line, Scene, Zone } from '../model/types'
@@ -6,7 +6,7 @@ import { MIN_SCENE_DURATION_MS, MAX_SCENE_DURATION_MS, currentScene, recorded, e
 import type { DrillState } from './drillStore'
 
 /** Scenes: choosing, adding, deleting, duration, caption, content and the camera (also per scene). */
-export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'replaceSceneContent' | 'replaceSceneContentShared' | 'selectScene' | 'addScene' | 'deleteScene' | 'setSceneCaptionLive' | 'setSceneDuration' | 'setCamera' | 'setSceneOwnCamera'> {
+export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'replaceSceneContent' | 'replaceSceneContentShared' | 'selectScene' | 'addScene' | 'addScenesFromSteps' | 'deleteScene' | 'setSceneCaptionLive' | 'setSceneDuration' | 'setCamera' | 'setSceneOwnCamera'> {
   return {
   replaceSceneContent: ({ items, lines, zones }) =>
     set((s) => ({ ...recorded(s), scenes: editScene(s, () => ({ items, lines, zones })), ...selection([]) })),
@@ -41,6 +41,14 @@ export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'r
       const scenes = [...s.scenes]
       scenes.splice(s.sceneIndex + 1, 0, nextSceneFrom(currentScene(s)))
       return { ...recorded(s), scenes, sceneIndex: s.sceneIndex + 1, ...selection([]) }
+    }),
+  addScenesFromSteps: () =>
+    set((s) => {
+      const made = scenesFromSteps(currentScene(s))
+      if (made.length === 0) return {}
+      // The current scene becomes the first of the series; later scenes are replaced.
+      const scenes = [...s.scenes.slice(0, s.sceneIndex), ...made]
+      return { ...recorded(s), scenes, ...selection([]) }
     }),
   deleteScene: () =>
     set((s) => {

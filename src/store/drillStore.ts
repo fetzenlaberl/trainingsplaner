@@ -293,6 +293,8 @@ export interface DrillState extends DrillContent {
   newDrill: () => void
   setHideFootnote: (hide: boolean) => void
   setStepTiming: (on: boolean) => void
+  /** "Szenen aus Schritten": the current scene's numbered steps become a series of scenes; later scenes are replaced (one undo step) */
+  addScenesFromSteps: () => void
   /** Sets the title card as one undo step (`live`: no step, for dragging, sliders and typing between snapshot and pushHistory) */
   setTitleCard: (card: TitleCard | null, live?: boolean) => void
   /**

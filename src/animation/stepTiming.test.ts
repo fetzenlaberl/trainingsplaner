@@ -57,3 +57,29 @@ describe('step timing', () => {
     expect(parseDrill(serializeDrill(emptyDrill())).stepTiming).toBe(true)
   })
 })
+
+describe('scenes from steps', () => {
+  // Pass ① A → B, then B dribbles ② forward with the ball, A runs ② too; a fixed marking line stays.
+  const fixedLine = { ...line('f', 'line', [0, 40], [60, 40], null), locked: true as const }
+  const start: Scene = {
+    durationMs: 1500,
+    caption: 'Ablauf',
+    items: [item('a', 0, 0), item('ball', 0, 0, 'ball'), item('b', 20, 0)],
+    lines: [line('p', 'pass', [0, 0], [20, 0], 1), line('d', 'dribble', [20, 0], [20, 15], 2), line('r', 'run', [0, 0], [10, 10], 2), fixedLine],
+    zones: [],
+  }
+
+  it('makes one scene per step plus the end, items already where the previous step ended', async () => {
+    const { scenesFromSteps, movingSteps } = await import('./scenes')
+    expect(movingSteps(start)).toEqual([1, 2])
+    const made = scenesFromSteps(start)
+    expect(made).toHaveLength(3)
+    expect(made[0].caption).toBe('Ablauf')
+    expect(made.map((s) => s.lines.map((l) => l.id))).toEqual([['f', 'p'], ['f', 'd', 'r'], ['f']])
+    const pos = (s: Scene) => Object.fromEntries(s.items.map((i) => [i.id, [i.x, i.y]]))
+    expect(pos(made[1])).toEqual({ a: [0, 0], ball: [20, 0], b: [20, 0] })
+    expect(pos(made[2])).toEqual({ a: [10, 10], ball: [20, 15], b: [20, 15] })
+    expect(made[2].caption).toBeUndefined()
+    expect(scenesFromSteps({ ...start, lines: [fixedLine] })).toEqual([])
+  })
+})

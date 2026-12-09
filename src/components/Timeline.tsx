@@ -5,6 +5,7 @@ import { useRef } from 'react'
 import { CAMERA_PRESETS, cameraPreset, matchingPreset, sceneCamera } from '../perspective/camera'
 import { Popover } from './Popover'
 import { cleanCaption, MAX_CAPTION_LENGTH } from '../animation/caption'
+import { movingSteps } from '../animation/scenes'
 import { currentScene, useDrillStore, type DrillContent } from '../store/drillStore'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
 import { togglePlayback } from '../store/playbackActions'
@@ -231,6 +232,7 @@ export function Timeline() {
         >
           + Szene
         </button>
+        <StepScenesButton onBefore={stop} />
         <button
           type="button"
           className={dangerButtonClass}
@@ -369,6 +371,32 @@ function GhostButton() {
       className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
     >
       👻<span className="hidden lg:inline">Vorherige Szenen</span>
+    </button>
+  )
+}
+
+/** "▶ Szenen aus Schritten": the numbered steps of this scene become one scene each. */
+function StepScenesButton({ onBefore }: { onBefore: () => void }) {
+  const steps = useDrillStore((s) => movingSteps(currentScene(s)).length)
+  const later = useDrillStore((s) => s.scenes.length - 1 - s.sceneIndex)
+  const make = useDrillStore((s) => s.addScenesFromSteps)
+  return (
+    <button
+      type="button"
+      className={buttonClass}
+      disabled={steps === 0}
+      title={
+        steps === 0
+          ? 'Erst Pfeile mit Schritt-Nummern ①②③ zeichnen – dann wird aus jedem Schritt eine eigene Szene'
+          : `Aus den ${steps} Schritten dieser Szene ${steps + 1} Szenen machen: jede zeigt die Pfeile ihres Schritts, Spieler und Ball stehen schon dort, wo sie nach dem vorigen Schritt ankommen`
+      }
+      onClick={() => {
+        if (later > 0 && !window.confirm(`Die ${later === 1 ? 'folgende Szene wird' : `${later} folgenden Szenen werden`} durch die neuen Szenen ersetzt. Fortfahren?`)) return
+        onBefore()
+        make()
+      }}
+    >
+      ▶<span className="hidden lg:inline">Szenen aus Schritten</span>
     </button>
   )
 }
