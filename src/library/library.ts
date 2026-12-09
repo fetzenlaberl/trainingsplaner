@@ -10,6 +10,7 @@ import { matchFromData, type Match } from '../teams/match'
 import { journalEntryFromData, type JournalEntry } from '../journal/journal'
 import { designFromData, type Design } from '../design/design'
 import { notebookFromData, pageTemplateFromData, type Notebook, type PageTemplate } from '../board/board'
+import { drillSearchText, fieldSizeClass, matchesMaterial, type FieldSizeClass } from './libraryFind'
 
 export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Backup versions follow the drill file versions (2: waypoints, 3: zones, 4: text boxes etc.).
@@ -154,9 +155,16 @@ export interface LibraryFilter {
   favorites?: boolean
   /** Only drills with this tag (case ignored) */
   tag?: string | null
+  /** Only drills with this material (`MATERIAL_FILTERS` key) */
+  material?: string | null
+  /** Only drills on a field of this size */
+  size?: FieldSizeClass | null
 }
 
-/** Filters by search text (title, description and tags, case-insensitive), category, age group, players, favourites and tag. */
+/**
+ * Filters by search text (title, description, texts on the field, captions and tags; case-insensitive),
+ * category, age group, players, favourites, tag, material and field size.
+ */
 export function filterEntries(
   entries: LibraryEntry[],
   query: string,
@@ -174,8 +182,10 @@ export function filterEntries(
       const wanted = filter.tag.toLocaleLowerCase('de')
       if (!(entry.tags ?? []).some((t) => t.toLocaleLowerCase('de') === wanted)) return false
     }
+    if (filter.material && !matchesMaterial(entry.drill, filter.material)) return false
+    if (filter.size && fieldSizeClass(entry.drill) !== filter.size) return false
     if (!needle) return true
-    const haystack = `${entry.drill.title} ${entry.drill.description} ${(entry.tags ?? []).join(' ')}`.toLocaleLowerCase('de')
+    const haystack = `${drillSearchText(entry.drill)} ${(entry.tags ?? []).join(' ')}`.toLocaleLowerCase('de')
     return haystack.includes(needle)
   })
 }

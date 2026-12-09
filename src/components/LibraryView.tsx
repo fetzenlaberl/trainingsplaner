@@ -11,6 +11,20 @@ import { downloadBlob } from '../export/download'
 import { FIELD_TYPE_LABELS } from '../field/dimensions'
 import { LibraryTagEditor } from './LibraryTagEditor'
 import {
+  drillUsage,
+  FIELD_SIZE_CLASSES,
+  LIBRARY_SORTS,
+  loadLibrarySort,
+  MATERIAL_FILTERS,
+  saveLibrarySort,
+  sortLibrary,
+  usageText,
+  type FieldSizeClass,
+  type LibrarySort,
+} from '../library/libraryFind'
+import type { TrainingSession } from '../sessions/session'
+import { toIsoDate } from '../sessions/week'
+import {
   allTags,
   AREA_LABELS,
   CATEGORY_LABELS,
@@ -72,6 +86,11 @@ export function LibraryView() {
   const [players, setPlayers] = useState<PlayerRange | null>(null)
   const [favorites, setFavorites] = useState(false)
   const [tag, setTag] = useState<string | null>(null)
+  const [material, setMaterial] = useState<string | null>(null)
+  const [size, setSize] = useState<FieldSizeClass | null>(null)
+  const [sort, setSort] = useState<LibrarySort>(loadLibrarySort)
+  /** Training sessions, to show how often a drill was used */
+  const [sessions, setSessions] = useState<TrainingSession[]>([])
   /** Entry whose tags are being edited */
   const [tagsFor, setTagsFor] = useState<string | null>(null)
   const linkedId = useLibraryLink((s) => s.libraryId)
@@ -85,6 +104,7 @@ export function LibraryView() {
     try {
       setEntries(await listEntries())
       setError(null)
+      setSessions(await listSessions().catch(() => []))
     } catch (err) {
       console.error(err)
       setError(LOAD_ERROR)
@@ -102,6 +122,13 @@ export function LibraryView() {
         console.error(err)
         if (!cancelled) setError(LOAD_ERROR)
       },
+    )
+    // Usage in sessions is extra information: without it the library still works.
+    listSessions().then(
+      (loaded) => {
+        if (!cancelled) setSessions(loaded)
+      },
+      (err) => console.error(err),
     )
     return () => {
       cancelled = true
@@ -220,11 +247,22 @@ export function LibraryView() {
   const tagList = entries ? allTags(entries) : []
   // A tag that no drill has any more is no filter.
   const activeTag = tag && tagList.some((t) => t.tag.toLocaleLowerCase('de') === tag.toLocaleLowerCase('de')) ? tag : null
+  const usage = drillUsage(sessions, toIsoDate(new Date(now)))
   const visible = entries
-    ? filterEntries(entries, query, category, { area, ageGroup, players, favorites, tag: activeTag })
+    ? sortLibrary(
+        filterEntries(entries, query, category, { area, ageGroup, players, favorites, tag: activeTag, material, size }),
+        sort,
+        usage,
+      )
     : []
   const activeFilters =
-    (category ? 1 : 0) + (ageGroup ? 1 : 0) + (players ? 1 : 0) + (favorites ? 1 : 0) + (activeTag ? 1 : 0)
+    (category ? 1 : 0) +
+    (ageGroup ? 1 : 0) +
+    (players ? 1 : 0) +
+    (favorites ? 1 : 0) +
+    (activeTag ? 1 : 0) +
+    (material ? 1 : 0) +
+    (size ? 1 : 0)
 
   function toggleFavorite(entry: LibraryEntry) {
     void run(() => putEntry(withFavorite(entry, !entry.favorite, Date.now())))
@@ -268,9 +306,26 @@ export function LibraryView() {
           className={`${inputClass} w-56 max-w-full`}
           placeholder="Suchen …"
           aria-label="Übungen durchsuchen"
+          title="Sucht in Titel, Beschreibung, Schlagwörtern, Szenentexten und Texten auf dem Feld"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        <select
+          className={inputClass}
+          aria-label="Sortieren"
+          value={sort}
+          onChange={(e) => {
+            const next = e.target.value as LibrarySort
+            setSort(next)
+            saveLibrarySort(next)
+          }}
+        >
+          {LIBRARY_SORTS.map((s) => (
+            <option key={s.key} value={s.key}>
+              ↕ {s.name}
+            </option>
+          ))}
+        </select>
         <PhoneFold label="Filter" activeCount={activeFilters}>
         <button
           type="button"
@@ -323,6 +378,49 @@ export function LibraryView() {
             </option>
           ))}
         </select>
+        <select
+          className={inputClass}
+          aria-label="Material"
+          value={material ?? ''}
+          onChange={(e) => setMaterial(e.target.value === '' ? null : e.target.value)}
+        >
+          <option value="">Jedes Material</option>
+          {MATERIAL_FILTERS.map((m) => (
+            <option key={m.key} value={m.key}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+        <select
+          className={inputClass}
+          aria-label="Feldgröße"
+          value={size ?? ''}
+          onChange={(e) => setSize(e.target.value === '' ? null : (e.target.value as FieldSizeClass))}
+        >
+          <option value="">Jede Feldgröße</option>
+          {FIELD_SIZE_CLASSES.map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+        {activeFilters > 0 && (
+          <button
+            type="button"
+            className="min-h-9 rounded-full px-3 text-sm text-slate-300 underline hover:text-white"
+            onClick={() => {
+              setCategory(null)
+              setAgeGroup(null)
+              setPlayers(null)
+              setFavorites(false)
+              setTag(null)
+              setMaterial(null)
+              setSize(null)
+            }}
+          >
+            Filter zurücksetzen
+          </button>
+        )}
         {tagList.length > 0 && (
           <div role="group" aria-label="Schlagwörter" className="flex w-full flex-wrap items-center gap-1">
             <span className="mr-1 text-xs text-slate-400">🏷 Schlagwörter:</span>
@@ -453,6 +551,9 @@ export function LibraryView() {
                 )}
                 {drillInfoLine(entry.drill.info) && (
                   <p className="text-xs text-slate-300">{drillInfoLine(entry.drill.info)}</p>
+                )}
+                {usageText(usage.get(entry.id)) && (
+                  <p className="text-xs text-sky-300">📅 {usageText(usage.get(entry.id))}</p>
                 )}
                 {entry.id === linkedId && <p className="text-xs text-emerald-300">Gerade im Editor geöffnet</p>}
                 {entry.drill.description && (
