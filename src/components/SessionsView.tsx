@@ -35,6 +35,7 @@ import { listNotebooks } from '../board/boardDb'
 import { useBoardStore } from '../board/boardStore'
 import { boardPageTitle, findBoardPage, type Notebook } from '../board/board'
 import { WeekView } from './WeekView'
+import { SeasonView } from './SeasonView'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
 const MINUTE_OPTIONS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90]
@@ -72,7 +73,9 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
   const [notebooks, setNotebooks] = useState<Notebook[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [mode, setMode] = useState<'list' | 'week'>(initialMode)
+  const [mode, setMode] = useState<'list' | 'week' | 'season'>(initialMode)
+  /** Week the week view opens at (chosen in the season overview) */
+  const [weekStart, setWeekStart] = useState<string | undefined>(undefined)
   const cloudRevision = useCloudRevision()
 
   useEffect(() => {
@@ -157,6 +160,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
           [
             ['list', 'Liste'],
             ['week', 'Woche'],
+            ['season', 'Saison'],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -173,9 +177,21 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
           </button>
         ))}
       </div>
-      {mode === 'week' ? (
+      {mode === 'season' ? (
+        <div className="min-h-0 flex-1">
+          <SeasonView
+            sessions={sessions ?? []}
+            onOpenWeek={(monday) => {
+              setWeekStart(monday)
+              setMode('week')
+            }}
+          />
+        </div>
+      ) : mode === 'week' ? (
         <div className="min-h-0 flex-1">
           <WeekView
+            key={weekStart}
+            startDate={weekStart}
             sessions={sessions ?? []}
             onOpen={(id) => {
               setSelectedId(id)

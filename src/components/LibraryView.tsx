@@ -29,6 +29,7 @@ import { CATEGORIES, DrillFileError } from '../model/serialize'
 import { listSessions, putSessions } from '../sessions/sessionDb'
 import { listTeams, putTeams } from '../teams/teamDb'
 import { listDayIntensities, putDayIntensities } from '../sessions/dayDb'
+import { listWeekFoci, putWeekFoci } from '../sessions/weekDb'
 import { backupReminderText, loadLastBackup, saveLastBackup } from '../settings/backupReminder'
 import type { Category, DrillArea } from '../model/types'
 import { useViewStore } from '../store/viewStore'
@@ -151,6 +152,7 @@ export function LibraryView() {
         designs: await listOwnDesigns(),
         notebooks: await listNotebooks(),
         pageTemplates: await listPageTemplates(),
+        weeks: await listWeekFoci(),
       }
       const blob = new Blob([serializeBackup(backup)], { type: 'application/json' })
       downloadBlob(blob, `trainingsplaner-sicherung-${todayStamp()}.json`)
@@ -185,6 +187,8 @@ export function LibraryView() {
       await putNotebooks(notebooks.toStore)
       const templates = planImport(await listPageTemplates(), backup.pageTemplates ?? [])
       await putPageTemplates(templates.toStore)
+      const weeks = planImport(await listWeekFoci(), backup.weeks ?? [])
+      await putWeekFoci(weeks.toStore)
       // Day intensities simply take the value from the backup.
       await putDayIntensities(backup.days)
       const skipped = drills.skipped + sessions.skipped + teams.skipped + matches.skipped + journal.skipped + notebooks.skipped

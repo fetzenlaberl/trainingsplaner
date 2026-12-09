@@ -148,7 +148,7 @@ function DesktopApp() {
                   label: cloud.status === 'off' ? 'Mit Google Drive verbinden …' : 'Verbindung und Daten …',
                   hint:
                     cloud.status === 'off'
-                      ? 'Bibliothek, Einheiten, Woche, Designs, Hefte und Vorlagen auf allen Geräten'
+                      ? 'Bibliothek, Einheiten, Woche, Saisonplanung, Designs, Hefte und Vorlagen auf allen Geräten'
                       : 'Verbindung trennen, Daten in Google Drive löschen',
                   section: 'Google Drive',
                   onSelect: () => setCloudDialog(true),

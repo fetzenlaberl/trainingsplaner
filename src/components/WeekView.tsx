@@ -16,6 +16,7 @@ import {
 } from '../sessions/week'
 import { loadLastImport, saveLastImport } from '../sessions/planImportSettings'
 import { PlanImportDialog } from './PlanImportDialog'
+import { WeekFocusBar } from './SeasonView'
 import { buttonClass } from './ui'
 
 interface WeekViewProps {
@@ -26,6 +27,8 @@ interface WeekViewProps {
   onImport?: (sessions: TrainingSession[]) => void
   /** Deletes sessions (taking back the last import) */
   onDeleteMany?: (ids: string[]) => void
+  /** Week shown first (any day of it); default today */
+  startDate?: string
 }
 
 function formatDay(date: string): string {
@@ -40,10 +43,10 @@ function intensityColor(value: number): string {
 }
 
 /** Week overview: sessions per day as colored cards and the intensity of each day. */
-export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany }: WeekViewProps) {
+export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, startDate }: WeekViewProps) {
   // Determined once when the view opens.
   const [today] = useState(() => toIsoDate(new Date()))
-  const [anchor, setAnchor] = useState(today)
+  const [anchor, setAnchor] = useState(startDate ?? today)
   const [intensities, setIntensities] = useState<Map<string, number>>(new Map())
   const cloudRevision = useCloudRevision()
   const days = weekDays(anchor)
@@ -135,6 +138,8 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany }:
           ))}
         </div>
       </div>
+
+      <WeekFocusBar monday={days[0]} />
 
       <div className="grid min-w-[56rem] grid-cols-7 gap-2">
         {days.map((date, i) => {

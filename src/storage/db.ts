@@ -2,15 +2,15 @@ const DB_NAME = 'trainingsplaner'
 // Version 1: drills. Version 2: sessions. Version 3: teams. Version 4: day intensities. Version 5: match reports.
 // Version 6: journal. Version 7: design templates. Version 8: notebooks of the drawing board.
 // Version 9: change log of the stores that are synced with Google Drive ('changes').
-// Version 10: own page templates of the drawing board.
-const DB_VERSION = 10
+// Version 10: own page templates of the drawing board. Version 11: week foci of the season planning.
+const DB_VERSION = 11
 
-export type StoreName = 'drills' | 'sessions' | 'teams' | 'days' | 'matches' | 'journal' | 'designs' | 'notebooks' | 'pageTemplates'
-const STORES: StoreName[] = ['drills', 'sessions', 'teams', 'days', 'matches', 'journal', 'designs', 'notebooks', 'pageTemplates']
+export type StoreName = 'drills' | 'sessions' | 'teams' | 'days' | 'matches' | 'journal' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks'
+const STORES: StoreName[] = ['drills', 'sessions', 'teams', 'days', 'matches', 'journal', 'designs', 'notebooks', 'pageTemplates', 'weeks']
 
 /** Stores synced with Google Drive. Squad, match reports and journal stay on the device only. */
-export type SyncedStore = 'drills' | 'sessions' | 'days' | 'designs' | 'notebooks' | 'pageTemplates'
-export const SYNCED_STORES: SyncedStore[] = ['drills', 'sessions', 'days', 'designs', 'notebooks', 'pageTemplates']
+export type SyncedStore = 'drills' | 'sessions' | 'days' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks'
+export const SYNCED_STORES: SyncedStore[] = ['drills', 'sessions', 'days', 'designs', 'notebooks', 'pageTemplates', 'weeks']
 export const isSynced = (store: StoreName): store is SyncedStore => (SYNCED_STORES as StoreName[]).includes(store)
 
 /** When a record of a synced store was last saved or deleted on this device (key `store:id`). */
