@@ -30,6 +30,7 @@ import { listSessions, putSessions } from '../sessions/sessionDb'
 import { listTeams, putTeams } from '../teams/teamDb'
 import { listDayIntensities, putDayIntensities } from '../sessions/dayDb'
 import { listWeekFoci, putWeekFoci } from '../sessions/weekDb'
+import { listAttendance, putAttendances } from '../teams/attendanceDb'
 import { backupReminderText, loadLastBackup, saveLastBackup } from '../settings/backupReminder'
 import type { Category, DrillArea } from '../model/types'
 import { useViewStore } from '../store/viewStore'
@@ -153,6 +154,7 @@ export function LibraryView() {
         notebooks: await listNotebooks(),
         pageTemplates: await listPageTemplates(),
         weeks: await listWeekFoci(),
+        attendance: await listAttendance(),
       }
       const blob = new Blob([serializeBackup(backup)], { type: 'application/json' })
       downloadBlob(blob, `trainingsplaner-sicherung-${todayStamp()}.json`)
@@ -189,6 +191,8 @@ export function LibraryView() {
       await putPageTemplates(templates.toStore)
       const weeks = planImport(await listWeekFoci(), backup.weeks ?? [])
       await putWeekFoci(weeks.toStore)
+      const attendance = planImport(await listAttendance(), backup.attendance ?? [])
+      await putAttendances(attendance.toStore)
       // Day intensities simply take the value from the backup.
       await putDayIntensities(backup.days)
       const skipped = drills.skipped + sessions.skipped + teams.skipped + matches.skipped + journal.skipped + notebooks.skipped

@@ -104,7 +104,7 @@ describe('backup', () => {
   ]
 
   it('round-trips the library', () => {
-    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [] }))).toEqual({ entries, sessions: [], teams: [], days: [], matches: [], journal: [], designs: [], notebooks: [], pageTemplates: [], weeks: [] })
+    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [] }))).toEqual({ entries, sessions: [], teams: [], days: [], matches: [], journal: [], designs: [], notebooks: [], pageTemplates: [], weeks: [], attendance: [] })
   })
 
   it('round-trips notebooks of the drawing board and rejects broken ones', () => {
@@ -129,6 +129,14 @@ describe('backup', () => {
     expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [], weeks: [w] })).weeks).toEqual([w])
     const data = JSON.parse(serializeBackup({ entries, sessions: [], teams: [], days: [] }))
     data.weeks = [{ id: 'Montag' }]
+    expect(() => parseBackup(JSON.stringify(data))).toThrow()
+  })
+
+  it('round-trips training attendance and rejects broken entries', () => {
+    const a = { id: 's1', teamId: 't', date: '2026-12-08', statuses: { p1: 'present' as const, p2: 'injured' as const }, updatedAt: 3 }
+    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [], attendance: [a] })).attendance).toEqual([a])
+    const data = JSON.parse(serializeBackup({ entries, sessions: [], teams: [], days: [] }))
+    data.attendance = [{ id: 's1' }]
     expect(() => parseBackup(JSON.stringify(data))).toThrow()
   })
 

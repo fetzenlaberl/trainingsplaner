@@ -1,0 +1,153 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  allPresent,
+  ATTENDANCE_STATUSES,
+  attendanceCounts,
+  emptyAttendance,
+  guessTeam,
+  playersByNumber,
+  withStatus,
+  type Attendance,
+  type AttendanceStatus,
+} from '../teams/attendance'
+import { listAttendance, saveAttendance } from '../teams/attendanceDb'
+import { listTeams } from '../teams/teamDb'
+import type { Team } from '../teams/team'
+import type { TrainingSession } from '../sessions/session'
+import { buttonClass, inputClass } from './ui'
+
+// "Anwesenheit" in a training session: one status per player of the chosen squad. Stays on
+// this device (squads are not synced either).
+
+function nowMs(): number {
+  return Date.now()
+}
+
+async function loadAttendance(sessionId: string): Promise<Attendance | null> {
+  return (await listAttendance()).find((a) => a.id === sessionId) ?? null
+}
+
+function reportError(err: unknown) {
+  console.error(err)
+  window.alert('Die Anwesenheit konnte nicht gespeichert werden.')
+}
+
+export function AttendancePanel({ session }: { session: TrainingSession }) {
+  const [teams, setTeams] = useState<Team[] | null>(null)
+  const [attendance, setAttendance] = useState<Attendance | null>(null)
+  const [open, setOpen] = useState(false)
+  /** Latest attendance, so quick taps in a row build on each other */
+  const latest = useRef<Attendance | null>(null)
+  useEffect(() => {
+    latest.current = attendance
+  }, [attendance])
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([listTeams(), loadAttendance(session.id)]).then(
+      ([loadedTeams, loaded]) => {
+        if (cancelled) return
+        setTeams(loadedTeams)
+        const team = (loaded && loadedTeams.find((t) => t.id === loaded.teamId)) || guessTeam(loadedTeams, session.team)
+        setAttendance(loaded ?? (team ? emptyAttendance(session.id, team.id, session.date) : null))
+        if (loaded) setOpen(true)
+      },
+      (err) => {
+        console.error(err)
+        if (!cancelled) setTeams([])
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+    // Loaded once per session (the editor is remounted for another session).
+  }, [session.id, session.team, session.date])
+
+  // Without squads on this device there is nothing to record (e.g. a phone without squads).
+  if (!teams || teams.length === 0 || !attendance) return null
+  const team = teams.find((t) => t.id === attendance.teamId) ?? teams[0]
+  const players = playersByNumber(team.players)
+  const counts = attendanceCounts(attendance, players)
+
+  /** Applies a change to the latest attendance and stores it. */
+  function store(edit: (current: Attendance) => Attendance) {
+    if (!latest.current) return
+    const dated = { ...edit(latest.current), date: session.date }
+    latest.current = dated
+    setAttendance(dated)
+    saveAttendance(dated).catch(reportError)
+  }
+
+  function chooseTeam(teamId: string) {
+    if (Object.keys(attendance!.statuses).length > 0 && !window.confirm('Die schon eingetragene Anwesenheit gehört zur anderen Mannschaft und wird entfernt. Weiter?')) return
+    store(() => ({ ...emptyAttendance(session.id, teamId, session.date), updatedAt: nowMs() }))
+  }
+
+  return (
+    <section className="rounded-xl border border-slate-700 bg-slate-900/60">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-left">
+        <span className="text-slate-400">{open ? '▾' : '▸'}</span>
+        <span className="font-semibold text-white">Anwesenheit</span>
+        <span className="text-sm text-slate-400">
+          {counts.present + counts.excused + counts.absent + counts.injured === 0
+            ? 'noch nicht eingetragen'
+            : `${counts.present} von ${players.length} da` +
+              (counts.excused ? ` · ${counts.excused} entschuldigt` : '') +
+              (counts.absent ? ` · ${counts.absent} fehlen` : '') +
+              (counts.injured ? ` · ${counts.injured} verletzt` : '')}
+        </span>
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2 border-t border-slate-700 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {teams.length > 1 && (
+              <select className={inputClass} aria-label="Mannschaft" value={team.id} onChange={(e) => chooseTeam(e.target.value)}>
+                {teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {teams.length === 1 && <span className="text-sm text-slate-300">{team.name}</span>}
+            <button type="button" className={buttonClass} disabled={counts.open === 0} onClick={() => store((a) => allPresent(a, team, nowMs()))} title="Alle ohne Eintrag als „da“ markieren">
+              ✓ Alle da
+            </button>
+            <span className="text-xs text-slate-400">Bleibt nur auf diesem Gerät (wie der Kader).</span>
+          </div>
+          {players.length === 0 && <p className="text-sm text-slate-400">Der Kader dieser Mannschaft ist leer.</p>}
+          <ul className="grid gap-1 sm:grid-cols-2">
+            {players.map((p) => {
+              const current = attendance.statuses[p.id] ?? null
+              return (
+                <li key={p.id} className="flex items-center gap-2 rounded-lg bg-slate-800 px-2 py-1">
+                  <span className="w-7 text-right text-sm font-semibold text-slate-400 tabular-nums">{p.number}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-white">{p.name || 'Ohne Namen'}</span>
+                  <div role="group" aria-label={`Anwesenheit ${p.name}`} className="flex gap-1">
+                    {ATTENDANCE_STATUSES.map((st) => (
+                      <button
+                        key={st.key}
+                        type="button"
+                        title={st.name}
+                        aria-label={`${p.name}: ${st.name}`}
+                        aria-pressed={current === st.key}
+                        onClick={() => store((a) => withStatus(a, p.id, a.statuses[p.id] === st.key ? null : (st.key as AttendanceStatus), nowMs()))}
+                        className={`h-9 w-9 rounded-md text-sm font-bold ${current === st.key ? 'text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
+                        style={current === st.key ? { backgroundColor: st.color } : undefined}
+                      >
+                        {st.short}
+                      </button>
+                    ))}
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="text-xs text-slate-400">
+            {ATTENDANCE_STATUSES.map((s) => `${s.short} ${s.name}`).join(' · ')} – nochmal tippen entfernt den Eintrag.
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}

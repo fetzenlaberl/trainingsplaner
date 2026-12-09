@@ -41,6 +41,8 @@ import { useBoardStore } from '../board/boardStore'
 import { boardPageTitle, findBoardPage, type Notebook } from '../board/board'
 import { WeekView } from './WeekView'
 import { SeasonView } from './SeasonView'
+import { AttendancePanel } from './AttendancePanel'
+import { deleteAttendance } from '../teams/attendanceDb'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
 const MINUTE_OPTIONS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90]
@@ -191,6 +193,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
     setSessions(remaining)
     setSelectedId(remaining[0]?.id ?? null)
     deleteSession(selected.id).catch(reportSaveError)
+    deleteAttendance(selected.id).catch((err) => console.error(err))
   }
 
   return (
@@ -522,6 +525,8 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
           onChange={(notes) => onChange({ notes })}
         />
       </label>
+
+      {!isTemplate && session.kind !== 'match' && <AttendancePanel session={session} />}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-white">

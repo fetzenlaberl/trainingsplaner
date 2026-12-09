@@ -4,6 +4,7 @@ import type { Category, Drill, DrillArea } from '../model/types'
 import { sessionFromData, type TrainingSession } from '../sessions/session'
 import { dayIntensityFromData, type DayIntensity } from '../sessions/week'
 import { weekFocusFromData, type WeekFocus } from '../sessions/season'
+import { attendanceFromData, type Attendance } from '../teams/attendance'
 import { teamFromData, type Team } from '../teams/team'
 import { matchFromData, type Match } from '../teams/match'
 import { journalEntryFromData, type JournalEntry } from '../journal/journal'
@@ -20,7 +21,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 21: several pitches per page, all field types, own line colors and pictures (PDF pages) on drawing-board
 // pages; own page templates of the drawing board.
 // Version 22: arrows on drawing-board pages, phases of session blocks and week foci of the season planning.
-export const BACKUP_VERSION = 22
+// Version 23: training attendance; match length.
+export const BACKUP_VERSION = 23
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',
@@ -123,12 +125,14 @@ export interface Backup {
   pageTemplates?: PageTemplate[]
   /** Week foci of the season planning (missing in older backups) */
   weeks?: WeekFocus[]
+  /** Training attendance (missing in older backups) */
+  attendance?: Attendance[]
 }
 
 /** Backup of drills and training sessions as one file. */
-export function serializeBackup({ entries, sessions, teams, days, matches = [], journal = [], designs = [], notebooks = [], pageTemplates = [], weeks = [] }: Backup): string {
+export function serializeBackup({ entries, sessions, teams, days, matches = [], journal = [], designs = [], notebooks = [], pageTemplates = [], weeks = [], attendance = [] }: Backup): string {
   return JSON.stringify(
-    { format: BACKUP_FORMAT, version: BACKUP_VERSION, entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks },
+    { format: BACKUP_FORMAT, version: BACKUP_VERSION, entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance },
     null,
     2,
   )
@@ -164,7 +168,8 @@ export function parseBackup(text: string): Backup {
     !(data.designs === undefined || Array.isArray(data.designs)) ||
     !(data.notebooks === undefined || Array.isArray(data.notebooks)) ||
     !(data.pageTemplates === undefined || Array.isArray(data.pageTemplates)) ||
-    !(data.weeks === undefined || Array.isArray(data.weeks))
+    !(data.weeks === undefined || Array.isArray(data.weeks)) ||
+    !(data.attendance === undefined || Array.isArray(data.attendance))
   ) {
     throw new DrillFileError('Die Sicherung ist beschädigt oder unvollständig.')
   }
@@ -213,6 +218,11 @@ export function parseBackup(text: string): Backup {
     if (!week) throw new DrillFileError('Die Sicherung ist beschädigt oder unvollständig.')
     return week
   })
+  const attendance = ((data.attendance as unknown[] | undefined) ?? []).map((value) => {
+    const a = attendanceFromData(value)
+    if (!a) throw new DrillFileError('Die Sicherung ist beschädigt oder unvollständig.')
+    return a
+  })
   const entries = data.entries.map((value): LibraryEntry => {
     if (
       !isRecord(value) ||
@@ -231,7 +241,7 @@ export function parseBackup(text: string): Backup {
       updatedAt: value.updatedAt,
     }
   })
-  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks }
+  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance }
 }
 
 /**
