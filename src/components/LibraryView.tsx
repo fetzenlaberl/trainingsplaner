@@ -1,3 +1,4 @@
+import { sectionsSummary } from '../model/drillSections'
 import { PhoneFold } from './PhoneFold'
 import { UiThemePicker } from './UiThemePicker'
 import { LayoutModePicker } from './LayoutModePicker'
@@ -619,6 +620,9 @@ export function LibraryView() {
                 {entry.id === linkedId && <p className="text-xs text-emerald-300">Gerade im Editor geöffnet</p>}
                 {entry.drill.description && (
                   <p className="line-clamp-2 text-sm text-slate-300">{entry.drill.description}</p>
+                )}
+                {sectionsSummary(entry.drill.sections) && (
+                  <p className="text-xs text-amber-200">📋 {sectionsSummary(entry.drill.sections)}</p>
                 )}
                 {notesFor === entry.id ? (
                   <LibraryNotesEditor

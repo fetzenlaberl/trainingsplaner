@@ -1,9 +1,10 @@
-import { drawDrillPage } from '../export/exportDrill'
+import { descriptionHeight, drawDrillPage } from '../export/exportDrill'
 import { pdfLayout } from '../export/layout'
 import { renderSceneToCanvas } from '../export/renderDrill'
 import type { LibraryEntry } from '../library/library'
 import { listEntries } from '../library/libraryDb'
 import { drillInfoLine } from '../model/drillInfo'
+import { descriptionBlocks } from '../model/descriptionBlocks'
 import { fileNameFromTitle } from '../model/serialize'
 import { phaseInfo, phaseMinutes, scheduleRows, sessionMetaLine, totalMinutes, type SessionBlock, type TrainingSession } from './session'
 import { materialLine, sessionNeeds } from './material'
@@ -130,13 +131,10 @@ export async function exportSessionPdf(session: TrainingSession): Promise<void> 
     if (!entry) continue
     const canvas = await renderSceneToCanvas(entry.drill.fieldType, entry.drill.pitch, entry.drill.scenes[0], undefined, entry.drill.images)
     const description = [
-      drillInfoLine(entry.drill.info),
-      entry.drill.description.trim(),
-      row.block.notes.trim() ? `Hinweis für diese Einheit: ${row.block.notes.trim()}` : '',
+      ...descriptionBlocks(entry.drill.description, entry.drill.sections, drillInfoLine(entry.drill.info)),
+      ...(row.block.notes.trim() ? [{ heading: 'Hinweis für diese Einheit', text: row.block.notes.trim() }] : []),
     ]
-      .filter(Boolean)
-      .join('\n\n')
-    const layout = pdfLayout(canvas.width, canvas.height, description !== '')
+    const layout = pdfLayout(canvas.width, canvas.height, description.length > 0, descriptionHeight(doc, description))
     doc.addPage('a4', layout.orientation)
     drawDrillPage(doc, layout, `${row.number}. ${entry.drill.title} (${row.time})`, canvas, description)
   }

@@ -71,3 +71,15 @@ describe('pdfLayout', () => {
     expect(left).toBeCloseTo(right)
   })
 })
+
+describe('pdfLayout with a long description', () => {
+  it('switches to portrait when the text does not fit below a wide image', () => {
+    // A wide field: landscape shows it larger …
+    expect(pdfLayout(1050, 680, true).orientation).toBe('landscape')
+    expect(pdfLayout(1050, 680, true, () => 30).orientation).toBe('landscape')
+    // … but 120 mm of text only fit on a portrait page.
+    const portrait = pdfLayout(1050, 680, true, () => 120)
+    expect(portrait.orientation).toBe('portrait')
+    expect(portrait.description!.maxHeight).toBeGreaterThan(120)
+  })
+})

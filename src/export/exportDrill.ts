@@ -1,4 +1,5 @@
 import type { jsPDF as JsPDF } from 'jspdf'
+import { descriptionBlocks, printLines, type DescriptionBlock } from '../model/descriptionBlocks'
 import { drillInfoLine } from '../model/drillInfo'
 import { fileNameFromTitle } from '../model/serialize'
 import { currentScene, useDrillStore } from '../store/drillStore'
@@ -66,7 +67,7 @@ export function drawDrillPage(
   layout: PdfLayout,
   title: string,
   canvas: HTMLCanvasElement,
-  description: string,
+  description: string | DescriptionBlock[],
 ): void {
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(18)
@@ -82,19 +83,41 @@ export function drawDrillPage(
     layout.image.width,
     layout.image.height,
   )
-  if (layout.description && description.trim()) {
-    const box = layout.description
-    const fontSize = 11
-    const lineHeight = fontSize * 0.3528 * 1.35 // pt to mm, with line spacing
-    doc.setFont('helvetica', 'normal')
-    doc.setFontSize(fontSize)
-    const allLines: string[] = doc.splitTextToSize(description.trim(), box.maxWidth)
-    const maxLines = Math.max(1, Math.floor(box.maxHeight / lineHeight))
-    const lines =
-      allLines.length > maxLines
-        ? [...allLines.slice(0, maxLines - 1), `${allLines[maxLines - 1]} …`]
-        : allLines
-    doc.text(lines, box.x, box.y + lineHeight, { lineHeightFactor: 1.35 })
+  const blocks = typeof description === 'string' ? (description.trim() ? [{ text: description.trim() }] : []) : description
+  if (layout.description && blocks.length > 0) drawBlocks(doc, layout.description, blocks)
+}
+
+const BULLET_INDENT = 4
+const DESCRIPTION_FONT_SIZE = 11
+const DESCRIPTION_LINE = DESCRIPTION_FONT_SIZE * 0.3528 * 1.35 // pt to mm, with line spacing
+
+function descriptionLines(doc: JsPDF, blocks: DescriptionBlock[], width: number) {
+  doc.setFontSize(DESCRIPTION_FONT_SIZE)
+  doc.setFont('helvetica', 'normal')
+  return printLines(blocks, DESCRIPTION_LINE * 0.5, (text, w) => doc.splitTextToSize(text, w) as string[], width, BULLET_INDENT)
+}
+
+/** Height (mm) the description needs at a width, to choose the page orientation. */
+export function descriptionHeight(doc: JsPDF, description: string | DescriptionBlock[]) {
+  const blocks = typeof description === 'string' ? (description.trim() ? [{ text: description.trim() }] : []) : description
+  return (width: number) => descriptionLines(doc, blocks, width).reduce((sum, line) => sum + line.gap + DESCRIPTION_LINE, 0)
+}
+
+/** Description blocks in a box: headings bold, coaching points as bullets; cut with "…" when full. */
+function drawBlocks(doc: JsPDF, box: { x: number; y: number; maxWidth: number; maxHeight: number }, blocks: DescriptionBlock[]) {
+  const lineHeight = DESCRIPTION_LINE
+  const lines = descriptionLines(doc, blocks, box.maxWidth)
+  const bottom = box.y + box.maxHeight
+  let y = box.y
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    y += line.gap + lineHeight
+    if (y > bottom + 0.01) break
+    const next = lines[i + 1]
+    const cut = next !== undefined && y + next.gap + lineHeight > bottom + 0.01
+    doc.setFont('helvetica', line.bold ? 'bold' : 'normal')
+    doc.text(cut ? `${line.text} …` : line.text, box.x + line.indent, y)
+    if (cut) break
   }
 }
 
@@ -102,12 +125,11 @@ export async function exportPdf(): Promise<void> {
   // Loaded on demand so jsPDF does not slow down the app start.
   // White around the tilted pitch, so the printed page has no black corners.
   const [{ jsPDF }, canvas] = await Promise.all([import('jspdf'), renderForExport('#ffffff').then(withFootnote)])
-  const { title, description: text, info } = useDrillStore.getState()
+  const { title, description: text, info, sections } = useDrillStore.getState()
   const notes = exportNotes()
-  const description = [drillInfoLine(info), text.trim(), notes ? `Notizen:\n${notes}` : '']
-    .filter(Boolean)
-    .join('\n\n')
-  const layout = pdfLayout(canvas.width, canvas.height, description !== '')
+  const description = [...descriptionBlocks(text, sections, drillInfoLine(info)), ...(notes ? [{ heading: 'Notizen', text: notes }] : [])]
+  const measure = new jsPDF({ unit: 'mm', format: 'a4' })
+  const layout = pdfLayout(canvas.width, canvas.height, description.length > 0, descriptionHeight(measure, description))
 
   const doc = new jsPDF({ orientation: layout.orientation, unit: 'mm', format: 'a4' })
   doc.setProperties({ title })

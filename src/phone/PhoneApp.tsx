@@ -17,6 +17,7 @@ import { togglePlayback } from '../store/playbackActions'
 import { SPEEDS, usePlaybackStore } from '../store/playbackStore'
 import { useViewStore } from '../store/viewStore'
 import { UpdateBanner } from '../pwa/AppBanners'
+import { DrillDescriptionView } from '../components/DrillDescriptionView'
 import { FieldPanel } from '../components/FieldPanel'
 import { useLayoutStore } from '../store/layoutStore'
 import { ShareDialog } from '../share/ShareDialog'
@@ -124,6 +125,7 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
   const [immersive, setImmersive] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
   const [showTip, setShowTip] = useState(false)
+  const [notesOpen, setNotesOpen] = useState(false)
 
   function enterImmersive() {
     setFieldPanel(false)
@@ -180,7 +182,7 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
 
   return (
     <div className="flex h-full flex-col">
-      <header className="flex items-center gap-2 border-b border-slate-700 bg-slate-900 px-2 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))]">
+      <header className="flex items-center gap-1 border-b border-slate-700 bg-slate-900 px-1.5 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))]">
         <button
           type="button"
           className={buttonClass}
@@ -215,12 +217,29 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
         </button>
         <button
           type="button"
-          aria-pressed={fieldPanel}
-          title="Feldart, Farbe, Linien, Raster und Notizen"
-          className={fieldPanel ? buttonClass.replace('bg-slate-800', 'bg-emerald-700') : buttonClass}
-          onClick={() => setFieldPanel(!fieldPanel)}
+          aria-pressed={notesOpen}
+          aria-label="Ablauf und Coaching"
+          title="Beschreibung, Ablauf, Coaching-Punkte und Variationen"
+          className={notesOpen ? buttonClass.replace('bg-slate-800', 'bg-emerald-700') : buttonClass}
+          onClick={() => {
+            setFieldPanel(false)
+            setNotesOpen(!notesOpen)
+          }}
         >
-          ⚽ Feld
+          📋
+        </button>
+        <button
+          type="button"
+          aria-pressed={fieldPanel}
+          aria-label="Feld"
+          title="Feld: Feldart, Farbe, Linien, Raster und Notizen"
+          className={fieldPanel ? buttonClass.replace('bg-slate-800', 'bg-emerald-700') : buttonClass}
+          onClick={() => {
+            setNotesOpen(false)
+            setFieldPanel(!fieldPanel)
+          }}
+        >
+          ⚽
         </button>
         <button type="button" className={buttonClass} title="Nur das Feld zeigen" aria-label="Vollbild" onClick={enterImmersive}>
           ⤢
@@ -232,6 +251,7 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
           <PitchStage dropTargetRef={dropTargetRef} showTrash={false} />
         </div>
         {fieldPanel && <FieldPanel fullWidth />}
+        {notesOpen && !fieldPanel && <DrillDescriptionView onClose={() => setNotesOpen(false)} />}
       </div>
       <div className="flex items-center gap-2 border-t border-slate-700 bg-slate-900 px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <button

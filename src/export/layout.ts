@@ -17,7 +17,7 @@ const A4_SHORT = 210
 const PAGE_MARGIN = 15
 /** Space reserved above the image for the title */
 const TITLE_AREA = 14
-/** Space reserved below the image for the description, if there is one */
+/** Space at least reserved below the image for the description, if there is one */
 const DESCRIPTION_AREA = 40
 const DESCRIPTION_GAP = 6
 
@@ -28,7 +28,7 @@ export interface PdfLayout {
   /** Baseline position of the title */
   title: { x: number; y: number; maxWidth: number }
   image: { x: number; y: number; width: number; height: number }
-  /** Box for the description below the image, or null if there is none */
+  /** Box for the description below the image (down to the bottom margin), or null if there is none */
   description: { x: number; y: number; maxWidth: number; maxHeight: number } | null
 }
 
@@ -63,7 +63,8 @@ function layoutFor(
           x: PAGE_MARGIN,
           y: imageY + height + DESCRIPTION_GAP,
           maxWidth: boxWidth,
-          maxHeight: DESCRIPTION_AREA,
+          // At least the reserved area; more when the image leaves room below it.
+          maxHeight: pageHeight - PAGE_MARGIN - (imageY + height + DESCRIPTION_GAP),
         }
       : null,
   }
@@ -71,10 +72,19 @@ function layoutFor(
 
 /**
  * Places the image (and optionally a description below it) on an A4 page,
- * choosing the orientation where the image appears larger.
+ * choosing the orientation where the image appears larger – unless the description
+ * (`textHeight`: height in mm it needs at a given width) only fits on the other one.
  */
-export function pdfLayout(imageWidth: number, imageHeight: number, withDescription = false): PdfLayout {
+export function pdfLayout(
+  imageWidth: number,
+  imageHeight: number,
+  withDescription = false,
+  textHeight?: (maxWidth: number) => number,
+): PdfLayout {
   const landscape = layoutFor('landscape', imageWidth, imageHeight, withDescription)
   const portrait = layoutFor('portrait', imageWidth, imageHeight, withDescription)
-  return portrait.image.width > landscape.image.width ? portrait : landscape
+  const [larger, other] = portrait.image.width > landscape.image.width ? [portrait, landscape] : [landscape, portrait]
+  const fits = (l: PdfLayout) => !l.description || !textHeight || textHeight(l.description.maxWidth) <= l.description.maxHeight
+  if (!fits(larger) && other.description && larger.description && other.description.maxHeight > larger.description.maxHeight) return other
+  return larger
 }

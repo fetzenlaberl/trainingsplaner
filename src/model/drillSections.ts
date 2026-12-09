@@ -67,3 +67,17 @@ export function coachingPoints(sections: DrillSections | undefined): string[] {
 export function sectionsText(sections: DrillSections | undefined): string {
   return SECTION_FIELDS.map(({ key }) => sections?.[key] ?? '').filter(Boolean).join('\n')
 }
+
+/** Short note for a library card, e.g. "Ablauf · 3 Coaching-Punkte · Variationen"; empty without sections. */
+export function sectionsSummary(sections: DrillSections | undefined): string {
+  if (!sections) return ''
+  const points = coachingPoints(sections).length
+  return [
+    sections.organisation?.trim() ? 'Organisation' : '',
+    sections.procedure?.trim() ? 'Ablauf' : '',
+    points > 0 ? `${points} Coaching-${points === 1 ? 'Punkt' : 'Punkte'}` : '',
+    sections.easier?.trim() || sections.harder?.trim() ? 'Variationen' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
