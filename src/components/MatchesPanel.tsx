@@ -21,6 +21,7 @@ import {
 } from '../teams/match'
 import { deleteMatch, listMatches, putMatch } from '../teams/matchDb'
 import { exportMatchPdf } from '../teams/matchPdf'
+import { MATCH_LENGTHS, matchLength, matchPlayerStats, playedStats } from '../teams/matchStats'
 import type { Team } from '../teams/team'
 import { useSaveState } from '../hooks/useSaveState'
 import { AutoTextarea } from './AutoTextarea'
@@ -231,6 +232,8 @@ function MatchView({ match, teamName, header }: { match: Match; teamName: string
         <PlayerList title="Ersatzbank" players={bench} />
       </div>
 
+      <MinutesTable match={match} />
+
       <section className="rounded-xl border border-slate-700 bg-slate-900 p-4">
         <h3 className="mb-2 font-semibold text-white">Spielverlauf</h3>
         {match.events.length === 0 ? (
@@ -261,6 +264,50 @@ function MatchView({ match, teamName, header }: { match: Match; teamName: string
         </section>
       )}
     </div>
+  )
+}
+
+/** Minutes, goals, assists and cards of everyone who played. */
+function MinutesTable({ match }: { match: Match }) {
+  const played = playedStats(matchPlayerStats(match))
+  if (played.length === 0) return null
+  const cell = 'px-2 py-1 text-right tabular-nums'
+  return (
+    <section className="rounded-xl border border-slate-700 bg-slate-900 p-4">
+      <h3 className="mb-2 font-semibold text-white">
+        Spielminuten <span className="text-sm font-normal text-slate-400">({matchLength(match)} min Spieldauer)</span>
+      </h3>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm text-slate-200">
+          <thead className="text-xs text-slate-400">
+            <tr>
+              <th className="px-2 py-1 text-left font-normal">Spieler</th>
+              <th className={`${cell} font-normal`}>Min.</th>
+              <th className={`${cell} font-normal`} title="Tore">⚽</th>
+              <th className={`${cell} font-normal`} title="Vorlagen">Vorl.</th>
+              <th className={`${cell} font-normal`} title="Karten">Karten</th>
+            </tr>
+          </thead>
+          <tbody>
+            {played.map((s) => (
+              <tr key={s.playerId} className="border-t border-slate-800">
+                <td className="px-2 py-1">
+                  <span className="inline-block w-7 text-right font-semibold text-slate-400 tabular-nums">{s.number}</span> {s.name || 'Spieler'}
+                  {!s.started && <span className="ml-1 text-xs text-slate-400">(eingewechselt)</span>}
+                </td>
+                <td className={cell}>{s.minutes ?? '?'}</td>
+                <td className={cell}>{s.goals || ''}</td>
+                <td className={cell}>{s.assists || ''}</td>
+                <td className={cell}>{['🟨'.repeat(s.yellow), '🟧'.repeat(s.yellowRed), '🟥'.repeat(s.red)].join('')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {played.some((s) => s.minutes === null) && (
+        <p className="mt-2 text-xs text-slate-400">? = bei einem Wechsel oder Platzverweis fehlt die Minute.</p>
+      )}
+    </section>
   )
 }
 
@@ -395,6 +442,21 @@ function MatchEditor({
             theirs={match.halfAgainst}
             onChange={(halfFor, halfAgainst) => onChange({ halfFor, halfAgainst })}
           />
+          <label className="flex flex-col gap-1 text-xs text-slate-400">
+            Spieldauer
+            <select
+              className={inputClass}
+              value={matchLength(match)}
+              onChange={(e) => onChange({ durationMin: Number(e.target.value) })}
+              title="Für die Spielminuten je Spieler"
+            >
+              {[...new Set([...MATCH_LENGTHS, matchLength(match)])].map((m) => (
+                <option key={m} value={m}>
+                  {m} min
+                </option>
+              ))}
+            </select>
+          </label>
           <p className="pb-2 text-xs text-slate-500">Leer lassen = Tore aus dem Spielverlauf zählen.</p>
         </div>
       </section>

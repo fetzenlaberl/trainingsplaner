@@ -46,6 +46,8 @@ export interface Match {
   players: MatchPlayer[]
   events: MatchEvent[]
   notes: string
+  /** Length of the match in minutes (missing = 90) */
+  durationMin?: number
   createdAt: number
   updatedAt: number
 }
@@ -259,6 +261,9 @@ export function matchFromData(value: unknown): Match | null {
     players,
     events,
     notes: value.notes.slice(0, MAX_MATCH_NOTES),
+    ...(typeof value.durationMin === 'number' && Number.isInteger(value.durationMin) && value.durationMin >= 10 && value.durationMin <= 130
+      ? { durationMin: value.durationMin }
+      : {}),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
   }

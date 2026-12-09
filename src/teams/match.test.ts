@@ -81,6 +81,8 @@ describe('score and events', () => {
     expect(matchFromData({ ...match, venue: 'neutral' })).toBeNull()
     expect(matchFromData({ ...match, goalsFor: -1 })).toBeNull()
     expect(matchFromData({ ...match, events: [{ ...goal, kind: 'corner' }] })).toBeNull()
+    expect(matchFromData({ ...match, durationMin: 70 })?.durationMin).toBe(70)
+    expect(matchFromData({ ...match, durationMin: 500 })).not.toHaveProperty('durationMin')
   })
 
   it('lists the newest match first', () => {

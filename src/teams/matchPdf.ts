@@ -10,6 +10,7 @@ import {
   sortedEvents,
   type Match,
 } from './match'
+import { matchLength, matchPlayerStats, playedStats } from './matchStats'
 
 const MARGIN = 18
 const PAGE_HEIGHT = 297
@@ -64,6 +65,33 @@ export async function exportMatchPdf(match: Match, teamName: string): Promise<vo
   text(starters.map(matchPlayerLabel).join(', ') || '–')
   heading(`Ersatzbank (${bench.length})`)
   text(bench.map(matchPlayerLabel).join(', ') || '–')
+
+  const played = playedStats(matchPlayerStats(match))
+  if (played.length > 0) {
+    heading(`Spielminuten (${matchLength(match)} min Spieldauer)`)
+    const cols = [MARGIN + 100, MARGIN + 118, MARGIN + 136]
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(9)
+    ensure(LINE)
+    doc.text('Spieler', MARGIN, y)
+    doc.text('Min.', cols[0], y, { align: 'right' })
+    doc.text('Tore', cols[1], y, { align: 'right' })
+    doc.text('Vorl.', cols[2], y, { align: 'right' })
+    doc.text('Karten', cols[2] + 6, y)
+    y += LINE
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(10)
+    for (const s of played) {
+      ensure(LINE)
+      doc.text([s.number, s.name].filter(Boolean).join(' ') + (s.started ? '' : ' (eingewechselt)'), MARGIN, y)
+      doc.text(s.minutes === null ? '?' : String(s.minutes), cols[0], y, { align: 'right' })
+      if (s.goals) doc.text(String(s.goals), cols[1], y, { align: 'right' })
+      if (s.assists) doc.text(String(s.assists), cols[2], y, { align: 'right' })
+      const cards = [s.yellow && 'Gelb', s.yellowRed && 'Gelb-Rot', s.red && 'Rot'].filter(Boolean).join(', ')
+      if (cards) doc.text(cards, cols[2] + 6, y)
+      y += LINE
+    }
+  }
 
   heading('Spielverlauf')
   const events = sortedEvents(match.events)
