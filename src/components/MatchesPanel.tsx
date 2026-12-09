@@ -1,3 +1,4 @@
+import { fileNameFromTitle } from '../model/serialize'
 import { useEffect, useState } from 'react'
 import { LiveMatch } from './LiveMatch'
 import {
@@ -22,6 +23,8 @@ import {
 } from '../teams/match'
 import { deleteMatch, listMatches, putMatch } from '../teams/matchDb'
 import { exportMatchPdf } from '../teams/matchPdf'
+import { CalendarButton } from './CalendarButton'
+import { matchEvent } from '../export/calendar'
 import { MATCH_LENGTHS, matchLength, matchPlayerStats, playedStats } from '../teams/matchStats'
 import type { Team } from '../teams/team'
 import { useSaveState } from '../hooks/useSaveState'
@@ -161,6 +164,7 @@ export function MatchesPanel({ team }: { team: Team }) {
             >
               Als PDF speichern
             </button>
+            <CalendarButton events={() => [matchEvent(open, team.name)]} fileName={`${fileNameFromTitle(matchTitle(open, team.name))}.ics`} label="📅 Kalender" />
             <button type="button" className={dangerButtonClass} onClick={() => handleDelete(open)}>
               <TrashIcon /> Löschen
             </button>

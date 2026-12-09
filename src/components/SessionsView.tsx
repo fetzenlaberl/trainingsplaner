@@ -1,3 +1,4 @@
+import { fileNameFromTitle } from '../model/serialize'
 import { useSaveState, type SaveState } from '../hooks/useSaveState'
 import { useCloudRevision } from '../cloud/cloudSync'
 import { AutoTextarea } from './AutoTextarea'
@@ -45,6 +46,8 @@ import { AttendancePanel } from './AttendancePanel'
 import { TodayAttendanceCard } from './TodayAttendanceCard'
 import { deleteAttendance } from '../teams/attendanceDb'
 import { SessionPdfMenu } from './SessionPdfMenu'
+import { CalendarButton } from './CalendarButton'
+import { sessionEvent } from '../export/calendar'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
 const MINUTE_OPTIONS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 75, 90]
@@ -433,6 +436,9 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
         />
         <SaveButton dirty={saveState === 'failed'} saving={saveState === 'saving'} onSave={onSave} savedTitle="Einheit gespeichert" />
         <SessionPdfMenu session={session} />
+        {!isTemplate && (
+          <CalendarButton events={() => [sessionEvent(session)]} fileName={`${fileNameFromTitle(session.title)}.ics`} label="📅 Kalender" />
+        )}
         {isTemplate ? (
           <button type="button" className={buttonClass} onClick={onUseTemplate} title="Eine neue Einheit (heute) aus dieser Vorlage anlegen">
             Einheit daraus anlegen

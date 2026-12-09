@@ -1,3 +1,8 @@
+import { CalendarButton } from './CalendarButton'
+import { matchEvent, sessionEvent } from '../export/calendar'
+import type { Match } from '../teams/match'
+import { listMatches } from '../teams/matchDb'
+import { listTeams } from '../teams/teamDb'
 import { useEffect, useState } from 'react'
 import { totalMinutes, type TrainingSession } from '../sessions/session'
 import { listDayIntensities, setDayIntensity } from '../sessions/dayDb'
@@ -55,6 +60,31 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
   const [importing, setImporting] = useState(false)
   const [copying, setCopying] = useState(false)
   const [lastImport, setLastImport] = useState(loadLastImport)
+  const [matches, setMatches] = useState<{ match: Match; teamName: string }[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([listMatches(), listTeams()]).then(
+      ([all, teams]) => {
+        if (cancelled) return
+        const names = new Map(teams.map((t) => [t.id, t.name]))
+        setMatches(all.filter((m) => names.has(m.teamId)).map((match) => ({ match, teamName: names.get(match.teamId)! })))
+      },
+      (err) => console.error(err),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  /** Sessions and matches of the shown week as calendar events. */
+  function weekEvents() {
+    const inWeek = (date: string) => date >= days[0] && date <= days[6]
+    return [
+      ...sessions.filter((s) => !s.template && inWeek(s.date)).map(sessionEvent),
+      ...matches.filter(({ match }) => inWeek(match.date)).map(({ match, teamName }) => matchEvent(match, teamName)),
+    ].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+  }
   // Only sessions of the last import that still exist can be taken back.
   const undoIds = lastImport.filter((id) => sessions.some((s) => s.id === id))
 
@@ -127,6 +157,12 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
             ⧉ Woche kopieren …
           </button>
         )}
+        <CalendarButton
+          events={weekEvents}
+          fileName={`Woche KW${isoWeek(days[0])}.ics`}
+          label="📅 Woche exportieren"
+          title="Alle Einheiten und Spiele dieser Woche als Kalender-Datei (.ics) – für Google-, Apple- oder Outlook-Kalender"
+        />
         {onImport && onDeleteMany && undoIds.length > 0 && (
           <button
             type="button"
