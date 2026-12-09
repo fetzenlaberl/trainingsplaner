@@ -6,6 +6,7 @@ import { currentScene, useDrillStore } from '../store/drillStore'
 import { downloadBlob } from './download'
 import type { PdfLayout } from './layout'
 import { pdfLayout } from './layout'
+import { cardLayout, cardPage, type CardMode } from './drillCard'
 import { exportDistance, exportTilt, exportTurn } from '../store/perspectiveStore'
 import { appendNotes } from './notesImage'
 import { currentFootnote, stampFootnote } from '../settings/footnote'
@@ -91,10 +92,12 @@ const BULLET_INDENT = 4
 const DESCRIPTION_FONT_SIZE = 11
 const DESCRIPTION_LINE = DESCRIPTION_FONT_SIZE * 0.3528 * 1.35 // pt to mm, with line spacing
 
-function descriptionLines(doc: JsPDF, blocks: DescriptionBlock[], width: number) {
-  doc.setFontSize(DESCRIPTION_FONT_SIZE)
+const lineHeightOf = (fontSize: number) => fontSize * 0.3528 * 1.35 // pt to mm, with line spacing
+
+function descriptionLines(doc: JsPDF, blocks: DescriptionBlock[], width: number, fontSize = DESCRIPTION_FONT_SIZE) {
+  doc.setFontSize(fontSize)
   doc.setFont('helvetica', 'normal')
-  return printLines(blocks, DESCRIPTION_LINE * 0.5, (text, w) => doc.splitTextToSize(text, w) as string[], width, BULLET_INDENT)
+  return printLines(blocks, lineHeightOf(fontSize) * 0.5, (text, w) => doc.splitTextToSize(text, w) as string[], width, (BULLET_INDENT * fontSize) / DESCRIPTION_FONT_SIZE)
 }
 
 /** Height (mm) the description needs at a width, to choose the page orientation. */
@@ -104,9 +107,14 @@ export function descriptionHeight(doc: JsPDF, description: string | DescriptionB
 }
 
 /** Description blocks in a box: headings bold, coaching points as bullets; cut with "…" when full. */
-function drawBlocks(doc: JsPDF, box: { x: number; y: number; maxWidth: number; maxHeight: number }, blocks: DescriptionBlock[]) {
-  const lineHeight = DESCRIPTION_LINE
-  const lines = descriptionLines(doc, blocks, box.maxWidth)
+export function drawBlocks(
+  doc: JsPDF,
+  box: { x: number; y: number; maxWidth: number; maxHeight: number },
+  blocks: DescriptionBlock[],
+  fontSize = DESCRIPTION_FONT_SIZE,
+) {
+  const lineHeight = lineHeightOf(fontSize)
+  const lines = descriptionLines(doc, blocks, box.maxWidth, fontSize)
   const bottom = box.y + box.maxHeight
   let y = box.y
   for (let i = 0; i < lines.length; i++) {
@@ -119,6 +127,54 @@ function drawBlocks(doc: JsPDF, box: { x: number; y: number; maxWidth: number; m
     doc.text(cut ? `${line.text} …` : line.text, box.x + line.indent, y)
     if (cut) break
   }
+}
+
+/** Field picture and description of the open drill, as used by the PDF, the card and sharing. */
+async function drillPicture(): Promise<HTMLCanvasElement> {
+  // White around the tilted pitch, so the printed page has no black corners.
+  return renderForExport('#ffffff').then(withFootnote)
+}
+
+/** Description blocks of the open drill (info line, introduction, sections). */
+function openDrillBlocks(): DescriptionBlock[] {
+  const { description, info, sections } = useDrillStore.getState()
+  return descriptionBlocks(description, sections, drillInfoLine(info))
+}
+
+const CARD_FONT_SIZE = 9
+
+/** "Übungskarte": the open drill as one A5 card or two cards on A4 (to cut apart). Returns the PDF. */
+export async function drillCardPdf(mode: CardMode): Promise<{ blob: Blob; fileName: string }> {
+  const [{ jsPDF }, canvas] = await Promise.all([import('jspdf'), drillPicture()])
+  const { title } = useDrillStore.getState()
+  const blocks = openDrillBlocks()
+  const page = cardPage(mode)
+  const doc = new jsPDF({ orientation: page.orientation, unit: 'mm', format: page.format })
+  doc.setProperties({ title })
+  const picture = canvas.toDataURL('image/jpeg', 0.9)
+  for (const frame of page.frames) {
+    const layout = cardLayout(frame, canvas.width, canvas.height)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(13)
+    doc.setTextColor(0)
+    doc.text(doc.splitTextToSize(title, layout.title.maxWidth)[0] ?? '', layout.title.x, layout.title.y)
+    doc.addImage(picture, 'JPEG', layout.image.x, layout.image.y, layout.image.width, layout.image.height)
+    if (blocks.length > 0) drawBlocks(doc, layout.text, blocks, CARD_FONT_SIZE)
+  }
+  if (page.cutX !== null) {
+    doc.setLineDashPattern([2, 2], 0)
+    doc.setDrawColor(150)
+    doc.setLineWidth(0.2)
+    doc.line(page.cutX, 4, page.cutX, 206)
+    doc.setLineDashPattern([], 0)
+  }
+  const suffix = mode === 'a5' ? 'Karte' : 'Karten'
+  return { blob: doc.output('blob'), fileName: `${fileNameFromTitle(title)} ${suffix}.pdf` }
+}
+
+export async function exportDrillCard(mode: CardMode): Promise<void> {
+  const { blob, fileName } = await drillCardPdf(mode)
+  downloadBlob(blob, fileName)
 }
 
 export async function exportPdf(): Promise<void> {

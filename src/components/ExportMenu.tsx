@@ -7,7 +7,7 @@ import type { DropdownItem } from './Dropdown'
 import { TacticSheetDialog } from './TacticSheetDialog'
 import { buttonClass } from './ui'
 
-type ExportKind = 'png' | 'pdf' | VideoFormat
+type ExportKind = 'png' | 'pdf' | 'card' | 'cards' | VideoFormat
 
 const MENU_ITEMS: { kind: ExportKind; label: string; video: boolean }[] = [
   { kind: 'png', label: 'Bild (PNG)', video: false },
@@ -37,6 +37,9 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
       if (kind === 'png' || kind === 'pdf') {
         const { exportPdf, exportPng } = await import('../export/exportDrill')
         await (kind === 'png' ? exportPng() : exportPdf())
+      } else if (kind === 'card' || kind === 'cards') {
+        const { exportDrillCard } = await import('../export/exportDrill')
+        await exportDrillCard(kind === 'card' ? 'a5' : 'a4x2')
       } else {
         const controller = new AbortController()
         abortRef.current = controller
@@ -72,6 +75,20 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
         onSelect: () => void runExport(item.kind),
       }
     }),
+    {
+      section: 'Exportieren',
+      label: 'Übungskarte A5 (PDF)',
+      hint: 'Bild, Ablauf und Coaching-Punkte kompakt – zum Mitnehmen',
+      disabled: busy,
+      onSelect: () => void runExport('card'),
+    },
+    {
+      section: 'Exportieren',
+      label: '2 Übungskarten auf A4 (PDF)',
+      hint: 'Zweimal dieselbe Karte, mit Schnittlinie',
+      disabled: busy,
+      onSelect: () => void runExport('cards'),
+    },
     {
       section: 'Exportieren',
       label: 'Taktikblatt (PDF) …',
