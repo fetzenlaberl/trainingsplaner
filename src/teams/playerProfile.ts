@@ -10,28 +10,109 @@ export interface PlayerGoal {
   doneAt: string
 }
 
+/** The four areas of an assessment. */
+export const RATING_AREAS = [
+  { key: 'technique', name: 'Technik' },
+  { key: 'tactics', name: 'Taktik' },
+  { key: 'athletics', name: 'Athletik' },
+  { key: 'attitude', name: 'Einstellung' },
+] as const
+
+export type RatingArea = (typeof RATING_AREAS)[number]['key']
+
+/** An assessment on one day: 1–5 per area (missing = not rated) and a short comment. */
+export interface PlayerRating {
+  id: string
+  /** "YYYY-MM-DD" */
+  date: string
+  scores: Partial<Record<RatingArea, number>>
+  comment: string
+}
+
 export interface PlayerProfile {
   strengths: string
   weaknesses: string
   goals: PlayerGoal[]
+  /** Assessments over the season, in any order (shown newest first) */
+  ratings: PlayerRating[]
 }
 
 export const MAX_GOALS = 30
+export const MAX_RATINGS = 100
+const MAX_COMMENT = 500
 const MAX_TEXT = 2000
 
 let counter = 0
-function goalId(): string {
+function newId(prefix: string): string {
   counter += 1
-  return `goal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}-${counter}`
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}-${counter}`
 }
+const goalId = () => newId('goal')
 
 export function emptyProfile(): PlayerProfile {
-  return { strengths: '', weaknesses: '', goals: [] }
+  return { strengths: '', weaknesses: '', goals: [], ratings: [] }
 }
 
 /** Whether anything is written in the profile (empty profiles are not stored). */
 export function hasProfile(profile: PlayerProfile | undefined): profile is PlayerProfile {
-  return !!profile && (profile.strengths.trim() !== '' || profile.weaknesses.trim() !== '' || profile.goals.length > 0)
+  return (
+    !!profile &&
+    (profile.strengths.trim() !== '' || profile.weaknesses.trim() !== '' || profile.goals.length > 0 || profile.ratings.length > 0)
+  )
+}
+
+/** A new assessment on `date`; the scores start like the latest one, so only changes need a tap. */
+export function addRating(profile: PlayerProfile, date: string): PlayerProfile {
+  if (profile.ratings.length >= MAX_RATINGS) return profile
+  const last = sortedRatings(profile.ratings)[0]
+  return { ...profile, ratings: [...profile.ratings, { id: newId('rating'), date, scores: last ? { ...last.scores } : {}, comment: '' }] }
+}
+
+export function updateRating(profile: PlayerProfile, id: string, change: Partial<Omit<PlayerRating, 'id'>>): PlayerProfile {
+  return { ...profile, ratings: profile.ratings.map((r) => (r.id === id ? { ...r, ...change } : r)) }
+}
+
+/** Sets (1–5) or clears (null) the score of one area. */
+export function setScore(profile: PlayerProfile, id: string, area: RatingArea, score: number | null): PlayerProfile {
+  return {
+    ...profile,
+    ratings: profile.ratings.map((r) => {
+      if (r.id !== id) return r
+      const scores = { ...r.scores }
+      if (score === null) delete scores[area]
+      else scores[area] = score
+      return { ...r, scores }
+    }),
+  }
+}
+
+export function removeRating(profile: PlayerProfile, id: string): PlayerProfile {
+  return { ...profile, ratings: profile.ratings.filter((r) => r.id !== id) }
+}
+
+/** Newest first. */
+export function sortedRatings(ratings: PlayerRating[]): PlayerRating[] {
+  return [...ratings].sort((a, b) => b.date.localeCompare(a.date))
+}
+
+export function latestRating(profile: PlayerProfile | undefined): PlayerRating | undefined {
+  return profile ? sortedRatings(profile.ratings)[0] : undefined
+}
+
+/** Scores of one area over time, oldest first (the last `limit` assessments that rate it). */
+export function ratingTrend(ratings: PlayerRating[], area: RatingArea, limit = 8): { date: string; score: number }[] {
+  return sortedRatings(ratings)
+    .filter((r) => r.scores[area] !== undefined)
+    .slice(0, limit)
+    .reverse()
+    .map((r) => ({ date: r.date, score: r.scores[area]! }))
+}
+
+/** Average of the rated areas, rounded to one decimal; null without any score. */
+export function ratingAverage(rating: PlayerRating | undefined): number | null {
+  if (!rating) return null
+  const values = Object.values(rating.scores).filter((v): v is number => typeof v === 'number')
+  return values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : null
 }
 
 export function addGoal(profile: PlayerProfile, text = ''): PlayerProfile {
@@ -88,6 +169,20 @@ export function profileFromData(value: unknown): PlayerProfile | undefined {
       goals.push({ id: g.id, text: text(g.text), due: date(g.due), doneAt: date(g.doneAt) })
     }
   }
-  const profile: PlayerProfile = { strengths: text(value.strengths), weaknesses: text(value.weaknesses), goals }
+  const ratings: PlayerRating[] = []
+  if (Array.isArray(value.ratings)) {
+    for (const r of value.ratings.slice(0, MAX_RATINGS)) {
+      if (!isRecord(r) || typeof r.id !== 'string' || !date(r.date)) continue
+      const scores: Partial<Record<RatingArea, number>> = {}
+      if (isRecord(r.scores)) {
+        for (const { key } of RATING_AREAS) {
+          const v = r.scores[key]
+          if (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5) scores[key] = v
+        }
+      }
+      ratings.push({ id: r.id, date: date(r.date), scores, comment: typeof r.comment === 'string' ? r.comment.slice(0, MAX_COMMENT) : '' })
+    }
+  }
+  const profile: PlayerProfile = { strengths: text(value.strengths), weaknesses: text(value.weaknesses), goals, ratings }
   return hasProfile(profile) ? profile : undefined
 }

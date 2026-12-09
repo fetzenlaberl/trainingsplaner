@@ -431,6 +431,7 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
 
       {profilePlayer && (
         <PlayerProfileDialog
+          team={team}
           player={profilePlayer}
           onChange={(profile) =>
             setPlayers(

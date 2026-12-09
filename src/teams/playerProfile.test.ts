@@ -10,6 +10,13 @@ import {
   sortedGoals,
   toggleGoal,
   updateGoal,
+  addRating,
+  latestRating,
+  profileFromData as readProfile,
+  ratingAverage,
+  ratingTrend,
+  removeRating,
+  setScore,
 } from './playerProfile'
 
 describe('player profile', () => {
@@ -56,7 +63,51 @@ describe('player profile', () => {
       strengths: 'Schnell',
       goals: [{ id: 'x', text: 'Kopfball', due: 'morgen', doneAt: '2027-01-02' }, { text: 'ohne id' }, 5],
     })
-    expect(p).toEqual({ strengths: 'Schnell', weaknesses: '', goals: [{ id: 'x', text: 'Kopfball', due: '', doneAt: '2027-01-02' }] })
+    expect(p).toEqual({ strengths: 'Schnell', weaknesses: '', goals: [{ id: 'x', text: 'Kopfball', due: '', doneAt: '2027-01-02' }], ratings: [] })
     expect(hasProfile(p)).toBe(true)
+  })
+})
+
+describe('assessments', () => {
+  it('starts a new assessment with the scores of the latest one', () => {
+    let p = addRating(emptyProfile(), '2026-09-01')
+    const first = p.ratings[0].id
+    p = setScore(p, first, 'technique', 3)
+    p = setScore(p, first, 'attitude', 5)
+    p = addRating(p, '2026-11-01')
+    const second = latestRating(p)!
+    expect(second.date).toBe('2026-11-01')
+    expect(second.scores).toEqual({ technique: 3, attitude: 5 })
+    p = setScore(p, second.id, 'technique', 4)
+    p = setScore(p, second.id, 'attitude', null)
+    expect(latestRating(p)!.scores).toEqual({ technique: 4 })
+    expect(p.ratings.find((r) => r.id === first)!.scores.technique).toBe(3)
+    expect(hasProfile(p)).toBe(true)
+    expect(removeRating(removeRating(p, first), second.id).ratings).toHaveLength(0)
+  })
+
+  it('gives the trend of an area oldest first and the average', () => {
+    const ratings = [
+      { id: 'b', date: '2026-11-01', scores: { technique: 4 }, comment: '' },
+      { id: 'a', date: '2026-09-01', scores: { technique: 3, tactics: 2 }, comment: '' },
+      { id: 'c', date: '2027-01-15', scores: { tactics: 3 }, comment: '' },
+    ]
+    expect(ratingTrend(ratings, 'technique')).toEqual([
+      { date: '2026-09-01', score: 3 },
+      { date: '2026-11-01', score: 4 },
+    ])
+    expect(ratingTrend(ratings, 'tactics', 1)).toEqual([{ date: '2027-01-15', score: 3 }])
+    expect(ratingAverage(ratings[1])).toBe(2.5)
+    expect(ratingAverage({ id: 'x', date: '2026-01-01', scores: {}, comment: '' })).toBeNull()
+  })
+
+  it('reads stored assessments and drops invalid scores', () => {
+    const p = readProfile({
+      ratings: [
+        { id: 'r', date: '2026-10-01', scores: { technique: 4, tactics: 9, athletics: 2.5, attitude: '5' }, comment: 'gut' },
+        { id: 'bad', date: 'gestern', scores: {} },
+      ],
+    })
+    expect(p?.ratings).toEqual([{ id: 'r', date: '2026-10-01', scores: { technique: 4 }, comment: 'gut' }])
   })
 })

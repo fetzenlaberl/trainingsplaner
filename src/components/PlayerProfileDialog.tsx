@@ -13,19 +13,22 @@ import {
   updateGoal,
   type PlayerProfile,
 } from '../teams/playerProfile'
-import { playerLabel, type TeamPlayer } from '../teams/team'
+import { playerLabel, type Team, type TeamPlayer } from '../teams/team'
+import { PlayerSeasonLine, RatingList } from './PlayerRatings'
 import { TrashIcon } from './TrashIcon'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
 /**
- * Development profile of one player: strengths, areas to work on and goals with an optional
- * target date, ticked off when reached. Changes are saved with the squad straight away.
+ * Development profile of one player: season figures, strengths, areas to work on, goals with an
+ * optional target date (ticked off when reached) and assessments over the season. Changes are saved with the squad straight away.
  */
 export function PlayerProfileDialog({
+  team,
   player,
   onChange,
   onClose,
 }: {
+  team: Team
   player: TeamPlayer
   onChange: (profile: PlayerProfile | undefined) => void
   onClose: () => void
@@ -63,12 +66,13 @@ export function PlayerProfileDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="profile-title"
-        className="flex max-h-full w-full max-w-lg flex-col gap-4 rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl outline-none"
+        className="flex max-h-full w-full max-w-2xl flex-col gap-4 rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl outline-none"
       >
         <h2 id="profile-title" className="text-base font-semibold text-white">
           {playerLabel(player) || 'Spieler'} <span className="font-normal text-slate-400">· Entwicklung</span>
         </h2>
         <div className="-mx-3 flex min-h-0 flex-col gap-4 overflow-y-auto px-3">
+          <PlayerSeasonLine team={team} playerId={player.id} today={today} />
           <label className="flex flex-col gap-1 text-sm text-slate-400">
             Stärken
             <textarea
@@ -155,6 +159,7 @@ export function PlayerProfileDialog({
               })}
             </ul>
           </div>
+          <RatingList profile={profile} today={today} onChange={set} />
           <p className="text-xs text-slate-500">
             Bleibt nur auf diesem Gerät (kein Abgleich mit Google Drive) und kommt mit in die Sicherungsdatei.
           </p>

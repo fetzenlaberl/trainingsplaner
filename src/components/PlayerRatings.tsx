@@ -1,0 +1,189 @@
+import { useEffect, useState } from 'react'
+import type { Attendance } from '../teams/attendance'
+import { listAttendance } from '../teams/attendanceDb'
+import type { Match } from '../teams/match'
+import { listMatches } from '../teams/matchDb'
+import {
+  addRating,
+  MAX_RATINGS,
+  RATING_AREAS,
+  ratingTrend,
+  removeRating,
+  setScore,
+  sortedRatings,
+  updateRating,
+  type PlayerProfile,
+  type PlayerRating,
+} from '../teams/playerProfile'
+import { attendanceText, inRange, playerSeasonRows, presetRange } from '../teams/seasonStats'
+import type { Team } from '../teams/team'
+import { RatingStars } from './LibraryEntryNotes'
+import { TrashIcon } from './TrashIcon'
+import { buttonClass, dangerButtonClass, inputClass } from './ui'
+
+/** Season figures of one player (current season 1 July – 30 June): training, matches, minutes, goals. */
+export function PlayerSeasonLine({ team, playerId, today }: { team: Team; playerId: string; today: string }) {
+  const [data, setData] = useState<{ matches: Match[]; attendance: Attendance[] } | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([listMatches(), listAttendance()]).then(
+      ([matches, attendance]) => {
+        if (!cancelled) setData({ matches: matches.filter((m) => m.teamId === team.id), attendance: attendance.filter((a) => a.teamId === team.id) })
+      },
+      (err) => {
+        console.error(err)
+        if (!cancelled) setData({ matches: [], attendance: [] })
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [team.id])
+  if (!data) return null
+  const range = presetRange('season', today)
+  const row = playerSeasonRows(
+    team,
+    data.matches.filter((m) => inRange(m.date, range)),
+    data.attendance.filter((a) => inRange(a.date, range)),
+  ).find((r) => r.playerId === playerId)
+  if (!row) return null
+  const season = `${range.from.slice(0, 4)}/${range.to.slice(2, 4)}`
+  const parts = [
+    `Training ${attendanceText(row)}`,
+    `${row.appearances} ${row.appearances === 1 ? 'Spiel' : 'Spiele'}`,
+    `${row.minutes} Min.`,
+    `${row.goals} ${row.goals === 1 ? 'Tor' : 'Tore'}`,
+    `${row.assists} ${row.assists === 1 ? 'Vorlage' : 'Vorlagen'}`,
+  ]
+  return (
+    <p className="rounded-lg bg-slate-800/60 px-3 py-2 text-sm text-slate-300">
+      <span className="font-semibold text-slate-200">Saison {season}:</span> {parts.join(' · ')}
+    </p>
+  )
+}
+
+/** Small bars per area: the last assessments, oldest left. */
+export function RatingTrendView({ profile }: { profile: PlayerProfile }) {
+  if (profile.ratings.length === 0) return null
+  return (
+    <div className="grid grid-cols-[auto_1fr_auto] items-end gap-x-3 gap-y-1.5" aria-label="Verlauf der Einschätzungen">
+      {RATING_AREAS.map(({ key, name }) => {
+        const trend = ratingTrend(profile.ratings, key)
+        const last = trend.at(-1)?.score
+        const before = trend.at(-2)?.score
+        const change = last === undefined || before === undefined ? 0 : last - before
+        return (
+          <div key={key} className="contents">
+            <span className="text-sm text-slate-300">{name}</span>
+            <div className="flex h-7 items-end gap-1" title={trend.map((t) => t.score).join(' → ')}>
+              {trend.length === 0 && <span className="self-center text-xs text-slate-600">–</span>}
+              {trend.map((t, i) => (
+                <span
+                  key={`${t.date}-${i}`}
+                  className={`w-4 rounded-t-sm ${i === trend.length - 1 ? 'bg-emerald-500' : 'bg-slate-500'}`}
+                  style={{ height: `${(t.score / 5) * 100}%` }}
+                />
+              ))}
+            </div>
+            <span className="w-10 text-right text-sm font-semibold text-slate-200">
+              {last ?? ''}{' '}
+              {change !== 0 && (
+                <span className={`text-xs ${change > 0 ? 'text-emerald-400' : 'text-rose-400'}`} aria-label={change > 0 ? 'besser' : 'schlechter'}>
+                  {change > 0 ? '▲' : '▼'}
+                </span>
+              )}
+            </span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Assessments: "+ Einschätzung", each with date, stars per area and a short comment. */
+export function RatingList({ profile, today, onChange }: { profile: PlayerProfile; today: string; onChange: (p: PlayerProfile) => void }) {
+  const ratings = sortedRatings(profile.ratings)
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold text-slate-200">
+          Einschätzungen <span className="font-normal text-slate-400">· {ratings.length}</span>
+        </h3>
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={profile.ratings.length >= MAX_RATINGS}
+          title="Neue Einschätzung mit heutigem Datum; die Sterne starten wie bei der letzten"
+          onClick={() => onChange(addRating(profile, today))}
+        >
+          + Einschätzung
+        </button>
+      </div>
+      {ratings.length === 0 && (
+        <p className="text-sm text-slate-500">Noch keine Einschätzung. Tipp: alle 4–6 Wochen kurz eintragen, dann sieht man den Verlauf.</p>
+      )}
+      <RatingTrendView profile={profile} />
+      <ul className="flex flex-col gap-2">
+        {ratings.slice(0, VISIBLE).map((rating) => (
+          <RatingCard key={rating.id} rating={rating} profile={profile} onChange={onChange} />
+        ))}
+      </ul>
+      {ratings.length > VISIBLE && (
+        <details className="rounded-lg border border-slate-700 p-2">
+          <summary className="flex min-h-9 cursor-pointer items-center px-1 text-sm text-slate-300">Ältere Einschätzungen ({ratings.length - VISIBLE})</summary>
+          <ul className="mt-2 flex flex-col gap-2">
+            {ratings.slice(VISIBLE).map((rating) => (
+              <RatingCard key={rating.id} rating={rating} profile={profile} onChange={onChange} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  )
+}
+
+/** How many assessments are open; older ones fold away. */
+const VISIBLE = 2
+
+function RatingCard({ rating, profile, onChange }: { rating: PlayerRating; profile: PlayerProfile; onChange: (p: PlayerProfile) => void }) {
+  return (
+          <li className="flex flex-col gap-1.5 rounded-lg border border-slate-700 bg-slate-800/40 p-2">
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                className={`${inputClass} py-1 text-sm`}
+                aria-label="Datum der Einschätzung"
+                value={rating.date}
+                onChange={(e) => e.target.value && onChange(updateRating(profile, rating.id, { date: e.target.value }))}
+              />
+              <button
+                type="button"
+                className={`${dangerButtonClass} ml-auto`}
+                aria-label="Einschätzung löschen"
+                title="Einschätzung löschen"
+                onClick={() => {
+                  if (window.confirm('Diese Einschätzung löschen?')) onChange(removeRating(profile, rating.id))
+                }}
+              >
+                <TrashIcon />
+              </button>
+            </div>
+            <div className="grid grid-cols-[6rem_auto] items-center gap-x-2 sm:grid-cols-[6rem_auto_6rem_auto]">
+              {RATING_AREAS.map(({ key, name }) => (
+                <div key={key} className="contents">
+                  <span className="text-sm text-slate-400">{name}</span>
+                  <RatingStars label={name} rating={rating.scores[key]} onChange={(score) => onChange(setScore(profile, rating.id, key, score))} />
+                </div>
+              ))}
+            </div>
+            <input
+              className={`${inputClass} text-sm`}
+              aria-label="Kommentar"
+              placeholder="Kommentar (optional), z. B. „deutlich mutiger im 1 gegen 1“"
+              maxLength={500}
+              value={rating.comment}
+              onChange={(e) => onChange(updateRating(profile, rating.id, { comment: e.target.value }))}
+            />
+          </li>
+  )
+}

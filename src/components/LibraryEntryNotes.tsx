@@ -4,9 +4,17 @@ import { AutoTextarea } from './AutoTextarea'
 import { buttonClass } from './ui'
 
 /** 1–5 stars; tapping the current rating again clears it. */
-export function RatingStars({ rating, onChange }: { rating: number | undefined; onChange: (rating: number | null) => void }) {
+export function RatingStars({
+  rating,
+  onChange,
+  label = 'Bewertung',
+}: {
+  rating: number | undefined
+  onChange: (rating: number | null) => void
+  label?: string
+}) {
   return (
-    <div role="group" aria-label="Bewertung" className="flex items-center">
+    <div role="group" aria-label={label} className="flex items-center">
       {[1, 2, 3, 4, 5].map((n) => {
         const on = rating !== undefined && n <= rating
         return (
