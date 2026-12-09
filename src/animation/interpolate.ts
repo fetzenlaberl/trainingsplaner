@@ -4,6 +4,7 @@ import type { Item, Line, Scene, Zone } from '../model/types'
 import { zoneCorners } from '../items/zones'
 import { ATTACH_DISTANCE } from './scenes'
 import { ballHeightAt, hasBallHeight } from '../lines/ballHeight'
+import { stepWindows, windowProgress, type MotionOptions } from './stepTiming'
 
 /** An item as shown in an animation frame; opacity < 1 while fading in or out. */
 export interface FrameItem extends Item {
@@ -96,19 +97,23 @@ function flightHeight(path: Line, t: number): number {
 }
 
 /** Item states between two scenes at progress t (0..1). */
-export function interpolateScenes(from: Scene, to: Scene, t: number): FrameItem[] {
+export function interpolateScenes(from: Scene, to: Scene, t: number, options: MotionOptions = {}): FrameItem[] {
   const targets = new Map(to.items.map((item) => [item.id, item]))
+  const windows = options.steps ? stepWindows(from.lines) : null
   const result: FrameItem[] = from.items.map((item) => {
     const target = targets.get(item.id)
     if (!target) return { ...item, opacity: 1 - t, glow: glowOf(item) }
     const path = findPathLine(from.lines, item, target)
+    // With "Schritte nacheinander" an item on a numbered line moves only in the time of its step.
+    const window = path?.step != null ? windows?.get(path.step) : undefined
+    const p = window ? windowProgress(t, window) : t
     // A ball on a lofted pass or shot flies a parabola above its line.
-    const lift = item.type === 'ball' && path?.height && hasBallHeight(path.type) ? flightHeight(path, t) : 0
+    const lift = item.type === 'ball' && path?.height && hasBallHeight(path.type) ? flightHeight(path, p) : 0
     return {
       ...item,
-      ...positionAt(item, target, path, t),
+      ...positionAt(item, target, path, p),
       ...(lift > 0 ? { lift } : {}),
-      rotation: lerpAngle(item.rotation, target.rotation, t),
+      rotation: lerpAngle(item.rotation, target.rotation, p),
       size: item.size + (target.size - item.size) * t,
       glow: glowOf(item) + (glowOf(target) - glowOf(item)) * t,
       opacity: 1,
@@ -156,13 +161,13 @@ export function interpolateZones(from: Zone[], to: Zone[], t: number): FrameZone
 }
 
 /** Everything needed to draw the animation at `time` (ms). */
-export function frameAt(scenes: Scene[], time: number): Frame {
+export function frameAt(scenes: Scene[], time: number, options: MotionOptions = {}): Frame {
   const { index, progress } = locateTime(scenes, time)
   const from = scenes[index]
   const to = scenes[index + 1]
   return {
     items: to
-      ? interpolateScenes(from, to, progress)
+      ? interpolateScenes(from, to, progress, options)
       : from.items.map((i) => ({ ...i, opacity: 1, glow: glowOf(i) })),
     lines: from.lines,
     zones: to ? interpolateZones(from.zones, to.zones, progress) : from.zones.map((z) => ({ ...z, opacity: 1 })),

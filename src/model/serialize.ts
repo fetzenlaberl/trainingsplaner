@@ -130,7 +130,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 52: look of the step numbers on lines (`stepStyle`).
 // Version 53: title card placed, turned, sized and colored, shown in chosen scenes, info cards (`titleCard.cards`).
 // Version 54: own camera distance (`camera.distance`, strength of the perspective).
-export const FILE_VERSION = 54
+// Version 55: numbered lines run one step after the other (`stepTiming`).
+export const FILE_VERSION = 55
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -210,6 +211,8 @@ export function emptyDrill(): Drill {
     fieldType: 'full',
     pitch: { ...NEW_DRILL_PITCH_STYLE },
     scenes: [{ durationMs: DEFAULT_SCENE_DURATION_MS, items: [], lines: [], zones: [] }],
+    // New drills play numbered steps one after the other; older files keep playing everything at once.
+    stepTiming: true,
   }
 }
 
@@ -266,6 +269,8 @@ export function drillFromData(data: unknown): Drill {
     // Day of the last change and the footnote switch were added in version 37.
     ...(typeof data.changedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.changedAt) ? { changedAt: data.changedAt } : {}),
     ...(data.hideFootnote === true ? { hideFootnote: true } : {}),
+    // Version 55.
+    ...(data.stepTiming === true ? { stepTiming: true as const } : {}),
     ...parseCamera(data.camera),
     ...parseGuides(data.guides),
     ...parseTitleCard(data.titleCard),

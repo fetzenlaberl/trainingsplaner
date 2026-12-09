@@ -5,7 +5,7 @@ import type { Item, ItemType, LineType, Point, Scene } from '../model/types'
 export const ATTACH_DISTANCE = 2
 
 /** Which item types move along which line type when a new scene is created. */
-const MOVERS: Record<LineType, ItemType[]> = {
+export const MOVERS: Record<LineType, ItemType[]> = {
   pass: ['ball'],
   shot: ['ball'],
   run: ['player'],

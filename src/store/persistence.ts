@@ -28,6 +28,7 @@ export function startAutosave(): () => void {
       s.images === prev.images &&
       s.changedAt === prev.changedAt &&
       s.hideFootnote === prev.hideFootnote &&
+      s.stepTiming === prev.stepTiming &&
       s.camera === prev.camera &&
       s.guides === prev.guides &&
       s.titleCard === prev.titleCard

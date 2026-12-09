@@ -81,6 +81,8 @@ export interface DrillState extends DrillContent {
   changedAt: string | undefined
   /** No footnote on this drill's graphics */
   hideFootnote: boolean
+  /** "Schritte nacheinander" in the animation */
+  stepTiming: boolean
   /** The single selected element, or null when nothing or several elements are selected */
   selectedId: string | null
   /** All selected elements (rectangle, Shift/Ctrl + click, "Mehrfach") */
@@ -290,6 +292,7 @@ export interface DrillState extends DrillContent {
   loadDrill: (drill: Drill) => void
   newDrill: () => void
   setHideFootnote: (hide: boolean) => void
+  setStepTiming: (on: boolean) => void
   /** Sets the title card as one undo step (`live`: no step, for dragging, sliders and typing between snapshot and pushHistory) */
   setTitleCard: (card: TitleCard | null, live?: boolean) => void
   /**

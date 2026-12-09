@@ -278,7 +278,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   // The 3D view is for watching and presenting only; editing happens in the flat view.
   const locked = animating || perspective !== null
   const drawing = tool !== 'select' && !animating
-  const frame = animating ? frameAt(scenes, time) : null
+  const stepTiming = useDrillStore((s) => s.stepTiming)
+  const frame = animating ? frameAt(scenes, time, { steps: stepTiming }) : null
   const items = frame ? frame.items : scenes[sceneIndex].items
   const lines = frame ? frame.lines : scenes[sceneIndex].lines
   const zones = frame ? frame.zones : scenes[sceneIndex].zones

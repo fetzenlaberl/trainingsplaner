@@ -309,6 +309,8 @@ export interface Drill {
   changedAt?: string
   /** No footnote on this drill's graphics */
   hideFootnote?: boolean
+  /** "Schritte nacheinander": numbered lines run one step after the other in the animation (missing = all at once) */
+  stepTiming?: true
 }
 
 /**

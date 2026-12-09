@@ -262,6 +262,7 @@ export function Timeline() {
             ))}
           </select>
         </label>
+        <StepTimingButton />
         <CaptionInput />
       </div>
     </div>
@@ -368,6 +369,24 @@ function GhostButton() {
       className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
     >
       👻<span className="hidden lg:inline">Vorherige Szenen</span>
+    </button>
+  )
+}
+
+/** "①② Schritte nacheinander": numbered lines run one step after the other (saved with the drill). */
+function StepTimingButton() {
+  const on = useDrillStore((s) => s.stepTiming)
+  const setOn = useDrillStore((s) => s.setStepTiming)
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label="Schritte nacheinander abspielen"
+      title="Beim Abspielen laufen nummerierte Pfeile der Reihe nach: erst alle mit ①, dann ②, … Pfeile ohne Nummer laufen über die ganze Szene. Gilt für die ganze Übung, auch im Video."
+      onClick={() => setOn(!on)}
+      className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+    >
+      ①②<span className="hidden lg:inline">Schritte nacheinander</span>
     </button>
   )
 }

@@ -1,3 +1,4 @@
+import type { MotionOptions } from '../animation/stepTiming'
 import { stampFootnote } from '../settings/footnote'
 import { captionAt, sceneNumberAt, stampCaption } from '../animation/caption'
 import { stampTitleCards, titleCardShownIn } from '../animation/titleCard'
@@ -41,6 +42,8 @@ interface RecordOptions {
   speed: number
   /** Base camera of the drill; scenes with an own camera override it, the view glides between them */
   camera: Camera
+  /** How movements are timed inside a scene ("Schritte nacheinander") */
+  motion?: MotionOptions
   /** Text and opacity of the footnote in the bottom right corner, or null */
   footnote?: { text: string; opacity: number } | null
   /** Title card in the top left corner with the drill's title (the scene caption becomes its subtitle) */
@@ -61,6 +64,7 @@ export async function recordAnimation({
   images,
   speed,
   camera,
+  motion = {},
   footnote = null,
   titleCard = null,
   onProgress,
@@ -96,7 +100,7 @@ export async function recordAnimation({
   let uprightStage: Konva.Stage | null = null
 
   const drawFrame = (time: number) => {
-    const frame = frameAt(scenes, time)
+    const frame = frameAt(scenes, time, motion)
     // Camera of this moment; in perspective, standing items are drawn upright on top of the tilted ground.
     const { tilt, turn, distance } = cameraAt(scenes, camera, 0, time)
     // The flat picture shows exactly the visible field area, so the drill's own distance refers to it.
