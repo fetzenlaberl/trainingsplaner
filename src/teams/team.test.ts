@@ -123,3 +123,15 @@ describe('positions', () => {
     expect(isKeeper(null)).toBe(false)
   })
 })
+
+describe('player profile in stored teams', () => {
+  it('keeps the profile of a player and of a player in the trash', async () => {
+    const { teamFromData } = await import('./team')
+    const player = { id: 'p1', name: 'Lena', number: '7', position: null, starter: true, profile: { strengths: 'Schnell', weaknesses: '', goals: [] } }
+    const team = teamFromData({ id: 't', name: 'U13', color: '#fff', players: [player], trash: [{ ...player, id: 'p2' }], createdAt: 1, updatedAt: 1 })
+    expect(team?.players[0].profile?.strengths).toBe('Schnell')
+    expect(team?.trash?.[0].profile?.strengths).toBe('Schnell')
+    const plain = teamFromData({ id: 't', name: 'U13', color: '#fff', players: [{ ...player, profile: undefined }], createdAt: 1, updatedAt: 1 })
+    expect(plain?.players[0]).not.toHaveProperty('profile')
+  })
+})

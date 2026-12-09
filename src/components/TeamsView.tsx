@@ -26,6 +26,8 @@ import { deleteTeam, listTeams, putTeam } from '../teams/teamDb'
 import { useSaveState, type SaveState } from '../hooks/useSaveState'
 import { SaveButton } from './SaveButton'
 import { TrashIcon } from './TrashIcon'
+import { PlayerProfileDialog } from './PlayerProfileDialog'
+import { openGoals } from '../teams/playerProfile'
 import { MatchesPanel } from './MatchesPanel'
 import { SeasonStatsPanel } from './SeasonStatsPanel'
 import { deleteAttendance, listAttendance } from '../teams/attendanceDb'
@@ -251,6 +253,8 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
   const reportInputRef = useRef<HTMLInputElement>(null)
   const [reportTeams, setReportTeams] = useState<ReportTeam[] | null>(null)
   const [readingReport, setReadingReport] = useState(false)
+  const [profileId, setProfileId] = useState<string | null>(null)
+  const profilePlayer = team.players.find((p) => p.id === profileId) ?? null
 
   function applyImport(players: CsvPlayer[], mode: ImportMode) {
     onChange({ players: importPlayers(team, players, mode).players })
@@ -425,6 +429,22 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
         />
       )}
 
+      {profilePlayer && (
+        <PlayerProfileDialog
+          player={profilePlayer}
+          onChange={(profile) =>
+            setPlayers(
+              team.players.map((p) => {
+                if (p.id !== profilePlayer.id) return p
+                const { profile: _old, ...rest } = p
+                return profile ? { ...rest, profile } : rest
+              }),
+            )
+          }
+          onClose={() => setProfileId(null)}
+        />
+      )}
+
       {team.players.length === 0 && (
         <p className="text-sm text-slate-400">Noch keine Spieler. Füge sie mit „+ Spieler“ hinzu.</p>
       )}
@@ -471,6 +491,20 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
               />
               Startelf
             </label>
+            <button
+              type="button"
+              className={`${buttonClass} ${player.profile ? 'text-emerald-300' : ''}`}
+              title="Entwicklung: Stärken, Baustellen und Ziele dieses Spielers"
+              aria-label="Entwicklung"
+              onClick={() => setProfileId(player.id)}
+            >
+              📈
+              {openGoals(player.profile).length > 0 && (
+                <span className="ml-1 rounded-full bg-emerald-700 px-1.5 text-xs text-white" aria-label={`${openGoals(player.profile).length} offene Ziele`}>
+                  {openGoals(player.profile).length}
+                </span>
+              )}
+            </button>
             <button
               type="button"
               className={buttonClass}
@@ -541,7 +575,7 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
       )}
       <p className="text-xs text-slate-500">
         Die Daten bleiben nur in diesem Browser. Für die Aufstellung genügen Name, Nummer und Position – bitte keine
-        weiteren persönlichen Daten eintragen.
+        weiteren persönlichen Daten eintragen; Notizen unter „📈 Entwicklung“ sachlich und sportlich halten.
       </p>
     </div>
   )

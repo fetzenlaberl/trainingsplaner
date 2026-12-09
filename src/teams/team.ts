@@ -1,4 +1,5 @@
 // Squads (teams with players) and their validation for backups.
+import { profileFromData, type PlayerProfile } from './playerProfile'
 
 export type Position =
   | 'TW'
@@ -100,6 +101,8 @@ export interface TeamPlayer {
   position: Position | null
   /** Part of the starting eleven used by "Aufstellen" */
   starter: boolean
+  /** Strengths, areas to work on and goals (only when something is written) */
+  profile?: PlayerProfile
 }
 
 export interface Team {
@@ -286,12 +289,14 @@ function playersFromData(list: unknown[]): TeamPlayer[] | null {
     ) {
       return null
     }
+    const profile = profileFromData(p.profile)
     players.push({
       id: p.id,
       name: p.name,
       number: p.number,
       position: p.position as Position | null,
       starter: p.starter,
+      ...(profile ? { profile } : {}),
     })
   }
   return players
