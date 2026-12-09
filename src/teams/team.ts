@@ -164,6 +164,15 @@ export function importPlayers(
   return { ...team, players }
 }
 
+/** Sets (or, with undefined, removes) the development profile of one player. */
+export function setPlayerProfile(players: TeamPlayer[], id: string, profile: PlayerProfile | undefined): TeamPlayer[] {
+  return players.map((p) => {
+    if (p.id !== id) return p
+    const { profile: _old, ...rest } = p
+    return profile ? { ...rest, profile } : rest
+  })
+}
+
 /** Moves the player at `index` one step up (-1) or down (+1). */
 export function movePlayer(players: TeamPlayer[], index: number, direction: -1 | 1): TeamPlayer[] {
   const target = index + direction

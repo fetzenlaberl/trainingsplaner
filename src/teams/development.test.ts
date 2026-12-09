@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest'
+import { daysBetween, developmentRows, sinceText, sortDevelopment } from './development'
+import type { Team, TeamPlayer } from './team'
+
+const player = (id: string, name: string, profile?: TeamPlayer['profile']): TeamPlayer => ({ id, name, number: id, position: null, starter: true, ...(profile ? { profile } : {}) })
+
+const team: Team = {
+  id: 't',
+  name: 'U13',
+  color: '#fff',
+  createdAt: 1,
+  updatedAt: 1,
+  players: [
+    player('1', 'Lena', {
+      strengths: '',
+      weaknesses: '',
+      goals: [
+        { id: 'a', text: 'a', due: '2026-11-01', doneAt: '' },
+        { id: 'b', text: 'b', due: '', doneAt: '' },
+        { id: 'c', text: 'c', due: '', doneAt: '2026-10-01' },
+      ],
+      ratings: [
+        { id: 'r1', date: '2026-09-01', scores: { technique: 2 }, comment: '' },
+        { id: 'r2', date: '2026-12-01', scores: { technique: 4, tactics: 3 }, comment: '' },
+      ],
+    }),
+    player('2', 'Ali'),
+    player('3', 'Tom', { strengths: '', weaknesses: '', goals: [], ratings: [{ id: 'r', date: '2026-09-15', scores: { attitude: 5 }, comment: '' }] }),
+  ],
+}
+
+describe('development overview', () => {
+  it('counts days, goals and finds who is due', () => {
+    expect(daysBetween('2026-12-01', '2026-12-09')).toBe(8)
+    const [lena, ali, tom] = developmentRows(team, '2026-12-09')
+    expect(lena).toMatchObject({ daysSince: 8, stale: false, average: 3.5, openGoals: 2, overdueGoals: 1, reachedGoals: 1 })
+    expect(ali).toMatchObject({ daysSince: null, stale: true, average: null, openGoals: 0 })
+    expect(tom).toMatchObject({ daysSince: 85, stale: true, average: 5 })
+  })
+
+  it('sorts', () => {
+    const rows = developmentRows(team, '2026-12-09')
+    const names = (key: Parameters<typeof sortDevelopment>[1]) => sortDevelopment(rows, key).map((r) => r.player.name)
+    expect(names('squad')).toEqual(['Lena', 'Ali', 'Tom'])
+    expect(names('name')).toEqual(['Ali', 'Lena', 'Tom'])
+    expect(names('due')).toEqual(['Ali', 'Tom', 'Lena'])
+    expect(names('average')).toEqual(['Tom', 'Lena', 'Ali'])
+    expect(names('goals')).toEqual(['Lena', 'Ali', 'Tom'])
+  })
+
+  it('writes the time since the last assessment', () => {
+    expect(sinceText(null)).toBe('noch nie')
+    expect(sinceText(0)).toBe('heute')
+    expect(sinceText(1)).toBe('vor 1 Tag')
+    expect(sinceText(30)).toBe('vor 30 Tagen')
+  })
+})

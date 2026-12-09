@@ -17,6 +17,7 @@ import {
   type Position,
   type Team,
   type TeamPlayer,
+  setPlayerProfile,
 } from '../teams/team'
 import { CSV_TEMPLATE, decodeCsv, parsePlayersCsv, type CsvPlayer } from '../teams/teamCsv'
 import { ImportError, readPdfText } from '../import/fileImport'
@@ -27,6 +28,7 @@ import { useSaveState, type SaveState } from '../hooks/useSaveState'
 import { SaveButton } from './SaveButton'
 import { TrashIcon } from './TrashIcon'
 import { PlayerProfileDialog } from './PlayerProfileDialog'
+import { DevelopmentPanel } from './DevelopmentPanel'
 import { openGoals } from '../teams/playerProfile'
 import { MatchesPanel } from './MatchesPanel'
 import { SeasonStatsPanel } from './SeasonStatsPanel'
@@ -50,7 +52,7 @@ export function TeamsView() {
   const [teams, setTeams] = useState<Team[] | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<'squad' | 'matches' | 'stats'>('squad')
+  const [tab, setTab] = useState<'squad' | 'matches' | 'stats' | 'development'>('squad')
   const phone = useIsPhone()
 
   useEffect(() => {
@@ -115,6 +117,7 @@ export function TeamsView() {
           ['squad', 'Kader'],
           ['matches', phone ? 'Spiele' : 'Spielberichte'],
           ['stats', 'Auswertung'],
+          ['development', 'Entwicklung'],
         ] as const
       ).map(([key, label]) => (
         <button
@@ -145,6 +148,8 @@ export function TeamsView() {
       />
     ) : tab === 'matches' ? (
       <MatchesPanel key={selected.id} team={selected} />
+    ) : tab === 'development' ? (
+      <DevelopmentPanel key={selected.id} team={selected} onChange={update} />
     ) : (
       <SeasonStatsPanel key={selected.id} team={selected} />
     )
@@ -433,15 +438,7 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
         <PlayerProfileDialog
           team={team}
           player={profilePlayer}
-          onChange={(profile) =>
-            setPlayers(
-              team.players.map((p) => {
-                if (p.id !== profilePlayer.id) return p
-                const { profile: _old, ...rest } = p
-                return profile ? { ...rest, profile } : rest
-              }),
-            )
-          }
+          onChange={(profile) => setPlayers(setPlayerProfile(team.players, profilePlayer.id, profile))}
           onClose={() => setProfileId(null)}
         />
       )}

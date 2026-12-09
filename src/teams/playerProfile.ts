@@ -12,10 +12,10 @@ export interface PlayerGoal {
 
 /** The four areas of an assessment. */
 export const RATING_AREAS = [
-  { key: 'technique', name: 'Technik' },
-  { key: 'tactics', name: 'Taktik' },
-  { key: 'athletics', name: 'Athletik' },
-  { key: 'attitude', name: 'Einstellung' },
+  { key: 'technique', name: 'Technik', short: 'Tech' },
+  { key: 'tactics', name: 'Taktik', short: 'Takt' },
+  { key: 'athletics', name: 'Athletik', short: 'Athl' },
+  { key: 'attitude', name: 'Einstellung', short: 'Einst' },
 ] as const
 
 export type RatingArea = (typeof RATING_AREAS)[number]['key']
