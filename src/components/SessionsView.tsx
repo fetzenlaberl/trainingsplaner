@@ -7,7 +7,10 @@ import type { LibraryEntry } from '../library/library'
 import { isEditorDirty, openEntryInEditor } from '../library/libraryActions'
 import { listEntries } from '../library/libraryDb'
 import {
+  BLOCK_PHASES,
   clampMinutes,
+  phaseInfo,
+  phaseMinutes,
   createSession,
   boardBlock,
   drillBlock,
@@ -18,9 +21,11 @@ import {
   scheduleRows,
   sortSessions,
   totalMinutes,
+  type BlockPhase,
   type SessionBlock,
   type TrainingSession,
 } from '../sessions/session'
+import { materialLine, sessionNeeds } from '../sessions/material'
 import { deleteSession, listSessions, putSession, putSessions } from '../sessions/sessionDb'
 import { useViewStore } from '../store/viewStore'
 import { kindInfo, SESSION_KINDS, type SessionKind } from '../sessions/week'
@@ -261,10 +266,13 @@ interface SessionEditorProps {
 function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, saveState, onSave, onDuplicate, onDelete }: SessionEditorProps) {
   const [pickerOpen, setPickerOpen] = useState(false)
   const [boardPickerOpen, setBoardPickerOpen] = useState(false)
-  const [exporting, setExporting] = useState(false)
+  const [exporting, setExporting] = useState<'full' | 'sheet' | null>(null)
   const setView = useViewStore((s) => s.setView)
   const byId = new Map(entries.map((e) => [e.id, e]))
   const rows = scheduleRows(session)
+  const phases = phaseMinutes(session)
+  const needs = sessionNeeds(session.blocks.flatMap((b) => (b.drillId && byId.get(b.drillId) ? [byId.get(b.drillId)!.drill] : [])))
+  const material = materialLine(needs)
 
   const setBlocks = (blocks: SessionBlock[]) => onChange({ blocks })
   const updateBlock = (id: string, change: Partial<SessionBlock>) =>
@@ -287,16 +295,16 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
     setView('editor')
   }
 
-  async function handlePdf() {
-    setExporting(true)
+  async function handlePdf(kind: 'full' | 'sheet') {
+    setExporting(kind)
     try {
-      const { exportSessionPdf } = await import('../sessions/sessionPdf')
-      await exportSessionPdf(session)
+      const { exportSessionPdf, exportSessionSheet } = await import('../sessions/sessionPdf')
+      await (kind === 'full' ? exportSessionPdf(session) : exportSessionSheet(session))
     } catch (err) {
       console.error(err)
       window.alert('Das PDF konnte nicht erstellt werden.')
     } finally {
-      setExporting(false)
+      setExporting(null)
     }
   }
 
@@ -311,8 +319,11 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
           onChange={(e) => onChange({ title: e.target.value })}
         />
         <SaveButton dirty={saveState === 'failed'} saving={saveState === 'saving'} onSave={onSave} savedTitle="Einheit gespeichert" />
-        <button type="button" className={buttonClass} disabled={exporting} onClick={handlePdf}>
-          {exporting ? 'PDF wird erstellt …' : 'PDF'}
+        <button type="button" className={buttonClass} disabled={exporting !== null} onClick={() => void handlePdf('full')} title="Ausführliches PDF: Ablauf, danach jede Übung auf einer eigenen Seite">
+          {exporting === 'full' ? 'PDF wird erstellt …' : 'PDF'}
+        </button>
+        <button type="button" className={buttonClass} disabled={exporting !== null} onClick={() => void handlePdf('sheet')} title="Trainingsplan auf einer Seite für den Platz: Ablauf mit Uhrzeiten, kleine Bilder, Material">
+          {exporting === 'sheet' ? 'PDF wird erstellt …' : 'Plan (1 Seite)'}
         </button>
         <button type="button" className={buttonClass} onClick={onDuplicate}>
           Duplizieren
@@ -403,6 +414,29 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
         </div>
       </div>
 
+      {session.blocks.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900/60 p-3 text-sm">
+          <div className="flex flex-wrap items-center gap-2" aria-label="Minuten je Phase">
+            {phases.map((p) => (
+              <span key={p.key ?? 'none'} className="flex items-center gap-1.5 rounded-md bg-slate-800 px-2 py-1 text-slate-200">
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: p.color }} />
+                {p.name} {p.minutes} min
+              </span>
+            ))}
+          </div>
+          <div className="text-slate-300">
+            <span className="font-semibold text-white">Material: </span>
+            {material || <span className="text-slate-400">keines in den Übungen eingezeichnet</span>}
+            {needs.players !== null && (
+              <>
+                {' · '}
+                <span className="font-semibold text-white">Spieler: </span>bis zu {needs.players}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {session.blocks.length === 0 && (
         <p className="text-sm text-slate-400">
           Noch keine Blöcke. Füge Übungen aus der Bibliothek oder freie Blöcke (z. B. Trinkpause) hinzu.
@@ -419,7 +453,8 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
             // buttons, so they get the full width. Wide screens: everything in one row.
             <li
               key={block.id}
-              className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-xl border border-slate-700 bg-slate-900 p-3 sm:grid-cols-[auto_1fr_auto] min-[70rem]:grid-cols-[auto_6rem_1fr_auto]"
+              className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 rounded-xl border border-l-4 border-slate-700 bg-slate-900 p-3 sm:grid-cols-[auto_1fr_auto] min-[70rem]:grid-cols-[auto_6rem_1fr_auto]"
+              style={block.phase ? { borderLeftColor: phaseInfo(block.phase).color } : undefined}
             >
               <div className="flex items-start gap-3 sm:row-span-2 min-[70rem]:row-span-1">
                 <span className="mt-1 w-6 text-right font-semibold text-slate-400">{number}.</span>
@@ -476,7 +511,21 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
                   onChange={(notes) => updateBlock(block.id, { notes })}
                 />
               </div>
-              <div className="col-span-2 flex items-start gap-1 sm:col-span-1 sm:col-start-3 sm:row-start-1 min-[70rem]:col-start-4">
+              <div className="col-span-2 flex flex-wrap items-start gap-1 sm:col-span-1 sm:col-start-3 sm:row-start-1 min-[70rem]:col-start-4">
+                <select
+                  className={inputClass}
+                  aria-label="Phase"
+                  title="Teil der Einheit"
+                  value={block.phase ?? ''}
+                  onChange={(e) => updateBlock(block.id, { phase: (e.target.value || undefined) as BlockPhase | undefined })}
+                >
+                  <option value="">– Phase –</option>
+                  {BLOCK_PHASES.map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
                 <select
                   className={inputClass}
                   aria-label="Dauer"
@@ -539,7 +588,9 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
           entries={entries}
           onClose={() => setPickerOpen(false)}
           onPick={(entry) => {
-            setBlocks([...session.blocks, drillBlock(entry)])
+            // The first drill is usually the warm-up, later ones the main part (changeable per block).
+            const phase: BlockPhase = session.blocks.some((b) => b.drillId) ? 'main' : 'warmup'
+            setBlocks([...session.blocks, { ...drillBlock(entry), phase }])
             setPickerOpen(false)
           }}
         />

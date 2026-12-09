@@ -167,3 +167,24 @@ describe('drawing-board blocks', () => {
     expect(findBoardPage([nb], { notebookId: nb.id, pageId: 'gone' })).toBeNull()
   })
 })
+
+describe('block phases', () => {
+  it('sums the minutes per phase and keeps the phase when loading', async () => {
+    const { createSession, freeBlock, phaseMinutes, sessionFromData } = await import('./session')
+    const s = createSession(1)
+    s.blocks = [
+      { ...freeBlock('Einlaufen', 15), phase: 'warmup' },
+      { ...freeBlock('Spielform', 30), phase: 'main' },
+      freeBlock(),
+      { ...freeBlock('Frei', 10), phase: undefined },
+    ]
+    expect(phaseMinutes(s).map((p) => [p.name, p.minutes])).toEqual([
+      ['Aufwärmen', 15],
+      ['Hauptteil', 30],
+      ['Pause', 5],
+      ['ohne Phase', 10],
+    ])
+    const loaded = sessionFromData(JSON.parse(JSON.stringify({ ...s, blocks: [...s.blocks, { ...freeBlock(), phase: 'nonsense' }] })))!
+    expect(loaded.blocks.map((b) => b.phase)).toEqual(['warmup', 'main', 'break', undefined, undefined])
+  })
+})

@@ -5,7 +5,8 @@ import type { LibraryEntry } from '../library/library'
 import { listEntries } from '../library/libraryDb'
 import { drillInfoLine } from '../model/drillInfo'
 import { fileNameFromTitle } from '../model/serialize'
-import { scheduleRows, sessionMetaLine, totalMinutes, type SessionBlock, type TrainingSession } from './session'
+import { phaseInfo, phaseMinutes, scheduleRows, sessionMetaLine, totalMinutes, type SessionBlock, type TrainingSession } from './session'
+import { materialLine, sessionNeeds } from './material'
 import { listNotebooks } from '../board/boardDb'
 import { findBoardPage, pageSize, type Notebook } from '../board/board'
 
@@ -143,3 +144,151 @@ export async function exportSessionPdf(session: TrainingSession): Promise<void> 
   doc.save(`${fileNameFromTitle(session.title)}.pdf`)
 }
 
+
+/** Fits a picture (data URL) into a box, centered; nothing if it cannot be read. */
+function drawThumb(doc: import('jspdf').jsPDF, src: string, x: number, y: number, w: number, h: number) {
+  try {
+    const props = doc.getImageProperties(src)
+    const scale = Math.min(w / props.width, h / props.height)
+    const iw = props.width * scale
+    const ih = props.height * scale
+    doc.addImage(src, src.startsWith('data:image/png') ? 'PNG' : 'JPEG', x + (w - iw) / 2, y + (h - ih) / 2, iw, ih)
+  } catch {
+    // unreadable picture: the row stays without it
+  }
+}
+
+/**
+ * The session on one A4 page to take onto the pitch: schedule with clock times and phases,
+ * small pictures of the drills and sketches, the material and players needed. Very long
+ * sessions continue on a second page.
+ */
+export async function exportSessionSheet(session: TrainingSession): Promise<void> {
+  const [{ jsPDF }, entries, notebooks] = await Promise.all([import('jspdf'), listEntries(), listNotebooks().catch((): Notebook[] => [])])
+  const byId = new Map<string, LibraryEntry>(entries.map((e) => [e.id, e]))
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  doc.setProperties({ title: session.title })
+  const right = PAGE_WIDTH - MARGIN
+  let y = MARGIN + 5
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(18)
+  doc.setTextColor(0)
+  for (const line of doc.splitTextToSize(session.title || 'Trainingseinheit', right - MARGIN) as string[]) {
+    doc.text(line, MARGIN, y)
+    y += 7
+  }
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(10)
+  doc.setTextColor(80)
+  const meta = [sessionMetaLine(session), `${totalMinutes(session)} min`].filter(Boolean).join(' · ')
+  doc.text(meta, MARGIN, y)
+  y += 5
+  if (session.goal.trim()) {
+    doc.setTextColor(0)
+    for (const line of doc.splitTextToSize(`Ziel: ${session.goal.trim()}`, right - MARGIN) as string[]) {
+      doc.text(line, MARGIN, y)
+      y += 4.5
+    }
+  }
+  // Minutes per phase as small colored labels
+  let x = MARGIN
+  doc.setFontSize(9)
+  for (const p of phaseMinutes(session)) {
+    const label = `${p.name} ${p.minutes} min`
+    doc.setFillColor(p.color)
+    doc.rect(x, y - 2.6, 2.6, 2.6, 'F')
+    doc.setTextColor(60)
+    doc.text(label, x + 3.6, y)
+    x += 3.6 + doc.getTextWidth(label) + 5
+  }
+  y += 5
+
+  const needs = sessionNeeds(session.blocks.flatMap((b) => (b.drillId && byId.get(b.drillId) ? [byId.get(b.drillId)!.drill] : [])))
+  const material = materialLine(needs)
+  const footer = [material ? `Material: ${material}` : '', needs.players !== null ? `Spieler: bis zu ${needs.players}` : ''].filter(Boolean).join('   ·   ')
+  doc.setFontSize(9.5)
+  const footerLines = footer ? (doc.splitTextToSize(footer, right - MARGIN) as string[]) : []
+  const footerHeight = footerLines.length > 0 ? footerLines.length * 4.5 + 6 : 0
+
+  const rows = scheduleRows(session)
+  const pictureOf = (block: SessionBlock): string | null => {
+    const entry = block.drillId ? byId.get(block.drillId) : undefined
+    return entry?.thumbnail ?? (block.board ? findBoardPage(notebooks, block.board)?.page.thumbnail : undefined) ?? null
+  }
+  // Rows without a picture (breaks, free blocks) stay low; pictured rows share the rest of the page.
+  const PLAIN_ROW = 13
+  const pictured = rows.filter((r) => pictureOf(r.block)).length
+  const available = PAGE_BOTTOM - footerHeight - y - (rows.length - pictured) * PLAIN_ROW
+  const rowHeight = Math.max(11, Math.min(34, pictured > 0 ? available / pictured : 34))
+  const thumbHeight = rowHeight - 3
+  const thumbWidth = thumbHeight * 1.5
+  const timeCol = MARGIN + 4
+  const thumbCol = MARGIN + 30
+  const textCol = thumbCol + thumbWidth + 3
+  const textWidth = right - 14 - textCol
+
+  doc.setDrawColor(200)
+  doc.line(MARGIN, y, right, y)
+  for (const row of rows) {
+    const picture = pictureOf(row.block)
+    const height = picture ? rowHeight : PLAIN_ROW
+    if (y + height > PAGE_BOTTOM) {
+      doc.addPage('a4', 'portrait')
+      y = MARGIN
+    }
+    const block: SessionBlock = row.block
+    const entry = block.drillId ? byId.get(block.drillId) : undefined
+    const sketch = block.board ? findBoardPage(notebooks, block.board) : null
+    if (block.phase) {
+      doc.setFillColor(phaseInfo(block.phase).color)
+      doc.rect(MARGIN, y + 1, 2, height - 2, 'F')
+    }
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(10)
+    doc.setTextColor(0)
+    doc.text(row.time, timeCol, y + 5)
+    if (block.phase) {
+      doc.setFontSize(8)
+      doc.setTextColor(110)
+      doc.text(phaseInfo(block.phase).name, timeCol, y + 9)
+    }
+    if (picture) drawThumb(doc, picture, thumbCol, y + 1.5, thumbWidth, thumbHeight)
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(11)
+    doc.setTextColor(0)
+    const title = `${row.number}. ${entry?.drill.title ?? sketch?.title ?? block.title}`
+    const titleLines = (doc.splitTextToSize(title, textWidth) as string[]).slice(0, 2)
+    doc.text(titleLines, textCol, y + 5)
+    let textY = y + 5 + titleLines.length * 4.6
+    const extra = [entry ? drillInfoLine(entry.drill.info) : '', block.notes.trim()].filter(Boolean).join(' – ')
+    if (extra) {
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8.5)
+      doc.setTextColor(80)
+      const room = Math.max(0, Math.floor((y + height - 1.5 - textY) / 3.6) + 1)
+      const lines = (doc.splitTextToSize(extra, textWidth) as string[]).slice(0, room)
+      if (lines.length > 0) doc.text(lines, textCol, textY - 0.8)
+      textY += lines.length * 3.6
+    }
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(10)
+    doc.setTextColor(0)
+    doc.text(`${block.durationMin} min`, right, y + 5, { align: 'right' })
+    y += height
+    doc.line(MARGIN, y, right, y)
+  }
+
+  if (footerLines.length > 0) {
+    if (y + footerHeight > PAGE_BOTTOM + 0.01) {
+      doc.addPage('a4', 'portrait')
+      y = MARGIN
+    }
+    y += 6
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9.5)
+    doc.setTextColor(0)
+    doc.text(footerLines, MARGIN, y)
+  }
+  doc.save(`${fileNameFromTitle(session.title)}-plan.pdf`)
+}

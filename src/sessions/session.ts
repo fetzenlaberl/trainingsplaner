@@ -4,6 +4,20 @@ import { SESSION_KINDS, type SessionKind } from './week'
 export const DEFAULT_BLOCK_MINUTES = 15
 export const MAX_BLOCK_MINUTES = 240
 
+/** Part of the session a block belongs to */
+export type BlockPhase = 'warmup' | 'main' | 'cooldown' | 'break'
+
+export const BLOCK_PHASES: { key: BlockPhase; name: string; color: string }[] = [
+  { key: 'warmup', name: 'Aufwärmen', color: '#f59e0b' },
+  { key: 'main', name: 'Hauptteil', color: '#10b981' },
+  { key: 'cooldown', name: 'Schluss', color: '#3b82f6' },
+  { key: 'break', name: 'Pause', color: '#94a3b8' },
+]
+
+export function phaseInfo(phase: BlockPhase) {
+  return BLOCK_PHASES.find((p) => p.key === phase)!
+}
+
 export interface SessionBlock {
   id: string
   /** Library drill this block uses, or null for a free block (e.g. drinks break) */
@@ -14,6 +28,8 @@ export interface SessionBlock {
   notes: string
   /** Page of the drawing board shown in this block (a reference, no copy); drillId is null then */
   board?: BoardPageRef
+  /** Warm-up, main part, cool-down or break (missing = not set) */
+  phase?: BlockPhase
 }
 
 export interface BoardPageRef {
@@ -90,7 +106,18 @@ export function boardBlock(notebookId: string, pageId: string, title: string): S
 }
 
 export function freeBlock(title = 'Trinkpause', durationMin = 5): SessionBlock {
-  return { id: createId('block'), drillId: null, title, durationMin, notes: '' }
+  return { id: createId('block'), drillId: null, title, durationMin, notes: '', phase: 'break' }
+}
+
+/** Minutes per phase, in the order of BLOCK_PHASES; blocks without a phase as "ohne Phase" (key null). */
+export function phaseMinutes(session: Pick<TrainingSession, 'blocks'>): { key: BlockPhase | null; name: string; color: string; minutes: number }[] {
+  const result = BLOCK_PHASES.map((p) => ({ ...p, key: p.key as BlockPhase | null, minutes: 0 }))
+  const none = { key: null, name: 'ohne Phase', color: '#475569', minutes: 0 }
+  for (const b of session.blocks) {
+    const row = b.phase ? result.find((r) => r.key === b.phase)! : none
+    row.minutes += b.durationMin
+  }
+  return [...result, none].filter((r) => r.minutes > 0)
 }
 
 export function totalMinutes(session: Pick<TrainingSession, 'blocks'>): number {
@@ -204,6 +231,7 @@ function parseBlock(value: unknown): SessionBlock | null {
     ...(value.drillId === null && isRecord(value.board) && typeof value.board.notebookId === 'string' && typeof value.board.pageId === 'string'
       ? { board: { notebookId: value.board.notebookId, pageId: value.board.pageId } }
       : {}),
+    ...(BLOCK_PHASES.some((p) => p.key === value.phase) ? { phase: value.phase as BlockPhase } : {}),
   }
 }
 
