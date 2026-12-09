@@ -9,6 +9,11 @@ import { listEntries } from '../library/libraryDb'
 import {
   BLOCK_PHASES,
   clampMinutes,
+  copySessionTo,
+  copyWeek,
+  repeatDates,
+  sessionFromTemplate,
+  templateFromSession,
   phaseInfo,
   phaseMinutes,
   createSession,
@@ -46,6 +51,11 @@ const LOAD_ERROR =
 function today(): string {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+/** Current time for new records (outside the components, so it is clearly not part of rendering). */
+function nowMs(): number {
+  return Date.now()
 }
 
 function reportSaveError(err: unknown) {
@@ -88,7 +98,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
         setNotebooks(loadedNotebooks)
         // Keeps the open session when the lists come again after a Google Drive sync.
         setSelectedId((current) =>
-          current && loadedSessions.some((s) => s.id === current) ? current : (loadedSessions[0]?.id ?? null),
+          current && loadedSessions.some((s) => s.id === current) ? current : (sortSessions(loadedSessions).find((s) => !s.template)?.id ?? null),
         )
       },
       (err) => {
@@ -102,6 +112,9 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
   }, [cloudRevision])
 
   const selected = sessions?.find((s) => s.id === selectedId) ?? null
+  // Templates are kept apart: not in the list, the week or the season overview.
+  const regular = sessions?.filter((s) => !s.template) ?? null
+  const templates = (sessions ?? []).filter((s) => s.template).sort((a, b) => a.title.localeCompare(b.title, 'de'))
   // Every change is written at once; the save button shows the outcome.
   const { stateOf, track } = useSaveState()
 
@@ -127,6 +140,37 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
     putSessions(imported).catch(reportSaveError)
   }
 
+  /** New session from a template on a date; opens it. */
+  function handleFromTemplate(template: TrainingSession, date = today()) {
+    const session = sessionFromTemplate(template, date, nowMs())
+    save(session)
+    setSelectedId(session.id)
+    setMode('list')
+  }
+
+  function handleSaveTemplate() {
+    if (!selected) return
+    const name = window.prompt('Name der Vorlage:', selected.title)
+    if (name === null || name.trim() === '') return
+    const template = templateFromSession(selected, name.trim().slice(0, 120), nowMs())
+    save(template)
+    window.alert(`Vorlage „${template.title}“ gespeichert. Du findest sie links unter „Vorlagen“.`)
+  }
+
+  /** Copies of the selected session on the given dates (a series). */
+  function handleRepeat(dates: string[]) {
+    if (!selected || dates.length === 0) return
+    const now = nowMs()
+    handleImport(dates.map((d) => copySessionTo(selected, d, now)))
+  }
+
+  function handleCopyWeek(from: string, to: string) {
+    const copies = copyWeek(regular ?? [], from, to, nowMs())
+    if (copies.length === 0) return 0
+    handleImport(copies)
+    return copies.length
+  }
+
   function handleDeleteMany(ids: string[]) {
     const remove = new Set(ids)
     setSessions((list) => (list ?? []).filter((s) => !remove.has(s.id)))
@@ -136,7 +180,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
 
   function handleDuplicate() {
     if (!selected) return
-    const copy = duplicateSession(selected, Date.now())
+    const copy = duplicateSession(selected, nowMs())
     save(copy)
     setSelectedId(copy.id)
   }
@@ -180,7 +224,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
       {mode === 'season' ? (
         <div className="min-h-0 flex-1">
           <SeasonView
-            sessions={sessions ?? []}
+            sessions={regular ?? []}
             onOpenWeek={(monday) => {
               setWeekStart(monday)
               setMode('week')
@@ -192,7 +236,8 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
           <WeekView
             key={weekStart}
             startDate={weekStart}
-            sessions={sessions ?? []}
+            sessions={regular ?? []}
+            onCopyWeek={hideModeTabs ? undefined : handleCopyWeek}
             onOpen={(id) => {
               setSelectedId(id)
               setMode('list')
@@ -206,18 +251,36 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
       ) : (
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
           <aside className="flex max-h-56 shrink-0 flex-col border-b border-slate-700 bg-slate-900 md:max-h-none md:w-72 md:border-r md:border-b-0">
-            <div className="p-3">
+            <div className="flex flex-col gap-2 p-3">
               <button type="button" className={`${buttonClass} w-full justify-center`} onClick={() => handleNew()}>
                 + Neue Einheit
               </button>
+              {templates.length > 0 && (
+                <select
+                  className={inputClass}
+                  aria-label="Neue Einheit aus Vorlage"
+                  value=""
+                  onChange={(e) => {
+                    const t = templates.find((x) => x.id === e.target.value)
+                    if (t) handleFromTemplate(t)
+                  }}
+                >
+                  <option value="">+ Aus Vorlage (heute) …</option>
+                  {templates.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title || 'Ohne Titel'}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
             <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
               {error && <li className="p-2 text-sm text-red-300">{error}</li>}
               {!error && sessions === null && <li className="p-2 text-sm text-slate-400">Wird geladen …</li>}
-              {sessions?.length === 0 && (
+              {regular?.length === 0 && (
                 <li className="p-2 text-sm text-slate-400">Noch keine Einheiten. Leg mit „+ Neue Einheit“ los.</li>
               )}
-              {sessions?.map((s) => (
+              {regular?.map((s) => (
                 <li key={s.id}>
                   <button
                     type="button"
@@ -239,6 +302,24 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
                   </button>
                 </li>
               ))}
+              {templates.length > 0 && (
+                <li className="mt-3 border-t border-slate-700 px-1 pt-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">Vorlagen</li>
+              )}
+              {templates.map((t) => (
+                <li key={t.id}>
+                  <button
+                    type="button"
+                    aria-current={t.id === selectedId ? 'true' : undefined}
+                    onClick={() => setSelectedId(t.id)}
+                    className={`flex w-full flex-col rounded-lg px-3 py-2 text-left ${t.id === selectedId ? 'bg-emerald-700 text-white' : 'text-slate-200 hover:bg-slate-800'}`}
+                  >
+                    <span className="font-medium break-words">☆ {t.title || 'Ohne Titel'}</span>
+                    <span className="text-xs opacity-75">
+                      {totalMinutes(t)} min · {t.blocks.length} Blöcke
+                    </span>
+                  </button>
+                </li>
+              ))}
             </ul>
           </aside>
 
@@ -255,6 +336,9 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
                 onSave={() => update({})}
                 onDuplicate={handleDuplicate}
                 onDelete={handleDelete}
+                onSaveTemplate={handleSaveTemplate}
+                onUseTemplate={() => handleFromTemplate(selected)}
+                onRepeat={handleRepeat}
               />
             ) : (
               sessions && <p className="hidden text-sm text-slate-400 md:block">Wähle links eine Einheit oder leg eine neue an.</p>
@@ -277,9 +361,17 @@ interface SessionEditorProps {
   onSave: () => void
   onDuplicate: () => void
   onDelete: () => void
+  /** Saves a copy of the session as a template */
+  onSaveTemplate: () => void
+  /** Template only: a new session from it (today) */
+  onUseTemplate: () => void
+  /** Copies of the session on these dates */
+  onRepeat: (dates: string[]) => void
 }
 
-function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, saveState, onSave, onDuplicate, onDelete }: SessionEditorProps) {
+function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, saveState, onSave, onDuplicate, onDelete, onSaveTemplate, onUseTemplate, onRepeat }: SessionEditorProps) {
+  const [repeating, setRepeating] = useState(false)
+  const isTemplate = session.template === true
   const [pickerOpen, setPickerOpen] = useState(false)
   const [boardPickerOpen, setBoardPickerOpen] = useState(false)
   const [exporting, setExporting] = useState<'full' | 'sheet' | null>(null)
@@ -341,14 +433,34 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
         <button type="button" className={buttonClass} disabled={exporting !== null} onClick={() => void handlePdf('sheet')} title="Trainingsplan auf einer Seite für den Platz: Ablauf mit Uhrzeiten, kleine Bilder, Material">
           {exporting === 'sheet' ? 'PDF wird erstellt …' : 'Plan (1 Seite)'}
         </button>
-        <button type="button" className={buttonClass} onClick={onDuplicate}>
-          Duplizieren
-        </button>
+        {isTemplate ? (
+          <button type="button" className={buttonClass} onClick={onUseTemplate} title="Eine neue Einheit (heute) aus dieser Vorlage anlegen">
+            Einheit daraus anlegen
+          </button>
+        ) : (
+          <>
+            <button type="button" className={buttonClass} onClick={onDuplicate}>
+              Duplizieren
+            </button>
+            <button type="button" className={buttonClass} disabled={!session.date} onClick={() => setRepeating(true)} title={session.date ? 'Die Einheit regelmäßig wiederholen, z. B. jeden Dienstag' : 'Zuerst ein Datum eintragen'}>
+              Wiederholen …
+            </button>
+            <button type="button" className={buttonClass} onClick={onSaveTemplate} title="Eine Kopie dieser Einheit als Vorlage speichern">
+              ☆ Als Vorlage
+            </button>
+          </>
+        )}
         <button type="button" className={dangerButtonClass} onClick={onDelete}>
           Löschen
         </button>
       </div>
 
+      {isTemplate && (
+        <p className="rounded-lg border border-amber-700/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200">
+          ☆ Vorlage – erscheint nicht im Wochenplan. Mit „Einheit daraus anlegen“ entsteht eine neue Einheit; Änderungen hier ändern nur die Vorlage.
+        </p>
+      )}
+      {repeating && <RepeatDialog session={session} onClose={() => setRepeating(false)} onRepeat={(dates) => { onRepeat(dates); setRepeating(false) }} />}
       <div className="grid gap-3 sm:grid-cols-4">
         <label className="flex flex-col gap-1 text-sm text-slate-400">
           Art
@@ -615,3 +727,53 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
   )
 }
 
+
+/** Repeats a session every one or two weeks up to a date. */
+function RepeatDialog({ session, onClose, onRepeat }: { session: TrainingSession; onClose: () => void; onRepeat: (dates: string[]) => void }) {
+  const [every, setEvery] = useState(7)
+  const [until, setUntil] = useState(() => {
+    const d = new Date(`${session.date}T12:00:00`)
+    d.setDate(d.getDate() + 28)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  })
+  const dates = repeatDates(session.date, until, every)
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-label="Einheit wiederholen" className="flex w-full max-w-md flex-col gap-3 rounded-xl border border-slate-600 bg-slate-900 p-5 shadow-2xl">
+        <h2 className="text-lg font-semibold text-white">Einheit wiederholen</h2>
+        <p className="text-sm text-slate-400">
+          Legt Kopien von „{session.title || 'Ohne Titel'}“ an (mit allen Blöcken). Jede Kopie ist danach eine eigene Einheit.
+        </p>
+        <label className="flex items-center gap-2 text-sm text-slate-300">
+          Wiederholen
+          <select className={inputClass} value={every} onChange={(e) => setEvery(Number(e.target.value))}>
+            <option value={7}>jede Woche</option>
+            <option value={14}>alle 2 Wochen</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm text-slate-300">
+          bis einschließlich
+          <input type="date" className={inputClass} value={until} min={session.date} onChange={(e) => setUntil(e.target.value)} />
+        </label>
+        <p className="text-sm text-slate-300">
+          {dates.length === 0
+            ? 'Kein Termin in diesem Zeitraum.'
+            : `${dates.length} Termin${dates.length === 1 ? '' : 'e'}: ${dates.slice(0, 6).map(formatDate).join(', ')}${dates.length > 6 ? ' …' : ''}`}
+        </p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className={buttonClass} onClick={onClose}>
+            Abbrechen
+          </button>
+          <button
+            type="button"
+            className="min-h-10 rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            disabled={dates.length === 0}
+            onClick={() => onRepeat(dates)}
+          >
+            {dates.length} Einheit{dates.length === 1 ? '' : 'en'} anlegen
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

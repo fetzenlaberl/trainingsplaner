@@ -188,3 +188,40 @@ describe('block phases', () => {
     expect(loaded.blocks.map((b) => b.phase)).toEqual(['warmup', 'main', 'break', undefined, undefined])
   })
 })
+
+describe('planning faster', () => {
+  it('repeats dates weekly or every two weeks up to the end date', async () => {
+    const { repeatDates } = await import('./session')
+    expect(repeatDates('2026-12-08', '2026-12-29', 7)).toEqual(['2026-12-15', '2026-12-22', '2026-12-29'])
+    expect(repeatDates('2026-12-08', '2027-01-04', 14)).toEqual(['2026-12-22'])
+    expect(repeatDates('2026-12-08', '2026-12-08', 7)).toEqual([])
+    expect(repeatDates('', '2026-12-29', 7)).toEqual([])
+    expect(repeatDates('2026-01-01', '2030-01-01', 7)).toHaveLength(52)
+  })
+
+  it('copies a week onto the same weekdays, leaving templates out', async () => {
+    const { copyWeek, createSession, freeBlock } = await import('./session')
+    const tue = { ...createSession(1, '2026-12-08'), title: 'Di', blocks: [freeBlock()] }
+    const sun = { ...createSession(1, '2026-12-13'), title: 'So' }
+    const other = { ...createSession(1, '2026-12-14'), title: 'Nächste' }
+    const tpl = { ...createSession(1, '2026-12-09'), template: true as const }
+    const copies = copyWeek([tue, sun, other, tpl], '2026-12-07', '2027-01-04', 9)
+    expect(copies.map((c) => [c.title, c.date])).toEqual([
+      ['Di', '2027-01-05'],
+      ['So', '2027-01-10'],
+    ])
+    expect(copies[0].id).not.toBe(tue.id)
+    expect(copies[0].blocks[0].id).not.toBe(tue.blocks[0].id)
+  })
+
+  it('makes templates and sessions from them', async () => {
+    const { createSession, sessionFromData, sessionFromTemplate, templateFromSession } = await import('./session')
+    const s = { ...createSession(1, '2026-12-08'), title: 'Dienstag' }
+    const t = templateFromSession(s, 'Standard-Dienstag', 5)
+    expect(t).toMatchObject({ title: 'Standard-Dienstag', date: '', template: true })
+    expect(sessionFromData(JSON.parse(JSON.stringify(t)))?.template).toBe(true)
+    const n = sessionFromTemplate(t, '2026-12-15', 6)
+    expect(n).toMatchObject({ title: 'Standard-Dienstag', date: '2026-12-15' })
+    expect(n.template).toBeUndefined()
+  })
+})

@@ -50,6 +50,8 @@ export interface TrainingSession {
   goal: string
   notes: string
   blocks: SessionBlock[]
+  /** A template ("Vorlage") to make new sessions from: not in the list or the week planner */
+  template?: true
   createdAt: number
   updatedAt: number
 }
@@ -86,6 +88,53 @@ export function duplicateSession(session: TrainingSession, now: number): Trainin
     createdAt: now,
     updatedAt: now,
   }
+}
+
+/** A copy of a session on another date (same title, new ids; never a template). */
+export function copySessionTo(session: TrainingSession, date: string, now: number): TrainingSession {
+  const { template: _template, ...rest } = session
+  return { ...rest, id: createId('session'), date, blocks: session.blocks.map((b) => ({ ...b, id: createId('block') })), createdAt: now, updatedAt: now }
+}
+
+/** A template made of a session: no date, own name. */
+export function templateFromSession(session: TrainingSession, name: string, now: number): TrainingSession {
+  return { ...copySessionTo(session, '', now), title: name, template: true }
+}
+
+/** A new session from a template on a date (title of the template). */
+export function sessionFromTemplate(template: TrainingSession, date: string, now: number): TrainingSession {
+  return copySessionTo(template, date, now)
+}
+
+export const MAX_REPEATS = 52
+
+/** Dates after `start`, every `everyDays` days up to and including `until` (at most MAX_REPEATS). */
+export function repeatDates(start: string, until: string, everyDays: number): string[] {
+  const iso = /^\d{4}-\d{2}-\d{2}$/
+  if (!iso.test(start) || !iso.test(until) || everyDays < 1) return []
+  const result: string[] = []
+  const d = new Date(`${start}T12:00:00`)
+  for (;;) {
+    d.setDate(d.getDate() + everyDays)
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    if (date > until || result.length >= MAX_REPEATS) return result
+    result.push(date)
+  }
+}
+
+/** Copies of all dated sessions of one week (Monday `from`) on the same weekdays of the week `to`. */
+export function copyWeek(sessions: TrainingSession[], from: string, to: string, now: number): TrainingSession[] {
+  const shift = Math.round((new Date(`${to}T12:00:00`).getTime() - new Date(`${from}T12:00:00`).getTime()) / 86400000)
+  const end = new Date(`${from}T12:00:00`)
+  end.setDate(end.getDate() + 6)
+  const last = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`
+  return sessions
+    .filter((s) => !s.template && s.date >= from && s.date <= last)
+    .map((s) => {
+      const d = new Date(`${s.date}T12:00:00`)
+      d.setDate(d.getDate() + shift)
+      return copySessionTo(s, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, now)
+    })
 }
 
 export function drillBlock(entry: LibraryEntry): SessionBlock {
@@ -266,6 +315,7 @@ export function sessionFromData(value: unknown): TrainingSession | null {
     goal: value.goal,
     notes: value.notes,
     blocks: blocks as SessionBlock[],
+    ...(value.template === true ? { template: true as const } : {}),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
   }

@@ -544,7 +544,7 @@ function AddToSession({ notebook, pageIndex }: { notebook: Notebook; pageIndex: 
   const [done, setDone] = useState<string | null>(null)
   useEffect(() => {
     void listSessions()
-      .then((list) => setSessions(sortSessions(list).slice(0, 8)))
+      .then((list) => setSessions(sortSessions(list.filter((x) => !x.template)).slice(0, 8)))
       .catch(() => setSessions([]))
   }, [])
   async function add(session: TrainingSession) {

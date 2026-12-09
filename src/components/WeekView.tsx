@@ -29,6 +29,8 @@ interface WeekViewProps {
   onDeleteMany?: (ids: string[]) => void
   /** Week shown first (any day of it); default today */
   startDate?: string
+  /** Copies the sessions of the week `from` to the week `to` (Mondays); returns how many. Without it there is no copying (phone) */
+  onCopyWeek?: (from: string, to: string) => number
 }
 
 function formatDay(date: string): string {
@@ -43,7 +45,7 @@ function intensityColor(value: number): string {
 }
 
 /** Week overview: sessions per day as colored cards and the intensity of each day. */
-export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, startDate }: WeekViewProps) {
+export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, startDate, onCopyWeek }: WeekViewProps) {
   // Determined once when the view opens.
   const [today] = useState(() => toIsoDate(new Date()))
   const [anchor, setAnchor] = useState(startDate ?? today)
@@ -51,6 +53,7 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
   const cloudRevision = useCloudRevision()
   const days = weekDays(anchor)
   const [importing, setImporting] = useState(false)
+  const [copying, setCopying] = useState(false)
   const [lastImport, setLastImport] = useState(loadLastImport)
   // Only sessions of the last import that still exist can be taken back.
   const undoIds = lastImport.filter((id) => sessions.some((s) => s.id === id))
@@ -117,6 +120,11 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
         {onImport && (
           <button type="button" className={buttonClass} onClick={() => setImporting(true)}>
             📥 Plan importieren
+          </button>
+        )}
+        {onCopyWeek && (
+          <button type="button" className={buttonClass} onClick={() => setCopying(true)} title="Alle Einheiten dieser Woche in eine andere Woche kopieren">
+            ⧉ Woche kopieren …
           </button>
         )}
         {onImport && onDeleteMany && undoIds.length > 0 && (
@@ -206,9 +214,75 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
           )
         })}
       </div>
+      {copying && onCopyWeek && (
+        <CopyWeekDialog
+          from={days[0]}
+          count={days.reduce((n, d) => n + sessionsOnDay(sessions, d).length, 0)}
+          intensities={days.flatMap((d, i) => (intensities.has(d) ? [{ day: i, value: intensities.get(d)! }] : []))}
+          onClose={() => setCopying(false)}
+          onCopy={(to, withIntensities) => {
+            const n = onCopyWeek(days[0], to)
+            if (withIntensities) weekDays(to).forEach((d, i) => intensities.has(days[i]) && changeIntensity(d, intensities.get(days[i])!))
+            setCopying(false)
+            setAnchor(to)
+            if (n === 0 && !withIntensities) window.alert('In dieser Woche gibt es keine Einheiten zum Kopieren.')
+          }}
+        />
+      )}
       {importing && (
         <PlanImportDialog existing={sessions} onTake={handleImport} onClose={() => setImporting(false)} />
       )}
+    </div>
+  )
+}
+
+interface CopyWeekDialogProps {
+  /** Monday of the week being copied */
+  from: string
+  count: number
+  intensities: { day: number; value: number }[]
+  onClose: () => void
+  onCopy: (to: string, withIntensities: boolean) => void
+}
+
+/** Choose the week the sessions (and optionally the day intensities) are copied to. */
+function CopyWeekDialog({ from, count, intensities, onClose, onCopy }: CopyWeekDialogProps) {
+  const [to, setTo] = useState(() => addDays(from, 7))
+  const [withIntensities, setWithIntensities] = useState(intensities.length > 0)
+  const target = weekDays(to)[0]
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-label="Woche kopieren" className="flex w-full max-w-md flex-col gap-3 rounded-xl border border-slate-600 bg-slate-900 p-5 shadow-2xl">
+        <h2 className="text-lg font-semibold text-white">Woche kopieren</h2>
+        <p className="text-sm text-slate-400">
+          {count} Einheit{count === 1 ? '' : 'en'} der KW {isoWeek(from)} werden an denselben Wochentagen in die gewählte Woche kopiert (mit allen Blöcken). Was dort schon steht, bleibt.
+        </p>
+        <label className="flex items-center gap-2 text-sm text-slate-300">
+          In die Woche vom
+          <input type="date" className="min-h-10 rounded-md border border-slate-600 bg-slate-800 px-2 text-white" value={to} onChange={(e) => e.target.value && setTo(e.target.value)} />
+          <span className="text-slate-400">KW {isoWeek(target)}</span>
+        </label>
+        {intensities.length > 0 && (
+          <label className="flex items-center gap-2 text-sm text-slate-300">
+            <input type="checkbox" checked={withIntensities} onChange={(e) => setWithIntensities(e.target.checked)} />
+            Intensitäten der Tage mitkopieren
+          </label>
+        )}
+        {target === from && <p className="text-sm text-amber-300">Das ist dieselbe Woche.</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" className={buttonClass} onClick={onClose}>
+            Abbrechen
+          </button>
+          <button
+            type="button"
+            className="min-h-10 rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+            disabled={target === from || (count === 0 && !withIntensities)}
+            onClick={() => onCopy(target, withIntensities)}
+          >
+            Kopieren
+          </button>
+        </div>
+      </div>
     </div>
   )
 }
