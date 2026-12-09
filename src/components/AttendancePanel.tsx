@@ -32,10 +32,12 @@ function reportError(err: unknown) {
   window.alert('Die Anwesenheit konnte nicht gespeichert werden.')
 }
 
-export function AttendancePanel({ session }: { session: TrainingSession }) {
+/** `focus`: opened from the "Heute" card – the list opens and comes into view. */
+export function AttendancePanel({ session, focus = false }: { session: TrainingSession; focus?: boolean }) {
   const [teams, setTeams] = useState<Team[] | null>(null)
   const [attendance, setAttendance] = useState<Attendance | null>(null)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(focus)
+  const sectionRef = useRef<HTMLElement>(null)
   /** Latest attendance, so quick taps in a row build on each other */
   const latest = useRef<Attendance | null>(null)
   useEffect(() => {
@@ -50,7 +52,7 @@ export function AttendancePanel({ session }: { session: TrainingSession }) {
         setTeams(loadedTeams)
         const team = (loaded && loadedTeams.find((t) => t.id === loaded.teamId)) || guessTeam(loadedTeams, session.team)
         setAttendance(loaded ?? (team ? emptyAttendance(session.id, team.id, session.date) : null))
-        if (loaded) setOpen(true)
+        if (loaded || focus) setOpen(true)
       },
       (err) => {
         console.error(err)
@@ -61,7 +63,13 @@ export function AttendancePanel({ session }: { session: TrainingSession }) {
       cancelled = true
     }
     // Loaded once per session (the editor is remounted for another session).
-  }, [session.id, session.team, session.date])
+  }, [session.id, session.team, session.date, focus])
+
+  // Scrolls the list into view once it is there.
+  const ready = attendance !== null
+  useEffect(() => {
+    if (focus && ready) sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [focus, ready])
 
   // Without squads on this device there is nothing to record (e.g. a phone without squads).
   if (!teams || teams.length === 0 || !attendance) return null
@@ -84,7 +92,7 @@ export function AttendancePanel({ session }: { session: TrainingSession }) {
   }
 
   return (
-    <section className="rounded-xl border border-slate-700 bg-slate-900/60">
+    <section ref={sectionRef} className="scroll-mt-16 rounded-xl border border-slate-700 bg-slate-900/60">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-left">
         <span className="text-slate-400">{open ? '▾' : '▸'}</span>
         <span className="font-semibold text-white">Anwesenheit</span>

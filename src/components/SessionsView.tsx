@@ -42,6 +42,7 @@ import { boardPageTitle, findBoardPage, type Notebook } from '../board/board'
 import { WeekView } from './WeekView'
 import { SeasonView } from './SeasonView'
 import { AttendancePanel } from './AttendancePanel'
+import { TodayAttendanceCard } from './TodayAttendanceCard'
 import { deleteAttendance } from '../teams/attendanceDb'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
@@ -84,6 +85,8 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
   const [entries, setEntries] = useState<LibraryEntry[]>([])
   const [notebooks, setNotebooks] = useState<Notebook[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  /** Session whose attendance list was opened from the "Heute" card (opens and scrolls to it) */
+  const [attendanceFor, setAttendanceFor] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [mode, setMode] = useState<'list' | 'week' | 'season'>(initialMode)
   /** Week the week view opens at (chosen in the season overview) */
@@ -252,6 +255,14 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
           />
         </div>
       ) : (
+        <>
+        <TodayAttendanceCard
+          sessions={regular ?? []}
+          onOpen={(id) => {
+            setSelectedId(id)
+            setAttendanceFor(id)
+          }}
+        />
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row">
           <aside className="flex max-h-56 shrink-0 flex-col border-b border-slate-700 bg-slate-900 md:max-h-none md:w-72 md:border-r md:border-b-0">
             <div className="flex flex-col gap-2 p-3">
@@ -331,6 +342,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
               <SessionEditor
                 key={selected.id}
                 session={selected}
+                focusAttendance={attendanceFor === selected.id}
                 entries={entries}
                 notebooks={notebooks}
                 canOpenBoard={!hideModeTabs}
@@ -348,6 +360,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
             )}
           </section>
         </div>
+        </>
       )}
     </div>
   )
@@ -370,9 +383,11 @@ interface SessionEditorProps {
   onUseTemplate: () => void
   /** Copies of the session on these dates */
   onRepeat: (dates: string[]) => void
+  /** Opens the attendance list and scrolls to it */
+  focusAttendance?: boolean
 }
 
-function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, saveState, onSave, onDuplicate, onDelete, onSaveTemplate, onUseTemplate, onRepeat }: SessionEditorProps) {
+function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, saveState, onSave, onDuplicate, onDelete, onSaveTemplate, onUseTemplate, onRepeat, focusAttendance = false }: SessionEditorProps) {
   const [repeating, setRepeating] = useState(false)
   const isTemplate = session.template === true
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -526,7 +541,7 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
         />
       </label>
 
-      {!isTemplate && session.kind !== 'match' && <AttendancePanel session={session} />}
+      {!isTemplate && session.kind !== 'match' && <AttendancePanel session={session} focus={focusAttendance} />}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-white">

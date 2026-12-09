@@ -11,9 +11,13 @@ export function putAttendances(list: Attendance[]): Promise<void> {
   return putAll('attendance', list)
 }
 
+/** Window event after an attendance was saved (e.g. to update the "Heute" card). */
+export const ATTENDANCE_CHANGED = 'trainingsplaner:attendance-changed'
+
 /** Stores the attendance of a session, or removes it when nobody has a status. */
-export function saveAttendance(a: Attendance): Promise<void> {
-  return Object.keys(a.statuses).length === 0 ? removeOne('attendance', a.id) : putAll('attendance', [a])
+export async function saveAttendance(a: Attendance): Promise<void> {
+  await (Object.keys(a.statuses).length === 0 ? removeOne('attendance', a.id) : putAll('attendance', [a]))
+  window.dispatchEvent(new Event(ATTENDANCE_CHANGED))
 }
 
 export function deleteAttendance(sessionId: string): Promise<void> {

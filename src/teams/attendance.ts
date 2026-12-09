@@ -2,6 +2,7 @@
 // the device (like squads and match reports) and is never synced; it is part of the backup.
 
 import type { Team, TeamPlayer } from './team'
+import type { TrainingSession } from '../sessions/session'
 
 export type AttendanceStatus = 'present' | 'excused' | 'absent' | 'injured'
 
@@ -66,6 +67,13 @@ export function playersByNumber(players: TeamPlayer[]): TeamPlayer[] {
 export function guessTeam(teams: Team[], sessionTeam: string): Team | null {
   const name = sessionTeam.trim().toLocaleLowerCase('de')
   return (name && teams.find((t) => t.name.trim().toLocaleLowerCase('de') === name)) || teams[0] || null
+}
+
+/** Sessions of a day that take attendance (no templates, no matches), by start time. */
+export function attendanceSessionsOn(sessions: TrainingSession[], date: string): TrainingSession[] {
+  return sessions
+    .filter((s) => !s.template && s.kind !== 'match' && s.date === date)
+    .sort((a, b) => (a.startTime || '99').localeCompare(b.startTime || '99'))
 }
 
 /** Validates a stored attendance; null if broken (unknown statuses are left out). */

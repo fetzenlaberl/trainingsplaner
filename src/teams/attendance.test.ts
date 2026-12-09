@@ -1,5 +1,6 @@
+import { createSession, type TrainingSession } from '../sessions/session'
 import { describe, expect, it } from 'vitest'
-import { allPresent, attendanceCounts, attendanceFromData, emptyAttendance, guessTeam, playersByNumber, withStatus } from './attendance'
+import { allPresent, attendanceCounts, attendanceFromData, emptyAttendance, guessTeam, playersByNumber, withStatus, attendanceSessionsOn } from './attendance'
 import type { Team, TeamPlayer } from './team'
 
 const player = (id: string, number: string, name: string): TeamPlayer => ({ id, name, number, position: null, starter: false })
@@ -34,5 +35,25 @@ describe('training attendance', () => {
     })
     expect(attendanceFromData({ id: 's', teamId: 't', statuses: [], updatedAt: 1 })).toBeNull()
     expect(attendanceFromData({ id: 's', statuses: {}, updatedAt: 1 })).toBeNull()
+  })
+})
+
+describe('sessions of a day', () => {
+  it('lists the trainings of the day by start time, without templates and matches', () => {
+    const at = (id: string, date: string, startTime: string, extra: Partial<TrainingSession> = {}): TrainingSession => ({
+      ...createSession(1, date),
+      id,
+      startTime,
+      ...extra,
+    })
+    const sessions = [
+      at('late', '2026-12-09', '18:00'),
+      at('early', '2026-12-09', '09:30'),
+      at('notime', '2026-12-09', ''),
+      at('match', '2026-12-09', '15:00', { kind: 'match' }),
+      at('template', '2026-12-09', '10:00', { template: true }),
+      at('other', '2026-12-10', '18:00'),
+    ]
+    expect(attendanceSessionsOn(sessions, '2026-12-09').map((s) => s.id)).toEqual(['early', 'late', 'notime'])
   })
 })
