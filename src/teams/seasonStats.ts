@@ -1,0 +1,257 @@
+// Season evaluation of a squad: team record from the match reports and one row per player with
+// training attendance, appearances, minutes, goals, assists and cards in a date range.
+
+import type { Attendance } from './attendance'
+import { matchOutcome, matchScore, type Match } from './match'
+import { matchPlayerStats } from './matchStats'
+import type { Team } from './team'
+
+export interface DateRange {
+  /** YYYY-MM-DD, inclusive; empty = open */
+  from: string
+  to: string
+}
+
+export type RangePreset = 'season' | 'first' | 'second' | 'all' | 'custom'
+
+export const RANGE_PRESETS: { key: RangePreset; name: string }[] = [
+  { key: 'season', name: 'Saison' },
+  { key: 'first', name: 'Herbst' },
+  { key: 'second', name: 'Frühjahr' },
+  { key: 'all', name: 'Alles' },
+  { key: 'custom', name: 'Frei' },
+]
+
+/** Football season (1 July – 30 June) containing the day; halves: July–December and January–June. */
+export function presetRange(preset: Exclude<RangePreset, 'custom'>, today: string): DateRange {
+  if (preset === 'all') return { from: '', to: '' }
+  const year = Number(today.slice(0, 4))
+  const start = Number(today.slice(5, 7)) >= 7 ? year : year - 1
+  if (preset === 'first') return { from: `${start}-07-01`, to: `${start}-12-31` }
+  if (preset === 'second') return { from: `${start + 1}-01-01`, to: `${start + 1}-06-30` }
+  return { from: `${start}-07-01`, to: `${start + 1}-06-30` }
+}
+
+export function inRange(date: string, range: DateRange): boolean {
+  if (!date) return range.from === '' && range.to === ''
+  return (!range.from || date >= range.from) && (!range.to || date <= range.to)
+}
+
+export interface TeamRecord {
+  games: number
+  wins: number
+  draws: number
+  losses: number
+  goalsFor: number
+  goalsAgainst: number
+}
+
+export function teamRecord(matches: Match[]): TeamRecord {
+  const r: TeamRecord = { games: matches.length, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0 }
+  for (const m of matches) {
+    const o = matchOutcome(m)
+    if (o === 'S') r.wins++
+    else if (o === 'U') r.draws++
+    else r.losses++
+    const s = matchScore(m)
+    r.goalsFor += s.for
+    r.goalsAgainst += s.against
+  }
+  return r
+}
+
+export interface PlayerSeasonRow {
+  playerId: string
+  name: string
+  number: string
+  /** Still in the squad (false = only found in old reports or attendance) */
+  inSquad: boolean
+  /** Sessions with an entry for the player, and how often present */
+  trainings: number
+  present: number
+  excused: number
+  absent: number
+  injured: number
+  /** present / trainings in percent, null without entries */
+  attendancePct: number | null
+  appearances: number
+  starts: number
+  /** Sum of the known minutes */
+  minutes: number
+  /** Matches where the minutes were unknown (missing minute at a substitution) */
+  unknownMinutes: number
+  goals: number
+  assists: number
+  yellow: number
+  yellowRed: number
+  red: number
+}
+
+function emptyRow(playerId: string, name: string, number: string, inSquad: boolean): PlayerSeasonRow {
+  return {
+    playerId,
+    name,
+    number,
+    inSquad,
+    trainings: 0,
+    present: 0,
+    excused: 0,
+    absent: 0,
+    injured: 0,
+    attendancePct: null,
+    appearances: 0,
+    starts: 0,
+    minutes: 0,
+    unknownMinutes: 0,
+    goals: 0,
+    assists: 0,
+    yellow: 0,
+    yellowRed: 0,
+    red: 0,
+  }
+}
+
+/** Rows of the current squad plus former players who appear in the given reports. */
+export function playerSeasonRows(team: Team, matches: Match[], attendances: Attendance[]): PlayerSeasonRow[] {
+  const rows = new Map<string, PlayerSeasonRow>()
+  for (const p of team.players) rows.set(p.id, emptyRow(p.id, p.name, p.number, true))
+  for (const m of matches) {
+    for (const s of matchPlayerStats(m)) {
+      let row = rows.get(s.playerId)
+      if (!row) {
+        if (!s.appeared) continue
+        row = emptyRow(s.playerId, s.name, s.number, false)
+        rows.set(s.playerId, row)
+      }
+      if (!s.appeared) continue
+      row.appearances++
+      if (s.started) row.starts++
+      if (s.minutes === null) row.unknownMinutes++
+      else row.minutes += s.minutes
+      row.goals += s.goals
+      row.assists += s.assists
+      row.yellow += s.yellow
+      row.yellowRed += s.yellowRed
+      row.red += s.red
+    }
+  }
+  for (const a of attendances) {
+    for (const [id, status] of Object.entries(a.statuses)) {
+      const row = rows.get(id)
+      // Players who left the squad and only appear in attendance are not listed (no name known).
+      if (!row) continue
+      row.trainings++
+      row[status === 'present' ? 'present' : status]++
+    }
+  }
+  for (const row of rows.values()) row.attendancePct = row.trainings ? Math.round((row.present / row.trainings) * 100) : null
+  return [...rows.values()]
+}
+
+export type SortKey = 'number' | 'name' | 'attendancePct' | 'appearances' | 'starts' | 'minutes' | 'goals' | 'assists' | 'cards'
+
+export const SORT_COLUMNS: { key: SortKey; name: string; title: string }[] = [
+  { key: 'number', name: 'Nr.', title: 'Rückennummer' },
+  { key: 'name', name: 'Spieler', title: 'Name' },
+  { key: 'attendancePct', name: 'Training', title: 'Trainingsbeteiligung (da / eingetragen)' },
+  { key: 'appearances', name: 'Einsätze', title: 'Spiele mit Einsatz' },
+  { key: 'starts', name: 'Startelf', title: 'davon in der Startelf' },
+  { key: 'minutes', name: 'Minuten', title: 'Spielminuten' },
+  { key: 'goals', name: 'Tore', title: 'Tore' },
+  { key: 'assists', name: 'Vorl.', title: 'Vorlagen' },
+  { key: 'cards', name: 'Karten', title: 'Gelb / Gelb-Rot / Rot' },
+]
+
+const cardWeight = (r: PlayerSeasonRow) => r.red * 100 + r.yellowRed * 10 + r.yellow
+const numberValue = (r: PlayerSeasonRow) => {
+  const n = Number.parseInt(r.number, 10)
+  return Number.isNaN(n) ? Number.POSITIVE_INFINITY : n
+}
+
+/** Sorted rows: number and name ascending, numbers by default descending (most first). */
+export function sortRows(rows: PlayerSeasonRow[], key: SortKey, descending: boolean): PlayerSeasonRow[] {
+  const value = (r: PlayerSeasonRow): number | string => {
+    switch (key) {
+      case 'number':
+        return numberValue(r)
+      case 'name':
+        return r.name.toLocaleLowerCase('de')
+      case 'attendancePct':
+        return r.attendancePct ?? -1
+      case 'cards':
+        return cardWeight(r)
+      default:
+        return r[key]
+    }
+  }
+  const sorted = [...rows].sort((a, b) => {
+    const va = value(a)
+    const vb = value(b)
+    const c = typeof va === 'string' ? va.localeCompare(String(vb), 'de') : va - (vb as number) || 0
+    return c || numberValue(a) - numberValue(b)
+  })
+  return descending ? sorted.reverse() : sorted
+}
+
+/** Default direction when a column is chosen. */
+export function defaultDescending(key: SortKey): boolean {
+  return key !== 'number' && key !== 'name'
+}
+
+export function attendanceText(r: PlayerSeasonRow): string {
+  return r.attendancePct === null ? '–' : `${r.attendancePct} % (${r.present}/${r.trainings})`
+}
+
+export function cardsText(r: PlayerSeasonRow): string {
+  return [r.yellow, r.yellowRed, r.red].some(Boolean) ? `${r.yellow}/${r.yellowRed}/${r.red}` : ''
+}
+
+function csvCell(value: string | number): string {
+  const s = String(value)
+  return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+/** Table for Excel (semicolon-separated, as German Excel expects; UTF-8 with BOM). */
+export function seasonCsv(rows: PlayerSeasonRow[]): string {
+  const header = [
+    'Nr.',
+    'Name',
+    'Trainings eingetragen',
+    'da',
+    'entschuldigt',
+    'fehlt',
+    'verletzt',
+    'Trainingsbeteiligung %',
+    'Einsätze',
+    'Startelf',
+    'Minuten',
+    'Tore',
+    'Vorlagen',
+    'Gelb',
+    'Gelb-Rot',
+    'Rot',
+  ]
+  const lines = rows.map((r) =>
+    [
+      r.number,
+      r.name,
+      r.trainings,
+      r.present,
+      r.excused,
+      r.absent,
+      r.injured,
+      r.attendancePct ?? '',
+      r.appearances,
+      r.starts,
+      r.minutes,
+      r.goals,
+      r.assists,
+      r.yellow,
+      r.yellowRed,
+      r.red,
+    ]
+      .map(csvCell)
+      .join(';'),
+  )
+  return '﻿' + [header.join(';'), ...lines].join('\r\n') + '\r\n'
+}

@@ -27,6 +27,8 @@ import { useSaveState, type SaveState } from '../hooks/useSaveState'
 import { SaveButton } from './SaveButton'
 import { TrashIcon } from './TrashIcon'
 import { MatchesPanel } from './MatchesPanel'
+import { SeasonStatsPanel } from './SeasonStatsPanel'
+import { deleteAttendance, listAttendance } from '../teams/attendanceDb'
 import { deleteMatch, listMatches } from '../teams/matchDb'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
@@ -45,7 +47,7 @@ export function TeamsView() {
   const [teams, setTeams] = useState<Team[] | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<'squad' | 'matches'>('squad')
+  const [tab, setTab] = useState<'squad' | 'matches' | 'stats'>('squad')
 
   useEffect(() => {
     let cancelled = false
@@ -84,7 +86,7 @@ export function TeamsView() {
   }
 
   function handleDelete() {
-    if (!selected || !window.confirm(`„${selected.name}“ mit allen Spielern und Spielberichten löschen?`)) return
+    if (!selected || !window.confirm(`„${selected.name}“ mit allen Spielern, Spielberichten und der Anwesenheit löschen?`)) return
     const remaining = (teams ?? []).filter((t) => t.id !== selected.id)
     setTeams(remaining)
     setSelectedId(remaining[0]?.id ?? null)
@@ -92,6 +94,9 @@ export function TeamsView() {
     const teamId = selected.id
     listMatches()
       .then((all) => Promise.all(all.filter((m) => m.teamId === teamId).map((m) => deleteMatch(m.id))))
+      .catch(reportSaveError)
+    listAttendance()
+      .then((all) => Promise.all(all.filter((a) => a.teamId === teamId).map((a) => deleteAttendance(a.id))))
       .catch(reportSaveError)
   }
 
@@ -138,6 +143,7 @@ export function TeamsView() {
                 [
                   ['squad', 'Kader'],
                   ['matches', 'Spielberichte'],
+                  ['stats', 'Auswertung'],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -163,8 +169,10 @@ export function TeamsView() {
                 onSave={() => update({})}
                 onDelete={handleDelete}
               />
-            ) : (
+            ) : tab === 'matches' ? (
               <MatchesPanel key={selected.id} team={selected} />
+            ) : (
+              <SeasonStatsPanel key={selected.id} team={selected} />
             )}
           </>
         ) : (

@@ -1,0 +1,187 @@
+import { useEffect, useState } from 'react'
+import type { Attendance } from '../teams/attendance'
+import { listAttendance } from '../teams/attendanceDb'
+import type { Match } from '../teams/match'
+import { listMatches } from '../teams/matchDb'
+import type { Team } from '../teams/team'
+import {
+  attendanceText,
+  cardsText,
+  defaultDescending,
+  inRange,
+  playerSeasonRows,
+  presetRange,
+  RANGE_PRESETS,
+  seasonCsv,
+  SORT_COLUMNS,
+  sortRows,
+  teamRecord,
+  type DateRange,
+  type RangePreset,
+  type SortKey,
+} from '../teams/seasonStats'
+import { exportSeasonPdf, rangeText } from '../teams/seasonPdf'
+import { downloadBlob } from '../export/download'
+import { fileNameFromTitle } from '../model/serialize'
+import { buttonClass, inputClass } from './ui'
+
+// "Auswertung" of a squad: team record and a sortable table per player over a date range.
+
+function todayText(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+export function SeasonStatsPanel({ team }: { team: Team }) {
+  const [data, setData] = useState<{ matches: Match[]; attendance: Attendance[] } | null>(null)
+  const [preset, setPreset] = useState<RangePreset>('season')
+  const [custom, setCustom] = useState<DateRange>(() => presetRange('season', todayText()))
+  const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: 'number', descending: false })
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([listMatches(), listAttendance()]).then(
+      ([matches, attendance]) => {
+        if (!cancelled) setData({ matches: matches.filter((m) => m.teamId === team.id), attendance: attendance.filter((a) => a.teamId === team.id) })
+      },
+      (err) => {
+        console.error(err)
+        if (!cancelled) setData({ matches: [], attendance: [] })
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [team.id])
+
+  if (!data) return <p className="text-sm text-slate-400">Wird geladen …</p>
+
+  const range = preset === 'custom' ? custom : presetRange(preset, todayText())
+  const matches = data.matches.filter((m) => inRange(m.date, range))
+  const attendance = data.attendance.filter((a) => inRange(a.date, range))
+  const record = teamRecord(matches)
+  const rows = sortRows(playerSeasonRows(team, matches, attendance), sort.key, sort.descending)
+
+  function chooseSort(key: SortKey) {
+    setSort((s) => (s.key === key ? { key, descending: !s.descending } : { key, descending: defaultDescending(key) }))
+  }
+
+  function handleCsv() {
+    downloadBlob(new Blob([seasonCsv(rows)], { type: 'text/csv;charset=utf-8' }), `${fileNameFromTitle(`Auswertung ${team.name}`)}.csv`)
+  }
+
+  function handlePdf() {
+    exportSeasonPdf(team.name, range, record, attendance.length, rows).catch((err) => {
+      console.error(err)
+      window.alert('Das PDF konnte nicht erstellt werden.')
+    })
+  }
+
+  const num = 'px-2 py-1.5 text-right tabular-nums'
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col gap-4">
+      <div className="flex flex-wrap items-end gap-2">
+        <div role="group" aria-label="Zeitraum" className="flex gap-1 rounded-lg bg-slate-800 p-1">
+          {RANGE_PRESETS.map((p) => (
+            <button
+              key={p.key}
+              type="button"
+              aria-pressed={preset === p.key}
+              onClick={() => {
+                if (p.key === 'custom' && preset !== 'custom') setCustom(range)
+                setPreset(p.key)
+              }}
+              className={`min-h-8 rounded-md px-3 text-sm ${preset === p.key ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-700'}`}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+        {preset === 'custom' && (
+          <>
+            <label className="flex flex-col gap-1 text-xs text-slate-400">
+              Von
+              <input type="date" className={inputClass} value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-slate-400">
+              Bis
+              <input type="date" className={inputClass} value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
+            </label>
+          </>
+        )}
+        <span className="pb-2 text-sm text-slate-400">{rangeText(range)}</span>
+        <span className="flex-1" />
+        <button type="button" className={buttonClass} onClick={handlePdf}>
+          PDF
+        </button>
+        <button type="button" className={buttonClass} onClick={handleCsv} title="Tabelle für Excel (CSV)">
+          CSV (Excel)
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {[
+          ['Spiele', String(record.games)],
+          ['Bilanz S / U / N', `${record.wins} / ${record.draws} / ${record.losses}`],
+          ['Tore', `${record.goalsFor}:${record.goalsAgainst}`],
+          ['Trainings mit Anwesenheit', String(attendance.length)],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-xl border border-slate-700 bg-slate-900 p-3">
+            <p className="text-xs text-slate-400">{label}</p>
+            <p className="text-2xl font-bold text-white tabular-nums">{value}</p>
+          </div>
+        ))}
+      </div>
+
+      {rows.length === 0 ? (
+        <p className="text-sm text-slate-400">Der Kader ist leer.</p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-slate-700 bg-slate-900">
+          <table className="w-full text-sm text-slate-200">
+            <thead className="text-xs text-slate-400">
+              <tr>
+                {SORT_COLUMNS.map((c) => (
+                  <th key={c.key} aria-sort={sort.key === c.key ? (sort.descending ? 'descending' : 'ascending') : 'none'} className={c.key === 'name' ? 'text-left' : 'text-right'}>
+                    <button type="button" title={`${c.title} – antippen sortiert`} onClick={() => chooseSort(c.key)} className={`min-h-9 w-full px-2 font-semibold hover:text-white ${c.key === 'name' ? 'text-left' : 'text-right'} ${sort.key === c.key ? 'text-white' : ''}`}>
+                      {c.name}
+                      {sort.key === c.key ? (sort.descending ? ' ▾' : ' ▴') : ''}
+                    </button>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.playerId} className="border-t border-slate-800">
+                  <td className={`${num} font-semibold text-slate-400`}>{r.number}</td>
+                  <td className="px-2 py-1.5">
+                    {r.name || 'Ohne Namen'}
+                    {!r.inSquad && <span className="ml-1 text-xs text-slate-400">(nicht mehr im Kader)</span>}
+                  </td>
+                  <td className={num} title={r.trainings ? `${r.present} da · ${r.excused} entschuldigt · ${r.absent} fehlt · ${r.injured} verletzt` : 'Keine Anwesenheit eingetragen'}>
+                    {attendanceText(r)}
+                  </td>
+                  <td className={num}>{r.appearances}</td>
+                  <td className={num}>{r.starts}</td>
+                  <td className={num}>
+                    {r.minutes}
+                    {r.unknownMinutes > 0 && <span title="In mindestens einem Spiel fehlt bei einem Wechsel oder Platzverweis die Minute">*</span>}
+                  </td>
+                  <td className={num}>{r.goals || ''}</td>
+                  <td className={num}>{r.assists || ''}</td>
+                  <td className={num} title="Gelb / Gelb-Rot / Rot">
+                    {cardsText(r)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-xs text-slate-400">
+        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
+      </p>
+    </div>
+  )
+}
