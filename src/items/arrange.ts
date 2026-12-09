@@ -101,14 +101,15 @@ const angle = (deg: number) => ((deg % 360) + 360) % 360
  * Mirrors the elements at the middle of their extent, left↔right or top↔bottom as on the screen.
  * Objects turn to face the mirrored way, lines and zones (also free corners) are mirrored.
  */
-export function mirrorSelection(sel: Selection, axis: ScreenAxis, orientation: Orientation): Selection {
+export function mirrorSelection(sel: Selection, axis: ScreenAxis, orientation: Orientation, field?: FieldMiddle): Selection {
   const list = all(sel)
   if (list.length === 0) return sel
   // Which field axis is flipped: screen left/right is the field length in landscape, its width in portrait.
   const flipX = (axis === 'horizontal') === (orientation === 'landscape')
   const anchors = list.flatMap((el) => ('points' in el ? el.points : [anchor(el)]))
   const values = anchors.map((p) => (flipX ? p.x : p.y))
-  const middle = (Math.min(...values) + Math.max(...values)) / 2
+  // At the given middle of the field ("gegengleich"), otherwise at the middle of the selection.
+  const middle = field ? (flipX ? field.x : field.y) : (Math.min(...values) + Math.max(...values)) / 2
   const flip = (p: Point): Point => (flipX ? { x: round(2 * middle - p.x), y: p.y } : { x: p.x, y: round(2 * middle - p.y) })
   return {
     items: sel.items.map((item) => {
@@ -126,6 +127,38 @@ export function mirrorSelection(sel: Selection, axis: ScreenAxis, orientation: O
       return { ...zone, x: p.x, y: p.y, rotation, corners }
     }),
   }
+}
+
+/** Middle of the visible field (meters), for mirrored copies on the other side. */
+export interface FieldMiddle {
+  x: number
+  y: number
+}
+
+export type Direction = 'right' | 'down' | 'left' | 'up'
+
+export const MAX_REPEATS = 10
+
+/** Size of the selection along a screen direction (meters, from reference point to reference point, objects/zones with their size ignored). */
+export function selectionExtent(sel: Selection, direction: Direction, orientation: Orientation): number {
+  const points = all(sel).flatMap((el) => ('points' in el ? el.points : [anchor(el)])).map((p) => toView(p, orientation))
+  if (points.length === 0) return 0
+  const values = points.map((p) => (direction === 'left' || direction === 'right' ? p.x : p.y))
+  return Math.max(...values) - Math.min(...values)
+}
+
+/**
+ * Copies of the selection, each moved one more step in a screen direction (k × distance).
+ * The elements keep their ids here; the store gives the copies new ones.
+ */
+export function repeatSelection(sel: Selection, copies: number, direction: Direction, distance: number, orientation: Orientation): Selection[] {
+  const n = Math.max(1, Math.min(MAX_REPEATS, Math.round(copies)))
+  const step = { right: [1, 0], left: [-1, 0], down: [0, 1], up: [0, -1] }[direction]
+  return Array.from({ length: n }, (_, i) => {
+    const k = (i + 1) * distance
+    const d = viewDelta(step[0] * k, step[1] * k, orientation)
+    return shiftEach(sel, () => d)
+  })
 }
 
 export type Layout =

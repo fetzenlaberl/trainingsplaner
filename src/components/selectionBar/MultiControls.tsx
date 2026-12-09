@@ -16,6 +16,7 @@ import { canChangeType } from '../../lines/lineType'
 import { FacingButton, GlowColorPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SymbolPicker } from './LookPickers'
 import { OrderButtons } from './OrderButtons'
 import { ArrangePopover } from './ArrangePopover'
+import { RepeatPopover } from './RepeatPopover'
 
 /** The value all of them share, or undefined when they differ. */
 function common<T>(list: Item[], value: (item: Item) => T): T | undefined {
@@ -102,6 +103,7 @@ export function MultiControls() {
         Löschen
       </button>
       <ArrangePopover />
+      <RepeatPopover />
       <Popover label="Mehr" title="Weitere Einstellungen" align="right" width="w-96">
         {(symbols.length > 0 || people.length > 0 || rims.length > 0) && (
           <PopoverSection title="Aussehen">

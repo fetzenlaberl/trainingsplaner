@@ -252,6 +252,8 @@ export interface DrillState extends DrillContent {
   setLineArc: (id: string, on: boolean) => void
   /** Arranged elements (align, distribute, mirror, row/circle/grid) into the current scene, one undo step */
   applyArrangement: (changed: Selection, follow?: boolean) => void
+  /** Copies of elements at exactly the given places (new ids and player numbers), selected afterwards; one undo step */
+  insertPlacedCopies: (placed: Selection) => void
   /** Radius of an arc line in meters; the middle handle moves, start and end stay */
   setLineArcRadius: (id: string, radius: number) => void
   /** Adds a zone from a template, centered at the given position (meters), and returns its id. */

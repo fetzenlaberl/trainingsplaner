@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Item, Line, Zone } from '../model/types'
-import { alignSelection, distributeSelection, layoutItems, mirrorSelection, type Selection } from './arrange'
+import { alignSelection, distributeSelection, layoutItems, mirrorSelection, repeatSelection, selectionExtent, type Selection } from './arrange'
 
 function item(id: string, x: number, y: number, rotation = 0, type: Item['type'] = 'player'): Item {
   return { id, type, x, y, rotation, size: 1, shape: 'circle', color: '#fff', label: '', name: '', highlight: false }
@@ -81,5 +81,27 @@ describe('layout', () => {
     const ys = new Set(grid.map((i) => i.y))
     expect([xs.size, ys.size]).toEqual([2, 2])
     expect(layoutItems([items[0]], { kind: 'circle', diameter: 10 }, 'landscape')).toEqual([items[0]])
+  })
+})
+
+describe('repeat and mirrored copies', () => {
+  const s = sel([item('a', 10, 5), item('b', 14, 5)], [line('l', [{ x: 10, y: 5 }, { x: 14, y: 5 }])])
+
+  it('measures the selection and moves each copy one more step', () => {
+    expect(selectionExtent(s, 'right', 'landscape')).toBe(4)
+    const copies = repeatSelection(s, 2, 'right', 9, 'landscape')
+    expect(copies.map(pos)).toEqual([
+      [[19, 5], [23, 5]],
+      [[28, 5], [32, 5]],
+    ])
+    expect(copies[1].lines[0].points).toEqual([{ x: 28, y: 5 }, { x: 32, y: 5 }])
+    // Down on the screen in portrait is towards the goal at x = 0.
+    expect(pos(repeatSelection(s, 1, 'down', 3, 'portrait')[0])).toEqual([[7, 5], [11, 5]])
+  })
+
+  it('mirrors at the middle of the field instead of the selection', () => {
+    const m = mirrorSelection(s, 'horizontal', 'landscape', { x: 52.5, y: 34 })
+    expect(pos(m)).toEqual([[95, 5], [91, 5]])
+    expect(pos(mirrorSelection(s, 'vertical', 'landscape', { x: 52.5, y: 34 }))).toEqual([[10, 63], [14, 63]])
   })
 })
