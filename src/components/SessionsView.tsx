@@ -1,3 +1,4 @@
+import { MAX_PLACE } from '../sessions/session'
 import { fileNameFromTitle } from '../model/serialize'
 import { useSaveState, type SaveState } from '../hooks/useSaveState'
 import { useCloudRevision } from '../cloud/cloudSync'
@@ -467,7 +468,7 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
         </p>
       )}
       {repeating && <RepeatDialog session={session} onClose={() => setRepeating(false)} onRepeat={(dates) => { onRepeat(dates); setRepeating(false) }} />}
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <label className="flex flex-col gap-1 text-sm text-slate-400">
           Art
           <select
@@ -507,6 +508,16 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
             placeholder="z. B. U13"
             value={session.team}
             onChange={(e) => onChange({ team: e.target.value })}
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-400">
+          Ort
+          <input
+            className={inputClass}
+            placeholder="z. B. Platz 2, Halle"
+            maxLength={MAX_PLACE}
+            value={session.place ?? ''}
+            onChange={(e) => onChange({ place: e.target.value })}
           />
         </label>
       </div>

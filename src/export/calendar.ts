@@ -1,7 +1,7 @@
 // Calendar files (.ics, iCalendar RFC 5545) for sessions and matches: Google, Apple and Outlook
 // calendars open them. Times are "floating" local times, i.e. the calendar's own time zone.
 import type { Match } from '../teams/match'
-import { matchTitle } from '../teams/match'
+import { matchTitle, meetingText } from '../teams/match'
 import { createSession, totalMinutes, type TrainingSession } from '../sessions/session'
 import { SESSION_KINDS } from '../sessions/week'
 
@@ -96,19 +96,24 @@ export function sessionEvent(session: TrainingSession): CalendarEvent {
     .filter(Boolean)
     .join('\n')
   const title = session.title.trim() && session.title.trim() !== createSession(0).title ? session.title.trim() : kind
-  return { uid: session.id, date: session.date, time: session.startTime, minutes, title, location: '', description }
+  return { uid: session.id, date: session.date, time: session.startTime, minutes, title, location: session.place?.trim() ?? '', description }
 }
 
 /** A match as a calendar event: match time plus 15 minutes half-time break. */
 export function matchEvent(match: Match, teamName: string): CalendarEvent {
-  const description = [match.competition.trim(), match.venue === 'home' ? 'Heimspiel' : 'Auswärtsspiel'].filter(Boolean).join(' · ')
+  const description = [
+    [match.competition.trim(), match.venue === 'home' ? 'Heimspiel' : 'Auswärtsspiel'].filter(Boolean).join(' · '),
+    meetingText(match),
+  ]
+    .filter(Boolean)
+    .join('\n')
   return {
     uid: match.id,
     date: match.date,
     time: match.time,
     minutes: (match.durationMin ?? 90) + 15,
     title: `⚽ ${matchTitle(match, teamName)}`,
-    location: '',
+    location: match.place?.trim() ?? '',
     description,
   }
 }

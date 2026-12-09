@@ -49,6 +49,11 @@ export interface Match {
   notes: string
   /** Length of the match in minutes (missing = 90) */
   durationMin?: number
+  /** Pitch or address (missing/empty = not given) */
+  place?: string
+  /** Meeting time "HH:MM" and meeting point, e.g. "12:45" at "Vereinsheim" (missing = not given) */
+  meetTime?: string
+  meetPlace?: string
   /** Match clock of the live mode (missing = never started live) */
   live?: LiveClock
   createdAt: number
@@ -268,6 +273,9 @@ export function matchFromData(value: unknown): Match | null {
       ? { durationMin: value.durationMin }
       : {}),
     ...(liveFromData(value.live) ? { live: liveFromData(value.live) } : {}),
+    ...(typeof value.place === 'string' && value.place.trim() ? { place: value.place.slice(0, 120) } : {}),
+    ...(typeof value.meetTime === 'string' && /^\d{2}:\d{2}$/.test(value.meetTime) ? { meetTime: value.meetTime } : {}),
+    ...(typeof value.meetPlace === 'string' && value.meetPlace.trim() ? { meetPlace: value.meetPlace.slice(0, 120) } : {}),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
   }
@@ -277,4 +285,11 @@ export function matchFromData(value: unknown): Match | null {
 export function dateText(date: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
   return m ? `${m[3]}.${m[2]}.${m[1]}` : date
+}
+
+/** "Treffpunkt 12:45 Uhr, Vereinsheim" or "" */
+export function meetingText(match: Pick<Match, 'meetTime' | 'meetPlace'>): string {
+  const time = match.meetTime ? `${match.meetTime} Uhr` : ''
+  const place = match.meetPlace?.trim() ?? ''
+  return time || place ? `Treffpunkt ${[time, place].filter(Boolean).join(', ')}` : ''
 }

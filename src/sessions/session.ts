@@ -2,6 +2,8 @@ import type { LibraryEntry } from '../library/library'
 import { SESSION_KINDS, type SessionKind } from './week'
 
 export const DEFAULT_BLOCK_MINUTES = 15
+/** Longest place / meeting point text */
+export const MAX_PLACE = 120
 export const MAX_BLOCK_MINUTES = 240
 
 /** Part of the session a block belongs to */
@@ -47,6 +49,8 @@ export interface TrainingSession {
   /** Training, tactics, match review … (color in the week planner) */
   kind: SessionKind
   team: string
+  /** Where the session takes place, e.g. "Platz 2" (missing/empty = not given) */
+  place?: string
   goal: string
   notes: string
   blocks: SessionBlock[]
@@ -247,6 +251,7 @@ export function sessionMetaLine(session: TrainingSession): string {
     formatDate(session.date),
     session.startTime ? `Beginn ${session.startTime} Uhr` : '',
     session.team,
+    session.place?.trim() ?? '',
   ]
     .filter(Boolean)
     .join(' · ')
@@ -312,6 +317,7 @@ export function sessionFromData(value: unknown): TrainingSession | null {
     startTime: value.startTime,
     kind: (value.kind as SessionKind | undefined) ?? 'training',
     team: value.team,
+    ...(typeof value.place === 'string' && value.place.trim() ? { place: value.place.slice(0, MAX_PLACE) } : {}),
     goal: value.goal,
     notes: value.notes,
     blocks: blocks as SessionBlock[],

@@ -13,6 +13,7 @@ import {
   matchPlayerLabel,
   matchScore,
   matchTitle,
+  meetingText,
   scoreText,
   sortedEvents,
   sortMatches,
@@ -260,6 +261,9 @@ function MatchView({ match, teamName, header }: { match: Match; teamName: string
           {match.venue === 'home' ? 'Heimspiel' : 'Auswärtsspiel'}
           {half && ` · Halbzeit ${half}`}
         </p>
+        {(match.place?.trim() || meetingText(match)) && (
+          <p className="mt-1 text-sm text-slate-400">{[match.place?.trim() && `📍 ${match.place.trim()}`, meetingText(match)].filter(Boolean).join(' · ')}</p>
+        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -425,6 +429,15 @@ function MatchEditor({
             Anstoß
             <input type="time" className={inputClass} value={match.time} onChange={(e) => onChange({ time: e.target.value })} />
           </label>
+          <label className="flex flex-col gap-1 text-xs text-slate-400">
+            Treffpunkt um
+            <input
+              type="time"
+              className={inputClass}
+              value={match.meetTime ?? ''}
+              onChange={(e) => onChange({ meetTime: e.target.value || undefined })}
+            />
+          </label>
           <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-slate-400">
             Wettbewerb
             <input
@@ -433,6 +446,28 @@ function MatchEditor({
               maxLength={80}
               value={match.competition}
               onChange={(e) => onChange({ competition: e.target.value })}
+            />
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-slate-400">
+            Treffpunkt (Ort)
+            <input
+              className={inputClass}
+              placeholder="z. B. Vereinsheim, Parkplatz"
+              maxLength={120}
+              value={match.meetPlace ?? ''}
+              onChange={(e) => onChange({ meetPlace: e.target.value })}
+            />
+          </label>
+          <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-slate-400">
+            Spielort / Adresse
+            <input
+              className={inputClass}
+              placeholder="z. B. Sportplatz Musterstraße 1"
+              maxLength={120}
+              value={match.place ?? ''}
+              onChange={(e) => onChange({ place: e.target.value })}
             />
           </label>
         </div>
