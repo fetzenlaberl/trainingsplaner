@@ -31,6 +31,7 @@ import { SeasonStatsPanel } from './SeasonStatsPanel'
 import { deleteAttendance, listAttendance } from '../teams/attendanceDb'
 import { deleteMatch, listMatches } from '../teams/matchDb'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
+import { useIsPhone } from '../hooks/useIsPhone'
 
 const LOAD_ERROR =
   'Die Mannschaften konnten nicht geladen werden. Möglicherweise erlaubt dieser Browser (z. B. im privaten Modus) keine dauerhafte Speicherung.'
@@ -48,6 +49,7 @@ export function TeamsView() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<'squad' | 'matches' | 'stats'>('squad')
+  const phone = useIsPhone()
 
   useEffect(() => {
     let cancelled = false
@@ -100,6 +102,87 @@ export function TeamsView() {
       .catch(reportSaveError)
   }
 
+  const tabs = (
+    <div
+      role="tablist"
+      aria-label="Ansicht der Mannschaft"
+      className={`mx-auto flex max-w-3xl gap-1 border-b border-slate-700 ${phone ? 'w-full' : 'mb-4'}`}
+    >
+      {(
+        [
+          ['squad', 'Kader'],
+          ['matches', phone ? 'Spiele' : 'Spielberichte'],
+          ['stats', 'Auswertung'],
+        ] as const
+      ).map(([key, label]) => (
+        <button
+          key={key}
+          type="button"
+          role="tab"
+          aria-selected={tab === key}
+          onClick={() => setTab(key)}
+          className={`rounded-t-md px-4 py-2 text-sm font-semibold ${phone ? 'min-h-11 flex-1' : ''} ${
+            tab === key ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+
+  const content = selected ? (
+    tab === 'squad' ? (
+      <TeamEditor
+        key={selected.id}
+        team={selected}
+        onChange={update}
+        saveState={stateOf(selected.id)}
+        onSave={() => update({})}
+        onDelete={handleDelete}
+      />
+    ) : tab === 'matches' ? (
+      <MatchesPanel key={selected.id} team={selected} />
+    ) : (
+      <SeasonStatsPanel key={selected.id} team={selected} />
+    )
+  ) : null
+
+  // Phone: team as a choice at the top instead of a list, the three views as tabs below it.
+  if (phone) {
+    return (
+      <div className="flex h-full flex-col overflow-hidden">
+        <div className="flex shrink-0 flex-col gap-2 border-b border-slate-700 bg-slate-900 px-3 pt-2">
+          <div className="flex items-center gap-2">
+            {teams && teams.length > 0 ? (
+              <select
+                className={`${inputClass} min-w-0 flex-1`}
+                aria-label="Mannschaft"
+                value={selectedId ?? ''}
+                onChange={(e) => setSelectedId(e.target.value)}
+              >
+                {teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {(t.name || 'Ohne Namen') + ` (${t.players.length} Spieler)`}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <span className="flex-1 text-sm text-slate-400">
+                {error ?? (teams === null ? 'Wird geladen …' : 'Noch keine Mannschaft.')}
+              </span>
+            )}
+            <button type="button" className={buttonClass} onClick={handleNew}>
+              + Neu
+            </button>
+          </div>
+          {selected && tabs}
+        </div>
+        <section className="min-h-0 flex-1 overflow-y-auto p-3">{content}</section>
+      </div>
+    )
+  }
+
   return (
     <div className="flex h-full flex-col overflow-hidden md:flex-row">
       <aside className="flex max-h-48 shrink-0 flex-col border-b border-slate-700 bg-slate-900 md:max-h-none md:w-64 md:border-r md:border-b-0">
@@ -138,42 +221,8 @@ export function TeamsView() {
       <section className="min-h-0 flex-1 overflow-y-auto p-4">
         {selected ? (
           <>
-            <div role="tablist" aria-label="Ansicht der Mannschaft" className="mx-auto mb-4 flex max-w-3xl gap-1 border-b border-slate-700">
-              {(
-                [
-                  ['squad', 'Kader'],
-                  ['matches', 'Spielberichte'],
-                  ['stats', 'Auswertung'],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === key}
-                  onClick={() => setTab(key)}
-                  className={`rounded-t-md px-4 py-2 text-sm font-semibold ${
-                    tab === key ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {tab === 'squad' ? (
-              <TeamEditor
-                key={selected.id}
-                team={selected}
-                onChange={update}
-                saveState={stateOf(selected.id)}
-                onSave={() => update({})}
-                onDelete={handleDelete}
-              />
-            ) : tab === 'matches' ? (
-              <MatchesPanel key={selected.id} team={selected} />
-            ) : (
-              <SeasonStatsPanel key={selected.id} team={selected} />
-            )}
+            {tabs}
+            {content}
           </>
         ) : (
           teams && <p className="text-sm text-slate-400">Wähle links eine Mannschaft oder leg eine neue an.</p>

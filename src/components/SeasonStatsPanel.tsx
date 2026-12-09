@@ -155,7 +155,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
               {rows.map((r) => (
                 <tr key={r.playerId} className="border-t border-slate-800">
                   <td className={`${num} font-semibold text-slate-400`}>{r.number}</td>
-                  <td className="px-2 py-1.5">
+                  <td className="px-2 py-1.5 whitespace-nowrap">
                     {r.name || 'Ohne Namen'}
                     {!r.inSquad && <span className="ml-1 text-xs text-slate-400">(nicht mehr im Kader)</span>}
                   </td>
