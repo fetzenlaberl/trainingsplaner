@@ -5,7 +5,7 @@ import { Layer, Stage, Transformer } from 'react-konva'
 import { getViewport } from '../field/dimensions'
 import { clampToRect, fitViewport, isInsideRect, pixelsToMeters } from '../field/layout'
 import { fromView, viewRect, viewRotation } from '../field/orientation'
-import { cameraDistance, fitProjected } from '../perspective/perspective'
+import { cameraDistance, type FitArea, fitProjected } from '../perspective/perspective'
 import { defaultView, panBy, zoomAround, zoomedLayout, zoomToRect, type ViewState, type ZoomContext } from '../field/zoom'
 import { spaceKey } from '../hooks/spaceKey'
 import { useViewGestures, type ViewGestureState } from '../hooks/useViewGestures'
@@ -78,13 +78,29 @@ interface PitchStageProps {
   showTrash?: boolean
 }
 
+/** The field area (with run-off) in container pixels, cut to the container (when zoomed in). */
+function visibleFieldArea(layout: { scale: number; offsetX: number; offsetY: number }, vr: { width: number; height: number }, size: { width: number; height: number }): FitArea {
+  const x0 = Math.max(0, layout.offsetX)
+  const y0 = Math.max(0, layout.offsetY)
+  const x1 = Math.min(size.width, layout.offsetX + vr.width * layout.scale)
+  const y1 = Math.min(size.height, layout.offsetY + vr.height * layout.scale)
+  return { x: x0, y: y0, width: Math.max(1, x1 - x0), height: Math.max(1, y1 - y0) }
+}
+
 /** CSS transform that shows the stage tilted like a TV camera view (same model as the export warp). */
-function perspectiveStyle(width: number, height: number, tilt: number | null, turn = 0): CSSProperties | undefined {
+function perspectiveStyle(
+  width: number,
+  height: number,
+  tilt: number | null,
+  turn = 0,
+  dist = cameraDistance(width, height),
+  fitArea: FitArea | null = null,
+): CSSProperties | undefined {
   if (tilt === null || width <= 0 || height <= 0) return undefined
-  const fit = fitProjected(width, height, tilt, width, height, turn)
+  const fit = fitProjected(width, height, tilt, width, height, turn, dist, fitArea)
   return {
     transformOrigin: 'center center',
-    transform: `translate(${fit.offsetX}px, ${fit.offsetY}px) scale(${fit.scale}) perspective(${cameraDistance(width, height)}px) rotateX(${tilt}deg) rotateZ(${turn}deg)`,
+    transform: `translate(${fit.offsetX}px, ${fit.offsetY}px) scale(${fit.scale}) perspective(${dist}px) rotateX(${tilt}deg) rotateZ(${turn}deg)`,
   }
 }
 
@@ -107,6 +123,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   // Camera of the moment: of the selected scene, or gliding between scenes while playing.
   const perspective = useDrillStore((s) => cameraAt(s.scenes, s.camera, s.sceneIndex, time).tilt)
   const turn = useDrillStore((s) => cameraAt(s.scenes, s.camera, s.sceneIndex, time).turn)
+  const ownDistance = useDrillStore((s) => cameraAt(s.scenes, s.camera, s.sceneIndex, time).distance)
   const tool = useToolStore((s) => s.tool)
   const lineColor = useToolStore((s) => s.lineColor)
   const linePattern = useToolStore((s) => s.linePattern)
@@ -162,6 +179,14 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const view = zoomState?.key === zoomKey ? zoomState.view : defaultView(vr)
   const layout = baseLayout.scale > 0 ? zoomedLayout(view, zoomCtx) : baseLayout
   const setView = (next: ViewState) => setZoomState({ key: zoomKey, view: next })
+  // Own camera distance: relative to the visible field area (as in the exports), so the view
+  // looks the same in every window size; otherwise the usual distance from the window size.
+  const cameraDist =
+    ownDistance !== null && layout.scale > 0
+      ? ownDistance * Math.max(vr.width, vr.height) * layout.scale
+      : cameraDistance(size.width, size.height)
+  // With an own distance the visible field area fills the view (as in the exports), not the whole window.
+  const fitArea: FitArea | null = ownDistance !== null && layout.scale > 0 ? visibleFieldArea(layout, vr, size) : null
 
   useEffect(() => {
     latestRef.current = { view, ctx: zoomCtx }
@@ -588,7 +613,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
       style={{ cursor: zoomAreaMode ? 'zoom-in' : drawing ? 'crosshair' : undefined }}
     >
       {size.width > 0 && size.height > 0 && layout.scale > 0 && (
-        <div className="h-full w-full" style={perspectiveStyle(size.width, size.height, perspective, turn)}>
+        <div className="h-full w-full" style={perspectiveStyle(size.width, size.height, perspective, turn, cameraDist, fitArea)}>
           <Stage
             ref={stageRef}
             width={size.width}
@@ -723,6 +748,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
                   size.width,
                   size.height,
                   turn,
+                  cameraDist,
+                  fitArea,
                 )}
               />
             </Layer>

@@ -82,6 +82,7 @@ import {
   widthAndDepth,
 } from './extraTemplates/tactics'
 import { compactSquare, finishingPerspective, pressureBeforeBox, preparationPerspective, wingOneVsOne } from './extraTemplates/perspective'
+import { perspectiveFinishingField, perspectiveHalfField, perspectiveLongField, perspectiveSquareField, perspectiveTvThird } from './extraTemplates/perspectiveFields'
 import {
   funinoField,
   hallHandball,
@@ -103,8 +104,9 @@ export * from './extraTemplates/pressing'
 export * from './extraTemplates/phases'
 export * from './extraTemplates/youth'
 export * from './extraTemplates/perspective'
+export * from './extraTemplates/perspectiveFields'
 
-export type ExtraGroup = 'zoning' | 'phases' | 'youth' | 'running' | 'rondos' | 'games' | 'pressing' | 'tactics' | 'perspective'
+export type ExtraGroup = 'zoning' | 'phases' | 'youth' | 'running' | 'rondos' | 'games' | 'pressing' | 'tactics' | 'perspective' | 'perspectiveFields'
 
 export const EXTRA_GROUPS: { group: ExtraGroup; title: string }[] = [
   { group: 'zoning', title: 'Raumaufteilung Großfeld' },
@@ -116,6 +118,7 @@ export const EXTRA_GROUPS: { group: ExtraGroup; title: string }[] = [
   { group: 'pressing', title: 'Pressing und Gegenpressing' },
   { group: 'tactics', title: 'Taktik und Aufstellung' },
   { group: 'perspective', title: 'Perspektive (3D)' },
+  { group: 'perspectiveFields', title: 'Spielfelder in Perspektive (3D)' },
 ]
 
 export interface ExtraTemplate {
@@ -213,6 +216,11 @@ export const EXTRA_TEMPLATES: ExtraTemplate[] = [
   { key: 'perspPressure', group: 'perspective', name: 'Gegnerdruck vor dem Strafraum', hint: 'Viererkette gegen 9 und 10, dunkles Feld', build: pressureBeforeBox },
   { key: 'perspCompact', group: 'perspective', name: 'Kompakt verteidigen', hint: 'Quadrat im Quadrat, 3 Verteidiger', build: compactSquare },
   { key: 'perspWing', group: 'perspective', name: 'Flügel ins 1 gegen 1', hint: 'Mit Titelkarte', build: wingOneVsOne },
+  { key: 'pfHalf', group: 'perspectiveFields', name: 'Halbes Feld mit Strafraum', hint: '40 × 45 m, dunkel, orange Linien', build: perspectiveHalfField },
+  { key: 'pfFinishing', group: 'perspectiveFields', name: 'Abschlussfeld mit Tor', hint: '20 × 35 m, 2 Minitore an der Mittellinie', build: perspectiveFinishingField },
+  { key: 'pfLong', group: 'perspectiveFields', name: 'Langes Feld mit Spielzone', hint: '20 × 45 m, Hütchenfeld, leicht gedreht', build: perspectiveLongField },
+  { key: 'pfSquare', group: 'perspectiveFields', name: 'Quadrat im Quadrat', hint: '35 × 40 m, innen 16 × 16 m', build: perspectiveSquareField },
+  { key: 'pfTv', group: 'perspectiveFields', name: 'Angriffsdrittel (TV-Blick)', hint: '68 × 35 m, flach von hinten', build: perspectiveTvThird },
 ]
 
 export function extraTemplateDrill(key: string): Drill {

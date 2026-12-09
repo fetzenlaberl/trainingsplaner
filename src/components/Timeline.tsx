@@ -8,11 +8,16 @@ import { cleanCaption, MAX_CAPTION_LENGTH } from '../animation/caption'
 import { currentScene, useDrillStore, type DrillContent } from '../store/drillStore'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
 import { togglePlayback } from '../store/playbackActions'
-import { DEFAULT_TILT, MAX_TILT, MAX_TURN, MIN_TILT, MIN_TURN } from '../perspective/perspective'
+import { DEFAULT_DISTANCE, DEFAULT_TILT, MAX_DISTANCE, MAX_TILT, MAX_TURN, MIN_DISTANCE, MIN_TILT, MIN_TURN } from '../perspective/perspective'
 import { SPEEDS, usePlaybackStore } from '../store/playbackStore'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
 const DURATION_OPTIONS_S = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10]
+
+/** Camera distance as shown next to the slider, e.g. "2,5×". */
+function distanceText(value: number): string {
+  return `${value.toFixed(2).replace(/0$/, '').replace('.', ',')}×`
+}
 
 function formatSeconds(ms: number): string {
   return `${(ms / 1000).toFixed(1).replace('.', ',')} s`
@@ -41,6 +46,7 @@ export function Timeline() {
   const perspectiveOn = useDrillStore((s) => sceneCamera(currentScene(s), s.camera).on)
   const tilt = useDrillStore((s) => sceneCamera(currentScene(s), s.camera).tilt)
   const turn = useDrillStore((s) => sceneCamera(currentScene(s), s.camera).turn)
+  const distance = useDrillStore((s) => sceneCamera(currentScene(s), s.camera).distance)
   const setCamera = useDrillStore((s) => s.setCamera)
   const setPerspectiveOn = (on: boolean) => setCamera({ on })
   const setTilt = (value: number) => setCamera({ tilt: value })
@@ -136,6 +142,25 @@ export function Timeline() {
           </label>
         )}
         {perspectiveOn && (
+          <label
+            className="flex items-center gap-1.5 text-sm text-slate-400"
+            title="Kamera-Abstand: kleiner = näher dran, das Feld wird nach hinten stärker schmaler. „Standard“ = wie bisher."
+          >
+            Abstand
+            <input
+              type="range"
+              className="w-24 accent-emerald-500"
+              min={MIN_DISTANCE}
+              max={MAX_DISTANCE}
+              step={0.05}
+              value={distance ?? DEFAULT_DISTANCE}
+              aria-valuetext={distance === undefined ? 'Standard' : distanceText(distance)}
+              onChange={(e) => setCamera({ distance: Number(e.target.value) })}
+            />
+            <span className="w-16 text-right tabular-nums">{distance === undefined ? 'Standard' : distanceText(distance)}</span>
+          </label>
+        )}
+        {perspectiveOn && (
           <div
             role="group"
             aria-label="Drehung der 3D-Ansicht"
@@ -164,11 +189,8 @@ export function Timeline() {
             <button
               type="button"
               className={buttonClass}
-              disabled={turn === 0 && tilt === DEFAULT_TILT}
-              onClick={() => {
-                setTurn(0)
-                setTilt(DEFAULT_TILT)
-              }}
+              disabled={turn === 0 && tilt === DEFAULT_TILT && distance === undefined}
+              onClick={() => setCamera({ turn: 0, tilt: DEFAULT_TILT, distance: undefined })}
             >
               Zurück
             </button>

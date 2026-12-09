@@ -1,21 +1,45 @@
 // Perspective templates: training forms that open in the 3D view, with big texts painted on the
-// grass, dimension arrows and text notes. Own layouts and drawings.
+// grass, dimension arrows and text notes. Own layouts and drawings; the camera (tilt, distance,
+// turn) is measured from reference pictures, the goal is at the top (portrait view).
 
 import { clampItemSize } from '../../items/palette'
-import { DEFAULT_TILT } from '../../perspective/perspective'
-import { addBall, addGoal, addItem, addLine, addOutline, addSizeLabel, type Builder, builder } from '../fieldTemplates'
+import { addBall, addGoal, addItem, addLine, addOutline, type Builder, builder } from '../fieldTemplates'
 import { areaDrill, coach, keeper, withScenes } from '../fangoTemplates/helpers'
-import type { Drill, Item } from '../types'
-import { BLUE, GREEN, mark, ORANGE, pass, player, type Pt, pts, RED, rect, run, WHITE, YELLOW } from './helpers'
+import type { Drill } from '../types'
+import {
+  BLUE,
+  centreArc,
+  GREEN,
+  groundText,
+  inPerspective,
+  mark,
+  measuredCamera,
+  ORANGE,
+  pass,
+  penaltyBox,
+  player,
+  portraitSizes,
+  type Pt,
+  pts,
+  RED,
+  rect,
+  run,
+  turnAround,
+  WHITE,
+  YELLOW,
+} from './helpers'
 
 const PINK = '#f472b6'
 const DARK = '#111827'
-const CAMERA = { on: true, tilt: DEFAULT_TILT, turn: 0 }
 
-/** Big text painted flat on the grass, under everything else. */
-function groundText(b: Builder, label: string, [x, y]: Pt, size: number, extra: Partial<Item> = {}): void {
-  addItem(b, 'text', x, y, { label, color: WHITE, alpha: 0.25, textFlat: true, textFamily: 'heavy', textCaps: true, ...extra })
-  b.items[b.items.length - 1].size = clampItemSize(size, 'text')
+/** Measured cameras (tilt, own distance, turn) of the reference pictures. */
+export const PERSPECTIVE_CAMERAS = {
+  finishing: measuredCamera(70, 2.1),
+  preparation: measuredCamera(71, 1.75),
+  longField: measuredCamera(70, 1.7, -8),
+  halfField: measuredCamera(53, 2.8),
+  square: measuredCamera(33, 1.6),
+  tvView: measuredCamera(51, 4),
 }
 
 /** Dark note box with white text. */
@@ -35,32 +59,27 @@ function ballNet(b: Builder, [x, y]: Pt): void {
   addItem(b, 'ballNet', x, y, { size: b.k })
 }
 
-function sizes(b: Builder, area: { length: number; width: number }): void {
-  addSizeLabel(b, area, 'bottom', `${area.length} m`)
-  addSizeLabel(b, area, 'left', `${area.width} m`, -90)
-}
+/** Items that are drawn smaller on small fields, so that players and labels keep the proportions of the reference pictures. */
+const SCALED_TYPES = new Set(['player', 'coach', 'ball', 'ballNet', 'cone', 'textbox', 'text'])
 
-/** Penalty box, goal area, penalty spot and arc in front of a goal at x = 0 (y = middle of the area). */
-function penaltyBox(b: Builder, midY: number, color: string): void {
-  mark(b, [[0, midY - 20.16], [16.5, midY - 20.16], [16.5, midY + 20.16], [0, midY + 20.16]], 'solid', color)
-  mark(b, [[0, midY - 9.16], [5.5, midY - 9.16], [5.5, midY + 9.16], [0, midY + 9.16]], 'solid', color)
-  const arc: Pt[] = []
-  const end = Math.acos(5.5 / 9.15)
-  for (let i = 0; i <= 12; i++) {
-    const a = -end + (2 * end * i) / 12
-    arc.push([11 + Math.cos(a) * 9.15, midY + Math.sin(a) * 9.15])
+/**
+ * Goal to the top (portrait) and the size labels, after everything is drawn with the goal at
+ * x = 0 (turn = false: the far end x = length is already the top); `shrink` makes players, balls, cones and labels smaller (texts on the grass stay).
+ */
+function finish(b: Builder, area: { length: number; width: number }, shrink = 1, turn = true): void {
+  if (turn) turnAround(b, area)
+  portraitSizes(b, area)
+  if (shrink === 1) return
+  for (const item of b.items) {
+    if (SCALED_TYPES.has(item.type) && !item.textFlat) item.size = clampItemSize(item.size * shrink, item.type)
   }
-  mark(b, arc, 'solid', color)
-  addItem(b, 'marker', 11, midY, { color, size: 0.4 })
 }
-
-const perspective = (drill: Drill): Drill => ({ ...drill, camera: CAMERA })
 
 /** Finishing: set the ball, 1 against 1 towards the goal, finish; the defender counters on two mini goals. */
 export function finishingPerspective(name: string): Drill {
   const area = { length: 35, width: 20 }
   const b = builder(area)
-  groundText(b, 'Abschluss', [26, 16], 1.2)
+  groundText(b, 'Abschluss', [16, 10], 1.2)
   mark(b, [[17.5, 0], [17.5, 20]], 'dashed')
   addGoal(b, 'goal', 0, 10, 0)
   addGoal(b, 'minigoal', 17.5, 0, 90, 1.5)
@@ -77,8 +96,8 @@ export function finishingPerspective(name: string): Drill {
   run(b, [[6, 10.5], [14, 10.5]], 'dashed')
   dribble(b, [[30, 12], [24, 11], [18.5, 10]], 2)
   shot(b, [18.5, 10], [0.6, 8.4], 3)
-  sizes(b, area)
-  return perspective(
+  finish(b, area, 0.55)
+  return inPerspective(
     areaDrill(name, area, b, {
       description:
         'Abschluss nach 1 gegen 1: Der Trainer spielt an, der Angreifer dribbelt auf das Tor und schließt ab. Der Verteidiger startet am Tor; gewinnt er den Ball, kontert er auf eines der beiden Minitore an der Mittellinie.',
@@ -87,6 +106,7 @@ export function finishingPerspective(name: string): Drill {
       category: 'shooting',
       pitch: { color: 'grass' },
     }),
+    PERSPECTIVE_CAMERAS.finishing,
   )
 }
 
@@ -95,7 +115,7 @@ export function preparationPerspective(name: string): Drill {
   const area = { length: 45, width: 20 }
   const scene = (game: boolean) => {
     const b = builder(area)
-    groundText(b, 'Vorbereitung', [15.5, 18.7], 0.8, { alpha: 0.3 })
+    groundText(b, 'Vorbereitung', [29, 10], 0.8, { alpha: 0.3 })
     for (const x of [6, 11, 16, 21, 26]) for (const y of [4, 10, 16]) addItem(b, 'cone', x, y, { color: x % 10 === 6 ? YELLOW : ORANGE, size: 0.8 })
     rect(b, 31, 0.5, 44.5, 19.5, { color: WHITE, fillColor: WHITE, fillOpacity: 0.08, dashed: true })
     addGoal(b, 'minigoal', 31, 6, 0, 1.5)
@@ -116,7 +136,7 @@ export function preparationPerspective(name: string): Drill {
     } else {
       for (const y of [4, 10, 16]) dribble(b, [[3, y + 0.4], [8.5, y + 2], [13.5, y - 1.5], [18.5, y + 2], [23.5, y - 1.5], [28, y]])
     }
-    sizes(b, area)
+    finish(b, area, 0.55, false)
     return b
   }
   const first = scene(false)
@@ -128,79 +148,88 @@ export function preparationPerspective(name: string): Drill {
     category: 'warmup',
     pitch: { color: 'grass' },
   })
-  return perspective(withScenes(drill, [
-    { b: first, caption: 'Dribbling durch das Hütchenfeld' },
-    { b: scene(true), caption: '3 gegen 3 auf vier Minitore' },
-  ]))
+  return inPerspective(
+    withScenes(drill, [
+      { b: first, caption: 'Dribbling durch das Hütchenfeld' },
+      { b: scene(true), caption: '3 gegen 3 auf vier Minitore' },
+    ]),
+    PERSPECTIVE_CAMERAS.preparation,
+  )
 }
 
-/** Pressure in front of the box: back four with keeper against striker and number 10, dark pitch with orange lines. */
+/** Pressure in front of the box: back four with keeper against four attackers, dark pitch with orange lines (smaller box and circle). */
 export function pressureBeforeBox(name: string): Drill {
-  const area = { length: 40, width: 45 }
+  const area = { length: 45, width: 40 }
   const mid = area.width / 2
+  const k = 0.65
   const b = builder(area)
   addOutline(b, area, false, { color: ORANGE })
-  groundText(b, '03', [29, 38], 3.5, { alpha: 0.2 })
-  penaltyBox(b, mid, ORANGE)
-  addGoal(b, 'goal', 0, mid, 0)
-  rect(b, 34, 14, 39.5, 31, { color: ORANGE, fillColor: ORANGE, fillOpacity: 0.12, dashed: true, label: 'Trainer' })
+  groundText(b, '03', [26, mid], 3.5, { alpha: 0.2 })
+  penaltyBox(b, mid, ORANGE, k)
+  centreArc(b, area.length, mid, 9.15 * k, ORANGE)
+  addGoal(b, 'goal', 0, mid, 0, 0.8)
   keeper(b, [1.4, mid])
-  for (const [label, y] of [['2', 6], ['4', 17], ['5', 28], ['3', 39]] as const) player(b, BLUE, label, [19, y])
-  player(b, RED, '9', [23, 19], { rotation: 180 })
-  player(b, RED, '10', [29, 27], { rotation: 180 })
-  coach(b, [37, mid])
-  ballNet(b, [36, 29])
-  addBall(b, 35.6, mid - 1)
-  pass(b, [36, mid], [29.5, 26.5], 'solid', 1)
-  pass(b, [29, 27], [23.5, 19.8], 'solid', 2)
-  run(b, [[19, 17], [22, 18.5]], 'dashed')
-  run(b, [[19, 28], [24, 27]], 'dashed')
-  shot(b, [22.5, 19.5], [0.6, 25.5], 3)
-  sizes(b, area)
-  return perspective(
+  // Drawn with the goal at x = 0 and turned afterwards: large y ends up on the left.
+  for (const [label, p] of [['3', [16, 6]], ['5', [11.5, 15]], ['4', [11.5, 25]], ['2', [16, 34]]] as [string, Pt][]) player(b, BLUE, label, p)
+  for (const [label, p] of [['9', [14.5, mid]], ['7', [23, 4]], ['11', [23, 36]], ['10', [28, 25]]] as [string, Pt][]) player(b, RED, label, p, { rotation: 180 })
+  coach(b, [43.5, mid - 1])
+  for (const [x, y] of [[42.6, mid + 0.6], [43.4, mid + 1.4], [42.4, mid + 2]] as Pt[]) addBall(b, x, y)
+  for (const [from, to] of [[[15.8, 7.2], [11.8, 14]], [[11.5, 16.3], [11.5, 23.7]], [[11.8, 26], [15.8, 32.8]]] as [Pt, Pt][]) {
+    addLine(b, 'line', pts([from, to]), { color: ORANGE, pattern: 'dashed' })
+    Object.assign(b.lines[b.lines.length - 1], { head: 'arrow', tail: 'arrow' })
+  }
+  pass(b, [43, mid - 0.5], [28.6, 24.4], 'solid', 1)
+  pass(b, [27.6, 24.4], [15.2, mid + 0.4], 'solid', 2)
+  run(b, [[11.5, 25], [13.5, 22.5]], 'dashed')
+  run(b, [[11.5, 15], [13, 17.5]], 'dashed')
+  shot(b, [14, mid + 0.5], [0.6, mid + 2.2], 3)
+  finish(b, area, 0.8)
+  return inPerspective(
     areaDrill(name, area, b, {
       description:
-        'Verteidigen vor dem eigenen Strafraum: Der Trainer spielt den Zehner an, der den Stürmer sucht. Die Viererkette mit Torwart verschiebt, der nächste Innenverteidiger attackiert, der zweite sichert ab. Nach dem Abschluss oder Ballgewinn kommt der nächste Ball vom Trainer.',
-      players: 7,
+        'Verteidigen vor dem eigenen Strafraum (Strafraum und Mittelkreis verkleinert): Der Trainer spielt den Zehner an, der die Neun oder einen Flügelspieler sucht. Die Viererkette mit Torwart verschiebt und spricht sich ab, der nächste Innenverteidiger attackiert, der zweite sichert ab. Nach dem Abschluss oder Ballgewinn kommt der nächste Ball vom Trainer.',
+      players: 9,
       area: 'drill',
       category: 'tactics',
       pitch: { color: 'anthracite' },
       outline: false,
     }),
+    PERSPECTIVE_CAMERAS.halfField,
   )
 }
 
 /** Compact defending: square in a square, three defenders inside, three teams with balls outside. */
 export function compactSquare(name: string): Drill {
-  const area = { length: 30, width: 30 }
+  const area = { length: 40, width: 35 }
   const b = builder(area)
-  groundText(b, 'Kompakt', [15, 3.5], 1, { alpha: 0.22 })
-  rect(b, 9, 9, 21, 21, { color: YELLOW, fillColor: YELLOW, fillOpacity: 0.15 })
+  groundText(b, 'Kompakt', [4, 17.5], 1, { alpha: 0.22 })
+  rect(b, 12, 9.5, 28, 25.5, { color: WHITE, fillColor: WHITE, fillOpacity: 0.06 })
   const outside: [string, Pt][] = [
-    [RED, [4, 6]], [RED, [26, 24]],
-    [YELLOW, [26, 6]], [YELLOW, [4, 24]],
-    [GREEN, [15, 26.5]], [GREEN, [15, 3]],
+    [RED, [6, 7]], [RED, [34, 28]],
+    [YELLOW, [34, 7]], [YELLOW, [6, 28]],
+    [GREEN, [20, 31]], [GREEN, [20, 4]],
   ]
   outside.forEach(([color, p], i) => {
     player(b, color, String(Math.floor(i / 2) + 1), p)
     addBall(b, p[0] + 0.9, p[1] + 0.6)
   })
-  for (const [label, p] of [['A', [13, 13]], ['B', [17.5, 14]], ['C', [15, 18]]] as [string, Pt][]) player(b, BLUE, label, p)
-  pass(b, [4.9, 6.6], [25.1, 23.4], 'dashed')
-  pass(b, [25.1, 6.6], [4.9, 23.4], 'dashed')
-  run(b, [[13, 13], [11.5, 11.8]], 'dashed')
-  run(b, [[17.5, 14], [17.5, 16]], 'dashed')
-  darkNote(b, 'Innen: kompakt bleiben, Pässe durch das Quadrat abfangen. Außen: schnell und flach durchspielen.', [15, -5])
-  sizes(b, area)
-  return perspective(
+  for (const [label, p] of [['A', [17, 15.5]], ['B', [23, 16.5]], ['C', [20, 21.5]]] as [string, Pt][]) player(b, BLUE, label, p)
+  pass(b, [6.9, 7.6], [33.1, 27.4], 'dashed')
+  pass(b, [33.1, 7.6], [6.9, 27.4], 'dashed')
+  run(b, [[17, 15.5], [15.5, 14]], 'dashed')
+  run(b, [[23, 16.5], [23, 19]], 'dashed')
+  darkNote(b, 'Innen: kompakt bleiben, Pässe durch das Quadrat abfangen. Außen: schnell und flach durchspielen.', [26, 40.5])
+  finish(b, area, 0.8)
+  return inPerspective(
     areaDrill(name, area, b, {
       description:
-        'Quadrat im Quadrat: Drei Verteidiger im inneren Feld versuchen, Pässe der drei Teams außen abzufangen. Die Außenspieler passen nur zur eigenen Farbe und quer durch das innere Quadrat. Wechsel nach 90 Sekunden.',
+        'Quadrat im Quadrat (40 × 35 m, innen 16 × 16 m): Drei Verteidiger im inneren Feld versuchen, Pässe der drei Teams außen abzufangen. Die Außenspieler passen nur zur eigenen Farbe und quer durch das innere Quadrat. Wechsel nach 90 Sekunden.',
       players: 9,
       area: 'drill',
       category: 'tactics',
       pitch: { color: 'grass' },
     }),
+    PERSPECTIVE_CAMERAS.square,
   )
 }
 
@@ -239,7 +268,7 @@ export function wingOneVsOne(name: string): Drill {
   run(b, [[19, 9.5], [17, 12.5]], 'dashed')
   pass(b, [15, 15], [13.5, 26], 'solid', 2)
   shot(b, [13, 26.5], [0.6, 28], 3)
-  sizes(b, area)
+  finish(b, area, 0.75)
   const drill = areaDrill(name, area, b, {
     description:
       'Flügelspieler gegen Außenverteidiger: Der Außenverteidiger stellt die Linie zu und lenkt den Flügelspieler nach innen in den Kreis, wo der Innenverteidiger helfen kann. Der Flügelspieler sucht das 1 gegen 1, den Pass zur Neun oder den eigenen Abschluss.',
@@ -248,9 +277,12 @@ export function wingOneVsOne(name: string): Drill {
     category: 'tactics',
     pitch: { color: 'grass' },
   })
-  return perspective({
-    ...drill,
-    titleCard: { kicker: 'Flügel · 1 gegen 1', accent: PINK },
-    scenes: drill.scenes.map((s) => ({ ...s, caption: 'Außenverteidiger lenkt nach innen' })),
-  })
+  return inPerspective(
+    {
+      ...drill,
+      titleCard: { kicker: 'Flügel · 1 gegen 1', accent: PINK },
+      scenes: drill.scenes.map((s) => ({ ...s, caption: 'Außenverteidiger lenkt nach innen' })),
+    },
+    PERSPECTIVE_CAMERAS.tvView,
+  )
 }

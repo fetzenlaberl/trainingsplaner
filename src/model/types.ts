@@ -54,10 +54,15 @@ export type ItemType =
 export interface Camera {
   /** 3D view on (otherwise the flat view from above) */
   on: boolean
-  /** Tilt of the pitch in degrees (15–65) */
+  /** Tilt of the pitch in degrees (15–75) */
   tilt: number
   /** Turn of the pitch in degrees (−180…180), 0 = seen as on screen */
   turn: number
+  /**
+   * Own camera distance (factor of the larger side of the visible field area, 1–4; smaller =
+   * stronger perspective). Missing = the usual distance (from the size of the picture).
+   */
+  distance?: number
 }
 
 /** Colors of shorts and socks; a missing part keeps its usual look. */

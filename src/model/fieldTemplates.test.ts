@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { getViewport } from '../field/dimensions'
-import { areaForPlayers, customFieldScene, DEFAULT_FIELD_DRAW_OPTIONS, FIELD_VARIANTS, fieldVariantDrill, SIZE_FORMATS, sizeFormatDrill, sizeOverviewDrill, Y_PASS_VARIANTS, yPassDrill } from './fieldTemplates'
+import { addItem, type Builder, areaForPlayers, customFieldScene, DEFAULT_FIELD_DRAW_OPTIONS, FIELD_VARIANTS, fieldVariantDrill, SIZE_FORMATS, sizeFormatDrill, sizeOverviewDrill, Y_PASS_VARIANTS, yPassDrill } from './fieldTemplates'
 import { EXTRA_GROUPS, EXTRA_TEMPLATES, extraTemplateDrill } from './extraTemplates'
 import { FANGO_GROUPS, FANGO_TEMPLATES, fangoTemplateDrill } from './fangoTemplates'
 import { parseDrill, serializeDrill } from './serialize'
 import type { Drill } from './types'
+import { turnAround } from './extraTemplates/helpers'
 
 const all: Drill[] = [
   ...SIZE_FORMATS.map(sizeFormatDrill),
@@ -261,6 +262,29 @@ describe('field templates', () => {
     const none = customFieldScene(area, 'landscape', { ...DEFAULT_FIELD_DRAW_OPTIONS, labelOpacity: 0 })
     expect(none.items.filter((i) => i.type === 'text')).toHaveLength(0)
     expect(none.lines).toHaveLength(0)
+  })
+
+  it('opens the perspective templates in portrait with the measured camera, goal at the top', () => {
+    for (const t of EXTRA_TEMPLATES.filter((x) => x.group === 'perspective' || x.group === 'perspectiveFields')) {
+      const drill = t.build(t.name)
+      expect(drill.pitch.orientation, t.name).toBe('portrait')
+      expect(drill.camera?.on, t.name).toBe(true)
+      expect(drill.camera?.distance, t.name).toBeGreaterThanOrEqual(1)
+      const goal = drill.scenes[0].items.find((i) => i.type === 'goal')
+      // In portrait the far end (x = length) is at the top.
+      if (goal) expect(goal.x, t.name).toBeGreaterThan(drill.pitch.area!.length / 2)
+    }
+    expect(extraTemplateDrill('pfLong').camera).toEqual({ on: true, tilt: 70, turn: -8, distance: 1.7 })
+  })
+
+  it('turns a drawing around without turning its texts', () => {
+    const b = { items: [], lines: [], zones: [], k: 1 } as Builder
+    addItem(b, 'player', 2, 3, { rotation: 0 })
+    addItem(b, 'text', 2, 3, { rotation: -90 })
+    b.lines.push({ id: 'l', type: 'pass', points: [{ x: 1, y: 1 }], smooth: false, color: '#fff', pattern: 'solid', weight: 'extraThin', step: null })
+    turnAround(b, { length: 10, width: 8 })
+    expect(b.items.map((i) => [i.x, i.y, i.rotation])).toEqual([[8, 5, -180], [8, 5, -90]])
+    expect(b.lines[0].points).toEqual([{ x: 9, y: 7 }])
   })
 
   it('templates use players without arrow, extra thin lines and faint size labels', () => {

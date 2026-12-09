@@ -8,6 +8,7 @@ import { Layer, Stage } from 'react-konva'
 import { frameAt, totalDuration } from '../animation/interpolate'
 import { FieldView } from '../components/FieldView'
 import { groundItems, UprightItems } from '../components/UprightItems'
+import { cameraDistance, DISTANCE_FACTOR } from '../perspective/perspective'
 import { makeProjector } from '../perspective/upright'
 import { getViewport, type FieldType } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
@@ -97,7 +98,9 @@ export async function recordAnimation({
   const drawFrame = (time: number) => {
     const frame = frameAt(scenes, time)
     // Camera of this moment; in perspective, standing items are drawn upright on top of the tilted ground.
-    const { tilt, turn } = cameraAt(scenes, camera, 0, time)
+    const { tilt, turn, distance } = cameraAt(scenes, camera, 0, time)
+    // The flat picture shows exactly the visible field area, so the drill's own distance refers to it.
+    const dist = cameraDistance(width, height, distance ?? DISTANCE_FACTOR)
     const project =
       tilt === null
         ? null
@@ -107,6 +110,7 @@ export async function recordAnimation({
             outputSize.width,
             outputSize.height,
             turn,
+            dist,
           )
     flushSync(() =>
       root.render(
@@ -161,7 +165,7 @@ export async function recordAnimation({
       // Flat: centered in the frame (the frame may be higher when other scenes show more in 3D).
       ctx.drawImage(layer.getNativeCanvasElement(), (output.width - width) / 2, (output.height - height) / 2, width, height)
     } else {
-      drawWarped(ctx, layer.getNativeCanvasElement(), tilt, output.width, output.height, turn)
+      drawWarped(ctx, layer.getNativeCanvasElement(), tilt, output.width, output.height, turn, dist)
       const upright = (uprightStage as Konva.Stage | null)?.getLayers()[0]
       if (upright) {
         upright.draw()

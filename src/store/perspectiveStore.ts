@@ -16,3 +16,9 @@ export function exportTurn(): number {
   const state = useDrillStore.getState()
   return sceneCamera(currentScene(state), state.camera).turn
 }
+
+/** Own camera distance for exports (null = the usual one). */
+export function exportDistance(): number | null {
+  const state = useDrillStore.getState()
+  return sceneCamera(currentScene(state), state.camera).distance ?? null
+}

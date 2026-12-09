@@ -1,6 +1,6 @@
 import type { Rect } from '../field/dimensions'
 import type { CameraView } from '../perspective/camera'
-import { warpedSize } from '../perspective/perspective'
+import { cameraDistance, DISTANCE_FACTOR, warpedSize } from '../perspective/perspective'
 
 export const VIDEO_WIDTH = 1280
 export const VIDEO_FPS = 30
@@ -65,7 +65,8 @@ export function mp4ConversionArgs(input: string, output: string): string[] {
 export function videoFrameSize(width: number, height: number, views: CameraView[]): { width: number; height: number } {
   let frameHeight = 0
   for (const view of views) {
-    const h = view.tilt === null ? height : warpedSize(width, height, view.tilt, view.turn).height
+    const dist = cameraDistance(width, height, view.distance ?? DISTANCE_FACTOR)
+    const h = view.tilt === null ? height : warpedSize(width, height, view.tilt, view.turn, dist).height
     frameHeight = Math.max(frameHeight, h)
   }
   return { width, height: frameHeight || height }

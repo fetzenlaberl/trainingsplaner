@@ -6,7 +6,7 @@
 import type { Rect } from '../field/dimensions'
 import { toView, viewRect, type Orientation } from '../field/orientation'
 import type { Item, ItemType } from '../model/types'
-import { fitProjected, projectPointScaled, type Point2 } from './perspective'
+import { cameraDistance, type FitArea, fitProjected, projectPointScaled, type Point2 } from './perspective'
 
 /** Items that stand upright in the perspective view; all others lie on the ground. */
 export const STANDING_TYPES: readonly ItemType[] = [
@@ -93,11 +93,13 @@ export function makeProjector(
   outWidth: number,
   outHeight: number,
   turnDeg = 0,
+  dist = cameraDistance(layout.width, layout.height),
+  fitArea: FitArea | null = null,
 ): FieldProjector {
-  const fit = fitProjected(layout.width, layout.height, tiltDeg, outWidth, outHeight, turnDeg)
+  const fit = fitProjected(layout.width, layout.height, tiltDeg, outWidth, outHeight, turnDeg, dist, fitArea)
   return (x, y) => {
     const flat = fieldToFlat(layout, x, y)
-    const p = projectPointScaled(flat.x, flat.y, layout.width, layout.height, tiltDeg, turnDeg)
+    const p = projectPointScaled(flat.x, flat.y, layout.width, layout.height, tiltDeg, turnDeg, dist)
     return {
       x: outWidth / 2 + fit.offsetX + p.x * fit.scale,
       y: outHeight / 2 + fit.offsetY + p.y * fit.scale,

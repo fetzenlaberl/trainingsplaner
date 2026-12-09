@@ -1,4 +1,4 @@
-import { affineFromTriangles, fitProjected, projectPoint, warpedSize, type Point2 } from './perspective'
+import { affineFromTriangles, cameraDistance, fitProjected, projectPoint, warpedSize, type Point2 } from './perspective'
 
 /** Grid cells per side; more cells = more exact perspective, fewer = faster. */
 const GRID = 20
@@ -28,12 +28,13 @@ export function drawWarped(
   outWidth: number,
   outHeight: number,
   turnDeg = 0,
+  dist = cameraDistance(source.width, source.height),
 ): void {
   const w = source.width
   const h = source.height
-  const fit = fitProjected(w, h, tiltDeg, outWidth, outHeight, turnDeg)
+  const fit = fitProjected(w, h, tiltDeg, outWidth, outHeight, turnDeg, dist)
   const toOutput = (x: number, y: number): Point2 => {
-    const p = projectPoint(x, y, w, h, tiltDeg, turnDeg)
+    const p = projectPoint(x, y, w, h, tiltDeg, turnDeg, dist)
     return { x: outWidth / 2 + fit.offsetX + p.x * fit.scale, y: outHeight / 2 + fit.offsetY + p.y * fit.scale }
   }
 
@@ -90,8 +91,9 @@ export function warpCanvas(
   tiltDeg: number,
   background: string | null,
   turnDeg = 0,
+  dist = cameraDistance(source.width, source.height),
 ): HTMLCanvasElement {
-  const { width, height } = warpedSize(source.width, source.height, tiltDeg, turnDeg)
+  const { width, height } = warpedSize(source.width, source.height, tiltDeg, turnDeg, dist)
   const out = document.createElement('canvas')
   out.width = width
   out.height = height
@@ -101,6 +103,6 @@ export function warpCanvas(
     ctx.fillStyle = background
     ctx.fillRect(0, 0, width, height)
   }
-  drawWarped(ctx, source, tiltDeg, width, height, turnDeg)
+  drawWarped(ctx, source, tiltDeg, width, height, turnDeg, dist)
   return out
 }

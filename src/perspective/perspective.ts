@@ -9,7 +9,9 @@ export interface Point2 {
 }
 
 export const MIN_TILT = 15
-export const MAX_TILT = 65
+export const MAX_TILT = 75
+/** Tilt of the preset "Seitenlinie tief" (the maximum before version 54). */
+export const LOW_TILT = 65
 export const DEFAULT_TILT = 45
 /** Turn of the pitch in the 3D view, degrees (0 = seen from the touchline as on screen). */
 export const MIN_TURN = -180
@@ -22,9 +24,18 @@ export function normalizeTurn(deg: number): number {
 }
 /** Camera distance relative to the larger image side (smaller = stronger perspective). */
 export const DISTANCE_FACTOR = 1.6
+/**
+ * Own camera distance of a drill (`camera.distance`): factor of the larger side of the visible
+ * field area. Smaller = closer camera = the far end gets narrower more strongly.
+ */
+export const MIN_DISTANCE = 1
+export const MAX_DISTANCE = 4
+/** Starting value of the slider when a drill has no own distance yet. */
+export const DEFAULT_DISTANCE = 2.5
 
-export function cameraDistance(width: number, height: number): number {
-  return DISTANCE_FACTOR * Math.max(width, height)
+/** Camera distance in pixels for an image of this size (factor: usual or the drill's own). */
+export function cameraDistance(width: number, height: number, factor = DISTANCE_FACTOR): number {
+  return factor * Math.max(width, height)
 }
 
 /**
@@ -39,8 +50,9 @@ export function projectPoint(
   height: number,
   tiltDeg: number,
   turnDeg = 0,
+  dist = cameraDistance(width, height),
 ): Point2 {
-  const { x: px, y: py } = projectPointScaled(x, y, width, height, tiltDeg, turnDeg)
+  const { x: px, y: py } = projectPointScaled(x, y, width, height, tiltDeg, turnDeg, dist)
   return { x: px, y: py }
 }
 
@@ -52,10 +64,11 @@ export function projectPointScaled(
   height: number,
   tiltDeg: number,
   turnDeg = 0,
+  dist = cameraDistance(width, height),
 ): Point2 & { scale: number } {
   const tilt = (tiltDeg * Math.PI) / 180
   const turn = (turnDeg * Math.PI) / 180
-  const d = cameraDistance(width, height)
+  const d = dist
   // rotateZ (clockwise on screen for positive angles), around the image center
   const px = x - width / 2
   const py = y - height / 2
@@ -76,13 +89,13 @@ export interface Bounds {
 }
 
 /** Bounding box of the tilted image (relative to the image center). */
-export function projectedBounds(width: number, height: number, tiltDeg: number, turnDeg = 0): Bounds {
+export function projectedBounds(width: number, height: number, tiltDeg: number, turnDeg = 0, dist = cameraDistance(width, height)): Bounds {
   // Straight lines stay straight in perspective, so the corners give the bounding box.
   const corners = [
-    projectPoint(0, 0, width, height, tiltDeg, turnDeg),
-    projectPoint(width, 0, width, height, tiltDeg, turnDeg),
-    projectPoint(width, height, width, height, tiltDeg, turnDeg),
-    projectPoint(0, height, width, height, tiltDeg, turnDeg),
+    projectPoint(0, 0, width, height, tiltDeg, turnDeg, dist),
+    projectPoint(width, 0, width, height, tiltDeg, turnDeg, dist),
+    projectPoint(width, height, width, height, tiltDeg, turnDeg, dist),
+    projectPoint(0, height, width, height, tiltDeg, turnDeg, dist),
   ]
   return {
     minX: Math.min(...corners.map((p) => p.x)),
@@ -92,8 +105,32 @@ export function projectedBounds(width: number, height: number, tiltDeg: number, 
   }
 }
 
+/** Part of the image (pixels) that should fill the view, e.g. the visible field area. */
+export interface FitArea {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Bounding box of a part of the tilted image (relative to the image center). */
+export function projectedAreaBounds(area: FitArea, width: number, height: number, tiltDeg: number, turnDeg = 0, dist = cameraDistance(width, height)): Bounds {
+  const corners = [
+    [area.x, area.y],
+    [area.x + area.width, area.y],
+    [area.x + area.width, area.y + area.height],
+    [area.x, area.y + area.height],
+  ].map(([x, y]) => projectPoint(x, y, width, height, tiltDeg, turnDeg, dist))
+  return {
+    minX: Math.min(...corners.map((p) => p.x)),
+    maxX: Math.max(...corners.map((p) => p.x)),
+    minY: Math.min(...corners.map((p) => p.y)),
+    maxY: Math.max(...corners.map((p) => p.y)),
+  }
+}
+
 /**
- * Scale and offset that fit the tilted image centered into a target area.
+ * Scale and offset that fit the tilted image (or only `area` of it) centered into a target area.
  * Offsets are relative to the target center.
  */
 export function fitProjected(
@@ -103,8 +140,10 @@ export function fitProjected(
   targetWidth: number,
   targetHeight: number,
   turnDeg = 0,
+  dist = cameraDistance(width, height),
+  area: FitArea | null = null,
 ): { scale: number; offsetX: number; offsetY: number } {
-  const b = projectedBounds(width, height, tiltDeg, turnDeg)
+  const b = area ? projectedAreaBounds(area, width, height, tiltDeg, turnDeg, dist) : projectedBounds(width, height, tiltDeg, turnDeg, dist)
   const scale = Math.min(targetWidth / (b.maxX - b.minX), targetHeight / (b.maxY - b.minY))
   return {
     scale,
@@ -119,8 +158,9 @@ export function warpedSize(
   height: number,
   tiltDeg: number,
   turnDeg = 0,
+  dist = cameraDistance(width, height),
 ): { width: number; height: number } {
-  const b = projectedBounds(width, height, tiltDeg, turnDeg)
+  const b = projectedBounds(width, height, tiltDeg, turnDeg, dist)
   const scale = width / (b.maxX - b.minX)
   return { width, height: Math.max(2, Math.round(((b.maxY - b.minY) * scale) / 2) * 2) }
 }

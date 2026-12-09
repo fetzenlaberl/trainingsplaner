@@ -1,6 +1,6 @@
 import { nextSceneFrom } from '../animation/scenes'
 import { MAX_CAPTION_LENGTH } from '../animation/caption'
-import { normalizeCamera } from '../perspective/camera'
+import { equalCameras, normalizeCamera } from '../perspective/camera'
 import type { Item, Line, Scene, Zone } from '../model/types'
 import { MIN_SCENE_DURATION_MS, MAX_SCENE_DURATION_MS, currentScene, recorded, editScene, selection, type SetDrill, type GetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
@@ -77,8 +77,7 @@ export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'r
       const own = currentScene(s).camera
       const before = own ?? s.camera
       const camera = normalizeCamera({ ...before, ...change })
-      const same = camera.on === before.on && camera.tilt === before.tilt && camera.turn === before.turn
-      if (same) return {}
+      if (equalCameras(camera, before)) return {}
       // Fine-tuning is no undo step, also for the own camera of a scene.
       return own ? { scenes: editScene(s, () => ({ camera })) } : { camera }
     }),

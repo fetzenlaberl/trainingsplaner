@@ -25,7 +25,7 @@ describe('camera', () => {
     expect(cameraPreset('top', 'landscape').on).toBe(false)
     expect(cameraPreset('behindGoal', 'landscape')).toEqual({ on: true, tilt: 45, turn: -90 })
     expect(cameraPreset('behindGoal', 'portrait')).toEqual({ on: true, tilt: 45, turn: 0 })
-    expect(cameraPreset('lowTouchline', 'landscape').tilt).toBe(MAX_TILT)
+    expect(cameraPreset('lowTouchline', 'landscape').tilt).toBe(65)
     expect(matchingPreset({ on: true, tilt: 40, turn: 0 }, 'landscape')).toBe('stand')
     expect(matchingPreset({ on: false, tilt: 30, turn: 45 }, 'landscape')).toBe('top')
     expect(matchingPreset({ on: true, tilt: 41, turn: 0 }, 'landscape')).toBeNull()
@@ -81,13 +81,13 @@ describe('camera per scene', () => {
 
   it('glides between scenes with ease-in/out, turning the shorter way', () => {
     const scenes = [scene({ on: true, tilt: 30, turn: 170 }), scene({ on: true, tilt: 50, turn: -170 })]
-    expect(cameraAt(scenes, base, 0, 0)).toEqual({ tilt: 30, turn: 170 })
+    expect(cameraAt(scenes, base, 0, 0)).toEqual({ tilt: 30, turn: 170, distance: null })
     const middle = cameraAt(scenes, base, 0, 500)
     expect(middle.tilt).toBeCloseTo(40)
     expect(Math.abs(middle.turn)).toBeCloseTo(180)
     // Eased: after a quarter of the time less than a quarter of the way.
     expect(cameraAt(scenes, base, 0, 250).tilt!).toBeLessThan(35)
-    expect(cameraAt(scenes, base, 0, 1000)).toEqual({ tilt: 50, turn: -170 })
+    expect(cameraAt(scenes, base, 0, 1000)).toEqual({ tilt: 50, turn: -170, distance: null })
     expect(easeInOut(0.5)).toBeCloseTo(0.5)
   })
 
@@ -132,10 +132,27 @@ describe('camera per scene', () => {
     expect(() => parseDrill(JSON.stringify(data))).toThrow()
   })
 
+  it('keeps, clamps and glides an own camera distance', () => {
+    expect(normalizeCamera({ on: true, tilt: 50, turn: 0, distance: 9 }).distance).toBe(4)
+    expect(normalizeCamera({ on: true, tilt: 50, turn: 0, distance: 2.123 }).distance).toBe(2.1)
+    expect(normalizeCamera({ on: true, tilt: 50, turn: 0 })).not.toHaveProperty('distance')
+    expect(isDefaultCamera({ on: false, tilt: 45, turn: 0, distance: 2 })).toBe(false)
+    const scenes = [
+      { durationMs: 1000, camera: { on: true, tilt: 50, turn: 0, distance: 2 } },
+      { durationMs: 1000, camera: { on: true, tilt: 50, turn: 0, distance: 3 } },
+    ]
+    expect(cameraAt(scenes, DEFAULT_CAMERA, 0, 500).distance).toBeCloseTo(2.5)
+    const drill = { ...emptyDrill(), camera: { on: true, tilt: 60, turn: 5, distance: 1.75 } }
+    expect(parseDrill(serializeDrill(drill)).camera).toEqual({ on: true, tilt: 60, turn: 5, distance: 1.75 })
+    const data = JSON.parse(serializeDrill(drill))
+    data.camera.distance = 'near'
+    expect(() => parseDrill(JSON.stringify(data))).toThrow()
+  })
+
   it('keeps one video frame size that fits the largest view', () => {
-    expect(videoFrameSize(1280, 820, [{ tilt: null, turn: 0 }])).toEqual({ width: 1280, height: 820 })
+    expect(videoFrameSize(1280, 820, [{ tilt: null, turn: 0, distance: null }])).toEqual({ width: 1280, height: 820 })
     const tilted = warpedSize(1280, 820, 45, 90).height
-    expect(videoFrameSize(1280, 820, [{ tilt: 45, turn: 0 }, { tilt: 45, turn: 90 }]).height).toBe(
+    expect(videoFrameSize(1280, 820, [{ tilt: 45, turn: 0, distance: null }, { tilt: 45, turn: 90, distance: null }]).height).toBe(
       Math.max(tilted, warpedSize(1280, 820, 45, 0).height),
     )
   })

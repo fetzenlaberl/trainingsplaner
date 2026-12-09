@@ -5,7 +5,7 @@ import { currentScene, useDrillStore } from '../store/drillStore'
 import { downloadBlob } from './download'
 import type { PdfLayout } from './layout'
 import { pdfLayout } from './layout'
-import { exportTilt, exportTurn } from '../store/perspectiveStore'
+import { exportDistance, exportTilt, exportTurn } from '../store/perspectiveStore'
 import { appendNotes } from './notesImage'
 import { currentFootnote, stampFootnote } from '../settings/footnote'
 import { stampCaption } from '../animation/caption'
@@ -17,7 +17,7 @@ async function renderForExport(background: string | null): Promise<HTMLCanvasEle
   const tilt = exportTilt()
   if (tilt === null) return renderDrillToCanvas()
   const state = useDrillStore.getState()
-  return renderScenePerspective(state.fieldType, state.pitch, currentScene(state), tilt, background, undefined, state.images, exportTurn())
+  return renderScenePerspective(state.fieldType, state.pitch, currentScene(state), tilt, background, undefined, state.images, exportTurn(), exportDistance())
 }
 
 /** Writes the caption of the current scene along the bottom and the footnote (author and date) above it. */

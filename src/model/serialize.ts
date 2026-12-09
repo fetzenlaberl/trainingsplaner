@@ -129,7 +129,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 51: pictures and crests on the grass (`flat`), bigger up to the pitch width.
 // Version 52: look of the step numbers on lines (`stepStyle`).
 // Version 53: title card placed, turned, sized and colored, shown in chosen scenes, info cards (`titleCard.cards`).
-export const FILE_VERSION = 53
+// Version 54: own camera distance (`camera.distance`, strength of the perspective).
+export const FILE_VERSION = 54
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -323,7 +324,8 @@ function parseCamera(value: unknown): { camera?: Camera } {
 
 function cameraFromData(value: unknown): Camera {
   if (!isRecord(value) || typeof value.on !== 'boolean' || !isNumber(value.tilt) || !isNumber(value.turn)) throw corrupt()
-  return normalizeCamera({ on: value.on, tilt: value.tilt, turn: value.turn })
+  if (value.distance !== undefined && !isNumber(value.distance)) throw corrupt()
+  return normalizeCamera({ on: value.on, tilt: value.tilt, turn: value.turn, ...(value.distance !== undefined ? { distance: value.distance } : {}) })
 }
 
 /** Pictures were added in version 19; only data URLs of pictures are accepted. */

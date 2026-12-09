@@ -4,9 +4,10 @@
 import { PITCH } from '../../field/dimensions'
 import type { PitchStyle } from '../../field/pitchStyle'
 import type { LinePattern } from '../../lines/styles'
-import { addItem, addLine, type Builder, fieldDrill } from '../fieldTemplates'
+import { clampItemSize } from '../../items/palette'
+import { addItem, addLine, addSizeLabel, type Builder, fieldDrill } from '../fieldTemplates'
 import { emptyDrill } from '../serialize'
-import type { Category, Drill, Item, Point, Zone } from '../types'
+import type { Camera, Category, Drill, Item, Point, Zone } from '../types'
 
 export const WHITE = '#ffffff'
 export const RED = '#dc2626'
@@ -149,4 +150,75 @@ export function areaDrill(
     area: o.area,
   })
   return { ...drill, category: o.category, pitch: { ...drill.pitch, ...o.pitch } }
+}
+
+// ---------------------------------------------------------------------------------------
+// Perspective templates (3D view, portrait, goal at the top)
+
+/**
+ * Turns everything drawn so far by 180° on the area (x → length − x, y → width − y): a field drawn
+ * with its goal at x = 0 then has the goal at the far end, which the portrait view shows at the
+ * top. Players and goals turn along; texts keep their direction, so they stay readable.
+ */
+export function turnAround(b: Builder, area: { length: number; width: number }): void {
+  const turn = (x: number, y: number) => ({ x: area.length - x, y: area.width - y })
+  for (const item of b.items) {
+    Object.assign(item, turn(item.x, item.y))
+    if (item.type !== 'text' && item.type !== 'textbox') item.rotation = ((item.rotation + 360) % 360) - 180
+  }
+  for (const line of b.lines) line.points = line.points.map((p) => turn(p.x, p.y))
+  for (const zone of b.zones) {
+    Object.assign(zone, turn(zone.x, zone.y))
+    if (zone.corners) zone.corners = zone.corners.map((c) => ({ x: -c.x, y: -c.y }))
+  }
+}
+
+/** Camera measured from a reference picture (3D on, tilt, own distance, turn). */
+export function measuredCamera(tilt: number, distance: number, turn = 0): Camera {
+  return { on: true, tilt, turn, distance }
+}
+
+/** Big text painted flat on the grass, under everything else. */
+export function groundText(b: Builder, label: string, [x, y]: Pt, size: number, extra: Partial<Item> = {}): void {
+  addItem(b, 'text', x, y, { label, color: WHITE, alpha: 0.25, textFlat: true, textFamily: 'heavy', textCaps: true, ...extra })
+  b.items[b.items.length - 1].size = clampItemSize(size, 'text')
+}
+
+/**
+ * Penalty box, goal area, penalty spot and arc in front of a goal at x = 0 (y = middle of the
+ * goal); scale < 1 draws them smaller, as on many training pitches.
+ */
+export function penaltyBox(b: Builder, midY: number, color: string, scale = 1): void {
+  const s = (v: number) => v * scale
+  mark(b, [[0, midY - s(20.16)], [s(16.5), midY - s(20.16)], [s(16.5), midY + s(20.16)], [0, midY + s(20.16)]], 'solid', color)
+  mark(b, [[0, midY - s(9.16)], [s(5.5), midY - s(9.16)], [s(5.5), midY + s(9.16)], [0, midY + s(9.16)]], 'solid', color)
+  const arc: Pt[] = []
+  const end = Math.acos(5.5 / 9.15)
+  for (let i = 0; i <= 12; i++) {
+    const a = -end + (2 * end * i) / 12
+    arc.push([s(11 + Math.cos(a) * 9.15), midY + s(Math.sin(a) * 9.15)])
+  }
+  mark(b, arc, 'solid', color)
+  addItem(b, 'marker', s(11), midY, { color, size: 0.4 })
+}
+
+/** Half of a centre circle on the line x = at, bulging towards smaller x (into the field). */
+export function centreArc(b: Builder, at: number, midY: number, radius: number, color: string): void {
+  const arc: Pt[] = []
+  for (let i = 0; i <= 16; i++) {
+    const a = Math.PI / 2 + (Math.PI * i) / 16
+    arc.push([at + Math.cos(a) * radius, midY + Math.sin(a) * radius])
+  }
+  mark(b, arc, 'solid', color)
+}
+
+/** Size labels for the portrait view: width under the field, length along the right side. */
+export function portraitSizes(b: Builder, area: { length: number; width: number }): void {
+  addSizeLabel(b, area, 'left', `${area.width} m`, 0)
+  addSizeLabel(b, area, 'bottom', `${area.length} m`, -90)
+}
+
+/** Finishes a perspective template: portrait view (goal at the top) with the measured camera. */
+export function inPerspective(drill: Drill, camera: Camera): Drill {
+  return { ...drill, camera, pitch: { ...drill.pitch, orientation: 'portrait' } }
 }

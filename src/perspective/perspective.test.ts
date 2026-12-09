@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   affineFromTriangles,
   applyAffine,
+  cameraDistance,
   fitProjected,
   projectedBounds,
   projectPoint,
@@ -72,6 +73,25 @@ describe('fitProjected / warpedSize', () => {
     expect(size.width).toBe(W)
     expect(size.height % 2).toBe(0)
     expect(size.height).toBeLessThan(H)
+  })
+})
+
+describe('own camera distance and fit area', () => {
+  it('narrows the far end more strongly with a closer camera', () => {
+    const near = (dist: number) => {
+      const a = projectPoint(0, 0, 400, 300, 50, 0, dist)
+      const b = projectPoint(400, 0, 400, 300, 50, 0, dist)
+      return b.x - a.x
+    }
+    expect(near(400)).toBeLessThan(near(1200))
+  })
+
+  it('fits the whole image like before when the area is the whole image', () => {
+    const whole = fitProjected(400, 300, 50, 800, 600, 10)
+    const area = fitProjected(400, 300, 50, 800, 600, 10, cameraDistance(400, 300), { x: 0, y: 0, width: 400, height: 300 })
+    expect(area.scale).toBeCloseTo(whole.scale)
+    const part = fitProjected(400, 300, 50, 800, 600, 10, cameraDistance(400, 300), { x: 100, y: 75, width: 200, height: 150 })
+    expect(part.scale).toBeGreaterThan(whole.scale)
   })
 })
 

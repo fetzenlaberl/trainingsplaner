@@ -4,6 +4,7 @@ import { Layer, Stage } from 'react-konva'
 import type { ReactNode } from 'react'
 import { FieldView } from '../components/FieldView'
 import { groundItems, UprightItems } from '../components/UprightItems'
+import { cameraDistance, DISTANCE_FACTOR } from '../perspective/perspective'
 import { makeProjector } from '../perspective/upright'
 import { warpCanvas } from '../perspective/warpCanvas'
 import { getViewport, type FieldType } from '../field/dimensions'
@@ -102,9 +103,12 @@ export async function renderScenePerspective(
   pxPerMeter = EXPORT_SCALE,
   images: Record<string, string> = {},
   turn = 0,
+  distance: number | null = null,
 ): Promise<HTMLCanvasElement> {
   const flat = await renderSceneToCanvas(fieldType, pitch, scene, pxPerMeter, images, true)
-  const out = warpCanvas(flat, tilt, background, turn)
+  // The flat picture shows exactly the visible field area, so the drill's own distance refers to it.
+  const dist = cameraDistance(flat.width, flat.height, distance ?? DISTANCE_FACTOR)
+  const out = warpCanvas(flat, tilt, background, turn, dist)
   const viewport = getViewport(fieldType, pitch.area)
   const project = makeProjector(
     { viewport, orientation: pitch.orientation, scale: pxPerMeter, offsetX: 0, offsetY: 0, width: flat.width, height: flat.height },
@@ -112,6 +116,7 @@ export async function renderScenePerspective(
     out.width,
     out.height,
     turn,
+    dist,
   )
   const overlay = await renderOffscreen(out.width, out.height, (
     <UprightItems items={scene.items} project={project} pitchColor={pitch.color} orientation={pitch.orientation} images={images} />
