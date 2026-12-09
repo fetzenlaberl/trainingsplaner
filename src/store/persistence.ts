@@ -19,6 +19,7 @@ export function startAutosave(): () => void {
     if (
       s.title === prev.title &&
       s.description === prev.description &&
+      s.sections === prev.sections &&
       s.category === prev.category &&
       s.info === prev.info &&
       s.area === prev.area &&

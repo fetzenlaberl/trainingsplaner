@@ -1,5 +1,6 @@
 import { FAMILY_VALUES, type TextFamily } from '../items/fonts'
 import { unifyLocked } from './lockedScenes'
+import { parseSections } from './drillSections'
 import { parseTextBoxStyle } from '../items/textBoxStyle'
 import { FIELD_TYPES, MAX_AREA, MIN_AREA, type FieldArea, type FieldType } from '../field/dimensions'
 import type { Orientation } from '../field/orientation'
@@ -132,7 +133,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 54: own camera distance (`camera.distance`, strength of the perspective).
 // Version 55: numbered lines run one step after the other (`stepTiming`).
 // Version 56: moving players look where they run (`faceRun`).
-export const FILE_VERSION = 56
+// Version 57: fixed parts of the description (`sections`: organisation, procedure, coaching, easier, harder).
+export const FILE_VERSION = 57
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -263,6 +265,8 @@ export function drillFromData(data: unknown): Drill {
     description: data.description,
     area: (data.area as DrillArea | undefined) ?? 'drill',
     info,
+    // Version 57.
+    ...(parseSections(data.sections) ? { sections: parseSections(data.sections) } : {}),
     category: (data.category as Category | undefined) ?? null,
     fieldType: data.fieldType as FieldType,
     pitch: parsePitchStyle(data.pitch),

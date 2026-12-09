@@ -3,13 +3,14 @@
 
 import { fieldSize, SMALL_FIELDS } from '../field/dimensions'
 import type { Drill } from '../model/types'
+import { sectionsText } from '../model/drillSections'
 import { drillMaterial } from '../sessions/material'
 import type { TrainingSession } from '../sessions/session'
 import type { LibraryEntry } from './library'
 
-/** Everything the search looks at: title, description, field size text, captions, texts, speech bubbles and zone labels. */
+/** Everything the search looks at: title, description, its fixed parts, field size text, captions, texts, speech bubbles and zone labels. */
 export function drillSearchText(drill: Drill): string {
-  const parts: string[] = [drill.title, drill.description, drill.info.fieldSize]
+  const parts: string[] = [drill.title, drill.description, sectionsText(drill.sections), drill.info.fieldSize]
   for (const scene of drill.scenes) {
     if (scene.caption) parts.push(scene.caption)
     for (const item of scene.items) {

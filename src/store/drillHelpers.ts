@@ -2,6 +2,7 @@ import { fromView, toView, type Orientation } from '../field/orientation'
 import { DEFAULT_CAMERA, isDefaultCamera, normalizeCamera } from '../perspective/camera'
 import type { PitchStyle } from '../field/pitchStyle'
 import { emptyDrill } from '../model/serialize'
+import { savedSections } from '../model/drillSections'
 import type { Drill, Item, Line, PlayerShape, Point, Scene, Zone } from '../model/types'
 import type { DrillContent, DrillState } from './drillStore'
 
@@ -88,7 +89,7 @@ export function findElement(
 /** Builds the drill (as saved to a file) from the current state. */
 export function currentDrill(
   state: Pick<DrillState, 'title' | 'description' | 'category' | 'area' | 'info' | 'fieldType' | 'pitch' | 'scenes'> &
-    Partial<Pick<DrillState, 'images' | 'changedAt' | 'hideFootnote' | 'stepTiming' | 'faceRun' | 'camera' | 'guides' | 'titleCard'>>,
+    Partial<Pick<DrillState, 'images' | 'changedAt' | 'hideFootnote' | 'stepTiming' | 'faceRun' | 'camera' | 'guides' | 'titleCard' | 'sections'>>,
 ): Drill {
   const images = usedImages(state.images ?? {}, state.pitch, state.scenes)
   return {
@@ -97,6 +98,7 @@ export function currentDrill(
     category: state.category,
     area: state.area,
     info: state.info,
+    ...(savedSections(state.sections) ? { sections: savedSections(state.sections) } : {}),
     fieldType: state.fieldType,
     pitch: state.pitch,
     scenes: state.scenes,
@@ -240,6 +242,7 @@ export function stateFromDrill(drill: Drill) {
     category: drill.category,
     area: drill.area,
     info: drill.info,
+    sections: drill.sections ?? {},
     fieldType: drill.fieldType,
     pitch: drill.pitch,
     scenes: drill.scenes.length > 0 ? drill.scenes : emptyDrill().scenes,
@@ -260,7 +263,7 @@ export function stateFromDrill(drill: Drill) {
 }
 
 /** Parts of the state that belong to the drill itself; changing one of them is a change of the drill. */
-const DRILL_KEYS: (keyof DrillState)[] = ['title', 'description', 'category', 'area', 'info', 'fieldType', 'pitch', 'scenes', 'images', 'hideFootnote', 'stepTiming', 'faceRun', 'camera', 'guides', 'titleCard']
+const DRILL_KEYS: (keyof DrillState)[] = ['title', 'description', 'sections', 'category', 'area', 'info', 'fieldType', 'pitch', 'scenes', 'images', 'hideFootnote', 'stepTiming', 'faceRun', 'camera', 'guides', 'titleCard']
 
 /** Today as YYYY-MM-DD (local time). */
 export function todayIso(now = new Date()): string {

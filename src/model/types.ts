@@ -4,6 +4,7 @@ import type { FieldType } from '../field/dimensions'
 import type { PitchStyle } from '../field/pitchStyle'
 import type { LinePattern, LineWeight } from '../lines/styles'
 import type { DrillInfo } from './drillInfo'
+import type { DrillSections } from './drillSections'
 
 export type ItemType =
   | 'player'
@@ -293,6 +294,8 @@ export interface Drill {
   area: DrillArea
   /** Players, duration, field size and age group */
   info: DrillInfo
+  /** Organisation, Ablauf, Coaching-Punkte, Leichter, Schwerer (only filled parts; missing = none) */
+  sections?: DrillSections
   fieldType: FieldType
   /** Pitch color and grid overlay */
   pitch: PitchStyle

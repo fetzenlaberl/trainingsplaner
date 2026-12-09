@@ -3,6 +3,7 @@ import { useFocusTrap } from '../hooks/useFocusTrap'
 import { AREA_LABELS, CATEGORY_LABELS } from '../library/library'
 import { CATEGORIES } from '../model/serialize'
 import { AGE_GROUPS, parseCount, type AgeGroup } from '../model/drillInfo'
+import { MAX_SECTION_LENGTH, SECTION_FIELDS } from '../model/drillSections'
 import type { Category, DrillArea } from '../model/types'
 import { useDrillStore } from '../store/drillStore'
 import { AutoTextarea } from './AutoTextarea'
@@ -17,6 +18,8 @@ export function DetailsDialog({ onClose }: { onClose: () => void }) {
   const category = useDrillStore((s) => s.category)
   const setTitle = useDrillStore((s) => s.setTitle)
   const setDescription = useDrillStore((s) => s.setDescription)
+  const sections = useDrillStore((s) => s.sections)
+  const setSection = useDrillStore((s) => s.setSection)
   const setCategory = useDrillStore((s) => s.setCategory)
   const info = useDrillStore((s) => s.info)
   const setInfo = useDrillStore((s) => s.setInfo)
@@ -151,12 +154,26 @@ export function DetailsDialog({ onClose }: { onClose: () => void }) {
             Beschreibung
             <AutoTextarea
               label="Beschreibung"
-              minLines={5}
+              minLines={3}
               value={description}
-              placeholder="Ablauf, Coachingpunkte, Varianten …"
+              placeholder="Kurze Einleitung: Ziel und Idee der Übung …"
               onChange={setDescription}
             />
           </label>
+          {SECTION_FIELDS.map((field) => (
+            <label key={field.key} className="flex flex-col gap-1 text-sm text-slate-400">
+              {field.label}
+              <AutoTextarea
+                label={field.label}
+                minLines={field.lines}
+                maxLength={MAX_SECTION_LENGTH}
+                value={sections[field.key] ?? ''}
+                placeholder={field.placeholder}
+                onChange={(text) => setSection(field.key, text)}
+              />
+            </label>
+          ))}
+          <p className="text-xs text-slate-500">Leere Abschnitte erscheinen nirgends. Coaching-Punkte werden im PDF als Aufzählung gedruckt.</p>
         </div>
         <div className="flex justify-end">
           <button type="button" className={buttonClass} onClick={onClose}>

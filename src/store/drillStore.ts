@@ -1,4 +1,5 @@
 import type { TextBoxStyle } from '../items/textBoxStyle'
+import type { DrillSections, SectionKey } from '../model/drillSections'
 import { create } from 'zustand'
 import type { FieldArea, FieldType } from '../field/dimensions'
 import type { Orientation } from '../field/orientation'
@@ -72,6 +73,8 @@ export interface DrillState extends DrillContent {
   guides: Guide[]
   title: string
   description: string
+  /** Organisation, Ablauf, Coaching-Punkte, Leichter, Schwerer */
+  sections: DrillSections
   category: Category | null
   area: DrillArea
   info: DrillInfo
@@ -95,6 +98,9 @@ export interface DrillState extends DrillContent {
   // Title, description and category are not part of undo (every keystroke would be a step).
   setTitle: (title: string) => void
   setDescription: (description: string) => void
+  setSection: (key: SectionKey, text: string) => void
+  /** Replaces all sections (and optionally the description) at once, as one undo step */
+  replaceSections: (sections: DrillSections, description?: string) => void
   setCategory: (category: Category | null) => void
   setInfo: (change: Partial<DrillInfo>) => void
   setArea: (area: DrillArea) => void

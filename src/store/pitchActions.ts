@@ -1,15 +1,19 @@
 import { MAX_AREA, MIN_AREA } from '../field/dimensions'
 import type { PitchStyle } from '../field/pitchStyle'
 import { emptyDrill } from '../model/serialize'
+import { withSection } from '../model/drillSections'
 import { applyDesign as applyDesignToDrill, setPlayerNames } from '../design/design'
 import { createId, turnTailTip, recorded, type SetDrill, type GetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
 
 /** Title, description, info and the look of the field (pitch style, background, orientation, design). */
-export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchLines' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote' | 'setStepTiming' | 'setFaceRun' | 'setTitleCard'> {
+export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setSection' | 'replaceSections' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchLines' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote' | 'setStepTiming' | 'setFaceRun' | 'setTitleCard'> {
   return {
   setTitle: (title) => set({ title }),
   setDescription: (description) => set({ description }),
+  setSection: (key, text) => set((s) => ({ sections: withSection(s.sections, key, text) })),
+  replaceSections: (sections, description) =>
+    set((s) => ({ ...recorded(s), sections, ...(description !== undefined ? { description } : {}) })),
   setCategory: (category) => set({ category }),
   setInfo: (change) => set((s) => ({ info: { ...s.info, ...change } })),
   setArea: (area) => set({ area }),
