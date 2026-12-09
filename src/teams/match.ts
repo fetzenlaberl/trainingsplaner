@@ -3,6 +3,7 @@
 // the squad changes later. No data about opponents' players.
 
 import type { Team } from './team'
+import { liveFromData, type LiveClock } from './liveMatch'
 
 export type Venue = 'home' | 'away'
 
@@ -48,6 +49,8 @@ export interface Match {
   notes: string
   /** Length of the match in minutes (missing = 90) */
   durationMin?: number
+  /** Match clock of the live mode (missing = never started live) */
+  live?: LiveClock
   createdAt: number
   updatedAt: number
 }
@@ -264,6 +267,7 @@ export function matchFromData(value: unknown): Match | null {
     ...(typeof value.durationMin === 'number' && Number.isInteger(value.durationMin) && value.durationMin >= 10 && value.durationMin <= 130
       ? { durationMin: value.durationMin }
       : {}),
+    ...(liveFromData(value.live) ? { live: liveFromData(value.live) } : {}),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
   }

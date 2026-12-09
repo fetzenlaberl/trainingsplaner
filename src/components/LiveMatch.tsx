@@ -1,0 +1,392 @@
+import { useEffect, useRef, useState } from 'react'
+import { eventText, matchPlayerLabel, matchScore, sortedEvents, type Match, type MatchEventKind, type MatchPlayer } from '../teams/match'
+import {
+  addLiveEvent,
+  clockText,
+  LIVE_PHASE_LABELS,
+  liveMinute,
+  livePhase,
+  nextPhase,
+  pitchLineup,
+  removeLiveEvent,
+  shiftClock,
+  type LivePhase,
+} from '../teams/liveMatch'
+import { useFocusTrap } from '../hooks/useFocusTrap'
+
+interface Props {
+  match: Match
+  teamName: string
+  onChange: (change: Partial<Match>) => void
+  onClose: () => void
+}
+
+/** What is being entered: the steps of the picker at the bottom. The minute is taken when the big button is tapped. */
+type Step =
+  | { kind: 'goal'; minute: string; scorer?: string | null }
+  | { kind: 'opponent'; minute: string }
+  | { kind: 'ownGoal'; minute: string }
+  | { kind: 'card'; minute: string; card?: 'yellow' | 'yellowRed' | 'red' }
+  | { kind: 'sub'; minute: string; out?: string }
+
+const NEXT_LABEL: Record<LivePhase | 'before', string> = {
+  before: '▶ Anpfiff',
+  first: '⏸ Halbzeit',
+  halftime: '▶ 2. Halbzeit',
+  second: '⏹ Abpfiff',
+  ended: '',
+}
+
+type WakeLock = { release: () => Promise<void> }
+
+/** Keeps the screen on where the browser allows it, so the clock stays in view. */
+function useWakeLock() {
+  useEffect(() => {
+    const nav = navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<WakeLock> } }
+    let lock: WakeLock | null = null
+    let cancelled = false
+    const request = () => {
+      if (!nav.wakeLock || document.visibilityState !== 'visible') return
+      nav.wakeLock.request('screen').then(
+        (l) => {
+          if (cancelled) void l.release().catch(() => {})
+          else lock = l
+        },
+        () => {},
+      )
+    }
+    request()
+    // The lock ends when the page is hidden; take it again when it comes back.
+    document.addEventListener('visibilitychange', request)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', request)
+      void lock?.release().catch(() => {})
+    }
+  }, [])
+}
+
+/** Full-screen live mode for the touchline: clock, score, big buttons and the latest events. */
+export function LiveMatch({ match, teamName, onChange, onClose }: Props) {
+  const ref = useRef<HTMLDivElement>(null)
+  useFocusTrap(ref)
+  useWakeLock()
+  const [now, setNow] = useState(() => Date.now())
+  const [step, setStep] = useState<Step | null>(null)
+  /** Event whose "Rückgängig" button is shown */
+  const [undoId, setUndoId] = useState<string | null>(null)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      if (step) setStep(null)
+      else onClose()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [step, onClose])
+
+  const phase = livePhase(match)
+  const running = phase === 'first' || phase === 'second'
+  const score = matchScore(match)
+  const lineup = pitchLineup(match)
+  const opponent = match.opponent.trim() || 'Gegner'
+  const [homeName, awayName] = match.venue === 'home' ? [teamName, opponent] : [opponent, teamName]
+  const [homeGoals, awayGoals] = match.venue === 'home' ? [score.for, score.against] : [score.against, score.for]
+  const recent = sortedEvents(match.events).reverse()
+
+  function open(kind: 'goal' | 'opponent' | 'card' | 'sub') {
+    setUndoId(null)
+    setStep({ kind, minute: liveMinute(match, Date.now()) })
+  }
+
+  function add(kind: MatchEventKind, minute: string, playerId: string | null, otherId: string | null = null) {
+    onChange(addLiveEvent(match, kind, minute, playerId, otherId).change)
+    setStep(null)
+  }
+
+  function advance() {
+    const question = phase === 'first' ? 'Halbzeit pfeifen?' : phase === 'second' ? 'Spiel abpfeifen?' : null
+    if (question && !window.confirm(question)) return
+    onChange(nextPhase(match, Date.now()))
+  }
+
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Live-Spiel"
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-slate-950 text-white outline-none"
+    >
+      <header className="flex shrink-0 items-center gap-2 border-b border-slate-800 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+        <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-3 text-sm font-semibold" onClick={onClose}>
+          ← Zurück
+        </button>
+        <span className="min-w-0 flex-1 truncate text-center text-sm text-slate-300">{LIVE_PHASE_LABELS[phase]}</span>
+        <span className="flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold">
+          <span aria-hidden className={`h-2 w-2 rounded-full bg-white ${running ? 'animate-pulse' : 'opacity-50'}`} />
+          LIVE
+        </span>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <section className="flex flex-col items-center gap-1 px-3 pt-4 pb-3">
+          <div className="grid w-full max-w-lg grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <span className="truncate text-right text-sm font-semibold text-slate-200">{homeName}</span>
+            <span className="text-5xl font-black tabular-nums" aria-label={`Spielstand ${homeGoals} zu ${awayGoals}`}>
+              {homeGoals}:{awayGoals}
+            </span>
+            <span className="truncate text-sm font-semibold text-slate-200">{awayName}</span>
+          </div>
+          <div className="mt-2 flex items-center gap-3">
+            {running && (
+              <button
+                type="button"
+                className="h-11 w-11 rounded-full bg-slate-800 text-sm font-bold"
+                aria-label="Uhr eine Minute zurück"
+                title="Uhr eine Minute zurück"
+                onClick={() => onChange(shiftClock(match, -1, Date.now()))}
+              >
+                −1′
+              </button>
+            )}
+            <span className="font-mono text-4xl font-bold tabular-nums">{clockText(match, now)}</span>
+            {running && (
+              <button
+                type="button"
+                className="h-11 w-11 rounded-full bg-slate-800 text-sm font-bold"
+                aria-label="Uhr eine Minute vor"
+                title="Uhr eine Minute vor (z. B. zu spät gestartet)"
+                onClick={() => onChange(shiftClock(match, 1, Date.now()))}
+              >
+                +1′
+              </button>
+            )}
+          </div>
+          {running && <span className="text-sm text-slate-400">{liveMinute(match, now)}. Minute</span>}
+          {phase !== 'ended' ? (
+            <button
+              type="button"
+              onClick={advance}
+              className={`mt-2 min-h-12 rounded-xl px-6 text-base font-bold ${
+                running ? 'bg-slate-700 hover:bg-slate-600' : 'bg-emerald-600 hover:bg-emerald-500'
+              }`}
+            >
+              {NEXT_LABEL[phase]}
+            </button>
+          ) : (
+            <p className="mt-2 text-sm text-slate-400">Spiel beendet – Ereignisse kannst du weiter nachtragen.</p>
+          )}
+        </section>
+
+        <section aria-label="Ereignis eintragen" className="mx-auto grid max-w-lg grid-cols-2 gap-2 px-3">
+          <BigButton className="bg-emerald-700 hover:bg-emerald-600" onClick={() => open('goal')}>
+            ⚽ Tor
+          </BigButton>
+          <BigButton className="bg-red-800 hover:bg-red-700" onClick={() => open('opponent')}>
+            ⚽ Gegentor
+          </BigButton>
+          <BigButton className="bg-amber-700 hover:bg-amber-600" onClick={() => open('card')}>
+            🟨 Karte
+          </BigButton>
+          <BigButton className="bg-sky-800 hover:bg-sky-700" onClick={() => open('sub')}>
+            🔁 Wechsel
+          </BigButton>
+        </section>
+
+        <section className="mx-auto max-w-lg px-3 py-4">
+          <h3 className="mb-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">
+            Auf dem Feld ({lineup.onPitch.length})
+          </h3>
+          <p className="mb-3 text-sm text-slate-300">
+            {lineup.onPitch.length > 0
+              ? lineup.onPitch.map((p) => matchPlayerLabel(p)).join(' · ')
+              : 'Niemand – im Spielbericht unter „Bearbeiten“ die Startelf wählen.'}
+          </p>
+          <h3 className="mb-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">Spielverlauf</h3>
+          {recent.length === 0 && <p className="text-sm text-slate-500">Noch keine Ereignisse.</p>}
+          <ul className="flex flex-col gap-1">
+            {recent.map((event) => (
+              <li key={event.id} className="rounded-lg bg-slate-900">
+                <button
+                  type="button"
+                  className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm"
+                  aria-expanded={undoId === event.id}
+                  onClick={() => setUndoId(undoId === event.id ? null : event.id)}
+                >
+                  <span className="w-12 shrink-0 font-mono text-slate-400 tabular-nums">
+                    {event.minute ? `${event.minute}′` : '–'}
+                  </span>
+                  <span className="min-w-0 flex-1">{eventText(event, match.players)}</span>
+                </button>
+                {undoId === event.id && (
+                  <div className="flex justify-end px-3 pb-2">
+                    <button
+                      type="button"
+                      className="min-h-10 rounded-lg bg-red-700 px-3 text-sm font-semibold hover:bg-red-600"
+                      onClick={() => {
+                        onChange(removeLiveEvent(match, event.id))
+                        setUndoId(null)
+                      }}
+                    >
+                      ↶ Rückgängig
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+
+      {step && (
+        <Picker step={step} onPick={setStep} onAdd={add} onCancel={() => setStep(null)} onPitch={lineup.onPitch} bench={lineup.bench} />
+      )}
+    </div>
+  )
+}
+
+function BigButton({ className, onClick, children }: { className: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className={`min-h-20 rounded-2xl text-xl font-bold shadow ${className}`}>
+      {children}
+    </button>
+  )
+}
+
+interface PickerProps {
+  step: Step
+  onPick: (step: Step) => void
+  onAdd: (kind: MatchEventKind, minute: string, playerId: string | null, otherId?: string | null) => void
+  onCancel: () => void
+  onPitch: MatchPlayer[]
+  bench: MatchPlayer[]
+}
+
+interface PickerContent {
+  title: string
+  /** Big choice buttons (kind of card, kind of goal against) */
+  options?: { label: string; onClick: () => void; className: string }[]
+  /** Players to choose from */
+  players?: MatchPlayer[]
+  choose?: (id: string | null) => void
+  /** Choices besides the players, e.g. "Ohne Vorlage" */
+  extra?: { label: string; id: string | null }[]
+}
+
+function pickerContent({ step, onPick, onAdd, onPitch, bench }: PickerProps): PickerContent {
+  const minute = step.minute
+  switch (step.kind) {
+    case 'goal':
+      if (step.scorer === undefined) {
+        return {
+          title: 'Wer hat das Tor geschossen?',
+          players: onPitch,
+          choose: (id) => onPick({ ...step, scorer: id }),
+          extra: [{ label: 'Unbekannt', id: null }],
+        }
+      }
+      return {
+        title: 'Wer hat vorgelegt?',
+        players: onPitch.filter((p) => p.playerId !== step.scorer),
+        choose: (id) => onAdd('goal', minute, step.scorer ?? null, id),
+        extra: [{ label: 'Ohne Vorlage', id: null }],
+      }
+    case 'opponent':
+      return {
+        title: 'Gegentor – wie?',
+        options: [
+          { label: '⚽ Gegentor', onClick: () => onAdd('opponentGoal', minute, null), className: 'bg-red-800 hover:bg-red-700' },
+          { label: '⚽ Eigentor …', onClick: () => onPick({ kind: 'ownGoal', minute }), className: 'bg-slate-700 hover:bg-slate-600' },
+        ],
+      }
+    case 'ownGoal':
+      return { title: 'Eigentor von …', players: onPitch, choose: (id) => onAdd('ownGoal', minute, id) }
+    case 'card': {
+      if (!step.card) {
+        return {
+          title: 'Welche Karte?',
+          options: [
+            { label: '🟨 Gelb', onClick: () => onPick({ ...step, card: 'yellow' }), className: 'bg-amber-500 text-slate-950 hover:bg-amber-400' },
+            { label: '🟧 Gelb-Rot', onClick: () => onPick({ ...step, card: 'yellowRed' }), className: 'bg-orange-600 hover:bg-orange-500' },
+            { label: '🟥 Rot', onClick: () => onPick({ ...step, card: 'red' }), className: 'bg-red-700 hover:bg-red-600' },
+          ],
+        }
+      }
+      const card = step.card
+      return {
+        title: card === 'yellow' ? 'Gelb für … (die zweite wird Gelb-Rot)' : card === 'red' ? 'Rot für …' : 'Gelb-Rot für …',
+        players: onPitch,
+        choose: (id) => onAdd(card, minute, id),
+      }
+    }
+    case 'sub':
+      if (!step.out) {
+        return { title: 'Wer geht raus?', players: onPitch, choose: (id) => id && onPick({ ...step, out: id }) }
+      }
+      return { title: 'Wer kommt rein?', players: bench, choose: (id) => onAdd('sub', minute, step.out ?? null, id) }
+  }
+}
+
+/** Sheet at the bottom: choose the player(s) for the event, step by step. */
+function Picker(props: PickerProps) {
+  const { title, options = [], players = [], choose, extra = [] } = pickerContent(props)
+  const minute = props.step.minute
+  return (
+    <div className="absolute inset-0 z-10 flex flex-col justify-end bg-black/60" onClick={props.onCancel}>
+      <div
+        className="flex max-h-[80%] flex-col rounded-t-2xl border-t border-slate-700 bg-slate-900 pb-[env(safe-area-inset-bottom)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2 border-b border-slate-800 px-4 py-3">
+          <h3 className="min-w-0 flex-1 font-semibold">{title}</h3>
+          {minute && <span className="font-mono text-sm text-slate-400">{minute}′</span>}
+          <button type="button" className="min-h-10 rounded-lg bg-slate-800 px-3 text-sm" onClick={props.onCancel}>
+            Abbrechen
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-2 overflow-y-auto p-3 sm:grid-cols-3">
+          {options.map((o) => (
+            <button key={o.label} type="button" onClick={o.onClick} className={`min-h-16 rounded-xl text-lg font-bold ${o.className}`}>
+              {o.label}
+            </button>
+          ))}
+          {choose &&
+            players.map((p) => (
+              <button
+                key={p.playerId}
+                type="button"
+                onClick={() => choose(p.playerId)}
+                className="flex min-h-14 items-center gap-2 rounded-xl bg-slate-800 px-3 text-left hover:bg-slate-700"
+              >
+                <span className="w-8 shrink-0 text-center text-lg font-black tabular-nums">{p.number || '–'}</span>
+                <span className="min-w-0 truncate text-sm">{p.name || 'Spieler'}</span>
+              </button>
+            ))}
+          {choose &&
+            extra.map((x) => (
+              <button
+                key={x.label}
+                type="button"
+                onClick={() => choose(x.id)}
+                className="min-h-14 rounded-xl border border-dashed border-slate-600 px-3 text-sm text-slate-300 hover:bg-slate-800"
+              >
+                {x.label}
+              </button>
+            ))}
+          {choose && players.length === 0 && extra.length === 0 && (
+            <p className="col-span-full text-sm text-slate-400">Keine Spieler zur Auswahl.</p>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

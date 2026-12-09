@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LiveMatch } from './LiveMatch'
 import {
   createEvent,
   createMatch,
@@ -47,6 +48,7 @@ export function MatchesPanel({ team }: { team: Team }) {
   const [matches, setMatches] = useState<Match[] | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  const [live, setLive] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -89,13 +91,33 @@ export function MatchesPanel({ team }: { team: Team }) {
   if (matches === null) return <p className="text-sm text-slate-400">Wird geladen …</p>
 
   if (open) {
+    const liveButton = (
+      <button
+        type="button"
+        className={`${buttonClass} bg-red-700 font-bold hover:bg-red-600`}
+        title="Spieluhr und große Knöpfe für Tore, Karten und Wechsel am Spielfeldrand"
+        onClick={() => setLive(true)}
+      >
+        ● Live
+      </button>
+    )
+    const liveView = live && (
+      <LiveMatch
+        match={open}
+        teamName={team.name}
+        onChange={(change) => save(changed(open, change))}
+        onClose={() => setLive(false)}
+      />
+    )
     const back = (
       <button type="button" className={buttonClass} onClick={() => (editing ? setEditing(false) : setOpenId(null))}>
         ← {editing ? 'Fertig' : 'Alle Spielberichte'}
       </button>
     )
     return editing ? (
-      <MatchEditor
+      <>
+        {liveView}
+        <MatchEditor
         key={open.id}
         match={open}
         team={team}
@@ -103,6 +125,7 @@ export function MatchesPanel({ team }: { team: Team }) {
         header={
           <div className="sticky -top-4 z-10 flex flex-wrap gap-2 bg-slate-900 py-2">
             {back}
+            {liveButton}
             <SaveButton
               dirty={stateOf(open.id) === 'failed'}
               saving={stateOf(open.id) === 'saving'}
@@ -111,14 +134,18 @@ export function MatchesPanel({ team }: { team: Team }) {
             />
           </div>
         }
-      />
+        />
+      </>
     ) : (
-      <MatchView
+      <>
+        {liveView}
+        <MatchView
         match={open}
         teamName={team.name}
         header={
           <div className="flex flex-wrap gap-2">
             {back}
+            {liveButton}
             <button type="button" className={buttonClass} onClick={() => setEditing(true)}>
               Bearbeiten
             </button>
@@ -139,7 +166,8 @@ export function MatchesPanel({ team }: { team: Team }) {
             </button>
           </div>
         }
-      />
+        />
+      </>
     )
   }
 
@@ -174,6 +202,9 @@ export function MatchesPanel({ team }: { team: Team }) {
                   <span className="block truncate font-medium text-white">{matchTitle(match, team.name)}</span>
                   {match.competition && <span className="block truncate text-xs text-slate-400">{match.competition}</span>}
                 </span>
+                {match.live && match.live.phase !== 'ended' && (
+                  <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">● LIVE</span>
+                )}
                 <span className="text-lg font-bold text-white tabular-nums">{scoreText(match)}</span>
                 <span className={`rounded px-2 py-0.5 text-xs font-bold ${OUTCOME_STYLE[outcome]}`}>{outcome}</span>
               </button>
