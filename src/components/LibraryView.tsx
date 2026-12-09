@@ -3,6 +3,7 @@ import { PhoneFold } from './PhoneFold'
 import { UiThemePicker } from './UiThemePicker'
 import { LayoutModePicker } from './LayoutModePicker'
 import { useIsPhone } from '../hooks/useIsPhone'
+import { OverviewBar } from './LibraryOverviewBar'
 import { listMatches, putMatches } from '../teams/matchDb'
 import { listJournal, putJournalEntries } from '../journal/journalDb'
 import { listOwnDesigns, putDesigns } from '../design/designDb'
@@ -109,6 +110,10 @@ export function LibraryView() {
   const importInputRef = useRef<HTMLInputElement>(null)
   const [lastBackup, setLastBackup] = useState(loadLastBackup)
   const [now] = useState(() => Date.now())
+  /** "Übersicht drucken": choosing drills instead of opening them */
+  const [picking, setPicking] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const togglePicked = (id: string) => setPicked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
   const reminder = backupReminderText(lastBackup, now)
 
   const reload = useCallback(async () => {
@@ -558,21 +563,45 @@ export function LibraryView() {
             Keine Übung passt zur Suche{activeFilters > 0 ? ' und den Filtern' : ''}.
           </p>
         )}
+        {!phone && entries && entries.length > 0 && (
+          <OverviewBar
+            picking={picking}
+            picked={picked.map((id) => entries.find((e) => e.id === id)).filter((e): e is LibraryEntry => e !== undefined)}
+            onStart={() => setPicking(true)}
+            onAllVisible={() => setPicked((ids) => [...ids, ...visible.map((e) => e.id).filter((id) => !ids.includes(id))])}
+            onNone={() => setPicked([])}
+            onDone={() => {
+              setPicking(false)
+              setPicked([])
+            }}
+          />
+        )}
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
           {visible.map((entry) => (
             <li
               key={entry.id}
               className={`flex flex-col overflow-hidden rounded-xl border bg-slate-900 ${
-                entry.id === linkedId ? 'border-emerald-500' : 'border-slate-700'
+                picking && picked.includes(entry.id) ? 'border-sky-400 ring-2 ring-sky-400' : entry.id === linkedId ? 'border-emerald-500' : 'border-slate-700'
               }`}
             >
               <div className="relative">
                 <button
                   type="button"
                   className="aspect-[3/2] w-full bg-emerald-900"
-                  title="Im Editor öffnen"
-                  onClick={() => handleOpen(entry)}
+                  title={picking ? 'Für die Übersicht auswählen' : 'Im Editor öffnen'}
+                  aria-pressed={picking ? picked.includes(entry.id) : undefined}
+                  onClick={() => (picking ? togglePicked(entry.id) : handleOpen(entry))}
                 >
+                  {picking && (
+                    <span
+                      aria-hidden
+                      className={`absolute top-1.5 left-1.5 flex h-8 w-8 items-center justify-center rounded-md border-2 text-lg font-bold ${
+                        picked.includes(entry.id) ? 'border-sky-300 bg-sky-500 text-white' : 'border-white bg-slate-900/70 text-transparent'
+                      }`}
+                    >
+                      {picked.includes(entry.id) ? picked.indexOf(entry.id) + 1 : '✓'}
+                    </span>
+                  )}
                   {entry.thumbnail ? (
                     <img src={entry.thumbnail} alt="" className="h-full w-full object-contain" />
                   ) : (
