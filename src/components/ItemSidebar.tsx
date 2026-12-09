@@ -9,6 +9,8 @@ import { useToolStore } from '../store/toolStore'
 import { CollapseButton } from './CollapseControls'
 import { ItemPreview } from './ItemPreview'
 import { SquadPanel } from './SquadPanel'
+import { GroupDots, GroupPanel } from './GroupPanel'
+import { facingCentre, groupPositions, groupTemplate, type GroupSettings } from '../items/groupShapes'
 import { ZonePreview } from './ZonePreview'
 import type { DropTarget } from './PitchStage'
 
@@ -31,7 +33,10 @@ const FALLBACK_SCALE = 10
 const PICK_UP_MS = 300
 const MOVE_THRESHOLD = 8
 
-type Template = { kind: 'item'; template: ItemTemplate } | { kind: 'zone'; template: ZoneTemplate }
+type Template =
+  | { kind: 'item'; template: ItemTemplate }
+  | { kind: 'zone'; template: ZoneTemplate }
+  | { kind: 'group'; settings: GroupSettings }
 
 interface DragState {
   dragged: Template
@@ -56,9 +61,11 @@ export function ItemSidebar({ dropTargetRef }: ItemSidebarProps) {
   const addItem = useDrillStore((s) => s.addItem)
   const addZone = useDrillStore((s) => s.addZone)
   const select = useDrillStore((s) => s.select)
+  const addItems = useDrillStore((s) => s.addItems)
+  const selectMany = useDrillStore((s) => s.selectMany)
   const setTool = useToolStore((s) => s.setTool)
   const [drag, setDrag] = useState<DragState | null>(null)
-  const [mode, setMode] = useState<'items' | 'squad'>('items')
+  const [mode, setMode] = useState<'items' | 'squad' | 'group'>('items')
   const [query, setQuery] = useState('')
   const searching = query.trim() !== ''
   const [openGroups, setOpenGroups] = useState<PaletteGroup[]>(loadOpenGroups)
@@ -139,6 +146,17 @@ export function ItemSidebar({ dropTargetRef }: ItemSidebarProps) {
       usePlaybackStore.getState().stop()
       // Switch to the select tool so the new item can be adjusted right away.
       setTool('select')
+      if (dragged.kind === 'group') {
+        // The whole group as one step, around the drop point; players in a circle face the middle.
+        const template = groupTemplate(dragged.settings)
+        const item = withRememberedStyle(template)
+        const places = groupPositions(dragged.settings, pos, useDrillStore.getState().pitch.orientation)
+        const facing = dragged.settings.shape === 'circle' && item.type === 'player'
+        const ids = addItems(places.map((p) => ({ item: facing ? { ...item, rotation: facingCentre(p, pos) } : item, x: p.x, y: p.y })))
+        for (const id of ids) noteOrigin(id, template.key)
+        selectMany(ids)
+        return
+      }
       let id: string
       if (dragged.kind === 'item') {
         id = addItem(withRememberedStyle(dragged.template), pos.x, pos.y)
@@ -172,11 +190,12 @@ export function ItemSidebar({ dropTargetRef }: ItemSidebarProps) {
 
   return (
     <aside
-      className={`flex shrink-0 flex-col border-b border-slate-700 bg-slate-900 max-md:max-h-[40dvh] md:min-h-0 md:border-r md:border-b-0 ${mode === 'squad' ? 'md:w-56' : 'md:w-36 lg:w-52'}`}
+      className={`flex shrink-0 flex-col border-b border-slate-700 bg-slate-900 max-md:max-h-[40dvh] md:min-h-0 md:border-r md:border-b-0 ${mode === 'items' ? 'md:w-36 lg:w-52' : 'md:w-56'}`}
     >
       <div role="tablist" aria-label="Seitenleiste" className="flex gap-1 p-2 pb-0">
         {([
           ['items', 'Objekte'],
+          ['group', 'Gruppe'],
           ['squad', 'Kader'],
         ] as const).map(([key, label]) => (
           <button
@@ -197,6 +216,10 @@ export function ItemSidebar({ dropTargetRef }: ItemSidebarProps) {
       {mode === 'squad' ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <SquadPanel onStartDrag={(e, template) => startDrag(e, { kind: 'item', template }, true)} />
+        </div>
+      ) : mode === 'group' ? (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <GroupPanel onStartDrag={(e, settings) => startDrag(e, { kind: 'group', settings }, true)} />
         </div>
       ) : (
         <>
@@ -285,6 +308,11 @@ export function ItemSidebar({ dropTargetRef }: ItemSidebarProps) {
         >
           {drag.dragged.kind === 'item' ? (
             <ItemPreview item={withRememberedStyle(drag.dragged.template)} scale={drag.scale} />
+          ) : drag.dragged.kind === 'group' ? (
+            // Places are worked out on the screen already: shown without the field's turn.
+            <div style={{ rotate: `${-drag.rotation}deg` }}>
+              <GroupDots settings={drag.dragged.settings} scale={drag.scale} color={groupTemplate(drag.dragged.settings).item.color} />
+            </div>
           ) : (
             <ZonePreview template={drag.dragged.template} scale={drag.scale} />
           )}
