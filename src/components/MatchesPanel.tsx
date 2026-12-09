@@ -24,6 +24,10 @@ import {
 } from '../teams/match'
 import { deleteMatch, listMatches, putMatch } from '../teams/matchDb'
 import { exportMatchPdf } from '../teams/matchPdf'
+import { MessageDialog } from './MessageDialog'
+import { matchMessage, recentAttendance } from '../export/messages'
+import { listAttendance } from '../teams/attendanceDb'
+import type { Attendance } from '../teams/attendance'
 import { CalendarButton } from './CalendarButton'
 import { matchEvent } from '../export/calendar'
 import { MATCH_LENGTHS, matchLength, matchPlayerStats, playedStats } from '../teams/matchStats'
@@ -52,6 +56,7 @@ export function MatchesPanel({ team }: { team: Team }) {
   const [matches, setMatches] = useState<Match[] | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  const [messageFor, setMessageFor] = useState<Match | null>(null)
   const [live, setLive] = useState(false)
 
   useEffect(() => {
@@ -166,6 +171,10 @@ export function MatchesPanel({ team }: { team: Team }) {
               Als PDF speichern
             </button>
             <CalendarButton events={() => [matchEvent(open, team.name)]} fileName={`${fileNameFromTitle(matchTitle(open, team.name))}.ics`} label="📅 Kalender" />
+            <button type="button" className={buttonClass} onClick={() => setMessageFor(open)} title="Fertige Nachricht für die Mannschafts-Gruppe: Treffpunkt, Anstoß, wer dabei ist">
+              💬 Nachricht
+            </button>
+            {messageFor && <MessageDialog title="Nachricht an die Gruppe" initial={matchMessage(messageFor, team.name)} onClose={() => setMessageFor(null)} />}
             <button type="button" className={dangerButtonClass} onClick={() => handleDelete(open)}>
               <TrashIcon /> Löschen
             </button>
@@ -396,6 +405,21 @@ function MatchEditor({
     ...match.players.filter((mp) => !team.players.some((p) => p.id === mp.playerId)),
   ]
   const roleOf = (id: string) => match.players.find((p) => p.playerId === id)?.role ?? 'none'
+  const [attendance, setAttendance] = useState<Attendance[]>([])
+  useEffect(() => {
+    let cancelled = false
+    listAttendance().then(
+      (all) => {
+        if (!cancelled) setAttendance(all.filter((a) => a.teamId === team.id))
+      },
+      (err) => console.error(err),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [team.id])
+  const [today] = useState(() => new Date().toISOString().slice(0, 10))
+  const until = match.date || today
   const setRole = (row: (typeof rows)[number], role: 'starter' | 'bench' | 'none') => {
     const rest = match.players.filter((p) => p.playerId !== row.playerId)
     if (role === 'none') {
@@ -542,6 +566,7 @@ function MatchEditor({
             return (
               <li key={row.playerId} className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-sm text-slate-200">{matchPlayerLabel({ ...row, role: 'bench' })}</span>
+                <TrainingHint {...recentAttendance(attendance, row.playerId, until)} />
                 <div role="group" aria-label={`Rolle von ${row.name || row.number}`} className="flex gap-1 rounded-lg bg-slate-800 p-1">
                   {(
                     [
@@ -720,5 +745,18 @@ function EventRow({
         <TrashIcon />
       </button>
     </li>
+  )
+}
+
+/** "Training 3/4" in the last four weeks before the match; grey without records, amber below half. */
+function TrainingHint({ present, total }: { present: number; total: number }) {
+  if (total === 0) return null
+  return (
+    <span
+      className={`text-xs tabular-nums ${present * 2 < total ? 'text-amber-300' : 'text-slate-400'}`}
+      title="Beim Training da (letzte 4 Wochen vor dem Spiel)"
+    >
+      Training {present}/{total}
+    </span>
   )
 }

@@ -47,6 +47,8 @@ import { AttendancePanel } from './AttendancePanel'
 import { TodayAttendanceCard } from './TodayAttendanceCard'
 import { deleteAttendance } from '../teams/attendanceDb'
 import { SessionPdfMenu } from './SessionPdfMenu'
+import { MessageDialog } from './MessageDialog'
+import { sessionMessage } from '../export/messages'
 import { CalendarButton } from './CalendarButton'
 import { sessionEvent } from '../export/calendar'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
@@ -395,6 +397,7 @@ interface SessionEditorProps {
 function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, saveState, onSave, onDuplicate, onDelete, onSaveTemplate, onUseTemplate, onRepeat, focusAttendance = false }: SessionEditorProps) {
   const [repeating, setRepeating] = useState(false)
   const isTemplate = session.template === true
+  const [messageOpen, setMessageOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [boardPickerOpen, setBoardPickerOpen] = useState(false)
   const setView = useViewStore((s) => s.setView)
@@ -438,8 +441,14 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
         <SaveButton dirty={saveState === 'failed'} saving={saveState === 'saving'} onSave={onSave} savedTitle="Einheit gespeichert" />
         <SessionPdfMenu session={session} />
         {!isTemplate && (
-          <CalendarButton events={() => [sessionEvent(session)]} fileName={`${fileNameFromTitle(session.title)}.ics`} label="📅 Kalender" />
+          <>
+            <CalendarButton events={() => [sessionEvent(session)]} fileName={`${fileNameFromTitle(session.title)}.ics`} label="📅 Kalender" />
+            <button type="button" className={buttonClass} onClick={() => setMessageOpen(true)} title="Fertige Nachricht für die Mannschafts-Gruppe (WhatsApp …)">
+              💬 Nachricht
+            </button>
+          </>
         )}
+        {messageOpen && <MessageDialog title="Nachricht an die Gruppe" initial={sessionMessage(session)} onClose={() => setMessageOpen(false)} />}
         {isTemplate ? (
           <button type="button" className={buttonClass} onClick={onUseTemplate} title="Eine neue Einheit (heute) aus dieser Vorlage anlegen">
             Einheit daraus anlegen

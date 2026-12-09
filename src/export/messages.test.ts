@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest'
+import { matchMessage, recentAttendance, sessionMessage, shortDate } from './messages'
+import { createSession } from '../sessions/session'
+import { createMatch } from '../teams/match'
+
+const team = { id: 'team', name: 'U13', color: '#fff', players: [], createdAt: 1, updatedAt: 1 }
+
+describe('group messages', () => {
+  it('writes weekday and day', () => {
+    expect(shortDate('2026-12-12')).toBe('Sa 12.12.')
+    expect(shortDate('')).toBe('')
+  })
+
+  it('writes a match message with the squad, starters first', () => {
+    const m = {
+      ...createMatch(team, 1),
+      date: '2026-12-12',
+      time: '14:00',
+      opponent: 'FC Beispiel',
+      venue: 'away' as const,
+      competition: 'Meisterschaft',
+      place: 'Sportplatz Nord',
+      meetTime: '12:45',
+      meetPlace: 'Vereinsheim',
+      players: [
+        { playerId: 'b', name: 'Tom', number: '12', role: 'bench' as const },
+        { playerId: 'a', name: 'Lena', number: '7', role: 'starter' as const },
+        { playerId: 'c', name: '', number: '5', role: 'starter' as const },
+      ],
+    }
+    expect(matchMessage(m, 'U13')).toBe(
+      [
+        '⚽ U13: Sa 12.12. · Auswärts gegen FC Beispiel',
+        'Meisterschaft',
+        'Treffpunkt 12:45 Uhr, Vereinsheim',
+        'Anstoß 14:00 Uhr',
+        '📍 Sportplatz Nord',
+        '',
+        'Dabei (3): Lena, 5, Tom',
+      ].join('\n'),
+    )
+  })
+
+  it('leaves out what is not given', () => {
+    const m = { ...createMatch(team, 1), date: '', time: '', opponent: '', venue: 'home' as const, competition: '' }
+    expect(matchMessage(m, '')).toBe('⚽ Heimspiel gegen Gegner offen')
+  })
+
+  it('writes a session message', () => {
+    const s = { ...createSession(1, '2026-12-15'), title: 'Pressing', startTime: '18:00', team: 'U13', place: 'Platz 2', goal: 'Hoch anlaufen' }
+    expect(sessionMessage(s)).toBe('🏃 U13 Training · Di 15.12., 18:00 Uhr\nThema: Pressing\n📍 Platz 2\nZiel: Hoch anlaufen')
+    expect(sessionMessage({ ...createSession(1, '2026-12-15') })).toBe('🏃 Training · Di 15.12.')
+  })
+
+  it('counts training attendance of the last four weeks', () => {
+    const a = (date: string, status: 'present' | 'absent' | 'excused') => ({ id: date, teamId: 't', date, statuses: { p: status }, updatedAt: 0 })
+    const list = [a('2026-11-10', 'present'), a('2026-11-20', 'present'), a('2026-12-01', 'absent'), a('2026-12-08', 'present'), a('2026-12-20', 'present')]
+    expect(recentAttendance(list, 'p', '2026-12-12')).toEqual({ present: 2, total: 3 })
+    expect(recentAttendance(list, 'x', '2026-12-12')).toEqual({ present: 0, total: 0 })
+  })
+})
