@@ -26,6 +26,8 @@ import { createId, dateText } from '../teams/match'
 import { playerLabel, type Team } from '../teams/team'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 import { MessageDialog } from './MessageDialog'
+import { homeProgramPdf } from '../teams/homeProgramPdf'
+import { downloadBlob } from '../export/download'
 import { homeProgramMessage } from '../export/messages'
 
 const clock = () => Date.now()
@@ -148,6 +150,7 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
   const periods = programPeriods(program)
   const [period, setPeriod] = useState(() => currentPeriod(program, today))
   const [messageOpen, setMessageOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
   const shown = periods.includes(period) ? period : periods[0]
   const change = (values: Partial<HomeProgram>) => onChange({ ...program, ...values, updatedAt: clock() })
   const players = playersByNumber(team.players)
@@ -183,6 +186,24 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
       <div className="flex flex-wrap gap-2">
         <button type="button" className={buttonClass} onClick={() => setMessageOpen(true)} title="Fertiger Text für die Gruppe – kopieren, teilen oder in WhatsApp öffnen">
           💬 Nachricht
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={busy}
+          title="Blatt für die Spieler: Beschreibung, Übungen mit Bild und Abhak-Tabelle – ohne Spielernamen"
+          onClick={() => {
+            setBusy(true)
+            homeProgramPdf(program, drills, team.name)
+              .then(({ blob, fileName }) => downloadBlob(blob, fileName))
+              .catch((err) => {
+                console.error(err)
+                window.alert('Das PDF konnte nicht erstellt werden.')
+              })
+              .finally(() => setBusy(false))
+          }}
+        >
+          {busy ? 'PDF wird erstellt …' : '📄 PDF für Spieler'}
         </button>
       </div>
       {messageOpen && (

@@ -201,3 +201,30 @@ export function sortPrograms(programs: HomeProgram[], today: string): HomeProgra
   const done = programs.filter((p) => p.to < today).sort((a, b) => b.to.localeCompare(a.to) || b.updatedAt - a.updatedAt)
   return [...open, ...done]
 }
+
+export interface ChecklistDay {
+  date: string
+  /** Day inside the programme's period (other days are greyed out) */
+  inside: boolean
+}
+
+export interface ChecklistRow {
+  label: string
+  /** Monday to Sunday */
+  days: ChecklistDay[]
+}
+
+/** Rows of the printed tick sheet: one per week of the period (Monday to Sunday), at most 26. */
+export function checklistRows(p: Pick<HomeProgram, 'from' | 'to'>): ChecklistRow[] {
+  const rows: ChecklistRow[] = []
+  for (let monday = mondayOf(p.from); monday <= p.to && rows.length < MAX_PROGRAM_WEEKS; monday = addDays(monday, 7)) {
+    rows.push({
+      label: `KW ${isoWeek(monday)}`,
+      days: Array.from({ length: 7 }, (_, i) => {
+        const date = addDays(monday, i)
+        return { date, inside: date >= p.from && date <= p.to }
+      }),
+    })
+  }
+  return rows
+}

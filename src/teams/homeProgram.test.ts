@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   allDone,
+  checklistRows,
   createHomeProgram,
   currentPeriod,
   homeCounts,
@@ -85,5 +86,16 @@ describe('home programme', () => {
     const back = parseBackup(serializeBackup({ entries: [], sessions: [], teams: [], days: [], homePrograms: [p] }))
     expect(back.homePrograms).toEqual([p])
     expect(parseBackup(serializeBackup({ entries: [], sessions: [], teams: [], days: [] })).homePrograms).toEqual([])
+  })
+})
+
+describe('tick sheet', () => {
+  it('has one row per week, Monday to Sunday, with the days outside the period greyed out', () => {
+    const rows = checklistRows({ from: '2026-12-16', to: '2026-12-22' })
+    expect(rows.map((r) => r.label)).toEqual(['KW 51', 'KW 52'])
+    expect(rows[0].days.map((d) => d.date)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20'])
+    expect(rows[0].days.map((d) => d.inside)).toEqual([false, false, true, true, true, true, true])
+    expect(rows[1].days.map((d) => d.inside)).toEqual([true, true, false, false, false, false, false])
+    expect(checklistRows({ from: '2026-01-01', to: '2027-12-31' })).toHaveLength(26)
   })
 })
