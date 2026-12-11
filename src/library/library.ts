@@ -27,7 +27,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 25: match clock of the live mode (`match.live`).
 // Version 26: development profile of squad players (`player.profile`: strengths, weaknesses, goals).
 // Version 27: place of sessions (`session.place`), place and meeting point of matches (`match.place`, `meetTime`, `meetPlace`).
-export const BACKUP_VERSION = 27
+// Version 28: exertion 1–10 per player (`attendance.rpe`, `match.rpe`) and actual session length (`attendance.minutes`).
+export const BACKUP_VERSION = 28
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

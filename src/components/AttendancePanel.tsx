@@ -15,6 +15,9 @@ import { listTeams } from '../teams/teamDb'
 import type { Team } from '../teams/team'
 import type { TrainingSession } from '../sessions/session'
 import { buttonClass, inputClass } from './ui'
+import { RpeSelect } from './RpeSelect'
+import { MAX_SESSION_MINUTES, MIN_SESSION_MINUTES, withRpeForAll, withRpeValue } from '../teams/effort'
+import { totalMinutes } from '../sessions/session'
 
 // "Anwesenheit" in a training session: one status per player of the chosen squad. Stays on
 // this device (squads are not synced either).
@@ -76,6 +79,12 @@ export function AttendancePanel({ session, focus = false }: { session: TrainingS
   const team = teams.find((t) => t.id === attendance.teamId) ?? teams[0]
   const players = playersByNumber(team.players)
   const counts = attendanceCounts(attendance, players)
+  const presentIds = players.filter((p) => attendance.statuses[p.id] === 'present').map((p) => p.id)
+  const planned = totalMinutes(session)
+  const withRpe = (a: Attendance, rpe: Record<string, number> | undefined): Attendance => {
+    const { rpe: _old, ...rest } = a
+    return { ...rest, ...(rpe ? { rpe } : {}), updatedAt: nowMs() }
+  }
 
   /** Applies a change to the latest attendance and stores it. */
   function store(edit: (current: Attendance) => Attendance) {
@@ -123,12 +132,47 @@ export function AttendancePanel({ session, focus = false }: { session: TrainingS
             </button>
             <span className="text-xs text-slate-400">Bleibt nur auf diesem Gerät (wie der Kader).</span>
           </div>
+          {presentIds.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-800/60 px-2 py-1.5 text-sm text-slate-300">
+              <span className="font-semibold text-slate-200">Nach dem Training:</span>
+              <label className="flex items-center gap-1">
+                Dauer
+                <input
+                  type="number"
+                  className={`${inputClass} w-20 py-1 text-sm`}
+                  aria-label="Tatsächliche Dauer in Minuten"
+                  min={MIN_SESSION_MINUTES}
+                  max={MAX_SESSION_MINUTES}
+                  placeholder={planned ? String(planned) : '90'}
+                  value={attendance.minutes ?? ''}
+                  onChange={(e) => {
+                    const n = Number.parseInt(e.target.value, 10)
+                    store((a) => {
+                      const { minutes: _old, ...rest } = a
+                      const ok = !Number.isNaN(n) && n >= MIN_SESSION_MINUTES && n <= MAX_SESSION_MINUTES
+                      return { ...rest, ...(ok ? { minutes: n } : {}), updatedAt: nowMs() }
+                    })
+                  }}
+                />
+                min
+              </label>
+              <label className="flex items-center gap-1" title="Setzt die Anstrengung für alle, die da waren – danach nur Ausreißer ändern">
+                Anstrengung für alle
+                <RpeSelect
+                  label="Anstrengung für alle, die da waren"
+                  value={undefined}
+                  placeholder="wählen …"
+                  onChange={(v) => v !== null && store((a) => withRpe(a, withRpeForAll(a.rpe, presentIds, v)))}
+                />
+              </label>
+            </div>
+          )}
           {players.length === 0 && <p className="text-sm text-slate-400">Der Kader dieser Mannschaft ist leer.</p>}
           <ul className="grid gap-1 sm:grid-cols-2">
             {players.map((p) => {
               const current = attendance.statuses[p.id] ?? null
               return (
-                <li key={p.id} className="flex items-center gap-2 rounded-lg bg-slate-800 px-2 py-1">
+                <li key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-800 px-2 py-1">
                   <span className="w-7 text-right text-sm font-semibold text-slate-400 tabular-nums">{p.number}</span>
                   <span className="min-w-0 flex-1 truncate text-sm text-white">{p.name || 'Ohne Namen'}</span>
                   <div role="group" aria-label={`Anwesenheit ${p.name}`} className="flex gap-1">
@@ -147,12 +191,19 @@ export function AttendancePanel({ session, focus = false }: { session: TrainingS
                       </button>
                     ))}
                   </div>
+                  {current === 'present' && (
+                    <RpeSelect
+                      label={`Anstrengung ${p.name}`}
+                      value={attendance.rpe?.[p.id]}
+                      onChange={(v) => store((a) => withRpe(a, withRpeValue(a.rpe, p.id, v)))}
+                    />
+                  )}
                 </li>
               )
             })}
           </ul>
           <p className="text-xs text-slate-400">
-            {ATTENDANCE_STATUSES.map((s) => `${s.short} ${s.name}`).join(' · ')} – nochmal tippen entfernt den Eintrag.
+            {ATTENDANCE_STATUSES.map((s) => `${s.short} ${s.name}`).join(' · ')} – nochmal tippen entfernt den Eintrag. Anstrengung: 1 = sehr leicht bis 10 = maximal, am besten kurz nach dem Training fragen.
           </p>
         </div>
       )}

@@ -25,6 +25,8 @@ import {
 import { deleteMatch, listMatches, putMatch } from '../teams/matchDb'
 import { exportMatchPdf } from '../teams/matchPdf'
 import { MessageDialog } from './MessageDialog'
+import { RpeSelect } from './RpeSelect'
+import { withRpeValue } from '../teams/effort'
 import { matchMessage, recentAttendance } from '../export/messages'
 import { listAttendance } from '../teams/attendanceDb'
 import type { Attendance } from '../teams/attendance'
@@ -559,6 +561,7 @@ function MatchEditor({
         <h3 className="font-semibold text-white">
           Aufstellung <span className="text-sm font-normal text-slate-400">· Startelf {starters}</span>
         </h3>
+        <p className="text-xs text-slate-500">Anstr. = wie anstrengend das Spiel für den Spieler war (1 sehr leicht – 10 maximal), für die Belastung.</p>
         {rows.length === 0 && <p className="text-sm text-slate-400">Der Kader ist leer.</p>}
         <ul className="flex flex-col gap-1">
           {rows.map((row) => {
@@ -567,6 +570,14 @@ function MatchEditor({
               <li key={row.playerId} className="flex flex-wrap items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-sm text-slate-200">{matchPlayerLabel({ ...row, role: 'bench' })}</span>
                 <TrainingHint {...recentAttendance(attendance, row.playerId, until)} />
+                {role !== 'none' && (
+                  <RpeSelect
+                    label={`Anstrengung ${row.name || row.number}`}
+                    placeholder="Anstr. –"
+                    value={match.rpe?.[row.playerId]}
+                    onChange={(v) => onChange({ rpe: withRpeValue(match.rpe, row.playerId, v) })}
+                  />
+                )}
                 <div role="group" aria-label={`Rolle von ${row.name || row.number}`} className="flex gap-1 rounded-lg bg-slate-800 p-1">
                   {(
                     [

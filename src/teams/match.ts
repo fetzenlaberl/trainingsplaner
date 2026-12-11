@@ -2,6 +2,7 @@
 // and notes. Names and numbers are copied into the report so it stays complete when
 // the squad changes later. No data about opponents' players.
 
+import { rpeFromData } from './effort'
 import type { Team } from './team'
 import { liveFromData, type LiveClock } from './liveMatch'
 
@@ -54,6 +55,8 @@ export interface Match {
   /** Meeting time "HH:MM" and meeting point, e.g. "12:45" at "Vereinsheim" (missing = not given) */
   meetTime?: string
   meetPlace?: string
+  /** Exertion 1–10 per player id of the lineup (missing = not asked) */
+  rpe?: Record<string, number>
   /** Match clock of the live mode (missing = never started live) */
   live?: LiveClock
   createdAt: number
@@ -274,6 +277,7 @@ export function matchFromData(value: unknown): Match | null {
       : {}),
     ...(liveFromData(value.live) ? { live: liveFromData(value.live) } : {}),
     ...(typeof value.place === 'string' && value.place.trim() ? { place: value.place.slice(0, 120) } : {}),
+    ...(rpeFromData(value.rpe) ? { rpe: rpeFromData(value.rpe) } : {}),
     ...(typeof value.meetTime === 'string' && /^\d{2}:\d{2}$/.test(value.meetTime) ? { meetTime: value.meetTime } : {}),
     ...(typeof value.meetPlace === 'string' && value.meetPlace.trim() ? { meetPlace: value.meetPlace.slice(0, 120) } : {}),
     createdAt: value.createdAt,

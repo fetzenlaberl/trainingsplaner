@@ -2,6 +2,7 @@
 // the device (like squads and match reports) and is never synced; it is part of the backup.
 
 import type { Team, TeamPlayer } from './team'
+import { minutesFromData, rpeFromData } from './effort'
 import type { TrainingSession } from '../sessions/session'
 
 export type AttendanceStatus = 'present' | 'excused' | 'absent' | 'injured'
@@ -25,6 +26,10 @@ export interface Attendance {
   date: string
   /** Status per squad player id; players without a status were not recorded */
   statuses: Record<string, AttendanceStatus>
+  /** Exertion 1–10 per player id (only recorded players; missing = not asked) */
+  rpe?: Record<string, number>
+  /** Actual length of the session in minutes (missing = the planned length) */
+  minutes?: number
   updatedAt: number
 }
 
@@ -87,5 +92,7 @@ export function attendanceFromData(value: unknown): Attendance | null {
     if (ATTENDANCE_STATUSES.some((x) => x.key === s)) statuses[id] = s as AttendanceStatus
   }
   const date = typeof v.date === 'string' && /^(\d{4}-\d{2}-\d{2})?$/.test(v.date) ? v.date : ''
-  return { id: v.id, teamId: v.teamId, date, statuses, updatedAt: v.updatedAt }
+  const rpe = rpeFromData(v.rpe)
+  const minutes = minutesFromData(v.minutes)
+  return { id: v.id, teamId: v.teamId, date, statuses, ...(rpe ? { rpe } : {}), ...(minutes ? { minutes } : {}), updatedAt: v.updatedAt }
 }
