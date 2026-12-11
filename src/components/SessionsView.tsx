@@ -43,6 +43,7 @@ import { useBoardStore } from '../board/boardStore'
 import { boardPageTitle, findBoardPage, type Notebook } from '../board/board'
 import { WeekView } from './WeekView'
 import { SeasonView } from './SeasonView'
+import { ContentPanel } from './ContentPanel'
 import { AttendancePanel } from './AttendancePanel'
 import { TodayAttendanceCard } from './TodayAttendanceCard'
 import { deleteAttendance } from '../teams/attendanceDb'
@@ -95,7 +96,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
   /** Session whose attendance list was opened from the "Heute" card (opens and scrolls to it) */
   const [attendanceFor, setAttendanceFor] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [mode, setMode] = useState<'list' | 'week' | 'season'>(initialMode)
+  const [mode, setMode] = useState<'list' | 'week' | 'season' | 'content'>(initialMode)
   /** Week the week view opens at (chosen in the season overview) */
   const [weekStart, setWeekStart] = useState<string | undefined>(undefined)
   const cloudRevision = useCloudRevision()
@@ -211,14 +212,20 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
       <div
         role="tablist"
         aria-label="Ansicht"
-        hidden={hideModeTabs}
+        // The phone has its own week tab; its sessions tab switches between the list and the contents.
+        hidden={hideModeTabs && initialMode === 'week'}
         className="flex gap-1 border-b border-slate-700 bg-slate-900 px-3 py-2">
-        {(
-          [
-            ['list', 'Liste'],
-            ['week', 'Woche'],
-            ['season', 'Saison'],
-          ] as const
+        {(hideModeTabs
+          ? ([
+              ['list', 'Liste'],
+              ['content', 'Inhalte'],
+            ] as const)
+          : ([
+              ['list', 'Liste'],
+              ['week', 'Woche'],
+              ['season', 'Saison'],
+              ['content', 'Inhalte'],
+            ] as const)
         ).map(([key, label]) => (
           <button
             key={key}
@@ -234,7 +241,11 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
           </button>
         ))}
       </div>
-      {mode === 'season' ? (
+      {mode === 'content' ? (
+        <div className="min-h-0 flex-1">
+          <ContentPanel sessions={sessions ?? []} entries={entries} />
+        </div>
+      ) : mode === 'season' ? (
         <div className="min-h-0 flex-1">
           <SeasonView
             sessions={regular ?? []}
