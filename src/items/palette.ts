@@ -108,6 +108,14 @@ export interface ItemTemplate {
   item: NewItem
 }
 
+/** Shades of grey (also for texts, crests and graphics in black and white). */
+export const GRAY_COLORS: { value: string; name: string }[] = [
+  { value: '#d1d5db', name: 'Hellgrau' },
+  { value: '#9ca3af', name: 'Grau' },
+  { value: '#4b5563', name: 'Dunkelgrau' },
+  { value: '#1f2937', name: 'Anthrazit' },
+]
+
 /** Colors for teams and players (bibs come in many colors). */
 export const PLAYER_COLORS: { value: string; name: string }[] = [
   { value: '#dc2626', name: 'Rot' },
@@ -120,6 +128,7 @@ export const PLAYER_COLORS: { value: string; name: string }[] = [
   { value: '#06b6d4', name: 'Türkis' },
   { value: '#ffffff', name: 'Weiß' },
   { value: '#111827', name: 'Schwarz' },
+  ...GRAY_COLORS,
   ...NEON_COLORS,
 ]
 

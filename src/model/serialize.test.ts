@@ -373,6 +373,22 @@ describe('serializeDrill / parseDrill', () => {
     expect(['textFamily' in odd.scenes[0].items[0], odd.scenes[0].items[0].textSpacing, 'textFlat' in odd.scenes[0].items[0], odd.titleCard]).toEqual([false, 1, false, undefined])
   })
 
+  it('round-trips text alignment, line height and band (version 58) and drops odd values', () => {
+    const drill = parseDrill(
+      tamper((d) => {
+        Object.assign(d.scenes[0].items[0], { type: 'text', textAlign: 'right', textLineHeight: 1.5, textBand: '#000000', textBandAlpha: 0.4 })
+      }),
+    )
+    expect(drill.scenes[0].items[0]).toMatchObject({ textAlign: 'right', textLineHeight: 1.5, textBand: '#000000', textBandAlpha: 0.4 })
+    const odd = parseDrill(
+      tamper((d) => {
+        Object.assign(d.scenes[0].items[0], { textAlign: 'center', textLineHeight: 9, textBand: '', textBandAlpha: 5 })
+      }),
+    )
+    const item = odd.scenes[0].items[0]
+    expect(['textAlign' in item, item.textLineHeight, 'textBand' in item, item.textBandAlpha]).toEqual([false, 2, false, 1])
+  })
+
   it('round-trips pictures on the grass (version 51), bigger up to the pitch width', () => {
     const pic = parseDrill(tamper((d) => Object.assign(d.scenes[0].items[0], { type: 'image', label: 'img1', size: 4.5, flat: true }))).scenes[0].items[0]
     expect(pic).toMatchObject({ size: 4.5, flat: true })

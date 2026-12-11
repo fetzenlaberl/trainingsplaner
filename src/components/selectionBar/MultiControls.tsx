@@ -86,6 +86,7 @@ export function MultiControls() {
           colors={onlyItems ? PLAYER_COLORS : LINE_COLORS}
           value={colorable.every((el) => el.color === colorable[0].color) ? colorable[0].color : ''}
           onSelect={(color) => setElementsColor(colorable.map((el) => el.id), color)}
+          custom
         />
       )}
       {typeLines.length > 0 && <LineTypeSelect lines={typeLines} />}

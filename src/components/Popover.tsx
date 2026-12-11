@@ -1,3 +1,4 @@
+import { CustomColorSwatch } from './controls'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useCloseOnEscape } from '../hooks/useCloseOnEscape'
 import { useCloseOnFocusOut } from '../hooks/useCloseOnFocusOut'
@@ -120,16 +121,19 @@ export function ColorPopover({
   colors,
   value,
   onSelect,
+  custom = false,
 }: {
   label: string
   colors: { value: string; name: string; swatch?: string }[]
   value: string
   onSelect: (color: string) => void
+  /** Offer "Eigene Farbe …" at the end */
+  custom?: boolean
 }) {
   const current = colors.find((c) => c.value === value)
   return (
     <Popover
-      title={`${label}: ${current?.name ?? 'gemischt'}`}
+      title={`${label}: ${current?.name ?? (/^#[0-9a-f]{6}$/i.test(value) ? `eigene Farbe ${value}` : 'gemischt')}`}
       closeOnPick
       width="w-72"
       label={
@@ -158,6 +162,7 @@ export function ColorPopover({
             style={{ background: c.swatch ?? c.value }}
           />
         ))}
+        {custom && <CustomColorSwatch label={label} value={value} known={colors.some((c) => c.value === value)} onSelect={onSelect} className="aspect-square" />}
       </div>
     </Popover>
   )

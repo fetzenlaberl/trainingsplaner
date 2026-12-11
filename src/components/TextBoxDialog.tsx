@@ -42,7 +42,8 @@ export function TextBoxDialog({ itemId, onClose }: { itemId: string; onClose: ()
   }, [item])
 
   if (!item || !('label' in item)) return null
-  const multiLine = 'type' in item && item.type === 'textbox'
+  const multiLine = 'type' in item && (item.type === 'textbox' || item.type === 'text')
+  const plainText = 'type' in item && item.type === 'text'
 
   return (
     <div
@@ -66,11 +67,11 @@ export function TextBoxDialog({ itemId, onClose }: { itemId: string; onClose: ()
           <AutoTextarea
             ref={fieldRef}
             label="Text"
-            minLines={5}
+            minLines={plainText ? 2 : 5}
             maxHeightClass="max-h-[50dvh]"
             value={item.label}
-            maxLength={400}
-            placeholder="Anweisung oder Erklärung …"
+            maxLength={plainText ? 200 : 400}
+            placeholder={plainText ? 'Text … (Eingabetaste = neue Zeile)' : 'Anweisung oder Erklärung …'}
             onChange={(text) => setItemLabel(item.id, text)}
           />
         ) : (

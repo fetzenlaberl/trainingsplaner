@@ -87,6 +87,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
           colors={PLAYER_COLORS}
           value={item.color}
           onSelect={(color) => setItemColor(item.id, color)}
+          custom
         />
       )}
       {part === 'main' && showsKit(item) && <KitControls items={[item]} />}
@@ -206,7 +207,18 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
         </div>
       )}
 
-      {part === 'main' && (item.type === 'player' || item.type === 'figure' || item.type === 'text' || SHORT_NAME_TYPES.includes(item.type)) && (
+      {part === 'main' && item.type === 'text' && (
+        <button
+          type="button"
+          className="min-h-10 max-w-48 truncate rounded-md bg-slate-800 px-3 text-sm text-slate-200 hover:bg-slate-700"
+          title="Text bearbeiten (auch mehrzeilig)"
+          onClick={() => useToolStore.getState().setEditingContentId(item.id)}
+        >
+          ✎ {item.label.split('\n')[0] || 'Text'}
+          {item.label.includes('\n') ? ' …' : ''}
+        </button>
+      )}
+      {part === 'main' && (item.type === 'player' || item.type === 'figure' || SHORT_NAME_TYPES.includes(item.type)) && (
         <LabelInput
           caption={item.type === 'player' || item.type === 'figure' ? 'Nummer' : SHORT_NAME_TYPES.includes(item.type) ? 'Kürzel' : 'Beschriftung'}
           value={item.label}
@@ -246,6 +258,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
         <>
           <ColorPopover
             label="Hintergrund"
+            custom
             colors={[...TEXTBOX_COLORS, NO_FILL_OPTION]}
             value={item.box?.noFill ? NO_FILL_OPTION.value : item.color}
             onSelect={(color) => {

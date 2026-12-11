@@ -1148,6 +1148,16 @@ describe('text look', () => {
     const plain = store().scenes[0].items.find((i) => i.id === id)!
     expect(['textFamily' in plain, 'textCaps' in plain, 'textSpacing' in plain, 'textFlat' in plain, 'alpha' in plain]).toEqual([false, false, false, false, false])
   })
+
+  it('sets alignment, line height and a band behind the lines', () => {
+    const id = store().addItem({ type: 'text', color: '#ffffff', label: 'Erst passen\ndann laufen' }, 30, 30)
+    store().setTextLook([id], { textAlign: 'left', textLineHeight: 1.43, textBand: '#111827', textBandAlpha: 0.05 })
+    const text = store().scenes[0].items.find((i) => i.id === id)!
+    expect(text).toMatchObject({ textAlign: 'left', textLineHeight: 1.45, textBand: '#111827', textBandAlpha: 0.1 })
+    store().setTextLook([id], { textAlign: null, textLineHeight: 1, textBand: null, textBandAlpha: null })
+    const plain = store().scenes[0].items.find((i) => i.id === id)!
+    expect(['textAlign' in plain, 'textLineHeight' in plain, 'textBand' in plain, 'textBandAlpha' in plain]).toEqual([false, false, false, false])
+  })
 })
 
 describe('title card', () => {

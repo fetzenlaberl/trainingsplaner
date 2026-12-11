@@ -172,6 +172,10 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
                 textItalic={item.textItalic}
                 textCaps={item.textCaps}
                 textSpacing={item.textSpacing}
+                textAlign={item.textAlign}
+                textLineHeight={item.textLineHeight}
+                textBand={item.textBand}
+                textBandAlpha={item.textBandAlpha}
                 name={item.name}
                 glow={item.glow ?? (item.highlight ? 1 : 0)}
               />

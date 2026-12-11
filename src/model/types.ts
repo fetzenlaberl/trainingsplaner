@@ -157,11 +157,22 @@ export interface Item {
   textCaps?: true
   /** Extra space between the letters, part of the letter height 0.05–1 (only type 'text') */
   textSpacing?: number
+  /** Alignment of the lines of a text (only type 'text'; missing = centered) */
+  textAlign?: TextAlign
+  /** Line height of a text, 0.8–2 times the letter height (only type 'text'; missing = 1) */
+  textLineHeight?: number
+  /** Colored band behind every line of a text (only type 'text'; missing = none) */
+  textBand?: string
+  /** Opacity of the band, 0.1–1 (missing = 0.7) */
+  textBandAlpha?: number
   /** Text painted flat on the grass: under zones, lines and objects, tilts with the pitch in 3D (only type 'text') */
   textFlat?: true
   /** Picture or crest painted flat on the grass: under zones, lines and objects, lies flat in 3D (only 'image' and 'crest') */
   flat?: true
 }
+
+/** Alignment of a multi-line text. */
+export type TextAlign = 'left' | 'right'
 
 export interface Point {
   x: number

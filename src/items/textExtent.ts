@@ -8,7 +8,7 @@ import { LETTER_WIDTH, type TextFamily } from './fonts'
 export const TEXT_SIZE = 2
 export const TEXT_BOX_WIDTH = 16
 
-type TextLook = { textFamily?: TextFamily; textCaps?: boolean; textSpacing?: number }
+type TextLook = { textFamily?: TextFamily; textCaps?: boolean; textSpacing?: number; textLineHeight?: number }
 
 /** Average width of one letter (meters, at size 1); capitals are a bit wider, spacing adds to every letter. */
 function letterWidth(look: TextLook): number {
@@ -32,5 +32,5 @@ export function textExtent(label: string, look: TextLook = {}): { width: number;
     lines += Math.max(1, Math.ceil(width / wrap))
     widest = Math.max(widest, Math.min(wrap, width))
   }
-  return { width: Math.max(TEXT_SIZE, widest), height: lines * TEXT_SIZE }
+  return { width: Math.max(TEXT_SIZE, widest), height: lines * TEXT_SIZE * (look.textLineHeight ?? 1) }
 }

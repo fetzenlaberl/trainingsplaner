@@ -49,6 +49,7 @@ export function TextBoxFrame({ item }: { item: Item }) {
           colors={BORDER_OPTIONS}
           value={box?.border ?? ''}
           onSelect={(border) => change({ border: border || undefined, borderWeight: none ? undefined : box?.borderWeight })}
+          custom
         />
       </PopoverSection>
       <PopoverSection title="Stärke und Muster">
@@ -140,6 +141,7 @@ export function TextBoxControls({ item }: { item: Item }) {
         colors={[{ value: '', name: 'Automatisch (schwarz oder weiß)', swatch: 'linear-gradient(135deg, #111827 50%, #ffffff 50%)' }, ...TEXT_COLORS]}
         value={box?.textColor ?? ''}
         onSelect={(textColor) => change({ textColor: textColor || undefined })}
+        custom
       />
       <div role="group" aria-label="Zipfel" className="flex items-center gap-1">
         <span className="text-sm text-slate-400" title="Sprechblase: Richtung des Zipfels; die orange Spitze auf dem Feld lässt sich frei ziehen">

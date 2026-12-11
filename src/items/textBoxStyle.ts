@@ -106,6 +106,8 @@ export const BORDER_COLORS: { value: string; name: string }[] = [
   { value: '#16a34a', name: 'Grün' },
   { value: '#f97316', name: 'Orange' },
   { value: '#facc15', name: 'Gelb' },
+  { value: '#9ca3af', name: 'Grau' },
+  { value: '#4b5563', name: 'Dunkelgrau' },
 ]
 
 /** Faint border of a box without own border color */

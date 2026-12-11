@@ -3,6 +3,8 @@ import { TEXT_SIZE, textWrapWidth } from '../items/textExtent'
 import { useContext, useMemo } from 'react'
 import { Circle, Ellipse, Group, Line, Rect, RegularPolygon, Shape, Wedge } from 'react-konva'
 import { MeterText } from './MeterText'
+import { measureText } from './textLayout'
+import { DEFAULT_BAND_ALPHA } from '../items/textLook'
 import { FigureDummyShape, PoleDummyShape } from './PerspectiveDummies'
 import { BIG_GOAL, DiscPoleShape, FlagPoleShape, GoalPerspectiveShape, MINI_GOAL } from './PerspectiveEquipment'
 import { figureMirrored, OfficialFlag, PlayerFigureShape } from './PlayerFigures'
@@ -73,7 +75,7 @@ const GOAL_DEPTH = 2
 const NAME_FONT_SIZE = 0.8
 const GLOW_COLOR = '#fde047'
 
-type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'glowColor' | 'textGlow' | 'textOutline' | 'textThin' | 'textFamily' | 'textItalic' | 'textCaps' | 'textSpacing'> & {
+type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'glowColor' | 'textGlow' | 'textOutline' | 'textThin' | 'textFamily' | 'textItalic' | 'textCaps' | 'textSpacing' | 'textAlign' | 'textLineHeight' | 'textBand' | 'textBandAlpha'> & {
   /** Player name tag (empty = none) */
   name?: string
   /** Highlight ring strength 0..1 */
@@ -81,7 +83,7 @@ type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' |
 }
 
 /** Draws an item centered at (0, 0) in meter units. */
-export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing }: ShapeProps) {
+export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing, textAlign, textLineHeight, textBand, textBandAlpha }: ShapeProps) {
   const pitchColor = useContext(PitchColorContext)
   const upright = -useContext(ViewRotationContext)
   const onWhite = pitchColor === 'white'
@@ -333,21 +335,48 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
       return <FootprintsShape color={color} rotation={rotation} />
     case 'text': {
       const wrapWidth = textWrapWidth(label, { textFamily, textCaps, textSpacing })
-      const common = {
+      const font = {
         text: textCaps ? label.toUpperCase() : label,
-        rotation: rotation + upright,
-        width: wrapWidth,
-        offsetX: wrapWidth / 2,
-        offsetY: TEXT_SIZE / 2,
-        align: 'center' as const,
         fontSize: TEXT_SIZE,
         fontStyle: konvaFontStyle(!textThin, textItalic === true),
         fontFamily: fontStack(textFamily),
         letterSpacing: (textSpacing ?? 0) * TEXT_SIZE,
+        lineHeight: textLineHeight ?? 1,
+      }
+      // The lines as laid out: the block is as wide as its widest line and centered on the spot.
+      const layout = measureText({ ...font, wrapWidth })
+      const blockWidth = layout.width + 0.02
+      const align = textAlign ?? 'center'
+      const common = {
+        ...font,
+        rotation: rotation + upright,
+        width: blockWidth,
+        offsetX: blockWidth / 2,
+        offsetY: layout.height / 2,
+        align,
       }
       const glowFill = glowColor ?? GLOW_COLOR
+      const bandPad = TEXT_SIZE * 0.22
       return (
         <Group>
+          {/* Band: one rounded box behind every line, like a marker pen */}
+          {textBand ? (
+            <Group rotation={rotation + upright} opacity={textBandAlpha ?? DEFAULT_BAND_ALPHA} listening={false}>
+              {layout.lines.map((w, i) =>
+                w > 0 ? (
+                  <Rect
+                    key={i}
+                    x={(align === 'left' ? -blockWidth / 2 : align === 'right' ? blockWidth / 2 - w : -w / 2) - bandPad}
+                    y={-layout.height / 2 + i * layout.step + layout.step / 2 - TEXT_SIZE * 0.6}
+                    width={w + 2 * bandPad}
+                    height={TEXT_SIZE * 1.2}
+                    cornerRadius={TEXT_SIZE * 0.15}
+                    fill={textBand}
+                  />
+                ) : null,
+              )}
+            </Group>
+          ) : null}
           {/* Glow: the letters twice, blurred in the glow color behind the text */}
           {textGlow
             ? [1.6, 0.7].map((blur) => (
@@ -370,7 +399,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
             fill={displayColor(color, pitchColor)}
             {...(textOutline ? { stroke: textOutline, strokeWidth: 0.18, fillAfterStrokeEnabled: true, lineJoin: 'round' as const } : {})}
             shadowColor="#000000"
-            shadowBlur={onWhite || textGlow ? 0 : 0.3}
+            shadowBlur={onWhite || textGlow || textBand ? 0 : 0.3}
             shadowOpacity={0.6}
           />
         </Group>

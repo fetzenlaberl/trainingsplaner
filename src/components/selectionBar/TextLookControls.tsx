@@ -1,6 +1,7 @@
 import { useLiveStep } from './useLiveStep'
 import { MAX_TEXT_SIZE, MIN_ITEM_SIZE, PLAYER_COLORS } from '../../items/palette'
-import type { Item } from '../../model/types'
+import type { Item, TextAlign } from '../../model/types'
+import { DEFAULT_BAND_ALPHA, MAX_LINE_HEIGHT, MIN_LINE_HEIGHT } from '../../items/textLook'
 import { useDrillStore } from '../../store/drillStore'
 import type { TextLook } from '../../store/textActions'
 import { fontStack, TEXT_FAMILIES } from '../../items/fonts'
@@ -36,6 +37,19 @@ const QUICK_STYLES: { name: string; title: string; look: TextLook }[] = [
   },
 ]
 
+const ALIGNS: { value: TextAlign | null; name: string; icon: string }[] = [
+  { value: 'left', name: 'Links', icon: '⇤' },
+  { value: null, name: 'Mitte', icon: '↔' },
+  { value: 'right', name: 'Rechts', icon: '⇥' },
+]
+
+const BAND_COLORS = [
+  { value: '', name: 'Ohne', swatch: 'linear-gradient(135deg, transparent 45%, #f87171 45%, #f87171 55%, transparent 55%)' },
+  { value: '#000000', name: 'Schwarz' },
+  { value: '#ffffff', name: 'Weiß' },
+  ...PLAYER_COLORS.filter((c) => c.value !== '#ffffff' && c.value !== '#111827'),
+]
+
 const chip = (on: boolean) => `min-h-8 rounded-md px-2.5 text-sm ${on ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-200 hover:bg-slate-600'}`
 
 /** "Aa Schrift ▾": size up to a headline, opacity, glow, outline, weight and fixing of a text. */
@@ -45,6 +59,8 @@ export function TextLookControls({ item }: { item: Item }) {
   const size = useLiveStep()
   const glow = useLiveStep()
   const spacing = useLiveStep()
+  const lineHeight = useLiveStep()
+  const bandAlpha = useLiveStep()
   const ids = [item.id]
   return (
     <Popover label="Aa Schrift" title="Schnell-Stile, Schriftart, Größe, Deckkraft, Leuchten, Umriss, Ebene und Fixieren des Texts" width="w-96">
@@ -116,6 +132,78 @@ export function TextLookControls({ item }: { item: Item }) {
           <span className="w-10 text-right tabular-nums">{item.textSpacing ? `${Math.round(item.textSpacing * 100)} %` : 'aus'}</span>
         </label>
       </PopoverSection>
+      <PopoverSection title="Absatz">
+        <div role="group" aria-label="Ausrichtung" className="flex gap-1">
+          {ALIGNS.map((a) => (
+            <button
+              key={a.name}
+              type="button"
+              aria-pressed={(item.textAlign ?? null) === a.value}
+              onClick={() => setTextLook(ids, { textAlign: a.value })}
+              className={chip((item.textAlign ?? null) === a.value)}
+              title={`Zeilen ${a.name.toLowerCase()} ausrichten`}
+            >
+              {a.icon} {a.name}
+            </button>
+          ))}
+        </div>
+        <label className="flex w-full items-center gap-2 text-sm text-slate-400">
+          Zeilenabstand
+          <input
+            type="range"
+            aria-label="Zeilenabstand"
+            className="flex-1 accent-emerald-500"
+            min={MIN_LINE_HEIGHT}
+            max={MAX_LINE_HEIGHT}
+            step={0.05}
+            value={item.textLineHeight ?? 1}
+            onPointerDown={lineHeight.begin}
+            onKeyDown={lineHeight.begin}
+            onChange={(e) => {
+              lineHeight.begin()
+              setTextLook(ids, { textLineHeight: Number(e.target.value) }, false)
+            }}
+            onPointerUp={lineHeight.finish}
+            onKeyUp={lineHeight.finish}
+            onBlur={lineHeight.finish}
+          />
+          <span className="w-10 text-right tabular-nums">{Math.round((item.textLineHeight ?? 1) * 100)} %</span>
+        </label>
+        <p className="text-xs text-slate-500">Neue Zeile beim Schreiben mit der Eingabetaste.</p>
+      </PopoverSection>
+      <PopoverSection title="Hinterlegung">
+        <ColorSwatches
+          label="Farbe"
+          colors={BAND_COLORS}
+          value={item.textBand ?? ''}
+          onSelect={(color) => setTextLook(ids, { textBand: color || null })}
+          custom
+        />
+        {item.textBand && (
+          <label className="flex w-full items-center gap-2 text-sm text-slate-400">
+            Deckkraft
+            <input
+              type="range"
+              aria-label="Deckkraft der Hinterlegung"
+              className="flex-1 accent-emerald-500"
+              min={0.1}
+              max={1}
+              step={0.05}
+              value={item.textBandAlpha ?? DEFAULT_BAND_ALPHA}
+              onPointerDown={bandAlpha.begin}
+              onKeyDown={bandAlpha.begin}
+              onChange={(e) => {
+                bandAlpha.begin()
+                setTextLook(ids, { textBandAlpha: Number(e.target.value) }, false)
+              }}
+              onPointerUp={bandAlpha.finish}
+              onKeyUp={bandAlpha.finish}
+              onBlur={bandAlpha.finish}
+            />
+            <span className="w-10 text-right tabular-nums">{Math.round((item.textBandAlpha ?? DEFAULT_BAND_ALPHA) * 100)} %</span>
+          </label>
+        )}
+      </PopoverSection>
       <PopoverSection title="Größe">
         <label className="flex w-full items-center gap-2 text-sm text-slate-400">
           <input
@@ -183,10 +271,11 @@ export function TextLookControls({ item }: { item: Item }) {
           value={item.glowColor ?? '#fde047'}
           // Picking a color switches the glow on when it is off.
           onSelect={(color) => setTextLook(ids, { glowColor: color === '#fde047' ? null : color, ...(item.textGlow ? {} : { textGlow: 0.6 }) })}
+          custom
         />
       </PopoverSection>
       <PopoverSection title="Umriss">
-        <ColorSwatches label="Farbe" colors={OUTLINE_COLORS} value={item.textOutline ?? ''} onSelect={(color) => setTextLook(ids, { textOutline: color || null })} />
+        <ColorSwatches label="Farbe" colors={OUTLINE_COLORS} value={item.textOutline ?? ''} onSelect={(color) => setTextLook(ids, { textOutline: color || null })} custom />
       </PopoverSection>
       <PopoverSection title="Fixieren">
         <LockButton ids={ids} locked={item.locked === true} />

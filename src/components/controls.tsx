@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useDrillStore, type DrillContent } from '../store/drillStore'
 import { inputClass } from './ui'
 
@@ -48,12 +48,15 @@ export function ColorSwatches({
   colors,
   value,
   onSelect,
+  custom = false,
 }: {
   label: string
   /** swatch: CSS background for the button when the value is not a plain color */
   colors: { value: string; name: string; swatch?: string }[]
   value: string
   onSelect: (color: string) => void
+  /** Offer "Eigene Farbe …" at the end */
+  custom?: boolean
 }) {
   return (
     <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1">
@@ -72,6 +75,45 @@ export function ColorSwatches({
           style={{ background: c.swatch ?? c.value }}
         />
       ))}
+      {custom && <CustomColorSwatch label={label} value={value} known={colors.some((c) => c.value === value)} onSelect={onSelect} />}
     </div>
+  )
+}
+
+const RAINBOW = 'conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ec4899, #ef4444)'
+const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v)
+
+/**
+ * "Eigene Farbe …": a swatch that opens the color chooser of the device. The color is taken when
+ * the chooser closes (one undo step), not on every move inside it.
+ */
+export function CustomColorSwatch({ label, value, known, onSelect, className = 'h-7 w-7' }: { label: string; value: string; known: boolean; onSelect: (color: string) => void; className?: string }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const onSelectRef = useRef(onSelect)
+  useEffect(() => {
+    onSelectRef.current = onSelect
+  })
+  useEffect(() => {
+    const input = ref.current
+    if (!input) return
+    const take = () => onSelectRef.current(input.value)
+    input.addEventListener('change', take)
+    return () => input.removeEventListener('change', take)
+  }, [])
+  const own = !known && isHex(value)
+  return (
+    <label
+      title={own ? `Eigene Farbe ${value}` : 'Eigene Farbe …'}
+      className={`relative cursor-pointer overflow-hidden rounded-full border-2 ${className} ${own ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
+      style={{ background: own ? value : RAINBOW }}
+    >
+      <input
+        ref={ref}
+        type="color"
+        aria-label={`${label}: eigene Farbe`}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+        defaultValue={isHex(value) ? value : '#808080'}
+      />
+    </label>
   )
 }

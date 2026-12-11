@@ -52,7 +52,9 @@ import { clampStep, parseStepStyle } from '../lines/steps'
 import { MAX_BODY_LENGTH, MAX_HEADING_LENGTH, MAX_INFO_CARDS, MAX_KICKER_LENGTH, parseCardLook, TITLE_CARD_ACCENTS } from '../animation/titleCard'
 import { drillInfoFromData, EMPTY_DRILL_INFO } from './drillInfo'
 import { defaultPattern, LINE_ENDS, LINE_PATTERNS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
+import { clampBandAlpha, clampLineHeight } from '../items/textLook'
 import type {
+  TextAlign,
   Camera,
   Category,
   Drill,
@@ -134,7 +136,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 55: numbered lines run one step after the other (`stepTiming`).
 // Version 56: moving players look where they run (`faceRun`).
 // Version 57: fixed parts of the description (`sections`: organisation, procedure, coaching, easier, harder).
-export const FILE_VERSION = 57
+// Version 58: text alignment, line height and band (`textAlign`, `textLineHeight`, `textBand`, `textBandAlpha`).
+export const FILE_VERSION = 58
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -588,6 +591,11 @@ function parseItem(value: unknown): Item {
     ...(value.textCaps === true ? { textCaps: true as const } : {}),
     ...(isNumber(value.textSpacing) && value.textSpacing > 0 ? { textSpacing: Math.min(1, Math.max(0.05, Math.round(value.textSpacing * 100) / 100)) } : {}),
     ...(value.textFlat === true ? { textFlat: true as const } : {}),
+    // Alignment, line height and band (version 58).
+    ...(value.textAlign === 'left' || value.textAlign === 'right' ? { textAlign: value.textAlign as TextAlign } : {}),
+    ...(isNumber(value.textLineHeight) && value.textLineHeight !== 1 ? { textLineHeight: clampLineHeight(value.textLineHeight) } : {}),
+    ...(typeof value.textBand === 'string' && value.textBand ? { textBand: value.textBand } : {}),
+    ...(isNumber(value.textBandAlpha) ? { textBandAlpha: clampBandAlpha(value.textBandAlpha) } : {}),
     // Picture or crest on the grass (version 51).
     ...(value.flat === true && (value.type === 'image' || value.type === 'crest') ? { flat: true as const } : {}),
   }

@@ -1,5 +1,5 @@
 import { NEON_COLORS } from '../../lines/styles'
-import { PLAYER_COLORS } from '../../items/palette'
+import { GRAY_COLORS, PLAYER_COLORS } from '../../items/palette'
 import { BORDER_COLORS } from '../../items/textBoxStyle'
 import type { GoalView, Item, PlayerShape, PoleLean, SymbolStyle } from '../../model/types'
 
@@ -54,6 +54,7 @@ export const TEXT_COLORS = [
   { value: '#2563eb', name: 'Blau' },
   { value: '#16a34a', name: 'Grün' },
   { value: '#f97316', name: 'Orange' },
+  ...GRAY_COLORS,
   ...NEON_COLORS,
 ]
 

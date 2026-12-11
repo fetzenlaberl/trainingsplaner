@@ -1,6 +1,7 @@
 import { clampItemSize } from '../items/palette'
 import type { TextFamily } from '../items/fonts'
-import type { Item } from '../model/types'
+import type { Item, TextAlign } from '../model/types'
+import { clampBandAlpha, clampLineHeight } from '../items/textLook'
 import { editAllScenes, recorded, type SetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
 
@@ -15,6 +16,13 @@ export interface TextLook {
   textCaps?: boolean
   textSpacing?: number | null
   textFlat?: boolean
+  /** null = centered */
+  textAlign?: TextAlign | null
+  /** null or 1 = normal */
+  textLineHeight?: number | null
+  /** null = no band */
+  textBand?: string | null
+  textBandAlpha?: number | null
   /** Also the color, opacity and size (for the quick styles) */
   color?: string
   size?: number
@@ -47,6 +55,23 @@ function withLook(item: Item, look: TextLook): Item {
   if (look.textSpacing !== undefined) {
     if (look.textSpacing === null || look.textSpacing <= 0) delete next.textSpacing
     else next.textSpacing = Math.min(1, Math.max(0.05, Math.round(look.textSpacing * 100) / 100))
+  }
+  if (look.textAlign !== undefined) {
+    if (look.textAlign) next.textAlign = look.textAlign
+    else delete next.textAlign
+  }
+  if (look.textLineHeight !== undefined) {
+    const v = look.textLineHeight === null ? 1 : clampLineHeight(look.textLineHeight)
+    if (v === 1) delete next.textLineHeight
+    else next.textLineHeight = v
+  }
+  if (look.textBand !== undefined) {
+    if (look.textBand) next.textBand = look.textBand
+    else delete next.textBand
+  }
+  if (look.textBandAlpha !== undefined) {
+    if (look.textBandAlpha === null) delete next.textBandAlpha
+    else next.textBandAlpha = clampBandAlpha(look.textBandAlpha)
   }
   if (look.color !== undefined) next.color = look.color
   if (look.size !== undefined) next.size = clampItemSize(look.size, 'text')
