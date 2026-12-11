@@ -1,10 +1,20 @@
 // Match reports of a team: header data, line-up (own squad only), events with minute
 // and notes. Names and numbers are copied into the report so it stays complete when
-// the squad changes later. No data about opponents' players.
+// the squad changes later. Opponent players only when scouting (number and optional name).
 
 import { rpeFromData } from './effort'
 import type { Team } from './team'
 import { liveFromData, type LiveClock } from './liveMatch'
+import {
+  opponentPlayersFromData,
+  tagDirectionFromData,
+  tagModeFromData,
+  tagsFromData,
+  type MatchTag,
+  type OpponentPlayer,
+  type TagDirection,
+  type TagMode,
+} from './matchTagData'
 
 export type Venue = 'home' | 'away'
 
@@ -59,6 +69,14 @@ export interface Match {
   rpe?: Record<string, number>
   /** Match clock of the live mode (missing = never started live) */
   live?: LiveClock
+  /** Actions tagged during the match (missing = none) */
+  tags?: MatchTag[]
+  /** How the match is tagged (missing = not chosen yet) */
+  tagMode?: TagMode
+  /** Opponent players, only for scouting (missing = none) */
+  opponentPlayers?: OpponentPlayer[]
+  /** Direction of play of the own team in the first half on screen (from phase Z2 on) */
+  tagDirection?: TagDirection
   createdAt: number
   updatedAt: number
 }
@@ -280,8 +298,23 @@ export function matchFromData(value: unknown): Match | null {
     ...(rpeFromData(value.rpe) ? { rpe: rpeFromData(value.rpe) } : {}),
     ...(typeof value.meetTime === 'string' && /^\d{2}:\d{2}$/.test(value.meetTime) ? { meetTime: value.meetTime } : {}),
     ...(typeof value.meetPlace === 'string' && value.meetPlace.trim() ? { meetPlace: value.meetPlace.slice(0, 120) } : {}),
+    ...tagFields(value, players),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
+  }
+}
+
+/** Tagging fields of a stored match; each is left out when missing or empty. */
+function tagFields(value: Record<string, unknown>, players: MatchPlayer[]): Pick<Match, 'tags' | 'tagMode' | 'opponentPlayers' | 'tagDirection'> {
+  const opponents = opponentPlayersFromData(value.opponentPlayers)
+  const tags = tagsFromData(value.tags, new Set(players.map((p) => p.playerId)), new Set(opponents.map((p) => p.id)))
+  const mode = tagModeFromData(value.tagMode)
+  const direction = tagDirectionFromData(value.tagDirection)
+  return {
+    ...(tags.length > 0 ? { tags } : {}),
+    ...(mode ? { tagMode: mode } : {}),
+    ...(opponents.length > 0 ? { opponentPlayers: opponents } : {}),
+    ...(direction ? { tagDirection: direction } : {}),
   }
 }
 

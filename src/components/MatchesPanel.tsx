@@ -1,6 +1,7 @@
 import { fileNameFromTitle } from '../model/serialize'
 import { useEffect, useState } from 'react'
 import { LiveMatch } from './LiveMatch'
+import { OpponentPlayersEditor } from './tagging/OpponentPlayersEditor'
 import {
   createEvent,
   createMatch,
@@ -306,6 +307,12 @@ function MatchView({ match, teamName, header }: { match: Match; teamName: string
           </ol>
         )}
       </section>
+
+      {(match.tags?.length ?? 0) > 0 && (
+        <p className="text-sm text-slate-400">
+          🏷 {match.tags!.length} Aktionen getaggt ({match.tagMode === 'scouting' ? 'Gegnerbeobachtung' : 'eigenes Spiel'}) – ansehen und ändern im Live-Spiel unter „Analyse“ → „Liste“.
+        </p>
+      )}
 
       {match.notes.trim() && (
         <section className="rounded-xl border border-slate-700 bg-slate-900 p-4">
@@ -627,11 +634,30 @@ function MatchEditor({
               event={event}
               players={match.players}
               onChange={(change) => updateEvent(event.id, change)}
-              onDelete={() => onChange({ events: match.events.filter((e) => e.id !== event.id) })}
+              onDelete={() =>
+                onChange({
+                  events: match.events.filter((e) => e.id !== event.id),
+                  // A tag that created this goal keeps its data but loses the link.
+                  ...(match.tags?.some((t) => t.eventId === event.id)
+                    ? { tags: match.tags.map((t) => (t.eventId === event.id ? { ...t, eventId: undefined } : t)) }
+                    : {}),
+                })
+              }
             />
           ))}
         </ul>
       </section>
+
+      {match.tagMode === 'scouting' && (
+        <section className="flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900 p-4">
+          <h3 className="font-semibold text-white">Gegnerspieler (Gegnerbeobachtung)</h3>
+          <OpponentPlayersEditor
+            players={match.opponentPlayers ?? []}
+            tagged={new Set((match.tags ?? []).filter((t) => t.side === 'opponent' && t.playerId).map((t) => t.playerId!))}
+            onChange={(list) => onChange({ opponentPlayers: list.length > 0 ? list : undefined })}
+          />
+        </section>
+      )}
 
       <section className="flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900 p-4">
         <h3 className="font-semibold text-white">Notizen</h3>

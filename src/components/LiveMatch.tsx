@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { eventText, matchPlayerLabel, matchScore, sortedEvents, type Match, type MatchEventKind, type MatchPlayer } from '../teams/match'
 import {
   addLiveEvent,
@@ -13,6 +13,10 @@ import {
   type LivePhase,
 } from '../teams/liveMatch'
 import { useFocusTrap } from '../hooks/useFocusTrap'
+import type { MatchTag } from '../teams/matchTagData'
+import { addGoalTag, removeEventAndTags, removeTag, tagsOfEvent, tagToastText } from '../teams/matchTags'
+import { ChoiceSheet, Toast, type ToastData } from './tagging/Sheet'
+import { TaggingView } from './tagging/TaggingView'
 
 interface Props {
   match: Match
@@ -28,6 +32,8 @@ type Step =
   | { kind: 'ownGoal'; minute: string }
   | { kind: 'card'; minute: string; card?: 'yellow' | 'yellowRed' | 'red' }
   | { kind: 'sub'; minute: string; out?: string }
+  /** Shot → goal from the tagging: the scorer is the tagged player, only the assist is asked */
+  | { kind: 'tagGoal'; minute: string; tag: MatchTag }
 
 const NEXT_LABEL: Record<LivePhase | 'before', string> = {
   before: '▶ Anpfiff',
@@ -75,6 +81,17 @@ export function LiveMatch({ match, teamName, onChange, onClose }: Props) {
   const [step, setStep] = useState<Step | null>(null)
   /** Event whose "Rückgängig" button is shown */
   const [undoId, setUndoId] = useState<string | null>(null)
+  const [view, setView] = useState<'game' | 'analysis'>('game')
+  /** Question in a sheet: blow the whistle, or take back a goal that has a tag */
+  const [ask, setAsk] = useState<{ kind: 'advance' } | { kind: 'event'; id: string } | null>(null)
+  const [toast, setToast] = useState<ToastData | null>(null)
+  // Undo buttons in toasts work on the latest state, not on the match of the moment they were shown.
+  const latest = useRef(match)
+  useEffect(() => {
+    latest.current = match
+  }, [match])
+  const notify = useCallback((t: Omit<ToastData, 'id'>) => setToast({ ...t, id: Date.now() + Math.random() }), [])
+  const hideToast = useCallback(() => setToast(null), [])
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000)
@@ -86,11 +103,12 @@ export function LiveMatch({ match, teamName, onChange, onClose }: Props) {
       if (e.key !== 'Escape') return
       e.stopPropagation()
       if (step) setStep(null)
+      else if (ask) setAsk(null)
       else onClose()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [step, onClose])
+  }, [step, ask, onClose])
 
   const phase = livePhase(match)
   const running = phase === 'first' || phase === 'second'
@@ -112,10 +130,46 @@ export function LiveMatch({ match, teamName, onChange, onClose }: Props) {
   }
 
   function advance() {
-    const question = phase === 'first' ? 'Halbzeit pfeifen?' : phase === 'second' ? 'Spiel abpfeifen?' : null
-    if (question && !window.confirm(question)) return
-    onChange(nextPhase(match, Date.now()))
+    // Half-time and final whistle are asked in a sheet (no browser pop-up during the match).
+    if (phase === 'first' || phase === 'second') setAsk({ kind: 'advance' })
+    else onChange(nextPhase(match, Date.now()))
   }
+
+  function undoEvent(id: string) {
+    setUndoId(null)
+    if (tagsOfEvent(match, id).length > 0) setAsk({ kind: 'event', id })
+    else onChange(removeLiveEvent(match, id))
+  }
+
+  function undoTag(id: string) {
+    const current = latest.current
+    const tag = current.tags?.find((t) => t.id === id)
+    if (!tag) return
+    onChange(removeTag(current, id, true))
+    notify({ text: `↶ Zurückgenommen: ${tagToastText(current, tag).slice(2)}${tag.eventId ? ' (mit Tor)' : ''}` })
+  }
+
+  function saveGoalTag(tag: MatchTag, assistId: string | null) {
+    onChange(addGoalTag(match, tag, assistId))
+    setStep(null)
+    notify({ text: tagToastText(match, tag), undo: () => undoTag(tag.id) })
+  }
+
+  function handleGoalTag(tag: MatchTag) {
+    // Own goal: ask for the assist like the goal button does; goal against: straight in.
+    if (tag.side === 'own') setStep({ kind: 'tagGoal', minute: tag.minute, tag })
+    else saveGoalTag(tag, null)
+  }
+
+  const scoreLine = (
+    <div className="grid w-full max-w-lg grid-cols-[1fr_auto_1fr] items-center gap-2">
+      <span className="truncate text-right text-sm font-semibold text-slate-200">{homeName}</span>
+      <span className={`${view === 'analysis' ? 'text-3xl' : 'text-5xl'} font-black tabular-nums`} aria-label={`Spielstand ${homeGoals} zu ${awayGoals}`}>
+        {homeGoals}:{awayGoals}
+      </span>
+      <span className="truncate text-sm font-semibold text-slate-200">{awayName}</span>
+    </div>
+  )
 
   return (
     <div
@@ -130,22 +184,61 @@ export function LiveMatch({ match, teamName, onChange, onClose }: Props) {
         <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-3 text-sm font-semibold" onClick={onClose}>
           ← Zurück
         </button>
-        <span className="min-w-0 flex-1 truncate text-center text-sm text-slate-300">{LIVE_PHASE_LABELS[phase]}</span>
+        <div role="tablist" aria-label="Ansicht im Live-Spiel" className="mx-auto flex rounded-lg bg-slate-800 p-0.5">
+          {(
+            [
+              ['game', 'Spiel'],
+              ['analysis', 'Analyse'],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={view === key}
+              onClick={() => setView(key)}
+              className={`min-h-10 rounded-md px-4 text-sm font-semibold ${view === key ? 'bg-emerald-600' : 'text-slate-300'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <span className="flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold">
           <span aria-hidden className={`h-2 w-2 rounded-full bg-white ${running ? 'animate-pulse' : 'opacity-50'}`} />
           LIVE
         </span>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      {view === 'analysis' && (
+        <>
+          <section className="flex shrink-0 flex-col items-center gap-1 border-b border-slate-800 px-3 py-2">
+            {scoreLine}
+            <div className="flex w-full max-w-lg items-center justify-center gap-3">
+              <span className="text-xs text-slate-400">{LIVE_PHASE_LABELS[phase]}</span>
+              <span className="font-mono text-2xl font-bold tabular-nums">{clockText(match, now)}</span>
+              {running && <span className="text-sm text-slate-300">{liveMinute(match, now)}′</span>}
+              {phase !== 'ended' && (
+                <button
+                  type="button"
+                  onClick={advance}
+                  className={`min-h-10 rounded-lg px-3 text-sm font-bold ${running ? 'bg-slate-700' : 'bg-emerald-600'}`}
+                >
+                  {NEXT_LABEL[phase]}
+                </button>
+              )}
+            </div>
+          </section>
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <TaggingView match={match} onChange={onChange} onGoalTag={handleGoalTag} undoTag={undoTag} notify={notify} onLeave={() => setView('game')} />
+            {toast && <Toast toast={toast} onDone={hideToast} />}
+                </div>
+        </>
+      )}
+
+      <div className={`min-h-0 flex-1 overflow-y-auto ${view === 'analysis' ? 'hidden' : ''}`}>
         <section className="flex flex-col items-center gap-1 px-3 pt-4 pb-3">
-          <div className="grid w-full max-w-lg grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <span className="truncate text-right text-sm font-semibold text-slate-200">{homeName}</span>
-            <span className="text-5xl font-black tabular-nums" aria-label={`Spielstand ${homeGoals} zu ${awayGoals}`}>
-              {homeGoals}:{awayGoals}
-            </span>
-            <span className="truncate text-sm font-semibold text-slate-200">{awayName}</span>
-          </div>
+          <span className="text-sm text-slate-400">{LIVE_PHASE_LABELS[phase]}</span>
+          {scoreLine}
           <div className="mt-2 flex items-center gap-3">
             {running && (
               <button
@@ -232,10 +325,7 @@ export function LiveMatch({ match, teamName, onChange, onClose }: Props) {
                     <button
                       type="button"
                       className="min-h-10 rounded-lg bg-red-700 px-3 text-sm font-semibold hover:bg-red-600"
-                      onClick={() => {
-                        onChange(removeLiveEvent(match, event.id))
-                        setUndoId(null)
-                      }}
+                      onClick={() => undoEvent(event.id)}
                     >
                       ↶ Rückgängig
                     </button>
@@ -248,7 +338,55 @@ export function LiveMatch({ match, teamName, onChange, onClose }: Props) {
       </div>
 
       {step && (
-        <Picker step={step} onPick={setStep} onAdd={add} onCancel={() => setStep(null)} onPitch={lineup.onPitch} bench={lineup.bench} />
+        <Picker
+          step={step}
+          onPick={setStep}
+          onAdd={add}
+          onTagGoal={saveGoalTag}
+          onCancel={() => setStep(null)}
+          onPitch={lineup.onPitch}
+          bench={lineup.bench}
+        />
+      )}
+      {ask?.kind === 'advance' && (
+        <ChoiceSheet
+          title={phase === 'first' ? 'Halbzeit pfeifen?' : 'Spiel abpfeifen?'}
+          onCancel={() => setAsk(null)}
+          options={[
+            {
+              label: phase === 'first' ? '⏸ Halbzeit' : '⏹ Abpfiff',
+              onClick: () => {
+                setAsk(null)
+                onChange(nextPhase(match, Date.now()))
+              },
+              className: 'bg-emerald-700 hover:bg-emerald-600',
+            },
+          ]}
+        />
+      )}
+      {ask?.kind === 'event' && (
+        <ChoiceSheet
+          title="Tor mit Tag zurücknehmen?"
+          text="Dieses Tor wurde beim Taggen eingetragen („Schuss · Tor“). Soll der Tag auch weg?"
+          onCancel={() => setAsk(null)}
+          options={[
+            {
+              label: 'Tor und Tag löschen',
+              onClick: () => {
+                onChange(removeEventAndTags(match, ask.id, true))
+                setAsk(null)
+              },
+              className: 'bg-red-700 hover:bg-red-600',
+            },
+            {
+              label: 'Nur Tor löschen',
+              onClick: () => {
+                onChange(removeEventAndTags(match, ask.id, false))
+                setAsk(null)
+              },
+            },
+          ]}
+        />
       )}
     </div>
   )
@@ -266,6 +404,7 @@ interface PickerProps {
   step: Step
   onPick: (step: Step) => void
   onAdd: (kind: MatchEventKind, minute: string, playerId: string | null, otherId?: string | null) => void
+  onTagGoal: (tag: MatchTag, assistId: string | null) => void
   onCancel: () => void
   onPitch: MatchPlayer[]
   bench: MatchPlayer[]
@@ -282,7 +421,7 @@ interface PickerContent {
   extra?: { label: string; id: string | null }[]
 }
 
-function pickerContent({ step, onPick, onAdd, onPitch, bench }: PickerProps): PickerContent {
+function pickerContent({ step, onPick, onAdd, onTagGoal, onPitch, bench }: PickerProps): PickerContent {
   const minute = step.minute
   switch (step.kind) {
     case 'goal':
@@ -298,6 +437,13 @@ function pickerContent({ step, onPick, onAdd, onPitch, bench }: PickerProps): Pi
         title: 'Wer hat vorgelegt?',
         players: onPitch.filter((p) => p.playerId !== step.scorer),
         choose: (id) => onAdd('goal', minute, step.scorer ?? null, id),
+        extra: [{ label: 'Ohne Vorlage', id: null }],
+      }
+    case 'tagGoal':
+      return {
+        title: 'Tor! Wer hat vorgelegt?',
+        players: onPitch.filter((p) => p.playerId !== step.tag.playerId),
+        choose: (id) => onTagGoal(step.tag, id),
         extra: [{ label: 'Ohne Vorlage', id: null }],
       }
     case 'opponent':
