@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { Match } from '../../teams/match'
 import { MAX_TAG_NOTE, type MatchTag, type TagSide } from '../../teams/matchTagData'
-import { isGoalTag, linkedEvent, opponentPlayerLabel, recentTags, removeTag, sortedOpponents, tagText, updateTag } from '../../teams/matchTags'
+import { isGoalTag, linkedEvent, opponentPlayerLabel, recentTags, removeTag, setTagPlace, sortedOpponents, tagText, updateTag } from '../../teams/matchTags'
+import { hasPlace, placeText, screenDirection, toScreen, toStored } from '../../teams/tagPitch'
+import { TagPitch } from './TagPitch'
 import { GOAL_RESULT, tagAction, tagLabel } from '../../teams/tagActions'
 import { matchPlayerLabel } from '../../teams/match'
 import { inputClass } from '../ui'
@@ -114,6 +116,28 @@ export function TagListSheet({
               )}
             </>
           )}
+          <div className="flex flex-col gap-1">
+            <span className="flex items-center gap-2 text-xs text-slate-400">
+              Ort {hasPlace(editing) ? `· ${placeText(editing)}` : '· keiner'}
+              {hasPlace(editing) && (
+                <button type="button" className="ml-auto min-h-9 rounded-md bg-slate-800 px-2 text-xs text-slate-200" onClick={() => onChange(setTagPlace(match, editing.id, null))}>
+                  Ort entfernen
+                </button>
+              )}
+            </span>
+            {match.tagDirection ? (
+              <div className="mx-auto w-full max-w-sm">
+                <TagPitch
+                  direction={screenDirection(match.tagDirection, editing.half)}
+                  marker={hasPlace(editing) ? toScreen({ x: editing.x, y: editing.y }, match.tagDirection, editing.half) : null}
+                  onPick={(screen) => onChange(setTagPlace(match, editing.id, toStored(screen, match.tagDirection!, editing.half)))}
+                  label={hasPlace(editing) ? 'Ort verschieben: neue Stelle antippen' : 'Ort nachtragen: Stelle antippen'}
+                />
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500">Für einen Ort zuerst unter ⚙ die Spielrichtung wählen.</p>
+            )}
+          </div>
           <label className="flex flex-col gap-1 text-xs text-slate-400">
             Notiz
             <input
@@ -162,6 +186,7 @@ export function TagListSheet({
                 <span className="min-w-0 flex-1">
                   {tagText(match, t)}
                   {t.eventId && ' ⚽'}
+                  {hasPlace(t) && <span className="block truncate text-xs text-slate-400">📍 {placeText(t)}</span>}
                   {t.note && <span className="block truncate text-xs text-slate-400">{t.note}</span>}
                 </span>
               </button>

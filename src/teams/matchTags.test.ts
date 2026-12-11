@@ -13,6 +13,7 @@ import {
   createTag,
   removeEventAndTags,
   removeTag,
+  setTagPlace,
   tagCounts,
   tagStamp,
   tagText,
@@ -179,5 +180,16 @@ describe('opponent players', () => {
       ['9', 'Kurt'],
       ['11', 'Lena'],
     ])
+  })
+})
+
+describe('place of a tag', () => {
+  it('sets, moves and removes the place', () => {
+    const tag = { ...tagFromData(valid)!, x: 1, y: 2 }
+    let m: Pick<Match, 'tags'> = { tags: [tag] }
+    m = setTagPlace(m, 'x', { x: 80, y: 30 })
+    expect(m.tags![0]).toMatchObject({ x: 80, y: 30 })
+    m = setTagPlace(m, 'x', null)
+    expect('x' in m.tags![0] || 'y' in m.tags![0]).toBe(false)
   })
 })

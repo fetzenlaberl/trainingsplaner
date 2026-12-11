@@ -228,10 +228,9 @@ export function LiveMatch({ match, teamName, onChange, onClose }: Props) {
               )}
             </div>
           </section>
-          <div className="relative flex min-h-0 flex-1 flex-col">
-            <TaggingView match={match} onChange={onChange} onGoalTag={handleGoalTag} undoTag={undoTag} notify={notify} onLeave={() => setView('game')} />
-            {toast && <Toast toast={toast} onDone={hideToast} />}
-                </div>
+          {/* Anchor for the toast over the hint line; sheets keep the whole screen. */}
+          <div className="relative">{toast && <Toast toast={toast} onDone={hideToast} />}</div>
+          <TaggingView match={match} onChange={onChange} onGoalTag={handleGoalTag} undoTag={undoTag} notify={notify} onLeave={() => setView('game')} />
         </>
       )}
 

@@ -189,3 +189,16 @@ export function sortedOpponents(players: OpponentPlayer[]): OpponentPlayer[] {
   }
   return [...players].sort((a, b) => n(a) - n(b) || a.number.localeCompare(b.number, 'de'))
 }
+
+/** Sets (point) or removes (null) the place of a tag, in stored metres. */
+export function setTagPlace(match: Pick<Match, 'tags'>, id: string, point: { x: number; y: number } | null): Partial<Match> {
+  return {
+    tags: (match.tags ?? []).map((t) => {
+      if (t.id !== id) return t
+      const next = { ...t }
+      delete next.x
+      delete next.y
+      return point ? { ...next, x: point.x, y: point.y } : next
+    }),
+  }
+}

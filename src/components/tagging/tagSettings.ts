@@ -6,11 +6,15 @@ export type TagOrder = 'playerFirst' | 'actionFirst'
 export interface TagSettings {
   order: TagOrder
   keepPlayer: boolean
+  /** "📍 Ort": ask for the place after actions where a place is useful */
+  askPlace: boolean
+  /** Ask for the place after every action */
+  placeAlways: boolean
 }
 
 const KEY = 'trainingsplaner.tagSettings'
 
-export const DEFAULT_TAG_SETTINGS: TagSettings = { order: 'playerFirst', keepPlayer: false }
+export const DEFAULT_TAG_SETTINGS: TagSettings = { order: 'playerFirst', keepPlayer: false, askPlace: false, placeAlways: false }
 
 export function loadTagSettings(): TagSettings {
   try {
@@ -18,6 +22,8 @@ export function loadTagSettings(): TagSettings {
     return {
       order: v?.order === 'actionFirst' ? 'actionFirst' : 'playerFirst',
       keepPlayer: v?.keepPlayer === true,
+      askPlace: v?.askPlace === true,
+      placeAlways: v?.placeAlways === true,
     }
   } catch {
     return DEFAULT_TAG_SETTINGS

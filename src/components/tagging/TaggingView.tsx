@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import type { Match } from '../../teams/match'
-import { pitchLineup } from '../../teams/liveMatch'
-import type { MatchTag, TagSide } from '../../teams/matchTagData'
+import { livePhase, pitchLineup } from '../../teams/liveMatch'
+import type { MatchTag, TagDirection, TagSide } from '../../teams/matchTagData'
+import { screenDirection, toStored, type PitchPoint } from '../../teams/tagPitch'
+import { TagPitch } from './TagPitch'
 import {
   addTag,
   canChangeMode,
@@ -33,7 +35,9 @@ interface Flow {
   stamp: TagStamp
   result?: string
   who?: Who
-  step: 'side' | 'result' | 'player'
+  /** Direction chosen in this flow (before the match has it) */
+  direction?: TagDirection
+  step: 'side' | 'result' | 'player' | 'direction' | 'place'
 }
 
 const QUALITY_BORDER: Record<TagQuality, string> = {
@@ -70,6 +74,8 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
   const [flow, setFlow] = useState<Flow | null>(null)
   const [sheet, setSheet] = useState<'list' | 'settings' | 'opponents' | null>(null)
   const [viewSide, setViewSide] = useState<TagSide>('own')
+  /** The question for the direction at kick-off was put aside (asked again with the first place) */
+  const [directionLater, setDirectionLater] = useState(false)
   const allowed = canTag(match)
   const scouting = match.tagMode === 'scouting'
   const lineup = pitchLineup(match)
@@ -82,8 +88,17 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
     saveTagSettings(next)
   }
 
+  /** Last step before saving: the place, when "📍 Ort" is on and a place is useful for the action. */
   function commit(who: Who, action: TagActionDef, result: string, stamp: TagStamp) {
-    const tag = createTag(stamp, who.side, who.playerId, action.id, result, Date.now())
+    if (settings.askPlace && (action.location || settings.placeAlways)) {
+      setFlow({ action, stamp, result, who, step: match.tagDirection ? 'place' : 'direction' })
+      return
+    }
+    save(who, action, result, stamp, null)
+  }
+
+  function save(who: Who, action: TagActionDef, result: string, stamp: TagStamp, place: PitchPoint | null) {
+    const tag = { ...createTag(stamp, who.side, who.playerId, action.id, result, Date.now()), ...(place ?? {}) }
     setFlow(null)
     if (!settings.keepPlayer) setSelected(null)
     buzz()
@@ -141,6 +156,11 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
     else setFlow({ ...flow, who, step: 'result' })
   }
 
+  function chooseDirection(direction: TagDirection) {
+    onChange({ tagDirection: direction })
+    if (flow?.step === 'direction') setFlow({ ...flow, direction, step: 'place' })
+  }
+
   const hint = !allowed
     ? 'Taggen startet mit dem Anpfiff.'
     : flow?.step === 'player'
@@ -184,6 +204,15 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
             ✕
           </button>
         )}
+        <button
+          type="button"
+          aria-pressed={settings.askPlace}
+          title="Nach dem Ort auf dem Feld fragen"
+          onClick={() => changeSettings({ ...settings, askPlace: !settings.askPlace })}
+          className={`min-h-9 rounded-lg px-2.5 text-sm font-semibold ${settings.askPlace ? 'bg-emerald-600' : 'bg-slate-800 text-slate-300'}`}
+        >
+          📍 Ort
+        </button>
         <button type="button" className="min-h-9 rounded-lg bg-slate-800 px-3 text-sm font-semibold" onClick={() => setSheet('list')}>
           Liste ({match.tags?.length ?? 0})
         </button>
@@ -267,6 +296,31 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
           }))}
         />
       )}
+      {(flow?.step === 'direction' ||
+        (!flow && !sheet && settings.askPlace && !match.tagDirection && !directionLater && livePhase(match) === 'first')) && (
+        <ChoiceSheet
+          title="In welche Richtung spielen wir?"
+          text="1. Halbzeit, so wie du gerade aufs Feld und aufs Handy schaust. Zur 2. Halbzeit dreht die Anzeige von selbst."
+          onCancel={() => {
+            setDirectionLater(true)
+            setFlow(null)
+          }}
+          options={[
+            { label: '▶ nach rechts', onClick: () => chooseDirection('right'), className: 'bg-emerald-700 hover:bg-emerald-600' },
+            { label: '◀ nach links', onClick: () => chooseDirection('left'), className: 'bg-emerald-700 hover:bg-emerald-600' },
+          ]}
+        />
+      )}
+      {flow?.step === 'place' && flow.who && flow.result && (match.tagDirection ?? flow.direction) && (
+        <PlaceSheet
+          title={`${tagWho(match, flow.who)} · ${tagLabel(flow.action.id, flow.result)}`}
+          minute={flow.stamp.minute}
+          direction={screenDirection((match.tagDirection ?? flow.direction)!, flow.stamp.half)}
+          onPick={(screen) => save(flow.who!, flow.action, flow.result!, flow.stamp, toStored(screen, (match.tagDirection ?? flow.direction)!, flow.stamp.half))}
+          onSkip={() => save(flow.who!, flow.action, flow.result!, flow.stamp, null)}
+          onCancel={() => setFlow(null)}
+        />
+      )}
       {sheet === 'list' && <TagListSheet match={match} onChange={onChange} notify={notify} onClose={() => setSheet(null)} />}
       {sheet === 'opponents' && (
         <Sheet title="Gegnerspieler" onCancel={() => setSheet(null)}>
@@ -316,6 +370,41 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
               />
               Spieler bleibt gewählt (mehrere Aktionen hintereinander für denselben Spieler)
             </label>
+            <label className="flex min-h-11 items-center gap-3">
+              <input type="checkbox" className="h-5 w-5" checked={settings.askPlace} onChange={(e) => changeSettings({ ...settings, askPlace: e.target.checked })} />
+              📍 Nach dem Ort fragen (Zweikampf, Schuss, Ballgewinn/-verlust, Flanke, Angriff, Pressing)
+            </label>
+            <label className={`flex min-h-11 items-center gap-3 ${settings.askPlace ? '' : 'opacity-50'}`}>
+              <input
+                type="checkbox"
+                className="h-5 w-5"
+                disabled={!settings.askPlace}
+                checked={settings.placeAlways}
+                onChange={(e) => changeSettings({ ...settings, placeAlways: e.target.checked })}
+              />
+              Ort immer (auch bei Pass und Spielverlagerung)
+            </label>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs text-slate-400">Wir spielen in der 1. Halbzeit nach …</span>
+              <div className="flex gap-2">
+                {(
+                  [
+                    ['right', '▶ rechts'],
+                    ['left', '◀ links'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={match.tagDirection === key}
+                    onClick={() => onChange({ tagDirection: key })}
+                    className={`min-h-11 flex-1 rounded-lg font-semibold ${match.tagDirection === key ? 'bg-emerald-600' : 'bg-slate-800'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="flex flex-col gap-1.5">
               <span className="text-xs text-slate-400">Art der Analyse</span>
               {canChangeMode(match) ? (
@@ -371,5 +460,37 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
         />
       )}
     </div>
+  )
+}
+
+/** As wide as fits: at most 42rem, and low enough that pitch and "Ohne Ort" fit into the sheet (pitch 3 : 2). */
+const PLACE_WIDTH = { maxWidth: 'min(42rem, calc((85dvh - 12rem) * 1.5))' }
+
+/** Last step: tap the place on a big pitch, or go on without a place (nothing is guessed). */
+function PlaceSheet({
+  title,
+  minute,
+  direction,
+  onPick,
+  onSkip,
+  onCancel,
+}: {
+  title: string
+  minute: string
+  direction: TagDirection
+  onPick: (screen: PitchPoint) => void
+  onSkip: () => void
+  onCancel: () => void
+}) {
+  return (
+    <Sheet title={title} subtitle={minute ? `${minute}′` : undefined} onCancel={onCancel}>
+      <p className="mx-auto mb-2 text-sm text-slate-300" style={PLACE_WIDTH}>Wo war es? Auf das Feld tippen.</p>
+      <div className="mx-auto w-full" style={PLACE_WIDTH}>
+        <TagPitch direction={direction} onPick={onPick} label="Ort auf dem Feld antippen" />
+      </div>
+      <button type="button" style={PLACE_WIDTH} className="mx-auto mt-3 block min-h-12 w-full rounded-xl border border-dashed border-slate-500 text-base font-semibold text-slate-200" onClick={onSkip}>
+        Ohne Ort
+      </button>
+    </Sheet>
   )
 }
