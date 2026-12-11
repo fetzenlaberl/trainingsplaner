@@ -1,16 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import {
+  contentGaps,
   contentSessions,
   contentSummary,
   lastTrained,
+  nextPlannedSession,
   periodRange,
   rangeWeeks,
   sessionTeams,
   staleContent,
+  suggestDrills,
+  tagMinutes,
   targetFlag,
   targetSum,
   weeklyContent,
+  withSuggestedDrill,
 } from './content'
+import { contentCsv } from './contentExport'
+import { drillUsage } from '../library/libraryFind'
 import { contentTargetsFromData } from '../teams/team'
 import { createSession, freeBlock } from './session'
 import { emptyDrill } from '../model/serialize'
@@ -101,5 +108,58 @@ describe('team content targets', () => {
     expect(contentTargetsFromData({ game: 30, passing: 0, shooting: 12.5, tactics: 140, foo: 5, warmup: 10 })).toEqual({ game: 30, warmup: 10 })
     expect(contentTargetsFromData({ game: 0 })).toBeNull()
     expect(contentTargetsFromData('x')).toBeNull()
+  })
+})
+
+describe('gaps, suggestions and tags', () => {
+  const lib = [
+    { ...entry('g1', 'shooting'), rating: 3 },
+    { ...entry('g2', 'shooting'), rating: 5 },
+    entry('g3', 'shooting'),
+    entry('g4', 'shooting'),
+    entry('g5', 'shooting'),
+    { ...entry('t1', 'shooting'), drill: { ...entry('t1', 'shooting').drill, area: 'tactic' as const } },
+    { ...entry('p1', 'passing'), tags: ['Umschalten', 'U13'] },
+  ]
+  const past = { ...createSession(1, '2026-11-02'), id: 'p', blocks: [block('g3', 15), block('p1', 20), block('p1', 5, 'break')] }
+  const planned = { ...createSession(1, '2026-12-14'), id: 'n', startTime: '18:00', blocks: [block('g5', 15), block(null, 10, 'cooldown')] }
+  const earlier = { ...createSession(1, '2026-12-14'), id: 'e', startTime: '09:00', team: 'U15', blocks: [] }
+
+  it('suggests rated, long unused drills that are not planned yet', () => {
+    const usage = drillUsage([past, planned], '2026-12-11')
+    // g2 (5 stars), g1 (3), then unrated: g4 never used before g3; g5 is planned, t1 is tactics.
+    expect(suggestDrills(lib, 'shooting', usage).map((e) => e.id)).toEqual(['g2', 'g1', 'g4'])
+    // Drills already in the target session are left out.
+    expect(suggestDrills(lib, 'shooting', usage, new Set(['g2'])).map((e) => e.id)).toEqual(['g1', 'g4', 'g3'])
+  })
+
+  it('finds the gaps and the next session and adds the drill before the closing part', () => {
+    const summary = contentSummary([past], lib)
+    const stale = [{ category: 'shooting' as const, last: null, days: null }]
+    expect(contentGaps({ shooting: 20, passing: 70, game: 10 }, summary, stale)).toEqual(['shooting', 'passing'])
+    expect(contentGaps(null, summary, stale)).toEqual([])
+    expect(nextPlannedSession([past, planned, earlier], null, '2026-12-11')?.id).toBe('e')
+    expect(nextPlannedSession([past, planned, earlier], 'U15', '2026-12-11')?.id).toBe('e')
+    expect(nextPlannedSession([past], null, '2026-12-11')).toBeNull()
+    const added = withSuggestedDrill(planned, lib[1], 5)
+    expect(added.blocks.map((b) => b.drillId)).toEqual(['g5', 'g2', null])
+    expect(added.blocks[1].phase).toBe('main')
+    expect(added.updatedAt).toBe(5)
+  })
+
+  it('sums minutes per tag without breaks', () => {
+    expect(tagMinutes([past], lib)).toEqual([
+      { tag: 'U13', minutes: 20 },
+      { tag: 'Umschalten', minutes: 20 },
+    ])
+  })
+
+  it('writes a CSV with categories, targets and tags', () => {
+    const csv = contentCsv(contentSummary([past], lib), { passing: 50 }, tagMinutes([past], lib))
+    const lines = csv.split('\r\n')
+    expect(lines[0]).toBe('﻿Kategorie;Minuten;Anteil %;Soll %;Hinweis')
+    expect(lines).toContain('Passspiel;20;57,1;50;passt')
+    expect(lines).toContain('Torschuss;15;42,9;;')
+    expect(lines).toContain('Umschalten;20')
   })
 })

@@ -4,7 +4,8 @@ import { CATEGORIES } from '../model/serialize'
 import type { Category } from '../model/types'
 import { CATEGORY_LABELS, type LibraryEntry } from '../library/library'
 import { addDays } from './week'
-import { BLOCK_PHASES, type BlockPhase, type TrainingSession } from './session'
+import { BLOCK_PHASES, drillBlock, type BlockPhase, type TrainingSession } from './session'
+import type { DrillUsage } from '../library/libraryFind'
 import { lastWeeks, weekStart } from '../teams/load'
 import { presetRange, type DateRange } from '../teams/seasonStats'
 import type { ContentTargets } from '../teams/team'
@@ -192,4 +193,75 @@ export function staleContent(targets: ContentTargets, last: Record<Category, str
     })
     .filter((s) => s.days === null || s.days > STALE_CONTENT_DAYS)
     .sort((a, b) => (b.days ?? Infinity) - (a.days ?? Infinity))
+}
+
+/** Categories to fill: long untrained ones first, then those with too little share. */
+export function contentGaps(targets: ContentTargets | null, summary: ContentSummary, stale: StaleContent[]): Category[] {
+  if (!targets) return []
+  const result = stale.map((s) => s.category)
+  for (const c of CATEGORIES) {
+    if (!result.includes(c) && targetFlag(percent(summary.byCategory[c], summary.minutes), targets[c]) === 'low') result.push(c)
+  }
+  return result
+}
+
+export const SUGGESTION_COUNT = 3
+
+/**
+ * Library drills for a category: best rated first, then the ones not used for the longest time
+ * (never used before used); drills already planned for a coming session or in `exclude` are left out.
+ */
+export function suggestDrills(
+  entries: LibraryEntry[],
+  category: Category,
+  usage: Map<string, DrillUsage>,
+  exclude: ReadonlySet<string> = new Set(),
+  count = SUGGESTION_COUNT,
+): LibraryEntry[] {
+  return entries
+    .filter((e) => e.drill.area === 'drill' && e.drill.category === category && !usage.get(e.id)?.next && !exclude.has(e.id))
+    .sort((a, b) => {
+      const rating = (b.rating ?? 0) - (a.rating ?? 0)
+      if (rating) return rating
+      const la = usage.get(a.id)?.last ?? ''
+      const lb = usage.get(b.id)?.last ?? ''
+      return la.localeCompare(lb) || a.drill.title.localeCompare(b.drill.title, 'de')
+    })
+    .slice(0, count)
+}
+
+/** The next session to plan into: from today on, no template or match, of the team (if given); earliest first. */
+export function nextPlannedSession(sessions: TrainingSession[], team: string | null, today: string): TrainingSession | null {
+  return (
+    sessions
+      .filter((s) => !s.template && s.kind !== 'match' && !!s.date && s.date >= today && (team === null || s.team.trim() === team))
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.startTime || '99').localeCompare(b.startTime || '99'))[0] ?? null
+  )
+}
+
+/** The session with the drill added as a main-part block (before the closing blocks, if any). */
+export function withSuggestedDrill(session: TrainingSession, entry: LibraryEntry, now: number): TrainingSession {
+  const block = { ...drillBlock(entry), phase: 'main' as const }
+  const closing = session.blocks.findIndex((b) => b.phase === 'cooldown')
+  const blocks = [...session.blocks]
+  blocks.splice(closing === -1 ? blocks.length : closing, 0, block)
+  return { ...session, blocks, updatedAt: now }
+}
+
+export interface TagMinutes {
+  tag: string
+  minutes: number
+}
+
+/** Minutes per own tag of the library drills (a block counts for each of its drill's tags), most first. */
+export function tagMinutes(sessions: TrainingSession[], entries: LibraryEntry[]): TagMinutes[] {
+  const byId = new Map(entries.map((e) => [e.id, e]))
+  const result = new Map<string, number>()
+  for (const s of sessions) {
+    for (const b of s.blocks) {
+      if (b.phase === 'break' || !b.drillId) continue
+      for (const tag of byId.get(b.drillId)?.tags ?? []) result.set(tag, (result.get(tag) ?? 0) + b.durationMin)
+    }
+  }
+  return [...result].map(([tag, minutes]) => ({ tag, minutes })).sort((a, b) => b.minutes - a.minutes || a.tag.localeCompare(b.tag, 'de'))
 }

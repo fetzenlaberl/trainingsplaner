@@ -153,7 +153,8 @@ export function sortLoadRows(rows: PlayerLoadRow[], key: LoadSort): PlayerLoadRo
   return result
 }
 
-function csvCell(value: string | number): string {
+/** One CSV cell for Excel (semicolon separated); quoted when needed. */
+export function csvCell(value: string | number): string {
   const s = String(value)
   return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }

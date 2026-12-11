@@ -243,7 +243,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
       </div>
       {mode === 'content' ? (
         <div className="min-h-0 flex-1">
-          <ContentPanel sessions={sessions ?? []} entries={entries} />
+          <ContentPanel sessions={sessions ?? []} entries={entries} onSave={save} />
         </div>
       ) : mode === 'season' ? (
         <div className="min-h-0 flex-1">

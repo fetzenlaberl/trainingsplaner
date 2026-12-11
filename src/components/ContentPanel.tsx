@@ -4,6 +4,7 @@ import {
   CONTENT_COLORS,
   CONTENT_KEYS,
   CONTENT_PERIODS,
+  contentGaps,
   contentSessions,
   contentSummary,
   lastTrained,
@@ -12,6 +13,7 @@ import {
   rangeWeeks,
   sessionTeams,
   staleContent,
+  tagMinutes,
   weeklyContent,
   type ContentKey,
   type ContentPeriod,
@@ -21,9 +23,12 @@ import { isoWeek } from '../sessions/week'
 import { todayIso } from '../store/drillHelpers'
 import type { DateRange } from '../teams/seasonStats'
 import { rangeText } from '../teams/seasonPdf'
+import { fileNameFromTitle } from '../model/serialize'
 import { listTeams, putTeam } from '../teams/teamDb'
 import { withTargets, type ContentTargets, type Team } from '../teams/team'
 import { CategoryRows, StaleHint, TargetEditor } from './ContentTargets'
+import { ContentSuggestions, TagList } from './ContentSuggestions'
+import { downloadBlob } from '../export/download'
 import { buttonClass, inputClass } from './ui'
 
 const PERIOD_KEY = 'trainingsplaner.contentPeriod'
@@ -77,7 +82,16 @@ function WeekColumns({ weeks, values }: { weeks: string[]; values: Record<Conten
  * "Inhalte": what was trained in a period – minutes per drill category and session phase, from
  * the blocks of the sessions (matches and templates do not count).
  */
-export function ContentPanel({ sessions, entries }: { sessions: TrainingSession[]; entries: LibraryEntry[] }) {
+export function ContentPanel({
+  sessions,
+  entries,
+  onSave,
+}: {
+  sessions: TrainingSession[]
+  entries: LibraryEntry[]
+  /** Stores a session changed by a suggestion */
+  onSave: (session: TrainingSession) => void
+}) {
   const [today] = useState(todayIso)
   const [period, setPeriod] = useState<ContentPeriod>(() => {
     const v = stored(PERIOD_KEY)
@@ -86,6 +100,7 @@ export function ContentPanel({ sessions, entries }: { sessions: TrainingSession[
   const [custom, setCustom] = useState<DateRange>(() => periodRange('4w', today))
   const [squads, setSquads] = useState<Team[]>([])
   const [editing, setEditing] = useState(false)
+  const [busy, setBusy] = useState(false)
   useEffect(() => {
     let cancelled = false
     listTeams().then(
@@ -126,6 +141,28 @@ export function ContentPanel({ sessions, entries }: { sessions: TrainingSession[
         : !squad
           ? 'Für Soll und Ist oben eine Mannschaft wählen.'
           : null
+  const gaps = contentGaps(targets, summary, stale)
+  const tags = tagMinutes(chosen, entries)
+  const title = `Trainingsinhalte ${team ?? 'alle Mannschaften'}`
+
+  function handleCsv() {
+    void import('../sessions/contentExport').then(({ contentCsv }) =>
+      downloadBlob(new Blob([contentCsv(summary, targets, tags)], { type: 'text/csv;charset=utf-8' }), `${fileNameFromTitle(title)}.csv`),
+    )
+  }
+
+  async function handlePdf() {
+    setBusy(true)
+    try {
+      const { exportContentPdf } = await import('../sessions/contentPdf')
+      await exportContentPdf({ title, rangeLabel: rangeText(range), summary, targets, stale, weeks, weekly, tags })
+    } catch (err) {
+      console.error(err)
+      window.alert('Das PDF konnte nicht erstellt werden.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function saveTargets(next: ContentTargets | null) {
     if (!squad) return
@@ -180,6 +217,14 @@ export function ContentPanel({ sessions, entries }: { sessions: TrainingSession[
               ))}
             </select>
           )}
+          <div className="ml-auto flex gap-1.5">
+            <button type="button" className={buttonClass} disabled={summary.sessions === 0} onClick={handleCsv}>
+              CSV
+            </button>
+            <button type="button" className={buttonClass} disabled={busy || summary.sessions === 0} onClick={() => void handlePdf()}>
+              {busy ? 'PDF …' : '📄 PDF'}
+            </button>
+          </div>
         </div>
         {period === 'custom' && (
           <div className="flex flex-wrap gap-2">
@@ -233,6 +278,8 @@ export function ContentPanel({ sessions, entries }: { sessions: TrainingSession[
               )}
             </section>
 
+            <ContentSuggestions gaps={gaps} entries={entries} sessions={sessions} team={team} today={today} onSave={onSave} />
+
             <section className="flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900 p-4">
               <h3 className="font-semibold text-white">Nach Phase</h3>
               <div className="flex h-4 overflow-hidden rounded-sm">
@@ -258,6 +305,7 @@ export function ContentPanel({ sessions, entries }: { sessions: TrainingSession[
               <h3 className="font-semibold text-white">Je Woche</h3>
               <WeekColumns weeks={weeks} values={weekly} />
             </section>
+            <TagList tags={tags} />
           </>
         )}
         <p className="text-xs text-slate-500">
