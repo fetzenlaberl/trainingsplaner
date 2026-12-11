@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchMessage, recentAttendance, sessionMessage, shortDate, whatsappUrl } from './messages'
+import { matchMessage, recentAttendance, sessionMessage, shortDate, whatsappUrl, homeProgramMessage } from './messages'
 import { createSession } from '../sessions/session'
 import { createMatch } from '../teams/match'
 
@@ -67,5 +67,16 @@ describe('WhatsApp link', () => {
     expect(decodeURIComponent(url.slice('https://wa.me/?text='.length))).toBe('Training Di 18:00\nTreffpunkt: Platz 2 & Kabine ⚽')
     expect(url).not.toContain(' ')
     expect(url).not.toContain('&K')
+  })
+})
+
+describe('home programme message', () => {
+  it('lists title, period, text, drills and how to report back', () => {
+    const text = homeProgramMessage({ title: 'Ballgefühl', description: '3× pro Woche', from: '2026-12-11', to: '2026-12-24', weekly: true }, ['Jonglieren', ''], 'U13')
+    expect(text).toBe(
+      '🏠 U13 – Ballgefühl\nZeitraum: Fr 11.12. – Do 24.12.\n\n3× pro Woche\n\nÜbungen:\n1. Jonglieren\n2. Übung ohne Titel\n\nBitte am Ende jeder Woche kurz Bescheid geben: ✓ gemacht, ½ teilweise oder ✗ nicht geschafft.',
+    )
+    const plain = homeProgramMessage({ title: ' ', description: '', from: '2026-12-11', to: '2026-12-24', weekly: false }, [], '')
+    expect(plain).toBe('🏠 Heimprogramm\nZeitraum: Fr 11.12. – Do 24.12.\n\nBitte am Ende kurz Bescheid geben: ✓ gemacht, ½ teilweise oder ✗ nicht geschafft.')
   })
 })

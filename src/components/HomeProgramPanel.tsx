@@ -25,6 +25,8 @@ import { deleteHomeProgram, listHomePrograms, putHomePrograms } from '../teams/h
 import { createId, dateText } from '../teams/match'
 import { playerLabel, type Team } from '../teams/team'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
+import { MessageDialog } from './MessageDialog'
+import { homeProgramMessage } from '../export/messages'
 
 const clock = () => Date.now()
 
@@ -145,6 +147,7 @@ interface EditorProps {
 function ProgramEditor({ program, team, entries, today, onChange, onDelete }: EditorProps) {
   const periods = programPeriods(program)
   const [period, setPeriod] = useState(() => currentPeriod(program, today))
+  const [messageOpen, setMessageOpen] = useState(false)
   const shown = periods.includes(period) ? period : periods[0]
   const change = (values: Partial<HomeProgram>) => onChange({ ...program, ...values, updatedAt: clock() })
   const players = playersByNumber(team.players)
@@ -177,6 +180,22 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
           Löschen
         </button>
       </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={buttonClass} onClick={() => setMessageOpen(true)} title="Fertiger Text für die Gruppe – kopieren, teilen oder in WhatsApp öffnen">
+          💬 Nachricht
+        </button>
+      </div>
+      {messageOpen && (
+        <MessageDialog
+          title="Heimprogramm an die Gruppe"
+          initial={homeProgramMessage(
+            program,
+            drills.map((e) => e.drill.title),
+            team.name,
+          )}
+          onClose={() => setMessageOpen(false)}
+        />
+      )}
       <label className="flex flex-col gap-1 text-xs text-slate-400">
         Beschreibung (was, wie oft, worauf achten)
         <textarea
