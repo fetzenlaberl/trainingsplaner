@@ -26,6 +26,7 @@ import {
 import { deleteMatch, listMatches, putMatch } from '../teams/matchDb'
 import { exportMatchPdf } from '../teams/matchPdf'
 import { TagAnalysis } from './tagging/TagAnalysis'
+import { TouchlineImport } from './tagging/TouchlineImport'
 import { actionSetChange } from '../teams/tagActionSet'
 import { MessageDialog } from './MessageDialog'
 import { RpeSelect } from './RpeSelect'
@@ -659,6 +660,8 @@ function MatchEditor({
           />
         </section>
       )}
+
+      <TouchlineImport match={match} onChange={onChange} />
 
       <section className="flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900 p-4">
         <h3 className="font-semibold text-white">Notizen</h3>
