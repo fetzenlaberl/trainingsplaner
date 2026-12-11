@@ -25,6 +25,8 @@ import { deleteJournalEntry, listJournal, putJournalEntries, putJournalEntry } f
 import { exportJournalPdf } from '../journal/journalPdf'
 import { fileNameFromTitle } from '../model/serialize'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
+import { JournalFormatBar, JournalFormatted } from './JournalFormat'
+import { hasFormatting } from '../journal/journalFormat'
 
 /** Saving waits this long after the last key press. */
 const SAVE_DELAY_MS = 600
@@ -45,6 +47,7 @@ export function JournalView() {
   const [saveState, setSaveState] = useState<'saved' | 'dirty' | 'failed'>('saved')
   const [importing, setImporting] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const textRef = useRef<HTMLTextAreaElement>(null)
   /** Changed entries not yet written, by id */
   const pending = useRef(new Map<string, JournalEntry>())
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -398,10 +401,12 @@ export function JournalView() {
                 </button>
               ))}
             </div>
+            <JournalFormatBar textareaRef={textRef} text={selected.text} onChange={(text) => change(selected, { text })} />
             <textarea
+              ref={textRef}
               // A new entry starts in the text field.
               autoFocus={selected.text === '' && selected.title === ''}
-              className="min-h-64 flex-1 resize-none rounded-md border border-slate-600 bg-slate-800 p-3 text-base leading-relaxed text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+              className="min-h-56 flex-1 resize-none rounded-md border border-slate-600 bg-slate-800 p-3 text-base leading-relaxed text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
               placeholder="Gedanken und Ideen …"
               aria-label="Text"
               maxLength={MAX_JOURNAL_TEXT}
@@ -409,6 +414,12 @@ export function JournalView() {
               onChange={(e) => change(selected, { text: e.target.value })}
               onBlur={flush}
             />
+            {hasFormatting(selected.text) && (
+              <>
+                <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">Ansicht</p>
+                <JournalFormatted text={selected.text} onChange={(text) => change(selected, { text })} />
+              </>
+            )}
             <p className="text-xs text-slate-500">Wird automatisch gespeichert, nur auf diesem Gerät (kommt mit in die Sicherung der Bibliothek).</p>
           </>
         ) : (

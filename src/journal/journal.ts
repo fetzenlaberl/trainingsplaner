@@ -1,3 +1,4 @@
+import { plainText } from './journalFormat'
 // Journal: free notes with thoughts and ideas (title, text, tags), stored locally.
 
 import type { PdfTextItem } from '../teams/matchReport'
@@ -64,15 +65,16 @@ export function toggleTag(tags: string[], tag: string): string[] {
 export function entryTitle(entry: Pick<JournalEntry, 'title' | 'text'>): string {
   const title = entry.title.trim()
   if (title) return title
-  const firstLine = entry.text.trim().split('\n')[0]?.trim() ?? ''
+  const firstLine = plainText(entry.text.trim()).split('\n')[0]?.trim() ?? ''
   if (!firstLine) return 'Ohne Titel'
   return firstLine.length > 60 ? `${firstLine.slice(0, 60)} …` : firstLine
 }
 
 /** Short preview of the text for the list. */
 export function entryPreview(entry: Pick<JournalEntry, 'title' | 'text'>): string {
-  const text = entry.text.replace(/\s+/g, ' ').trim()
-  const skip = entry.title.trim() ? 0 : (entry.text.trim().split('\n')[0]?.trim().length ?? 0)
+  const plain = plainText(entry.text.trim())
+  const text = plain.replace(/\s+/g, ' ').trim()
+  const skip = entry.title.trim() ? 0 : (plain.split('\n')[0]?.trim().length ?? 0)
   const rest = text.slice(skip).trim()
   return rest.length > 90 ? `${rest.slice(0, 90)} …` : rest
 }
