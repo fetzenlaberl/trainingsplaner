@@ -63,6 +63,6 @@ describe('season statistics', () => {
     expect(sortRows(rows, 'number', false).map((r) => r.playerId)).toEqual(['a', 'old', 'b', 'c'])
     const csv = seasonCsv([{ ...by.a, name: 'Anna "A"; B' }])
     expect(csv.startsWith('﻿Nr.;Name;')).toBe(true)
-    expect(csv).toContain('1;"Anna ""A""; B";2;2;0;0;0;100;2;2;180;0;1;1;0;0')
+    expect(csv).toContain('1;"Anna ""A""; B";2;2;0;0;0;100;0;0;0;0;;2;2;180;0;1;1;0;0')
   })
 })

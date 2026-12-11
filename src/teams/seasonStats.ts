@@ -1,6 +1,7 @@
 // Season evaluation of a squad: team record from the match reports and one row per player with
 // training attendance, appearances, minutes, goals, assists and cards in a date range.
 
+import { homeShare, homeShareText, type HomeEntry } from './homeProgram'
 import type { Attendance } from './attendance'
 import { matchOutcome, matchScore, type Match } from './match'
 import { matchPlayerStats } from './matchStats'
@@ -74,6 +75,13 @@ export interface PlayerSeasonRow {
   injured: number
   /** present / trainings in percent, null without entries */
   attendancePct: number | null
+  /** Home programme: recorded weeks/periods, done, partly done, not done */
+  homeRecorded: number
+  homeDone: number
+  homePartial: number
+  homeMissed: number
+  /** (done + half of partial) / recorded in percent, null without entries */
+  homePct: number | null
   appearances: number
   starts: number
   /** Sum of the known minutes */
@@ -99,6 +107,11 @@ function emptyRow(playerId: string, name: string, number: string, inSquad: boole
     absent: 0,
     injured: 0,
     attendancePct: null,
+    homeRecorded: 0,
+    homeDone: 0,
+    homePartial: 0,
+    homeMissed: 0,
+    homePct: null,
     appearances: 0,
     starts: 0,
     minutes: 0,
@@ -112,7 +125,8 @@ function emptyRow(playerId: string, name: string, number: string, inSquad: boole
 }
 
 /** Rows of the current squad plus former players who appear in the given reports. */
-export function playerSeasonRows(team: Team, matches: Match[], attendances: Attendance[]): PlayerSeasonRow[] {
+/** Rows of the current squad plus former players who appear in the given reports (home programme entries optional). */
+export function playerSeasonRows(team: Team, matches: Match[], attendances: Attendance[], home: HomeEntry[] = []): PlayerSeasonRow[] {
   const rows = new Map<string, PlayerSeasonRow>()
   for (const p of team.players) rows.set(p.id, emptyRow(p.id, p.name, p.number, true))
   for (const m of matches) {
@@ -144,16 +158,25 @@ export function playerSeasonRows(team: Team, matches: Match[], attendances: Atte
       row[status === 'present' ? 'present' : status]++
     }
   }
-  for (const row of rows.values()) row.attendancePct = row.trainings ? Math.round((row.present / row.trainings) * 100) : null
+  for (const row of rows.values()) {
+    row.attendancePct = row.trainings ? Math.round((row.present / row.trainings) * 100) : null
+    const share = homeShare(home, row.playerId)
+    row.homeRecorded = share.recorded
+    row.homeDone = share.done
+    row.homePartial = share.partial
+    row.homeMissed = share.missed
+    row.homePct = share.pct
+  }
   return [...rows.values()]
 }
 
-export type SortKey = 'number' | 'name' | 'attendancePct' | 'appearances' | 'starts' | 'minutes' | 'goals' | 'assists' | 'cards'
+export type SortKey = 'number' | 'name' | 'attendancePct' | 'homePct' | 'appearances' | 'starts' | 'minutes' | 'goals' | 'assists' | 'cards'
 
 export const SORT_COLUMNS: { key: SortKey; name: string; title: string }[] = [
   { key: 'number', name: 'Nr.', title: 'Rückennummer' },
   { key: 'name', name: 'Spieler', title: 'Name' },
   { key: 'attendancePct', name: 'Training', title: 'Trainingsbeteiligung (da / eingetragen)' },
+  { key: 'homePct', name: 'Heim', title: 'Heimprogramm (gemacht, teilweise zählt halb / eingetragen)' },
   { key: 'appearances', name: 'Einsätze', title: 'Spiele mit Einsatz' },
   { key: 'starts', name: 'Startelf', title: 'davon in der Startelf' },
   { key: 'minutes', name: 'Minuten', title: 'Spielminuten' },
@@ -178,6 +201,8 @@ export function sortRows(rows: PlayerSeasonRow[], key: SortKey, descending: bool
         return r.name.toLocaleLowerCase('de')
       case 'attendancePct':
         return r.attendancePct ?? -1
+      case 'homePct':
+        return r.homePct ?? -1
       case 'cards':
         return cardWeight(r)
       default:
@@ -202,6 +227,10 @@ export function attendanceText(r: PlayerSeasonRow): string {
   return r.attendancePct === null ? '–' : `${r.attendancePct} % (${r.present}/${r.trainings})`
 }
 
+export function homeText(r: PlayerSeasonRow): string {
+  return homeShareText({ pct: r.homePct, done: r.homeDone, partial: r.homePartial, recorded: r.homeRecorded })
+}
+
 export function cardsText(r: PlayerSeasonRow): string {
   return [r.yellow, r.yellowRed, r.red].some(Boolean) ? `${r.yellow}/${r.yellowRed}/${r.red}` : ''
 }
@@ -222,6 +251,11 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
     'fehlt',
     'verletzt',
     'Trainingsbeteiligung %',
+    'Heimprogramm eingetragen',
+    'Heimprogramm gemacht',
+    'Heimprogramm teilweise',
+    'Heimprogramm nicht gemacht',
+    'Heimprogramm %',
     'Einsätze',
     'Startelf',
     'Minuten',
@@ -241,6 +275,11 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
       r.absent,
       r.injured,
       r.attendancePct ?? '',
+      r.homeRecorded,
+      r.homeDone,
+      r.homePartial,
+      r.homeMissed,
+      r.homePct ?? '',
       r.appearances,
       r.starts,
       r.minutes,

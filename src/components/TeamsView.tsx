@@ -36,6 +36,8 @@ import { TagActionSetEditor } from './tagging/TagActionSetEditor'
 import { actionSetChange } from '../teams/tagActionSet'
 import { SeasonStatsPanel } from './SeasonStatsPanel'
 import { deleteAttendance, listAttendance } from '../teams/attendanceDb'
+import { deleteHomeProgram, listHomePrograms } from '../teams/homeProgramDb'
+import { HomeProgramPanel } from './HomeProgramPanel'
 import { deleteMatch, listMatches } from '../teams/matchDb'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 import { useIsPhone } from '../hooks/useIsPhone'
@@ -55,7 +57,7 @@ export function TeamsView() {
   const [teams, setTeams] = useState<Team[] | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<'squad' | 'matches' | 'stats' | 'development' | 'load'>('squad')
+  const [tab, setTab] = useState<'squad' | 'matches' | 'stats' | 'development' | 'load' | 'home'>('squad')
   const phone = useIsPhone()
   // On the phone the tabs scroll sideways: keep the chosen one in view.
   useEffect(() => {
@@ -99,7 +101,7 @@ export function TeamsView() {
   }
 
   function handleDelete() {
-    if (!selected || !window.confirm(`„${selected.name}“ mit allen Spielern, Spielberichten und der Anwesenheit löschen?`)) return
+    if (!selected || !window.confirm(`„${selected.name}“ mit allen Spielern, Spielberichten, der Anwesenheit und den Heimprogrammen löschen?`)) return
     const remaining = (teams ?? []).filter((t) => t.id !== selected.id)
     setTeams(remaining)
     setSelectedId(remaining[0]?.id ?? null)
@@ -110,6 +112,9 @@ export function TeamsView() {
       .catch(reportSaveError)
     listAttendance()
       .then((all) => Promise.all(all.filter((a) => a.teamId === teamId).map((a) => deleteAttendance(a.id))))
+      .catch(reportSaveError)
+    listHomePrograms()
+      .then((all) => Promise.all(all.filter((p) => p.teamId === teamId).map((p) => deleteHomeProgram(p.id))))
       .catch(reportSaveError)
   }
 
@@ -126,6 +131,7 @@ export function TeamsView() {
           ['stats', 'Auswertung'],
           ['development', 'Entwicklung'],
           ['load', 'Belastung'],
+          ['home', phone ? 'Heim' : 'Heimprogramm'],
         ] as const
       ).map(([key, label]) => (
         <button
@@ -156,6 +162,8 @@ export function TeamsView() {
       />
     ) : tab === 'matches' ? (
       <MatchesPanel key={selected.id} team={selected} onTeamChange={update} />
+    ) : tab === 'home' ? (
+      <HomeProgramPanel key={selected.id} team={selected} />
     ) : tab === 'load' ? (
       <LoadPanel key={selected.id} team={selected} />
     ) : tab === 'development' ? (

@@ -46,8 +46,9 @@ export async function exportSeasonPdf(
   const cols: { title: string; x: number; align: 'left' | 'right'; value: (r: PlayerSeasonRow) => string }[] = [
     { title: 'Nr.', x: MARGIN + 8, align: 'right', value: (r) => r.number },
     { title: 'Spieler', x: MARGIN + 12, align: 'left', value: (r) => r.name + (r.inSquad ? '' : ' (nicht mehr im Kader)') },
-    { title: 'Training', x: MARGIN + 130, align: 'right', value: attendanceText },
-    { title: 'Einsätze', x: MARGIN + 150, align: 'right', value: (r) => String(r.appearances) },
+    { title: 'Training', x: MARGIN + 118, align: 'right', value: attendanceText },
+    { title: 'Heim', x: MARGIN + 135, align: 'right', value: (r) => (r.homePct === null ? '' : `${r.homePct} %`) },
+    { title: 'Einsätze', x: MARGIN + 152, align: 'right', value: (r) => String(r.appearances) },
     { title: 'Startelf', x: MARGIN + 168, align: 'right', value: (r) => String(r.starts) },
     { title: 'Minuten', x: MARGIN + 188, align: 'right', value: (r) => String(r.minutes) + (r.unknownMinutes ? '*' : '') },
     { title: 'Tore', x: MARGIN + 202, align: 'right', value: (r) => String(r.goals || '') },

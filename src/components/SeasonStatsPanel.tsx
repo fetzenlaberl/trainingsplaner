@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { Attendance } from '../teams/attendance'
 import { listAttendance } from '../teams/attendanceDb'
+import { listHomePrograms } from '../teams/homeProgramDb'
+import { homeEntries, type HomeEntry } from '../teams/homeProgram'
 import type { Match } from '../teams/match'
 import { listMatches } from '../teams/matchDb'
 import type { Team } from '../teams/team'
 import {
   attendanceText,
+  homeText,
   cardsText,
   defaultDescending,
   inRange,
@@ -41,20 +44,25 @@ function tagPdfData(team: Team, matches: Match[]) {
 }
 
 export function SeasonStatsPanel({ team }: { team: Team }) {
-  const [data, setData] = useState<{ matches: Match[]; attendance: Attendance[] } | null>(null)
+  const [data, setData] = useState<{ matches: Match[]; attendance: Attendance[]; home: HomeEntry[] } | null>(null)
   const [preset, setPreset] = useState<RangePreset>('season')
   const [custom, setCustom] = useState<DateRange>(() => presetRange('season', todayText()))
   const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: 'number', descending: false })
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([listMatches(), listAttendance()]).then(
-      ([matches, attendance]) => {
-        if (!cancelled) setData({ matches: matches.filter((m) => m.teamId === team.id), attendance: attendance.filter((a) => a.teamId === team.id) })
+    Promise.all([listMatches(), listAttendance(), listHomePrograms()]).then(
+      ([matches, attendance, programs]) => {
+        if (!cancelled)
+          setData({
+            matches: matches.filter((m) => m.teamId === team.id),
+            attendance: attendance.filter((a) => a.teamId === team.id),
+            home: homeEntries(programs.filter((p) => p.teamId === team.id)),
+          })
       },
       (err) => {
         console.error(err)
-        if (!cancelled) setData({ matches: [], attendance: [] })
+        if (!cancelled) setData({ matches: [], attendance: [], home: [] })
       },
     )
     return () => {
@@ -68,7 +76,8 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
   const matches = data.matches.filter((m) => inRange(m.date, range))
   const attendance = data.attendance.filter((a) => inRange(a.date, range))
   const record = teamRecord(matches)
-  const rows = sortRows(playerSeasonRows(team, matches, attendance), sort.key, sort.descending)
+  const home = data.home.filter((e) => inRange(e.date, range))
+  const rows = sortRows(playerSeasonRows(team, matches, attendance, home), sort.key, sort.descending)
 
   function chooseSort(key: SortKey) {
     setSort((s) => (s.key === key ? { key, descending: !s.descending } : { key, descending: defaultDescending(key) }))
@@ -169,6 +178,9 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
                   <td className={num} title={r.trainings ? `${r.present} da · ${r.excused} entschuldigt · ${r.absent} fehlt · ${r.injured} verletzt` : 'Keine Anwesenheit eingetragen'}>
                     {attendanceText(r)}
                   </td>
+                  <td className={num} title={r.homeRecorded ? `Heimprogramm: ${homeText(r)} – ${r.homeDone} gemacht · ${r.homePartial} teilweise · ${r.homeMissed} nicht gemacht` : 'Kein Heimprogramm eingetragen'}>
+                    {r.homePct === null ? '–' : `${r.homePct} %`}
+                  </td>
                   <td className={num}>{r.appearances}</td>
                   <td className={num}>{r.starts}</td>
                   <td className={num}>
@@ -188,7 +200,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
       )}
       <TagSeasonSection team={team} matches={matches} />
       <p className="text-xs text-slate-400">
-        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
+        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Heim = Heimprogramm (gemacht, „teilweise“ zählt halb, von allen eingetragenen Wochen). Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
       </p>
     </div>
   )

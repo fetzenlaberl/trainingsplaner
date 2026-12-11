@@ -5,7 +5,9 @@ import { listAttendance } from './attendanceDb'
 import { dateText } from './match'
 import { listMatches } from './matchDb'
 import { RATING_AREAS, ratingTrend, sortedGoals, sortedRatings } from './playerProfile'
-import { attendanceText, inRange, playerSeasonRows, presetRange } from './seasonStats'
+import { attendanceText, homeText, inRange, playerSeasonRows, presetRange } from './seasonStats'
+import { listHomePrograms } from './homeProgramDb'
+import { homeEntries } from './homeProgram'
 import { playerTagHistory, tagHistoryText } from './tagSeason'
 import { playerLabel, type Team, type TeamPlayer } from './team'
 
@@ -16,16 +18,18 @@ const WIDTH = PAGE_W - 2 * MARGIN
 const MM_PER_PT = 0.3528
 
 export async function developmentPdf(team: Team, player: TeamPlayer, today: string): Promise<{ blob: Blob; fileName: string }> {
-  const [{ jsPDF }, matches, attendance] = await Promise.all([
+  const [{ jsPDF }, matches, attendance, programs] = await Promise.all([
     import('jspdf'),
     listMatches().catch(() => []),
     listAttendance().catch(() => []),
+    listHomePrograms().catch(() => []),
   ])
   const range = presetRange('season', today)
   const row = playerSeasonRows(
     team,
     matches.filter((m) => m.teamId === team.id && inRange(m.date, range)),
     attendance.filter((a) => a.teamId === team.id && inRange(a.date, range)),
+    homeEntries(programs.filter((p) => p.teamId === team.id)).filter((e) => inRange(e.date, range)),
   ).find((r) => r.playerId === player.id)
 
   const doc: JsPdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
@@ -77,7 +81,7 @@ export async function developmentPdf(team: Team, player: TeamPlayer, today: stri
   if (row) {
     const season = `${range.from.slice(0, 4)}/${range.to.slice(2, 4)}`
     paragraph(
-      `Saison ${season}: Training ${attendanceText(row)} · ${row.appearances} Spiele (${row.starts} in der Startelf) · ${row.minutes} Minuten · ${row.goals} Tore · ${row.assists} Vorlagen`,
+      `Saison ${season}: Training ${attendanceText(row)}${row.homeRecorded ? ` · Heimprogramm ${homeText(row)}` : ''} · ${row.appearances} Spiele (${row.starts} in der Startelf) · ${row.minutes} Minuten · ${row.goals} Tore · ${row.assists} Vorlagen`,
       10,
       MARGIN,
       WIDTH,

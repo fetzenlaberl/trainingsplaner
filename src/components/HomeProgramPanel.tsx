@@ -1,0 +1,324 @@
+import { useEffect, useState } from 'react'
+import type { LibraryEntry } from '../library/library'
+import { listEntries } from '../library/libraryDb'
+import { todayIso } from '../store/drillHelpers'
+import { playersByNumber } from '../teams/attendance'
+import {
+  allDone,
+  createHomeProgram,
+  currentPeriod,
+  HOME_STATUSES,
+  homeCounts,
+  homeEntries,
+  homeShare,
+  homeShareText,
+  MAX_PROGRAM_TEXT,
+  periodLabel,
+  programPeriods,
+  sortPrograms,
+  withHomeStatus,
+  withWeekly,
+  type HomeProgram,
+  type HomeStatus,
+} from '../teams/homeProgram'
+import { deleteHomeProgram, listHomePrograms, putHomePrograms } from '../teams/homeProgramDb'
+import { createId, dateText } from '../teams/match'
+import { playerLabel, type Team } from '../teams/team'
+import { buttonClass, dangerButtonClass, inputClass } from './ui'
+
+const clock = () => Date.now()
+
+function reportError(err: unknown) {
+  console.error(err)
+  window.alert('Das Heimprogramm konnte nicht gespeichert werden.')
+}
+
+/** "Heimprogramm" at the team: programmes for home and who did them (per week or for the whole period). */
+export function HomeProgramPanel({ team }: { team: Team }) {
+  const [programs, setPrograms] = useState<HomeProgram[] | null>(null)
+  const [entries, setEntries] = useState<LibraryEntry[]>([])
+  const [openId, setOpenId] = useState<string | null>(null)
+  const today = todayIso()
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([listHomePrograms(), listEntries().catch(() => [])]).then(
+      ([all, library]) => {
+        if (cancelled) return
+        const own = sortPrograms(
+          all.filter((p) => p.teamId === team.id),
+          todayIso(),
+        )
+        setPrograms(own)
+        setEntries(library)
+        setOpenId((id) => id ?? own[0]?.id ?? null)
+      },
+      (err) => {
+        console.error(err)
+        if (!cancelled) setPrograms([])
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [team.id])
+
+  if (!programs) return <p className="text-sm text-slate-400">Wird geladen …</p>
+
+  const save = (next: HomeProgram) => {
+    setPrograms((list) => (list ?? []).map((p) => (p.id === next.id ? next : p)))
+    putHomePrograms([next]).catch(reportError)
+  }
+  const add = () => {
+    const p = createHomeProgram(createId('home'), team.id, today, clock())
+    setPrograms((list) => [p, ...(list ?? [])])
+    setOpenId(p.id)
+    putHomePrograms([p]).catch(reportError)
+  }
+  const remove = (p: HomeProgram) => {
+    if (!window.confirm(`„${p.title || 'Heimprogramm'}“ mit allen Einträgen löschen?`)) return
+    setPrograms((list) => (list ?? []).filter((x) => x.id !== p.id))
+    setOpenId(null)
+    deleteHomeProgram(p.id).catch(reportError)
+  }
+  const open = programs.find((p) => p.id === openId) ?? null
+
+  return (
+    <div className="mx-auto flex max-w-4xl flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={buttonClass} onClick={add}>
+          + Neues Heimprogramm
+        </button>
+        <p className="text-xs text-slate-400">Übungen für zu Hause und wer sie gemacht hat – bleibt nur auf diesem Gerät (kommt mit in die Sicherung).</p>
+      </div>
+      {programs.length === 0 ? (
+        <p className="text-sm text-slate-400">Noch kein Heimprogramm. Leg mit „+ Neues Heimprogramm“ los.</p>
+      ) : (
+        <ul className="flex flex-col gap-1" aria-label="Heimprogramme">
+          {programs.map((p) => {
+            const share = homeShareAll(p, team)
+            return (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  aria-expanded={p.id === openId}
+                  onClick={() => setOpenId(p.id === openId ? null : p.id)}
+                  className={`flex w-full flex-wrap items-baseline gap-x-3 rounded-lg px-3 py-2 text-left ${p.id === openId ? 'bg-emerald-800 text-white' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}`}
+                >
+                  <span className="font-semibold">{p.title || 'Heimprogramm'}</span>
+                  <span className="text-xs opacity-80">
+                    {dateText(p.from)} – {dateText(p.to)}
+                    {p.to < today ? ' · beendet' : p.from > today ? ' · geplant' : ' · läuft'}
+                  </span>
+                  <span className="ml-auto text-xs opacity-80">{share === null ? 'noch nichts eingetragen' : `${share} % gemacht`}</span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {open && <ProgramEditor key={open.id} program={open} team={team} entries={entries} today={today} onChange={save} onDelete={() => remove(open)} />}
+    </div>
+  )
+}
+
+/** Share of the whole team in a programme (percent, null without entries). */
+function homeShareAll(p: HomeProgram, team: Team): number | null {
+  const list = homeEntries([p])
+  const ids = new Set(team.players.map((x) => x.id))
+  const own = list.filter((e) => ids.has(e.playerId))
+  if (own.length === 0) return null
+  const done = own.filter((e) => e.status === 'done').length
+  const partial = own.filter((e) => e.status === 'partial').length
+  return Math.round(((done + partial / 2) / own.length) * 100)
+}
+
+interface EditorProps {
+  program: HomeProgram
+  team: Team
+  entries: LibraryEntry[]
+  today: string
+  onChange: (p: HomeProgram) => void
+  onDelete: () => void
+}
+
+function ProgramEditor({ program, team, entries, today, onChange, onDelete }: EditorProps) {
+  const periods = programPeriods(program)
+  const [period, setPeriod] = useState(() => currentPeriod(program, today))
+  const shown = periods.includes(period) ? period : periods[0]
+  const change = (values: Partial<HomeProgram>) => onChange({ ...program, ...values, updatedAt: clock() })
+  const players = playersByNumber(team.players)
+  const counts = homeCounts(program, shown, players)
+  const allEntries = homeEntries([program])
+  const drills = program.drillIds.map((id) => entries.find((e) => e.id === id)).filter((e): e is LibraryEntry => e !== undefined)
+  const choosable = entries.filter((e) => !program.drillIds.includes(e.id)).sort((a, b) => a.drill.title.localeCompare(b.drill.title, 'de'))
+
+  const setStatus = (playerId: string, status: HomeStatus) => {
+    const current = program.results[shown]?.[playerId]
+    onChange(withHomeStatus(program, shown, playerId, current === status ? null : status, clock()))
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-900 p-4" aria-label="Heimprogramm bearbeiten">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-slate-400">
+          Titel
+          <input className={`${inputClass} text-base font-semibold`} value={program.title} maxLength={200} onChange={(e) => change({ title: e.target.value })} />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-slate-400">
+          Von
+          <input type="date" className={inputClass} value={program.from} onChange={(e) => e.target.value && change({ from: e.target.value, to: program.to < e.target.value ? e.target.value : program.to })} />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-slate-400">
+          Bis
+          <input type="date" className={inputClass} value={program.to} min={program.from} onChange={(e) => e.target.value && change({ to: e.target.value < program.from ? program.from : e.target.value })} />
+        </label>
+        <button type="button" className={dangerButtonClass} onClick={onDelete}>
+          Löschen
+        </button>
+      </div>
+      <label className="flex flex-col gap-1 text-xs text-slate-400">
+        Beschreibung (was, wie oft, worauf achten)
+        <textarea
+          className={`${inputClass} min-h-24 text-sm`}
+          maxLength={MAX_PROGRAM_TEXT}
+          placeholder="z. B. 3× pro Woche: 50 Ballkontakte links/rechts, 3 × 30 s Seilspringen, Dehnen"
+          value={program.description}
+          onChange={(e) => change({ description: e.target.value })}
+        />
+      </label>
+
+      <div className="flex flex-col gap-1">
+        <p className="text-xs text-slate-400">Übungen aus der Bibliothek (optional)</p>
+        <div className="flex flex-wrap items-center gap-1">
+          {drills.map((e) => (
+            <span key={e.id} className="flex items-center gap-1 rounded-full bg-slate-800 py-1 pr-1 pl-3 text-sm text-slate-200">
+              {e.drill.title || 'Ohne Titel'}
+              <button
+                type="button"
+                aria-label={`${e.drill.title} entfernen`}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-700 hover:text-white"
+                onClick={() => change({ drillIds: program.drillIds.filter((id) => id !== e.id) })}
+              >
+                ✕
+              </button>
+            </span>
+          ))}
+          {choosable.length > 0 && (
+            <select
+              className={`${inputClass} max-w-64 text-sm`}
+              value=""
+              aria-label="Übung hinzufügen"
+              onChange={(e) => e.target.value && change({ drillIds: [...program.drillIds, e.target.value] })}
+            >
+              <option value="">+ Übung hinzufügen …</option>
+              {choosable.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.drill.title || 'Ohne Titel'}
+                </option>
+              ))}
+            </select>
+          )}
+          {entries.length === 0 && <span className="text-xs text-slate-500">Die Bibliothek ist leer.</span>}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2 border-t border-slate-700 pt-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-sm font-semibold text-white">Teilnehmer</h3>
+          <label className="flex items-center gap-2 text-sm text-slate-300">
+            <input
+              type="checkbox"
+              className="h-4 w-4 accent-emerald-500"
+              checked={program.weekly}
+              onChange={(e) => {
+                const kept = Object.keys(program.results).length
+                if (kept > 0 && !window.confirm('Beim Umstellen gehen die bisherigen Einträge verloren, die nicht mehr passen. Weiter?')) return
+                const next = withWeekly(program, e.target.checked, clock())
+                onChange(next)
+                setPeriod(currentPeriod(next, today))
+              }}
+            />
+            Woche für Woche eintragen
+          </label>
+        </div>
+        {program.weekly && (
+          <div role="group" aria-label="Woche" className="flex flex-wrap gap-1">
+            {periods.map((w) => {
+              const c = homeCounts(program, w, players)
+              const filled = players.length - c.open
+              return (
+                <button
+                  key={w}
+                  type="button"
+                  aria-pressed={w === shown}
+                  onClick={() => setPeriod(w)}
+                  className={`min-h-9 rounded-md px-3 text-sm ${w === shown ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
+                >
+                  {periodLabel(w)}
+                  {filled > 0 && <span className="ml-1 text-xs opacity-75">({filled})</span>}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {players.length === 0 ? (
+          <p className="text-sm text-slate-400">Der Kader ist leer – Spieler unter „Kader“ eintragen.</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
+              <span>{periodLabel(shown)}:</span>
+              {HOME_STATUSES.map((s) => (
+                <span key={s.key} className="tabular-nums">
+                  <span style={{ color: s.color }}>{s.short}</span> {counts[s.key]} {s.name}
+                </span>
+              ))}
+              <span className="text-slate-500">· {counts.open} offen</span>
+              <span className="flex-1" />
+              <button type="button" className={buttonClass} onClick={() => onChange(allDone(program, shown, team, clock()))} disabled={counts.open === 0}>
+                Alle übrigen „gemacht“
+              </button>
+            </div>
+            <ul className="flex flex-col divide-y divide-slate-800 rounded-lg border border-slate-700">
+              {players.map((p) => {
+                const status = program.results[shown]?.[p.id]
+                const share = homeShare(allEntries, p.id)
+                return (
+                  <li key={p.id} className="flex flex-wrap items-center gap-2 px-3 py-1.5">
+                    <span className="min-w-40 flex-1 text-sm text-slate-200">{playerLabel(p) || 'Ohne Namen'}</span>
+                    {program.weekly && (
+                      <span className="text-xs text-slate-400 tabular-nums" title="Über alle Wochen dieses Heimprogramms">
+                        {homeShareText(share)}
+                      </span>
+                    )}
+                    <span role="group" aria-label={`Heimprogramm ${playerLabel(p)}`} className="flex gap-1">
+                      {HOME_STATUSES.map((s) => (
+                        <button
+                          key={s.key}
+                          type="button"
+                          aria-pressed={status === s.key}
+                          title={s.name}
+                          aria-label={s.name}
+                          onClick={() => setStatus(p.id, s.key)}
+                          className="flex h-9 min-w-11 items-center justify-center rounded-md border text-base font-bold"
+                          style={
+                            status === s.key
+                              ? { backgroundColor: s.color, borderColor: s.color, color: 'white' }
+                              : { borderColor: '#475569', color: s.color, backgroundColor: 'transparent' }
+                          }
+                        >
+                          {s.short}
+                        </button>
+                      ))}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="text-xs text-slate-500">Antippen setzt, nochmal antippen nimmt es weg. In der „Auswertung“ zählt „teilweise“ halb.</p>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}

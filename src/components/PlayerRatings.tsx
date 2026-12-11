@@ -15,7 +15,9 @@ import {
   type PlayerProfile,
   type PlayerRating,
 } from '../teams/playerProfile'
-import { attendanceText, inRange, playerSeasonRows, presetRange } from '../teams/seasonStats'
+import { attendanceText, homeText, inRange, playerSeasonRows, presetRange } from '../teams/seasonStats'
+import { listHomePrograms } from '../teams/homeProgramDb'
+import { homeEntries, type HomeEntry } from '../teams/homeProgram'
 import type { Team } from '../teams/team'
 import { RatingStars } from './LibraryEntryNotes'
 import { PlayerTagHistory } from './tagging/PlayerTagHistory'
@@ -25,16 +27,21 @@ import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
 /** Season figures of one player (current season 1 July – 30 June): training, matches, minutes, goals. */
 export function PlayerSeasonLine({ team, playerId, today }: { team: Team; playerId: string; today: string }) {
-  const [data, setData] = useState<{ matches: Match[]; attendance: Attendance[] } | null>(null)
+  const [data, setData] = useState<{ matches: Match[]; attendance: Attendance[]; home: HomeEntry[] } | null>(null)
   useEffect(() => {
     let cancelled = false
-    Promise.all([listMatches(), listAttendance()]).then(
-      ([matches, attendance]) => {
-        if (!cancelled) setData({ matches: matches.filter((m) => m.teamId === team.id), attendance: attendance.filter((a) => a.teamId === team.id) })
+    Promise.all([listMatches(), listAttendance(), listHomePrograms()]).then(
+      ([matches, attendance, programs]) => {
+        if (!cancelled)
+          setData({
+            matches: matches.filter((m) => m.teamId === team.id),
+            attendance: attendance.filter((a) => a.teamId === team.id),
+            home: homeEntries(programs.filter((p) => p.teamId === team.id)),
+          })
       },
       (err) => {
         console.error(err)
-        if (!cancelled) setData({ matches: [], attendance: [] })
+        if (!cancelled) setData({ matches: [], attendance: [], home: [] })
       },
     )
     return () => {
@@ -48,11 +55,13 @@ export function PlayerSeasonLine({ team, playerId, today }: { team: Team; player
     team,
     seasonMatches,
     data.attendance.filter((a) => inRange(a.date, range)),
+    data.home.filter((e) => inRange(e.date, range)),
   ).find((r) => r.playerId === playerId)
   if (!row) return null
   const season = `${range.from.slice(0, 4)}/${range.to.slice(2, 4)}`
   const parts = [
     `Training ${attendanceText(row)}`,
+    ...(row.homeRecorded ? [`Heimprogramm ${homeText(row)}`] : []),
     `${row.appearances} ${row.appearances === 1 ? 'Spiel' : 'Spiele'}`,
     `${row.minutes} Min.`,
     `${row.goals} ${row.goals === 1 ? 'Tor' : 'Tore'}`,

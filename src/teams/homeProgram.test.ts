@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest'
+import {
+  allDone,
+  createHomeProgram,
+  currentPeriod,
+  homeCounts,
+  homeEntries,
+  homeProgramFromData,
+  homeShare,
+  homeShareText,
+  periodLabel,
+  programPeriods,
+  sortPrograms,
+  WHOLE_PERIOD,
+  withHomeStatus,
+  withWeekly,
+} from './homeProgram'
+import { playerSeasonRows, seasonCsv } from './seasonStats'
+import { parseBackup, serializeBackup } from '../library/library'
+import type { Team, TeamPlayer } from './team'
+
+const pl = (id: string): TeamPlayer => ({ id, name: id, number: '', position: null, starter: true })
+const teamOf = (...ids: string[]): Team => ({ id: 't1', name: 'U13', color: '#000', players: ids.map(pl), createdAt: 0, updatedAt: 0 })
+
+const base = () => createHomeProgram('h1', 't1', '2026-12-09', 1)
+
+describe('home programme', () => {
+  it('starts with two weeks, recorded week by week, and lists the Mondays', () => {
+    const p = base()
+    expect(p).toMatchObject({ from: '2026-12-09', to: '2026-12-22', weekly: true, results: {} })
+    expect(programPeriods(p)).toEqual(['2026-12-07', '2026-12-14', '2026-12-21'])
+    expect(programPeriods({ ...p, weekly: false })).toEqual([WHOLE_PERIOD])
+    expect(periodLabel('2026-12-07')).toBe('KW 50 · 7.12.')
+    expect(currentPeriod(p, '2026-12-16')).toBe('2026-12-14')
+    expect(currentPeriod(p, '2026-11-01')).toBe('2026-12-07')
+  })
+
+  it('sets, clears and fills statuses and counts them', () => {
+    const team = teamOf('a', 'b', 'c')
+    const [a, b, c] = team.players
+    let p = withHomeStatus(base(), '2026-12-07', a.id, 'partial', 5)
+    p = withHomeStatus(p, '2026-12-07', b.id, 'missed', 6)
+    expect(homeCounts(p, '2026-12-07', team.players)).toEqual({ done: 0, partial: 1, missed: 1, open: 1 })
+    p = allDone(p, '2026-12-07', team, 7)
+    expect(p.results['2026-12-07'][c.id]).toBe('done')
+    expect(p.results['2026-12-07'][b.id]).toBe('missed')
+    p = withHomeStatus(withHomeStatus(withHomeStatus(p, '2026-12-07', a.id, null, 8), '2026-12-07', b.id, null, 8), '2026-12-07', c.id, null, 8)
+    expect(p.results).toEqual({})
+  })
+
+  it('works out the share: partly done counts half', () => {
+    let p = withHomeStatus(base(), '2026-12-07', 'x', 'done', 1)
+    p = withHomeStatus(p, '2026-12-14', 'x', 'partial', 1)
+    p = withHomeStatus(p, '2026-12-21', 'x', 'missed', 1)
+    const entries = homeEntries([p])
+    expect(entries).toHaveLength(3)
+    const share = homeShare(entries, 'x')
+    expect(share).toEqual({ recorded: 3, done: 1, partial: 1, missed: 1, pct: 50 })
+    expect(homeShareText(share)).toBe('50 % (1 gemacht, 1 teilweise von 3)')
+    expect(homeShareText({ pct: 100, done: 2, partial: 0, recorded: 2 })).toBe('100 % (2/2)')
+    expect(homeShare(entries, 'nobody').pct).toBeNull()
+    // Switching to the whole period drops the weekly results; whole-period entries count on the first day.
+    const whole = withHomeStatus(withWeekly(p, false, 2), WHOLE_PERIOD, 'x', 'done', 3)
+    expect(homeEntries([whole])).toEqual([{ playerId: 'x', date: '2026-12-09', status: 'done' }])
+  })
+
+  it('reads stored data defensively and sorts running programmes first', () => {
+    expect(homeProgramFromData({ id: 'a' })).toBeNull()
+    const read = homeProgramFromData({ ...base(), to: '2020-01-01', results: { '2026-12-07': { x: 'done', y: 'kaputt' }, foo: { x: 'done' } }, drillIds: ['d', 3] })
+    expect(read).toMatchObject({ to: '2026-12-09', results: { '2026-12-07': { x: 'done' } }, drillIds: ['d'] })
+    const old = { ...base(), id: 'old', from: '2026-10-01', to: '2026-10-14' }
+    const later = { ...base(), id: 'later', from: '2027-01-05', to: '2027-01-18' }
+    expect(sortPrograms([old, later, base()], '2026-12-11').map((p) => p.id)).toEqual(['h1', 'later', 'old'])
+  })
+
+  it('adds the share to the season rows, the CSV and the backup', () => {
+    const team = teamOf('a')
+    const id = team.players[0].id
+    const p = withHomeStatus(withHomeStatus(base(), '2026-12-07', id, 'done', 1), '2026-12-14', id, 'partial', 1)
+    const [row] = playerSeasonRows(team, [], [], homeEntries([p]))
+    expect(row).toMatchObject({ homeRecorded: 2, homeDone: 1, homePartial: 1, homeMissed: 0, homePct: 75 })
+    const csv = seasonCsv([row])
+    expect(csv.split('\r\n')[0]).toContain('Heimprogramm %')
+    expect(csv.split('\r\n')[1]).toContain(';2;1;1;0;75;')
+    const back = parseBackup(serializeBackup({ entries: [], sessions: [], teams: [], days: [], homePrograms: [p] }))
+    expect(back.homePrograms).toEqual([p])
+    expect(parseBackup(serializeBackup({ entries: [], sessions: [], teams: [], days: [] })).homePrograms).toEqual([])
+  })
+})

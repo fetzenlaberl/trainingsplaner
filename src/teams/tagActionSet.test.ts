@@ -40,13 +40,13 @@ describe('action sets of a team', () => {
     expect(ids(orderedActions({ order: ['shot'], hidden: [] }))).toEqual(['shot', ...ids(TAG_ACTIONS).filter((id) => id !== 'shot')])
   })
 
-  it('travels with the team in the backup (version 31) and old backups still load', () => {
+  it('travels with the team in the backup (version 31 and later) and old backups still load', () => {
     const team = { id: 't', name: 'U13', color: '#fff', players: [], createdAt: 1, updatedAt: 1, tagActions: { order: [], hidden: ['cross'] } } as Team
     expect(teamFromData(team)?.tagActions).toEqual({ order: [], hidden: ['cross'] })
     expect(teamFromData({ ...team, tagActions: { hidden: ['nope'] } })?.tagActions).toBeUndefined()
     const text = serializeBackup({ entries: [], sessions: [], teams: [team], days: [] })
     const data = JSON.parse(text)
-    expect(data.version).toBe(31)
+    expect(data.version).toBeGreaterThanOrEqual(31)
     expect(parseBackup(text).teams[0].tagActions).toEqual({ order: [], hidden: ['cross'] })
     expect(parseBackup(JSON.stringify({ ...data, version: 30 })).teams[0].tagActions).toEqual({ order: [], hidden: ['cross'] })
     expect(data.format).toBe(BACKUP_FORMAT)
