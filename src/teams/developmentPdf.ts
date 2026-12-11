@@ -6,6 +6,7 @@ import { dateText } from './match'
 import { listMatches } from './matchDb'
 import { RATING_AREAS, ratingTrend, sortedGoals, sortedRatings } from './playerProfile'
 import { attendanceText, inRange, playerSeasonRows, presetRange } from './seasonStats'
+import { playerTagHistory, tagHistoryText } from './tagSeason'
 import { playerLabel, type Team, type TeamPlayer } from './team'
 
 const MARGIN = 15
@@ -82,6 +83,29 @@ export async function developmentPdf(team: Team, player: TeamPlayer, today: stri
       WIDTH,
       60,
     )
+  }
+
+  const history = playerTagHistory(
+    player.id,
+    matches.filter((m) => m.teamId === team.id && inRange(m.date, range)),
+  )
+  if (history.length > 0) {
+    paragraph(`Analyse: ${tagHistoryText(history)} (nur erfasste Aktionen)`, 10, MARGIN, WIDTH, 60)
+    font(8.5, 'bold', 90)
+    ensure(lineH(8.5) * (history.length + 1))
+    const cx = [MARGIN, MARGIN + 92, MARGIN + 112, MARGIN + 134, MARGIN + 156]
+    ;['Spiel', 'Min.', 'Aktionen', 'Pass', 'Zweikampf'].forEach((t, i) => doc.text(t, cx[i], y))
+    y += lineH(8.5)
+    font(8.5, 'normal', 60)
+    for (const h of history) {
+      ensure(lineH(8.5))
+      doc.text(`${dateText(h.date)} ${h.opponent}`.slice(0, 48), cx[0], y)
+      doc.text(h.minutes === null ? '?' : String(h.minutes), cx[1], y)
+      doc.text(String(h.total), cx[2], y)
+      doc.text(h.pass === null ? '–' : `${h.pass} %`, cx[3], y)
+      doc.text(h.duel === null ? '–' : `${h.duel} %`, cx[4], y)
+      y += lineH(8.5)
+    }
   }
 
   // Strengths and areas to work on side by side

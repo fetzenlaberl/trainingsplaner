@@ -24,6 +24,8 @@ import { exportSeasonPdf, rangeText } from '../teams/seasonPdf'
 import { downloadBlob } from '../export/download'
 import { fileNameFromTitle } from '../model/serialize'
 import { buttonClass, inputClass } from './ui'
+import { TagSeasonSection } from './tagging/TagSeason'
+import { tagSeasonComparison, tagSeasonCsvLines, tagSeasonRows } from '../teams/tagSeason'
 
 // "Auswertung" of a squad: team record and a sortable table per player over a date range.
 
@@ -31,6 +33,11 @@ function todayText(): string {
   const d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+function tagPdfData(team: Team, matches: Match[]) {
+  const c = tagSeasonComparison(matches)
+  return { matches: c.matches, comparison: c.rows, players: tagSeasonRows(team, matches) }
 }
 
 export function SeasonStatsPanel({ team }: { team: Team }) {
@@ -68,11 +75,11 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
   }
 
   function handleCsv() {
-    downloadBlob(new Blob([seasonCsv(rows)], { type: 'text/csv;charset=utf-8' }), `${fileNameFromTitle(`Auswertung ${team.name}`)}.csv`)
+    downloadBlob(new Blob([seasonCsv(rows, tagSeasonCsvLines(tagSeasonRows(team, matches)))], { type: 'text/csv;charset=utf-8' }), `${fileNameFromTitle(`Auswertung ${team.name}`)}.csv`)
   }
 
   function handlePdf() {
-    exportSeasonPdf(team.name, range, record, attendance.length, rows).catch((err) => {
+    exportSeasonPdf(team.name, range, record, attendance.length, rows, tagPdfData(team, matches)).catch((err) => {
       console.error(err)
       window.alert('Das PDF konnte nicht erstellt werden.')
     })
@@ -179,6 +186,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
           </table>
         </div>
       )}
+      <TagSeasonSection team={team} matches={matches} />
       <p className="text-xs text-slate-400">
         Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
       </p>

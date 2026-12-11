@@ -18,6 +18,8 @@ import {
 import { attendanceText, inRange, playerSeasonRows, presetRange } from '../teams/seasonStats'
 import type { Team } from '../teams/team'
 import { RatingStars } from './LibraryEntryNotes'
+import { PlayerTagHistory } from './tagging/PlayerTagHistory'
+import { playerTagHistory } from '../teams/tagSeason'
 import { TrashIcon } from './TrashIcon'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
@@ -41,9 +43,10 @@ export function PlayerSeasonLine({ team, playerId, today }: { team: Team; player
   }, [team.id])
   if (!data) return null
   const range = presetRange('season', today)
+  const seasonMatches = data.matches.filter((m) => inRange(m.date, range))
   const row = playerSeasonRows(
     team,
-    data.matches.filter((m) => inRange(m.date, range)),
+    seasonMatches,
     data.attendance.filter((a) => inRange(a.date, range)),
   ).find((r) => r.playerId === playerId)
   if (!row) return null
@@ -56,9 +59,12 @@ export function PlayerSeasonLine({ team, playerId, today }: { team: Team; player
     `${row.assists} ${row.assists === 1 ? 'Vorlage' : 'Vorlagen'}`,
   ]
   return (
-    <p className="rounded-lg bg-slate-800/60 px-3 py-2 text-sm text-slate-300">
-      <span className="font-semibold text-slate-200">Saison {season}:</span> {parts.join(' · ')}
-    </p>
+    <>
+      <p className="rounded-lg bg-slate-800/60 px-3 py-2 text-sm text-slate-300">
+        <span className="font-semibold text-slate-200">Saison {season}:</span> {parts.join(' · ')}
+      </p>
+      <PlayerTagHistory history={playerTagHistory(playerId, seasonMatches)} />
+    </>
   )
 }
 

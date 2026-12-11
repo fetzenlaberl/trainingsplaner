@@ -212,7 +212,7 @@ function csvCell(value: string | number): string {
 }
 
 /** Table for Excel (semicolon-separated, as German Excel expects; UTF-8 with BOM). */
-export function seasonCsv(rows: PlayerSeasonRow[]): string {
+export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string {
   const header = [
     'Nr.',
     'Name',
@@ -253,5 +253,5 @@ export function seasonCsv(rows: PlayerSeasonRow[]): string {
       .map(csvCell)
       .join(';'),
   )
-  return '﻿' + [header.join(';'), ...lines].join('\r\n') + '\r\n'
+  return '﻿' + [header.join(';'), ...lines, ...(extra.length ? ['', ...extra] : [])].join('\r\n') + '\r\n'
 }

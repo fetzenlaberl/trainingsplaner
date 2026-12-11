@@ -72,7 +72,7 @@ export function TagAnalysis({ match, teamName }: { match: Match; teamName: strin
   )
 }
 
-function Comparison({ rows, opponent }: { rows: ComparisonRow[]; opponent: string }) {
+export function Comparison({ rows, opponent }: { rows: ComparisonRow[]; opponent: string }) {
   const [details, setDetails] = useState(false)
   // Sub-rows only when they say something; main rows always.
   const shown = rows.filter((r) => !r.indent || (details && ((r.own ?? 0) > 0 || (r.opponent ?? 0) > 0)))
