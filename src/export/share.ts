@@ -29,3 +29,24 @@ export async function shareFile(file: File, title: string): Promise<'done' | 'bl
 export function pdfFile(blob: Blob, fileName: string): File {
   return new File([blob], fileName, { type: 'application/pdf' })
 }
+
+/** Shares a file where the device allows this file type (phone, tablet), else downloads it. */
+export async function shareOrDownload(file: File, title: string): Promise<void> {
+  let shareable = false
+  try {
+    shareable = typeof navigator.share === 'function' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })
+  } catch {
+    shareable = false
+  }
+  if (shareable) {
+    try {
+      await navigator.share({ files: [file], title })
+      return
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
+      // Blocked or failed: fall back to the download below.
+    }
+  }
+  const { downloadBlob } = await import('./download')
+  downloadBlob(file, file.name)
+}

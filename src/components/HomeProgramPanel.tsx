@@ -30,6 +30,8 @@ import { homeProgramPdf, participantPdf } from '../teams/homeProgramPdf'
 import { participantCsv, participantTable } from '../teams/homeParticipants'
 import { fileNameFromTitle } from '../model/serialize'
 import { downloadBlob } from '../export/download'
+import { shareOrDownload } from '../export/share'
+import { HOME_FILE_EXTENSION, homeProgramToFile } from '../teams/homeProgramFile'
 import { homeProgramMessage } from '../export/messages'
 
 const clock = () => Date.now()
@@ -153,6 +155,7 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
   const [period, setPeriod] = useState(() => currentPeriod(program, today))
   const [messageOpen, setMessageOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [withList, setWithList] = useState(false)
   const shown = periods.includes(period) ? period : periods[0]
   const change = (values: Partial<HomeProgram>) => onChange({ ...program, ...values, updatedAt: clock() })
   const players = playersByNumber(team.players)
@@ -207,6 +210,25 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
         >
           {busy ? 'PDF wird erstellt …' : '📄 PDF für Spieler'}
         </button>
+        <button
+          type="button"
+          className={buttonClass}
+          title={withList ? 'Heimprogramm mit Übungen und Teilnehmerliste (mit Namen) als Datei – für Co-Trainer oder ein anderes Gerät' : 'Heimprogramm mit Übungen als Datei – ohne Namen, z. B. für eine andere Mannschaft'}
+          onClick={() => {
+            const name = `${fileNameFromTitle(program.title.trim() || 'Heimprogramm')}${HOME_FILE_EXTENSION}`
+            const file = new File([homeProgramToFile(program, entries, team, withList)], name, { type: 'application/json' })
+            shareOrDownload(file, program.title.trim() || 'Heimprogramm').catch((err) => {
+              console.error(err)
+              window.alert('Die Datei konnte nicht erstellt werden.')
+            })
+          }}
+        >
+          💾 Als Datei
+        </button>
+        <label className="flex items-center gap-1.5 text-sm text-slate-300" title="Die Einträge ✓/½/✗ mit Nummer und Name der Spieler mitgeben">
+          <input type="checkbox" className="h-4 w-4 accent-emerald-500" checked={withList} onChange={(e) => setWithList(e.target.checked)} />
+          mit Teilnehmerliste
+        </label>
         <span className="flex-1" />
         <button
           type="button"
