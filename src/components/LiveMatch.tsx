@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { TagActionSet } from '../teams/tagActionSet'
 import { eventText, matchPlayerLabel, matchScore, sortedEvents, type Match, type MatchEventKind, type MatchPlayer } from '../teams/match'
 import {
   addLiveEvent,
@@ -25,6 +26,9 @@ interface Props {
   onClose: () => void
   /** Own goalkeepers (squad position TW) for voice commands */
   keeperIds?: string[]
+  /** The team's own action buttons and how to change them (missing = all actions, no editing) */
+  actionSet?: TagActionSet
+  onActionSetChange?: (set: TagActionSet | null) => void
 }
 
 /** What is being entered: the steps of the picker at the bottom. The minute is taken when the big button is tapped. */
@@ -75,7 +79,7 @@ function useWakeLock() {
 }
 
 /** Full-screen live mode for the touchline: clock, score, big buttons and the latest events. */
-export function LiveMatch({ match, teamName, onChange, onClose, keeperIds }: Props) {
+export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actionSet, onActionSetChange }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   useWakeLock()
@@ -232,7 +236,7 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds }: Pro
           </section>
           {/* Anchor for the toast over the hint line; sheets keep the whole screen. */}
           <div className="relative">{toast && <Toast toast={toast} onDone={hideToast} />}</div>
-          <TaggingView match={match} onChange={onChange} onGoalTag={handleGoalTag} undoTag={undoTag} notify={notify} onLeave={() => setView('game')} keeperIds={keeperIds} />
+          <TaggingView match={match} onChange={onChange} onGoalTag={handleGoalTag} undoTag={undoTag} notify={notify} onLeave={() => setView('game')} keeperIds={keeperIds} actionSet={actionSet} onActionSetChange={onActionSetChange} teamName={teamName} />
         </>
       )}
 

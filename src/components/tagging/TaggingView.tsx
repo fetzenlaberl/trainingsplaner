@@ -6,6 +6,8 @@ import { screenDirection, toStored, type PitchPoint } from '../../teams/tagPitch
 import { TagPitch } from './TagPitch'
 import { PLACE_NOTES, parseAlternatives } from '../../teams/tagVoice'
 import { VoiceBar } from './VoiceBar'
+import { visibleActions, type TagActionSet } from '../../teams/tagActionSet'
+import { TagActionSetEditor } from './TagActionSetEditor'
 import {
   addTag,
   canChangeMode,
@@ -56,7 +58,7 @@ const clock = () => Date.now()
 const sameWho = (a: Who | null, b: Who) => !!a && a.side === b.side && a.playerId === b.playerId
 
 /** One button per result for actions with up to two results, otherwise one button for the action. */
-const BUTTONS = TAG_ACTIONS.flatMap((action) =>
+const buttonsFor = (actions: TagActionDef[]) => actions.flatMap((action) =>
   splitButtons(action)
     ? action.results.map((r) => ({ key: `${action.id}-${r.id}`, action, result: r.id as string | undefined, label: tagLabel(action.id, r.id), quality: r.quality }))
     : [{ key: action.id, action, result: undefined as string | undefined, label: `${action.label} …`, quality: 'neutral' as TagQuality }],
@@ -74,10 +76,14 @@ interface Props {
   onLeave: () => void
   /** Own goalkeepers (squad position TW), for "T"/"Torwart" in commands */
   keeperIds?: string[]
+  actionSet?: TagActionSet
+  onActionSetChange?: (set: TagActionSet | null) => void
+  teamName?: string
 }
 
 /** "Analyse" in the live match: players on the pitch as tiles, action buttons below, no scrolling on the phone. */
-export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLeave, keeperIds = [] }: Props) {
+export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLeave, keeperIds = [], actionSet, onActionSetChange, teamName }: Props) {
+  const buttons = buttonsFor(visibleActions(actionSet))
   const [settings, setSettings] = useState<TagSettings>(loadTagSettings)
   const [selected, setSelected] = useState<Who | null>(null)
   const [flow, setFlow] = useState<Flow | null>(null)
@@ -313,7 +319,7 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
       </div>
 
       <section aria-label="Aktionen" className="grid shrink-0 grid-cols-3 gap-1.5 border-t border-slate-800 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:grid-cols-5">
-        {BUTTONS.map((b) => (
+        {buttons.map((b) => (
           <button
             key={b.key}
             type="button"
@@ -466,6 +472,17 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
                 ))}
               </div>
             </div>
+            {onActionSetChange && (
+              <details className="rounded-lg border border-slate-700 p-2">
+                <summary className="min-h-10 cursor-pointer text-sm">
+                  Aktionen für {teamName || 'diese Mannschaft'}
+                  {actionSet ? ' (eigene Auswahl)' : ''}
+                </summary>
+                <div className="mt-1">
+                  <TagActionSetEditor set={actionSet} onChange={onActionSetChange} />
+                </div>
+              </details>
+            )}
             <div className="flex flex-col gap-1.5">
               <span className="text-xs text-slate-400">Art der Analyse</span>
               {canChangeMode(match) ? (

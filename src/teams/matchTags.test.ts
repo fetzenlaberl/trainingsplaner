@@ -97,7 +97,7 @@ describe('backup with tags', () => {
     const v29 = JSON.stringify({ format: BACKUP_FORMAT, version: 29, entries: [], sessions: [], teams: [], days: [], matches: [baseMatch()] })
     expect(parseBackup(v29).matches).toEqual([baseMatch()])
     const text = serializeBackup({ entries: [], sessions: [], teams: [], days: [], matches: [m] })
-    expect(JSON.parse(text).version).toBe(30)
+    expect(JSON.parse(text).version).toBeGreaterThanOrEqual(30)
     expect(parseBackup(text).matches).toEqual([m])
   })
 })

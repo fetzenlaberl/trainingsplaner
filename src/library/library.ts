@@ -30,7 +30,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 28: exertion 1–10 per player (`attendance.rpe`, `match.rpe`) and actual session length (`attendance.minutes`).
 // Version 29: wanted share of the training content per category (`team.contentTargets`).
 // Version 30: live tagging of matches (`match.tags`, `tagMode`, `opponentPlayers`, `tagDirection`).
-export const BACKUP_VERSION = 30
+// Version 31: own action set of a team for live tagging (`team.tagActions`).
+export const BACKUP_VERSION = 31
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

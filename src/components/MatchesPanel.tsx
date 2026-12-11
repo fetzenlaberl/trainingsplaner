@@ -26,6 +26,7 @@ import {
 import { deleteMatch, listMatches, putMatch } from '../teams/matchDb'
 import { exportMatchPdf } from '../teams/matchPdf'
 import { TagAnalysis } from './tagging/TagAnalysis'
+import { actionSetChange } from '../teams/tagActionSet'
 import { MessageDialog } from './MessageDialog'
 import { RpeSelect } from './RpeSelect'
 import { withRpeValue } from '../teams/effort'
@@ -56,7 +57,7 @@ function reportError(err: unknown) {
 const changed = (match: Match, change: Partial<Match>): Match => ({ ...match, ...change, updatedAt: Date.now() })
 
 /** Match reports of one team: list, view and edit (saved automatically). */
-export function MatchesPanel({ team }: { team: Team }) {
+export function MatchesPanel({ team, onTeamChange }: { team: Team; onTeamChange?: (change: Partial<Team>) => void }) {
   const [matches, setMatches] = useState<Match[] | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
@@ -121,6 +122,8 @@ export function MatchesPanel({ team }: { team: Team }) {
         onChange={(change) => save(changed(open, change))}
         onClose={() => setLive(false)}
         keeperIds={team.players.filter((p) => basePosition(p.position) === 'TW').map((p) => p.id)}
+        actionSet={team.tagActions}
+        onActionSetChange={onTeamChange ? (set) => onTeamChange(actionSetChange(set)) : undefined}
       />
     )
     const back = (

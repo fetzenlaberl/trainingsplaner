@@ -32,6 +32,8 @@ import { DevelopmentPanel } from './DevelopmentPanel'
 import { LoadPanel } from './LoadPanel'
 import { openGoals } from '../teams/playerProfile'
 import { MatchesPanel } from './MatchesPanel'
+import { TagActionSetEditor } from './tagging/TagActionSetEditor'
+import { actionSetChange } from '../teams/tagActionSet'
 import { SeasonStatsPanel } from './SeasonStatsPanel'
 import { deleteAttendance, listAttendance } from '../teams/attendanceDb'
 import { deleteMatch, listMatches } from '../teams/matchDb'
@@ -153,7 +155,7 @@ export function TeamsView() {
         onDelete={handleDelete}
       />
     ) : tab === 'matches' ? (
-      <MatchesPanel key={selected.id} team={selected} />
+      <MatchesPanel key={selected.id} team={selected} onTeamChange={update} />
     ) : tab === 'load' ? (
       <LoadPanel key={selected.id} team={selected} />
     ) : tab === 'development' ? (
@@ -579,6 +581,14 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
           </div>
         </details>
       )}
+      <details className="rounded-lg border border-slate-700 bg-slate-900/60 p-2">
+        <summary className="flex min-h-10 cursor-pointer items-center px-1 text-sm text-slate-300">
+          🏷 Aktionen fürs Taggen{team.tagActions ? ' (eigene Auswahl)' : ''}
+        </summary>
+        <div className="mt-1">
+          <TagActionSetEditor set={team.tagActions} onChange={(set) => onChange(actionSetChange(set))} />
+        </div>
+      </details>
       <p className="text-xs text-slate-500">
         Die Daten bleiben nur in diesem Browser. Für die Aufstellung genügen Name, Nummer und Position – bitte keine
         weiteren persönlichen Daten eintragen; Notizen unter „📈 Entwicklung“ sachlich und sportlich halten.

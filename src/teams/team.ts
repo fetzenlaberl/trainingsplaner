@@ -1,5 +1,6 @@
 // Squads (teams with players) and their validation for backups.
 import { profileFromData, type PlayerProfile } from './playerProfile'
+import { tagActionSetFromData, withActionSet, type TagActionSet } from './tagActionSet'
 import { CATEGORIES } from '../model/serialize'
 import type { Category } from '../model/types'
 
@@ -135,6 +136,8 @@ export interface Team {
   trash?: TeamPlayer[]
   /** Wanted share of the training content per drill category in percent (missing = none set) */
   contentTargets?: ContentTargets
+  /** Own set of tagging buttons (missing = all actions in catalogue order) */
+  tagActions?: TagActionSet
   createdAt: number
   updatedAt: number
 }
@@ -304,6 +307,7 @@ export function teamFromData(value: unknown): Team | null {
     players,
     ...(trash.length > 0 ? { trash: trash.slice(0, MAX_TRASH) } : {}),
     ...withTargets(contentTargetsFromData(value.contentTargets)),
+    ...withActionSet(tagActionSetFromData(value.tagActions)),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
   }
