@@ -18,6 +18,7 @@ import {
   updateEntry,
   withFavorite,
   withNotes,
+  withFeedback,
   withRating,
   withTags,
   type LibraryEntry,
@@ -301,6 +302,15 @@ describe('rating and notes', () => {
     expect(withNotes(e, 'Feld zu klein', 2).notes).toBe('Feld zu klein')
     expect('notes' in withNotes(e, '   ', 2)).toBe(false)
     expect(withNotes(e, 'x'.repeat(3000), 2).notes).toHaveLength(2000)
+  })
+
+  it('puts feedback after a session on top of the notes with the date', () => {
+    const e = withRating(withNotes(createEntry(drill('Rondo'), null, 1), 'Alt', 1), 3, 1)
+    const f = withFeedback(e, 5, '  zu   eng ', '11.12.2026', 9)
+    expect(f).toMatchObject({ rating: 5, notes: '11.12.2026: zu eng\nAlt', updatedAt: 9 })
+    expect(withFeedback(e, null, '', '11.12.2026', 9)).toBe(e)
+    expect(withFeedback(createEntry(drill('X'), null, 1), null, 'gut', '', 9).notes).toBe('gut')
+    expect(withFeedback(e, 4, '', '11.12.2026', 9)).toMatchObject({ rating: 4, notes: 'Alt' })
   })
 
   it('filters by rating and finds notes in the search', () => {

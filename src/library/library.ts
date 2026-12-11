@@ -129,6 +129,17 @@ export function withNotes(entry: LibraryEntry, notes: string, now: number): Libr
   return next
 }
 
+/**
+ * Feedback after a session: stars (null = keep) and a short note, put on top of the notes with
+ * the date ("11.12.2026: Feld zu eng"), so the newest stays when the notes get too long.
+ */
+export function withFeedback(entry: LibraryEntry, rating: number | null, note: string, dateLabel: string, now: number): LibraryEntry {
+  let next = rating === null ? entry : withRating(entry, rating, now)
+  const text = note.replace(/\s+/g, ' ').trim()
+  if (text) next = withNotes(next, [`${dateLabel ? `${dateLabel}: ` : ''}${text}`, entry.notes ?? ''].filter(Boolean).join('\n'), now)
+  return next
+}
+
 /** Star on or off. */
 export function withFavorite(entry: LibraryEntry, favorite: boolean, now: number): LibraryEntry {
   const next = { ...entry, updatedAt: now }

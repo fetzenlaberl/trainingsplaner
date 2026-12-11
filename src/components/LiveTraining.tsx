@@ -102,6 +102,7 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
         <LiveSummary
           session={session}
           summary={runSummary(run, blocks)}
+          entries={entries}
           canRecord={canRecord}
           onBack={() => setRun(reopenRun)}
           onDone={leave}

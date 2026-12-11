@@ -1,10 +1,23 @@
+import { useState } from 'react'
+import { withFeedback, type LibraryEntry } from '../library/library'
+import { putEntries } from '../library/libraryDb'
 import type { RunSummary } from '../sessions/liveTraining'
 import type { TrainingSession } from '../sessions/session'
+import { todayIso } from '../store/drillHelpers'
+import { dateText } from '../teams/match'
 import type { LiveResult } from './LiveTraining'
+
+const clock = () => Date.now()
+
+interface Feedback {
+  rating: number | null
+  note: string
+}
 
 interface Props {
   session: TrainingSession
   summary: RunSummary
+  entries: LibraryEntry[]
   canRecord: boolean
   onBack: () => void
   onDone: (result?: LiveResult) => void
@@ -17,8 +30,34 @@ const diffText = (planned: number, actual: number | null) => {
 }
 
 /** After "Beenden": planned and actual minutes per block, then into the attendance. */
-export function LiveSummary({ session, summary, canRecord, onBack, onDone }: Props) {
+export function LiveSummary({ session, summary, entries, canRecord, onBack, onDone }: Props) {
   const big = 'min-h-12 rounded-xl px-4 text-base font-semibold active:scale-95'
+  const [feedback, setFeedback] = useState<Record<string, Feedback>>({})
+  const [saving, setSaving] = useState(false)
+  // Each library drill of the session once, in the order of the blocks.
+  const drills = [...new Set(session.blocks.flatMap((b) => (b.drillId ? [b.drillId] : [])))].flatMap((id) => entries.filter((e) => e.id === id))
+  const change = (id: string, part: Partial<Feedback>) => setFeedback((f) => ({ ...f, [id]: { ...(f[id] ?? { rating: null, note: '' }), ...part } }))
+
+  /** Writes stars and notes into the library, then closes. */
+  function finish(result?: LiveResult) {
+    const label = dateText(session.date || todayIso())
+    const now = clock()
+    const changed = drills.flatMap((e) => {
+      const f = feedback[e.id]
+      const next = f ? withFeedback(e, f.rating, f.note, label, now) : e
+      return next === e ? [] : [next]
+    })
+    if (changed.length === 0) return onDone(result)
+    setSaving(true)
+    putEntries(changed).then(
+      () => onDone(result),
+      (err) => {
+        console.error(err)
+        setSaving(false)
+        window.alert('Die Bewertung konnte nicht gespeichert werden.')
+      },
+    )
+  }
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4 p-4">
       <div>
@@ -54,8 +93,49 @@ export function LiveSummary({ session, summary, canRecord, onBack, onDone }: Pro
         </tbody>
       </table>
 
+      {drills.length > 0 && (
+        <section className="flex flex-col gap-3 rounded-xl bg-slate-900 p-3">
+          <div>
+            <h3 className="font-semibold">Wie lief&apos;s?</h3>
+            <p className="text-xs text-slate-400">Freiwillig – landet bei der Übung in der Bibliothek (Bewertung und „Erfahrungen“ mit Datum).</p>
+          </div>
+          {drills.map((e) => {
+            const f = feedback[e.id]
+            const stars = f?.rating ?? e.rating ?? 0
+            return (
+              <div key={e.id} className="flex flex-col gap-1.5 border-t border-slate-800 pt-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium">{e.drill.title || 'Übung ohne Titel'}</span>
+                  <span className="flex" role="group" aria-label={`Sterne für ${e.drill.title}`}>
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        className={`h-11 w-10 text-2xl ${n <= stars ? (f?.rating ? 'text-amber-400' : 'text-amber-400/50') : 'text-slate-600'}`}
+                        aria-label={`${n} Sterne`}
+                        aria-pressed={f?.rating === n}
+                        onClick={() => change(e.id, { rating: f?.rating === n ? null : n })}
+                      >
+                        ★
+                      </button>
+                    ))}
+                  </span>
+                </div>
+                <input
+                  className="min-h-11 rounded-lg border border-slate-700 bg-slate-800 px-3 text-sm"
+                  placeholder="Erfahrung, z. B. Feld zu eng, nächstes Mal größer"
+                  maxLength={300}
+                  value={f?.note ?? ''}
+                  onChange={(ev) => change(e.id, { note: ev.target.value })}
+                />
+              </div>
+            )
+          })}
+        </section>
+      )}
+
       {canRecord && (
-        <button type="button" className={`${big} bg-emerald-600`} onClick={() => onDone({ minutes: summary.actualMin, toAttendance: true })}>
+        <button type="button" className={`${big} bg-emerald-600`} disabled={saving} onClick={() => finish({ minutes: summary.actualMin, toAttendance: true })}>
           Dauer übernehmen ({summary.actualMin} Min) → Anwesenheit
         </button>
       )}
@@ -68,7 +148,7 @@ export function LiveSummary({ session, summary, canRecord, onBack, onDone }: Pro
         <button type="button" className={`${big} flex-1 bg-slate-800`} onClick={onBack}>
           ← Zurück zum Training
         </button>
-        <button type="button" className={`${big} flex-1 bg-slate-700`} onClick={() => onDone()}>
+        <button type="button" className={`${big} flex-1 bg-slate-700`} disabled={saving} onClick={() => finish()}>
           Fertig
         </button>
       </div>
