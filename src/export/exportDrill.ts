@@ -33,7 +33,7 @@ function withFootnote(canvas: HTMLCanvasElement): HTMLCanvasElement {
   if (state.titleCard) stampTitleCards(ctx, canvas.width, canvas.height, state.titleCard, state.title, caption, sceneNumber)
   const band = caption && !titleCardShownIn(state.titleCard, sceneNumber) ? stampCaption(ctx, canvas.width, canvas.height, caption) : 0
   const footnote = currentFootnote(state)
-  if (footnote) stampFootnote(ctx, canvas.width, canvas.height, footnote.text, footnote.opacity, state.pitch.color === 'white', band)
+  if (footnote) stampFootnote(ctx, canvas.width, canvas.height, footnote, state.pitch.color === 'white', band)
   return canvas
 }
 

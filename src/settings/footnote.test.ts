@@ -18,15 +18,20 @@ describe('footnote', () => {
   })
 
   it('reads stored settings safely', () => {
-    expect(parseFootnoteSettings({ text: 'jfangm', showDate: false, opacity: 0.5 })).toEqual({ text: 'jfangm', showDate: false, opacity: 0.5 })
-    expect(parseFootnoteSettings(null)).toEqual({ text: '', showDate: true, opacity: 0.5 })
-    expect(parseFootnoteSettings({ text: 3, opacity: 7 })).toEqual({ text: '', showDate: true, opacity: 1 })
+    const look = { size: 'medium', position: 'bottomRight' }
+    expect(parseFootnoteSettings({ text: 'jfangm', showDate: false, opacity: 0.5 })).toEqual({ text: 'jfangm', showDate: false, opacity: 0.5, ...look })
+    expect(parseFootnoteSettings(null)).toEqual({ text: '', showDate: true, opacity: 0.5, ...look })
+    expect(parseFootnoteSettings({ text: 3, opacity: 7, size: 'riesig', position: 'mitte' })).toEqual({ text: '', showDate: true, opacity: 1, ...look })
+    expect(parseFootnoteSettings({ text: 'x', size: 'large', position: 'topLeft' })).toMatchObject({ size: 'large', position: 'topLeft' })
     expect(clampOpacity(0)).toBe(0.1)
   })
 
   it('keeps the font small but readable', () => {
     expect(footnoteFontSize(300, 200)).toBe(11)
     expect(footnoteFontSize(2100, 1400)).toBe(28)
+    expect(footnoteFontSize(2100, 1400, 'small')).toBe(22)
+    expect(footnoteFontSize(2100, 1400, 'large')).toBe(42)
+    expect(footnoteFontSize(300, 200, 'small')).toBe(9)
   })
 
   it('saves the day and the footnote switch with the drill', () => {

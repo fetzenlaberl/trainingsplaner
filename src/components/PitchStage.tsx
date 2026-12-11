@@ -48,7 +48,7 @@ import { cancelLasso, finishLasso, tapLasso, undoLassoCorner } from './lassoTool
 import { LassoDraft } from './LassoDraft'
 import { AreaDraft, AREA_CLOSE_PX } from './AreaDraft'
 import { useGuideView } from '../store/guideViewStore'
-import { footnoteColor, footnoteFontSize, footnoteText, useFootnoteStore } from '../settings/footnote'
+import { footnoteColor, footnoteFontSize, footnoteText, isLeft, isTop, useFootnoteStore } from '../settings/footnote'
 import { addStrokePoint, isFreehand, simplifyPath, strokeLength } from '../lines/freehand'
 import { useSelectionStyle } from '../settings/selectionLook'
 
@@ -775,6 +775,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
         <FootnoteOverlay
           lift={captionBox?.band.height ?? 0}
           // In 3D the footnote stays upright in the corner of the view, like in the export.
+          left={perspective !== null ? 0 : Math.max(0, layout.offsetX)}
+          top={perspective !== null ? 0 : Math.max(0, layout.offsetY)}
           right={perspective !== null ? size.width : Math.min(size.width, layout.offsetX + vr.width * layout.scale)}
           bottom={perspective !== null ? size.height : Math.min(size.height, layout.offsetY + vr.height * layout.scale)}
           fieldWidth={perspective !== null ? size.width : vr.width * layout.scale}
@@ -895,10 +897,12 @@ function CaptionOverlay({
 }
 
 /**
- * Footnote (e.g. "jfangm 29.11.2026") at the bottom right of the pitch, sized like in the
+ * Footnote (e.g. "jfangm 29.11.2026") in the chosen corner of the pitch, sized like in the
  * export. It is drawn into exported images separately; here it is only shown.
  */
 function FootnoteOverlay({
+  left,
+  top,
   right,
   bottom,
   fieldWidth,
@@ -910,6 +914,8 @@ function FootnoteOverlay({
 }: {
   /** Height of the caption band below the footnote (px); the footnote sits above it */
   lift?: number
+  left: number
+  top: number
   right: number
   bottom: number
   fieldWidth: number
@@ -923,16 +929,18 @@ function FootnoteOverlay({
   const hideFootnote = useDrillStore((s) => s.hideFootnote)
   const text = footnoteText(settings, { changedAt, hideFootnote })
   if (!text) return null
-  const fontSize = footnoteFontSize(fieldWidth, fieldHeight)
+  const fontSize = footnoteFontSize(fieldWidth, fieldHeight, settings.size)
   const margin = Math.round(fontSize * 0.8)
+  const atTop = isTop(settings.position)
+  const atLeft = isLeft(settings.position)
   return (
     <span
       aria-hidden
       className="pointer-events-none absolute whitespace-nowrap leading-none select-none"
       style={{
-        right: containerWidth - right + margin,
-        // Keeps clear of the zoom buttons in the corner and sits above the caption band.
-        bottom: Math.max(containerHeight - bottom + lift, ZOOM_BAR_ROOM) + margin,
+        ...(atLeft ? { left: left + margin } : { right: containerWidth - right + margin }),
+        // At the bottom it keeps clear of the zoom buttons and sits above the caption band.
+        ...(atTop ? { top: top + margin } : { bottom: Math.max(containerHeight - bottom + lift, ZOOM_BAR_ROOM) + margin }),
         fontSize,
         color: footnoteColor(onWhitePitch),
         opacity: settings.opacity,

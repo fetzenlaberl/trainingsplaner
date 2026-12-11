@@ -1,5 +1,5 @@
 import type { MotionOptions } from '../animation/stepTiming'
-import { stampFootnote } from '../settings/footnote'
+import { stampFootnote, type FootnoteStamp } from '../settings/footnote'
 import { captionAt, sceneNumberAt, stampCaption } from '../animation/caption'
 import { stampTitleCards, titleCardShownIn } from '../animation/titleCard'
 import type Konva from 'konva'
@@ -44,8 +44,8 @@ interface RecordOptions {
   camera: Camera
   /** How movements are timed inside a scene ("Schritte nacheinander") */
   motion?: MotionOptions
-  /** Text and opacity of the footnote in the bottom right corner, or null */
-  footnote?: { text: string; opacity: number } | null
+  /** The footnote (text, opacity, size, corner), or null */
+  footnote?: FootnoteStamp | null
   /** Title card in the top left corner with the drill's title (the scene caption becomes its subtitle) */
   titleCard?: { card: TitleCard; title: string } | null
   /** Called with 0..1 */
@@ -182,7 +182,7 @@ export async function recordAnimation({
     // With a title card the caption is its subtitle instead of the band at the bottom.
     if (titleCard) stampTitleCards(ctx, output.width, output.height, titleCard.card, titleCard.title, caption, sceneNumber)
     const band = caption && !titleCardShownIn(titleCard?.card, sceneNumber) ? stampCaption(ctx, output.width, output.height, caption) : 0
-    if (footnote) stampFootnote(ctx, output.width, output.height, footnote.text, footnote.opacity, pitch.color === 'white', band)
+    if (footnote) stampFootnote(ctx, output.width, output.height, footnote, pitch.color === 'white', band)
   }
 
   const stream = output.captureStream(VIDEO_FPS)

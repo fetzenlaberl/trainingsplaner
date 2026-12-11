@@ -22,7 +22,7 @@ import {
   type Mowing,
 } from '../field/pitchStyle'
 import { useDrillStore } from '../store/drillStore'
-import { footnoteText, MIN_FOOTNOTE_OPACITY, useFootnoteStore } from '../settings/footnote'
+import { FOOTNOTE_POSITIONS, FOOTNOTE_SIZES, footnoteText, MIN_FOOTNOTE_OPACITY, useFootnoteStore, type FootnotePosition, type FootnoteSize } from '../settings/footnote'
 import { useLayoutStore } from '../store/layoutStore'
 import { CustomGridDialog } from './CustomGridDialog'
 import { AreaInputs } from './EmptyFieldControls'
@@ -388,7 +388,7 @@ export function Section({
   )
 }
 
-/** Footnote at the bottom right: text, date and opacity for all graphics, hiding per drill. */
+/** Footnote: text, date, opacity, size and corner for all graphics, hiding per drill. */
 function FootnoteSection({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const settings = useFootnoteStore()
   const changedAt = useDrillStore((s) => s.changedAt)
@@ -433,6 +433,28 @@ function FootnoteSection({ open, onToggle }: { open: boolean; onToggle: () => vo
           onChange={(e) => settings.change({ opacity: Number(e.target.value) / 100 })}
         />
       </label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1">
+          <span className={label}>Größe</span>
+          <select className={selectClass} value={settings.size} onChange={(e) => settings.change({ size: e.target.value as FootnoteSize })}>
+            {FOOTNOTE_SIZES.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className={label}>Lage</span>
+          <select className={selectClass} value={settings.position} onChange={(e) => settings.change({ position: e.target.value as FootnotePosition })}>
+            {FOOTNOTE_POSITIONS.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       <label className="flex items-center gap-2 text-sm text-slate-200">
         <input
           type="checkbox"
@@ -444,7 +466,7 @@ function FootnoteSection({ open, onToggle }: { open: boolean; onToggle: () => vo
       </label>
       <p className="text-xs text-slate-400">
         {settings.text.trim()
-          ? `Rechts unten auf dem Feld, auch in PNG, PDF und Video${settings.showDate && !changedAt ? ' – das Datum erscheint nach der ersten Änderung' : ''}.`
+          ? `${FOOTNOTE_POSITIONS.find((p) => p.key === settings.position)?.name ?? ''} auf dem Feld, auch in PNG, PDF und Video${settings.showDate && !changedAt ? ' – das Datum erscheint nach der ersten Änderung' : ''}.`
           : 'Ohne Text erscheint keine Fußnote.'}
       </p>
     </Section>
