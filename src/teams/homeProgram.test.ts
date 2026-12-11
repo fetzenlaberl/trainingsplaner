@@ -17,6 +17,7 @@ import {
   withWeekly,
 } from './homeProgram'
 import { playerSeasonRows, seasonCsv } from './seasonStats'
+import { participantCsv, participantTable } from './homeParticipants'
 import { parseBackup, serializeBackup } from '../library/library'
 import type { Team, TeamPlayer } from './team'
 
@@ -97,5 +98,26 @@ describe('tick sheet', () => {
     expect(rows[0].days.map((d) => d.inside)).toEqual([false, false, true, true, true, true, true])
     expect(rows[1].days.map((d) => d.inside)).toEqual([true, true, false, false, false, false, false])
     expect(checklistRows({ from: '2026-01-01', to: '2027-12-31' })).toHaveLength(26)
+  })
+})
+
+describe('participant list', () => {
+  it('has a row per player and a column per week, with share, totals and a CSV', () => {
+    const team = { ...teamOf('a', 'b'), players: [{ ...pl('b'), number: '7', name: 'Ben' }, { ...pl('a'), number: '1', name: '=Anna' }] }
+    let p = withHomeStatus(base(), '2026-12-07', 'a', 'done', 1)
+    p = withHomeStatus(p, '2026-12-14', 'a', 'partial', 1)
+    p = withHomeStatus(p, '2026-12-07', 'b', 'missed', 1)
+    const table = participantTable(p, team)
+    expect(table.labels).toEqual(['KW 50 · 7.12.', 'KW 51 · 14.12.', 'KW 52 · 21.12.'])
+    expect(table.rows.map((r) => [r.number, r.statuses, r.share.pct])).toEqual([
+      ['1', ['done', 'partial', null], 75],
+      ['7', ['missed', null, null], 0],
+    ])
+    expect(table.totals[0]).toEqual({ done: 1, partial: 0, missed: 1, open: 0 })
+    const csv = participantCsv(table).split('\r\n')
+    expect(csv[0]).toBe('﻿Nr.;Name;KW 50 · 7.12.;KW 51 · 14.12.;KW 52 · 21.12.;gemacht;teilweise;nicht gemacht;eingetragen;Anteil %')
+    expect(csv[1]).toBe("1;'=Anna;gemacht;teilweise;;1;1;0;2;75")
+    expect(csv[2]).toBe('7;Ben;nicht gemacht;;;0;0;1;1;0')
+    expect(csv[4]).toBe(';gemacht;1;0;0')
   })
 })

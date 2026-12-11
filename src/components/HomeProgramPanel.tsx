@@ -26,7 +26,9 @@ import { createId, dateText } from '../teams/match'
 import { playerLabel, type Team } from '../teams/team'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 import { MessageDialog } from './MessageDialog'
-import { homeProgramPdf } from '../teams/homeProgramPdf'
+import { homeProgramPdf, participantPdf } from '../teams/homeProgramPdf'
+import { participantCsv, participantTable } from '../teams/homeParticipants'
+import { fileNameFromTitle } from '../model/serialize'
 import { downloadBlob } from '../export/download'
 import { homeProgramMessage } from '../export/messages'
 
@@ -204,6 +206,35 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
           }}
         >
           {busy ? 'PDF wird erstellt …' : '📄 PDF für Spieler'}
+        </button>
+        <span className="flex-1" />
+        <button
+          type="button"
+          className={buttonClass}
+          title="Wer hat was gemacht – mit Namen, nur für das Trainerteam"
+          onClick={() => {
+            participantPdf(program, participantTable(program, team), team.name)
+              .then(({ blob, fileName }) => downloadBlob(blob, fileName))
+              .catch((err) => {
+                console.error(err)
+                window.alert('Das PDF konnte nicht erstellt werden.')
+              })
+          }}
+        >
+          Teilnehmerliste PDF
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          title="Wer hat was gemacht – Tabelle für Excel, mit Namen, nur für das Trainerteam"
+          onClick={() =>
+            downloadBlob(
+              new Blob([participantCsv(participantTable(program, team))], { type: 'text/csv;charset=utf-8' }),
+              `${fileNameFromTitle(`Teilnehmerliste ${program.title.trim() || 'Heimprogramm'}`)}.csv`,
+            )
+          }
+        >
+          CSV (Excel)
         </button>
       </div>
       {messageOpen && (
