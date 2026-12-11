@@ -53,6 +53,7 @@ import { MAX_BODY_LENGTH, MAX_HEADING_LENGTH, MAX_INFO_CARDS, MAX_KICKER_LENGTH,
 import { drillInfoFromData, EMPTY_DRILL_INFO } from './drillInfo'
 import { defaultPattern, LINE_ENDS, LINE_PATTERNS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
 import { clampBandAlpha, clampLineHeight, clampTilt } from '../items/textLook'
+import { canBeMono } from '../items/mono'
 import type {
   TextAlign,
   Camera,
@@ -136,7 +137,7 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 55: numbered lines run one step after the other (`stepTiming`).
 // Version 56: moving players look where they run (`faceRun`).
 // Version 57: fixed parts of the description (`sections`: organisation, procedure, coaching, easier, harder).
-// Version 58: text alignment, line height, band and lean in 3D (`textAlign`, `textLineHeight`, `textBand`, `textBandAlpha`, `textTilt`).
+// Version 58: text alignment, line height, band and lean in 3D (`textAlign`, `textLineHeight`, `textBand`, `textBandAlpha`, `textTilt`) and black and white for texts, text boxes, crests and pictures (`mono`).
 export const FILE_VERSION = 58
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
@@ -597,6 +598,8 @@ function parseItem(value: unknown): Item {
     ...(typeof value.textBand === 'string' && value.textBand ? { textBand: value.textBand } : {}),
     ...(isNumber(value.textBandAlpha) ? { textBandAlpha: clampBandAlpha(value.textBandAlpha) } : {}),
     ...(isNumber(value.textTilt) && clampTilt(value.textTilt) > 0 ? { textTilt: clampTilt(value.textTilt) } : {}),
+    // Black and white (version 58).
+    ...(value.mono === true && canBeMono(String(value.type)) ? { mono: true as const } : {}),
     // Picture or crest on the grass (version 51).
     ...(value.flat === true && (value.type === 'image' || value.type === 'crest') ? { flat: true as const } : {}),
   }

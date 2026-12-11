@@ -97,6 +97,7 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
                   textLineHeight={item.textLineHeight}
                   textBand={item.textBand}
                   textBandAlpha={item.textBandAlpha}
+                  mono={item.mono}
                   name={item.name}
                   glow={item.glow ?? (item.highlight ? 1 : 0)}
                 />

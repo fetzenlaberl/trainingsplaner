@@ -2,12 +2,13 @@ import { useContext } from 'react'
 import { Group, Image as KonvaImage, Path, Rect } from 'react-konva'
 import type { Rect as ViewRect } from '../field/dimensions'
 import { useLoadedImage } from '../import/imageCache'
+import { grayscaleImage } from '../import/grayscale'
 import { CREST_SIZE, IMAGE_BASE_WIDTH } from '../items/palette'
 import { MeterText } from './MeterText'
 import { ImagesContext } from './imagesContext'
 
 /** Imported picture on the pitch, centered at (0, 0), IMAGE_BASE_WIDTH meters wide at size 1. */
-export function PictureItem({ id }: { id: string }) {
+export function PictureItem({ id, mono }: { id: string; mono?: boolean }) {
   const images = useContext(ImagesContext)
   const img = useLoadedImage(images[id])
   const width = IMAGE_BASE_WIDTH
@@ -31,7 +32,7 @@ export function PictureItem({ id }: { id: string }) {
     )
   }
   const height = (width * (img.naturalHeight || 1)) / (img.naturalWidth || 1)
-  return <KonvaImage image={img} x={-width / 2} y={-height / 2} width={width} height={height} />
+  return <KonvaImage image={mono ? grayscaleImage(img) : img} x={-width / 2} y={-height / 2} width={width} height={height} />
 }
 
 /** Plain shield outline (own drawing), CREST_SIZE high, centered at (0, 0) */
@@ -41,7 +42,7 @@ const SHIELD_PATH = 'M -3.2 -4 L 3.2 -4 L 3.2 0 Q 3.2 2.9 0 4 Q -3.2 2.9 -3.2 0 
  * Crest: the chosen picture fitted into a CREST_SIZE square (never distorted);
  * without a picture an empty shield that invites to choose one.
  */
-export function CrestItem({ id }: { id: string }) {
+export function CrestItem({ id, mono }: { id: string; mono?: boolean }) {
   const images = useContext(ImagesContext)
   const img = useLoadedImage(id ? images[id] : undefined)
   if (!img) {
@@ -55,7 +56,7 @@ export function CrestItem({ id }: { id: string }) {
   const w = img.naturalWidth || 1
   const h = img.naturalHeight || 1
   const scale = CREST_SIZE / Math.max(w, h)
-  return <KonvaImage image={img} x={(-w * scale) / 2} y={(-h * scale) / 2} width={w * scale} height={h * scale} />
+  return <KonvaImage image={mono ? grayscaleImage(img) : img} x={(-w * scale) / 2} y={(-h * scale) / 2} width={w * scale} height={h * scale} />
 }
 
 /**

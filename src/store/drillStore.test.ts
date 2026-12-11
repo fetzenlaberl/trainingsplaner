@@ -1162,6 +1162,18 @@ describe('text look', () => {
     store().setTextLook([id], { textTilt: 0 })
     expect('textTilt' in store().scenes[0].items.find((i) => i.id === id)!).toBe(false)
   })
+
+  it('switches texts, text boxes, crests and pictures to black and white in every scene', () => {
+    const text = store().addItem({ type: 'text', color: '#dc2626', label: 'Rot' }, 30, 30)
+    const cone = store().addItem({ type: 'cone', color: '#f97316', label: '' }, 40, 30)
+    store().addScene()
+    store().setItemsMono([text, cone], true)
+    expect(store().scenes.every((s) => s.items.find((i) => i.id === text)?.mono === true)).toBe(true)
+    expect('mono' in store().scenes[0].items.find((i) => i.id === cone)!).toBe(false)
+    expect(store().scenes[0].items.find((i) => i.id === text)!.color).toBe('#dc2626')
+    store().setItemsMono([text], false)
+    expect('mono' in store().scenes[1].items.find((i) => i.id === text)!).toBe(false)
+  })
 })
 
 describe('title card', () => {

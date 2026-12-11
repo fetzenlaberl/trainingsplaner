@@ -4,6 +4,7 @@ import { useContext, useMemo } from 'react'
 import { Circle, Ellipse, Group, Line, Rect, RegularPolygon, Shape, Wedge } from 'react-konva'
 import { MeterText } from './MeterText'
 import { measureText } from './textLayout'
+import { grayBox, toGray } from '../items/mono'
 import { DEFAULT_BAND_ALPHA } from '../items/textLook'
 import { FigureDummyShape, PoleDummyShape } from './PerspectiveDummies'
 import { BIG_GOAL, DiscPoleShape, FlagPoleShape, GoalPerspectiveShape, MINI_GOAL } from './PerspectiveEquipment'
@@ -75,7 +76,7 @@ const GOAL_DEPTH = 2
 const NAME_FONT_SIZE = 0.8
 const GLOW_COLOR = '#fde047'
 
-type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'glowColor' | 'textGlow' | 'textOutline' | 'textThin' | 'textFamily' | 'textItalic' | 'textCaps' | 'textSpacing' | 'textAlign' | 'textLineHeight' | 'textBand' | 'textBandAlpha'> & {
+type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'glowColor' | 'textGlow' | 'textOutline' | 'textThin' | 'textFamily' | 'textItalic' | 'textCaps' | 'textSpacing' | 'textAlign' | 'textLineHeight' | 'textBand' | 'textBandAlpha' | 'mono'> & {
   /** Player name tag (empty = none) */
   name?: string
   /** Highlight ring strength 0..1 */
@@ -83,7 +84,15 @@ type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' |
 }
 
 /** Draws an item centered at (0, 0) in meter units. */
-export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing, textAlign, textLineHeight, textBand, textBandAlpha }: ShapeProps) {
+export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing, textAlign, textLineHeight, textBand, textBandAlpha, mono }: ShapeProps) {
+  // Black and white: every color of the item as a grey of the same brightness.
+  if (mono) {
+    color = toGray(color)
+    glowColor = toGray(glowColor)
+    textOutline = toGray(textOutline)
+    textBand = toGray(textBand)
+    box = grayBox(box)
+  }
   const pitchColor = useContext(PitchColorContext)
   const upright = -useContext(ViewRotationContext)
   const onWhite = pitchColor === 'white'
@@ -237,14 +246,14 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
       // Pictures stay upright on screen in portrait, plus their own rotation.
       return (
         <Group rotation={rotation + upright}>
-          <PictureItem id={label} />
+          <PictureItem id={label} mono={mono} />
         </Group>
       )
     case 'crest':
       // Like pictures: upright on screen in portrait, plus their own rotation.
       return (
         <Group rotation={rotation + upright}>
-          <CrestItem id={label} />
+          <CrestItem id={label} mono={mono} />
         </Group>
       )
     case 'agility':

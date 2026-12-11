@@ -2,6 +2,7 @@ import { clampItemSize } from '../items/palette'
 import type { TextFamily } from '../items/fonts'
 import type { Item, TextAlign } from '../model/types'
 import { clampBandAlpha, clampLineHeight, clampTilt } from '../items/textLook'
+import { canBeMono } from '../items/mono'
 import { editAllScenes, recorded, type SetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
 
@@ -94,8 +95,22 @@ function withLook(item: Item, look: TextLook): Item {
 }
 
 /** Text look ("Aa Schrift"): the same in every scene. */
-export function textActions(set: SetDrill): Pick<DrillState, 'setTextLook' | 'setItemSizeLive' | 'setPictureFlat'> {
+export function textActions(set: SetDrill): Pick<DrillState, 'setTextLook' | 'setItemSizeLive' | 'setPictureFlat' | 'setItemsMono'> {
   return {
+    setItemsMono: (ids, mono) =>
+      set((s) => ({
+        ...recorded(s),
+        // Same look in every scene; only texts, text boxes, crests and pictures.
+        scenes: editAllScenes(s, (scene) => ({
+          items: scene.items.map((item) => {
+            if (!ids.includes(item.id) || !canBeMono(item.type)) return item
+            const next: Item = { ...item }
+            if (mono) next.mono = true
+            else delete next.mono
+            return next
+          }),
+        })),
+      })),
     setPictureFlat: (ids, flat) =>
       set((s) => ({
         ...recorded(s),
