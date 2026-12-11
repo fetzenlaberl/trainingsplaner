@@ -4,7 +4,7 @@ import { gridLines } from '../field/pitchStyle'
 import { parseDrill, serializeDrill } from '../model/serialize'
 import { templateDrill } from '../model/templates'
 import { fitProjected, projectPoint } from './perspective'
-import { fieldToFlat, isOnGrass, isStanding, labelCircle, makeProjector, projectedRotation, projectedTailTip, stopAtCircle, type FlatLayout } from './upright'
+import { fieldToFlat, isOnGrass, isStanding, labelCircle, leanFactor, makeProjector, projectedRotation, projectedTailTip, stopAtCircle, type FlatLayout } from './upright'
 
 const viewport = getViewport('full')
 const landscape: FlatLayout = { viewport, orientation: 'landscape', scale: 10, offsetX: 20, offsetY: 30, width: 1090, height: 740 }
@@ -138,5 +138,20 @@ describe('numbers stay free of bubble tails in the 3D view', () => {
     expect(circle).toMatchObject({ x: at.x, y: at.y })
     expect(circle?.r).toBeCloseTo(1.15 * 1.5 * at.scale, 6)
     expect(labelCircle(project, { type: 'cone', x: 60, y: 52, size: 1 })).toBeNull()
+  })
+})
+
+describe('lean of a text in 3D', () => {
+  // A simple camera: 10 px per meter, the ground seen half as deep as wide (looking down at 30°).
+  const project = (x: number, y: number) => ({ x: x * 10, y: y * 5, scale: 10 })
+  it('keeps upright texts, and shortens leaning ones towards the ground', () => {
+    expect(leanFactor(project, 3, 4, 0)).toBe(1)
+    expect(leanFactor(project, 3, 4, 90)).toBeCloseTo(0.5)
+    const half = leanFactor(project, 3, 4, 45)
+    expect(half).toBeCloseTo(0.5 + 0.5 * Math.SQRT1_2)
+    expect(half).toBeLessThan(1)
+    // Turned camera: the ground length that goes up on the screen is used.
+    const turned = (x: number, y: number) => ({ x: y * 10, y: -x * 5, scale: 10 })
+    expect(leanFactor(turned, 0, 0, 90)).toBeCloseTo(0.5)
   })
 })

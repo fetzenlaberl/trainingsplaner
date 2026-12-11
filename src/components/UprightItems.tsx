@@ -2,7 +2,7 @@ import { Ellipse, Group } from 'react-konva'
 import { viewRotation, type Orientation } from '../field/orientation'
 import type { PitchColor } from '../field/pitchStyle'
 import type { Item } from '../model/types'
-import { isStanding, labelCircle, projectedRotation, projectedTailTip, type FieldProjector } from '../perspective/upright'
+import { isStanding, labelCircle, leanFactor, projectedRotation, projectedTailTip, type FieldProjector } from '../perspective/upright'
 import { ImagesContext } from './imagesContext'
 import { ItemShape } from './ItemShape'
 import { PitchColorContext } from './pitchColorContext'
@@ -57,7 +57,8 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
                 x={at.x}
                 y={at.y - (item.lift ?? 0) * at.scale}
                 scaleX={at.scale * item.size}
-                scaleY={at.scale * item.size}
+                // A text leaning back looks shorter, the more the camera looks down on it.
+                scaleY={at.scale * item.size * (item.type === 'text' ? leanFactor(project, item.x, item.y, item.textTilt ?? 0) : 1)}
                 opacity={(item.opacity ?? 1) * (item.alpha ?? 1)}
               >
                 <ItemShape

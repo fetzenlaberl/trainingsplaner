@@ -108,6 +108,31 @@ export function makeProjector(
   }
 }
 
+/**
+ * Height factor of a sign leaning back by `leanDeg` (0 = upright, 90 = lying on the ground facing
+ * the camera): a blend of the upright height and the shortened length of the ground there.
+ */
+export function leanFactor(project: FieldProjector, x: number, y: number, leanDeg: number): number {
+  if (!leanDeg) return 1
+  const p0 = project(x, y)
+  const px = project(x + 1, y)
+  const py = project(x, y + 1)
+  // Field step that moves straight up on the screen, and how many pixels one meter of it covers.
+  const a = px.x - p0.x
+  const b = py.x - p0.x
+  const c = px.y - p0.y
+  const d = py.y - p0.y
+  const det = a * d - b * c
+  if (!det || !p0.scale) return 1
+  const dx = b / det
+  const dy = -a / det
+  const ground = 1 / Math.hypot(dx, dy)
+  const rad = (Math.min(90, Math.max(0, leanDeg)) * Math.PI) / 180
+  // From the full upright height (0°) steadily down to the ground length (90°), never taller.
+  const flat = Math.min(1, ground / p0.scale)
+  return flat + (1 - flat) * Math.cos(rad)
+}
+
 /** Direction (degrees, screen) of a field direction at a point, after the tilt. */
 export function projectedRotation(project: FieldProjector, x: number, y: number, rotationDeg: number): number {
   const rad = (rotationDeg * Math.PI) / 180

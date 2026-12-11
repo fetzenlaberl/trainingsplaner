@@ -1,7 +1,7 @@
 import { clampItemSize } from '../items/palette'
 import type { TextFamily } from '../items/fonts'
 import type { Item, TextAlign } from '../model/types'
-import { clampBandAlpha, clampLineHeight } from '../items/textLook'
+import { clampBandAlpha, clampLineHeight, clampTilt } from '../items/textLook'
 import { editAllScenes, recorded, type SetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
 
@@ -23,6 +23,8 @@ export interface TextLook {
   /** null = no band */
   textBand?: string | null
   textBandAlpha?: number | null
+  /** null or 0 = upright */
+  textTilt?: number | null
   /** Also the color, opacity and size (for the quick styles) */
   color?: string
   size?: number
@@ -72,6 +74,11 @@ function withLook(item: Item, look: TextLook): Item {
   if (look.textBandAlpha !== undefined) {
     if (look.textBandAlpha === null) delete next.textBandAlpha
     else next.textBandAlpha = clampBandAlpha(look.textBandAlpha)
+  }
+  if (look.textTilt !== undefined) {
+    const v = look.textTilt === null ? 0 : clampTilt(look.textTilt)
+    if (v === 0) delete next.textTilt
+    else next.textTilt = v
   }
   if (look.color !== undefined) next.color = look.color
   if (look.size !== undefined) next.size = clampItemSize(look.size, 'text')

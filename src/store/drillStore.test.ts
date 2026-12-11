@@ -1157,6 +1157,10 @@ describe('text look', () => {
     store().setTextLook([id], { textAlign: null, textLineHeight: 1, textBand: null, textBandAlpha: null })
     const plain = store().scenes[0].items.find((i) => i.id === id)!
     expect(['textAlign' in plain, 'textLineHeight' in plain, 'textBand' in plain, 'textBandAlpha' in plain]).toEqual([false, false, false, false])
+    store().setTextLook([id], { textTilt: 47 })
+    expect(store().scenes[0].items.find((i) => i.id === id)!.textTilt).toBe(45)
+    store().setTextLook([id], { textTilt: 0 })
+    expect('textTilt' in store().scenes[0].items.find((i) => i.id === id)!).toBe(false)
   })
 })
 
