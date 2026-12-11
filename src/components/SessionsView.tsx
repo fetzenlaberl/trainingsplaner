@@ -50,6 +50,8 @@ import { AttendancePanel } from './AttendancePanel'
 import { TodayAttendanceCard } from './TodayAttendanceCard'
 import { deleteAttendance } from '../teams/attendanceDb'
 import { SessionPdfMenu } from './SessionPdfMenu'
+import { LiveTraining } from './LiveTraining'
+import { hasLiveRun } from '../sessions/liveRunStorage'
 import { MessageDialog } from './MessageDialog'
 import { sessionMessage } from '../export/messages'
 import { CalendarButton } from './CalendarButton'
@@ -432,6 +434,7 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
   const [repeating, setRepeating] = useState(false)
   const isTemplate = session.template === true
   const [messageOpen, setMessageOpen] = useState(false)
+  const [liveOpen, setLiveOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [boardPickerOpen, setBoardPickerOpen] = useState(false)
   const setView = useViewStore((s) => s.setView)
@@ -483,6 +486,18 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
           </>
         )}
         {messageOpen && <MessageDialog title="Nachricht an die Gruppe" initial={sessionMessage(session)} onClose={() => setMessageOpen(false)} />}
+        {!isTemplate && (
+          <button
+            type="button"
+            className={`${buttonClass} !bg-emerald-700 hover:!bg-emerald-600`}
+            disabled={session.blocks.length === 0}
+            title={session.blocks.length ? 'Vollbild für den Platz: Block für Block mit Uhr und Signal' : 'Zuerst Blöcke anlegen'}
+            onClick={() => setLiveOpen(true)}
+          >
+            {hasLiveRun(session) ? '▶ Training fortsetzen' : '▶ Training starten'}
+          </button>
+        )}
+        {liveOpen && <LiveTraining session={session} entries={entries} onClose={() => setLiveOpen(false)} />}
         {isTemplate ? (
           <button type="button" className={buttonClass} onClick={onUseTemplate} title="Eine neue Einheit (heute) aus dieser Vorlage anlegen">
             Einheit daraus anlegen

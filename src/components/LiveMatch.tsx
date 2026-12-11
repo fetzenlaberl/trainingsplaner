@@ -1,3 +1,4 @@
+import { useWakeLock } from '../hooks/useWakeLock'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TagActionSet } from '../teams/tagActionSet'
 import { eventText, matchPlayerLabel, matchScore, sortedEvents, type Match, type MatchEventKind, type MatchPlayer } from '../teams/match'
@@ -47,35 +48,6 @@ const NEXT_LABEL: Record<LivePhase | 'before', string> = {
   halftime: '▶ 2. Halbzeit',
   second: '⏹ Abpfiff',
   ended: '',
-}
-
-type WakeLock = { release: () => Promise<void> }
-
-/** Keeps the screen on where the browser allows it, so the clock stays in view. */
-function useWakeLock() {
-  useEffect(() => {
-    const nav = navigator as Navigator & { wakeLock?: { request: (type: 'screen') => Promise<WakeLock> } }
-    let lock: WakeLock | null = null
-    let cancelled = false
-    const request = () => {
-      if (!nav.wakeLock || document.visibilityState !== 'visible') return
-      nav.wakeLock.request('screen').then(
-        (l) => {
-          if (cancelled) void l.release().catch(() => {})
-          else lock = l
-        },
-        () => {},
-      )
-    }
-    request()
-    // The lock ends when the page is hidden; take it again when it comes back.
-    document.addEventListener('visibilitychange', request)
-    return () => {
-      cancelled = true
-      document.removeEventListener('visibilitychange', request)
-      void lock?.release().catch(() => {})
-    }
-  }, [])
 }
 
 /** Full-screen live mode for the touchline: clock, score, big buttons and the latest events. */

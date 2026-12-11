@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState } from 'react'
+import type { LibraryEntry } from '../library/library'
+import { coachingPoints } from '../model/drillSections'
+import { blockEndSignal, unlockSound } from '../hooks/beep'
+import { useFocusTrap } from '../hooks/useFocusTrap'
+import { useWakeLock } from '../hooks/useWakeLock'
+import {
+  addMinute,
+  blockElapsed,
+  blockPlanned,
+  countdownText,
+  goToBlock,
+  pauseRun,
+  remainingMs,
+  resumeRun,
+  startRun,
+  type LiveRun,
+} from '../sessions/liveTraining'
+import { phaseInfo, type TrainingSession } from '../sessions/session'
+import { DrillPlayer } from './DrillPlayer'
+import { clearLiveRun, saveLiveRun, storedRun } from '../sessions/liveRunStorage'
+
+const clock = () => Date.now()
+
+interface Props {
+  session: TrainingSession
+  entries: LibraryEntry[]
+  onClose: () => void
+}
+
+/** Full-screen view for the pitch: the current block with picture, a countdown and big buttons. */
+export function LiveTraining({ session, entries, onClose }: Props) {
+  const ref = useRef<HTMLDivElement>(null)
+  useFocusTrap(ref)
+  useWakeLock()
+  const blocks = session.blocks
+  const [run, setRun] = useState<LiveRun>(() => storedRun(session) ?? startRun(session.id, blocks.length, clock()))
+  const [now, setNow] = useState(clock)
+  const signalled = useRef<string | null>(null)
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(clock()), 250)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  // Remembered on the device, so a reload or a call in between does not lose the clock.
+  useEffect(() => {
+    saveLiveRun(run)
+  }, [run])
+
+  const remaining = remainingMs(run, blocks, now)
+  const running = run.since !== null
+  // One signal when the planned time is up (again after "+1 Min").
+  useEffect(() => {
+    const key = `${run.index}:${run.extraMin[run.index]}`
+    if (running && remaining <= 0 && blockPlanned(run, blocks) > 0 && signalled.current !== key) {
+      signalled.current = key
+      blockEndSignal()
+    }
+  }, [remaining, running, run, blocks])
+
+  const block = blocks[run.index]
+  const next = blocks[run.index + 1]
+  const entry = block?.drillId ? entries.find((e) => e.id === block.drillId) : undefined
+  const points = entry ? coachingPoints(entry.drill.sections) : []
+  const planned = blockPlanned(run, blocks)
+  const progress = planned > 0 ? Math.min(1, blockElapsed(run, now) / planned) : 0
+  const over = remaining < 0 || (planned > 0 && remaining === 0)
+  const act = (change: (r: LiveRun, t: number) => LiveRun) => {
+    unlockSound()
+    setRun((r) => change(r, clock()))
+  }
+
+  function end() {
+    if (!window.confirm('Training beenden? Die Uhr wird zurückgesetzt.')) return
+    clearLiveRun()
+    onClose()
+  }
+
+  if (!block) return null
+  const phase = block.phase ? phaseInfo(block.phase) : null
+  const big = 'flex min-h-14 flex-1 items-center justify-center rounded-xl px-3 text-lg font-semibold active:scale-95 disabled:opacity-40'
+
+  return (
+    <div ref={ref} role="dialog" aria-modal="true" aria-label="Training läuft" className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-slate-100">
+      <div className="flex items-center gap-2 border-b border-slate-800 px-3 py-2">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-sm text-slate-400">{session.title}</div>
+          <div className="text-sm font-semibold">
+            Block {run.index + 1} von {blocks.length}
+          </div>
+        </div>
+        <button type="button" className="rounded-lg bg-slate-800 px-3 py-2 text-sm" onClick={onClose} title="Ansicht schließen – die Uhr läuft weiter">
+          Schließen
+        </button>
+        <button type="button" className="rounded-lg bg-red-900/70 px-3 py-2 text-sm" onClick={end}>
+          ⏹ Beenden
+        </button>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col landscape:flex-row">
+        <div className="relative min-h-0 flex-1 bg-slate-900">
+          {entry ? (
+            <DrillPlayer drill={entry.drill} />
+          ) : (
+            <div className="flex h-full items-center justify-center p-6 text-center text-2xl text-slate-400">{block.board ? '🖊 Seite aus dem Zeichenbrett' : block.title || 'Freier Block'}</div>
+          )}
+        </div>
+
+        <div className="flex shrink-0 flex-col gap-3 overflow-y-auto p-4 landscape:w-[26rem]">
+          <div>
+            {phase && (
+              <span className="mr-2 rounded-full px-2 py-0.5 text-xs font-semibold text-white" style={{ background: phase.color }}>
+                {phase.name}
+              </span>
+            )}
+            <span className="text-xl font-semibold">{block.title || entry?.drill.title || 'Block'}</span>
+          </div>
+
+          <div className={`text-center font-mono text-7xl font-bold tabular-nums ${over ? 'text-red-400' : running ? 'text-emerald-300' : 'text-slate-300'}`} aria-live="off">
+            {countdownText(remaining)}
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+            <div className={`h-full ${over ? 'bg-red-500' : 'bg-emerald-500'}`} style={{ width: `${progress * 100}%` }} />
+          </div>
+          <div className="text-center text-sm text-slate-400">
+            geplant {Math.round(planned / 60_000)} Min{run.extraMin[run.index] ? ` (+${run.extraMin[run.index]})` : ''}
+            {!running && ' · angehalten'}
+          </div>
+
+          <div className="flex gap-2">
+            <button type="button" className={`${big} bg-slate-800`} disabled={run.index === 0} onClick={() => act((r, t) => goToBlock(r, r.index - 1, t))} aria-label="Vorheriger Block">
+              ⏮
+            </button>
+            <button type="button" className={`${big} ${running ? 'bg-amber-600' : 'bg-emerald-600'} flex-[2]`} onClick={() => act((r, t) => (r.since === null ? resumeRun(r, t) : pauseRun(r, t)))}>
+              {running ? '⏸ Pause' : '▶ Start'}
+            </button>
+            <button type="button" className={`${big} bg-slate-800`} onClick={() => act((r) => addMinute(r))}>
+              +1
+            </button>
+          </div>
+          <button type="button" className={`${big} flex-none bg-sky-700`} disabled={!next} onClick={() => act((r, t) => goToBlock(r, r.index + 1, t))}>
+            {next ? `⏭ Nächster Block` : 'Letzter Block'}
+          </button>
+          {next && (
+            <div className="text-sm text-slate-400">
+              Danach: <span className="text-slate-200">{next.title || 'Block'}</span> · {next.durationMin} Min
+            </div>
+          )}
+
+          {block.notes.trim() && <p className="whitespace-pre-wrap rounded-lg bg-slate-900 p-3 text-sm">{block.notes.trim()}</p>}
+          {points.length > 0 && (
+            <div className="rounded-lg bg-slate-900 p-3 text-sm">
+              <div className="mb-1 font-semibold">Coaching-Punkte</div>
+              <ul className="list-disc pl-5">
+                {points.map((p, i) => (
+                  <li key={i}>{p}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
