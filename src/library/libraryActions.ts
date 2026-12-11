@@ -11,7 +11,7 @@ import { useLibraryLink } from './libraryStore'
 /** Thumbnail resolution in pixels per meter (full field ≈ 450 × 300 px). */
 const THUMBNAIL_SCALE = 4
 
-async function createThumbnail(drill: Drill): Promise<string | null> {
+export async function createThumbnail(drill: Drill): Promise<string | null> {
   try {
     const canvas = await renderSceneToCanvas(drill.fieldType, drill.pitch, drill.scenes[0], THUMBNAIL_SCALE, drill.images)
     return canvas.toDataURL('image/jpeg', 0.8)

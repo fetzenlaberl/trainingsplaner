@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { LibraryEntry } from '../library/library'
 import { listEntries } from '../library/libraryDb'
 import { todayIso } from '../store/drillHelpers'
@@ -31,7 +31,8 @@ import { participantCsv, participantTable } from '../teams/homeParticipants'
 import { fileNameFromTitle } from '../model/serialize'
 import { downloadBlob } from '../export/download'
 import { shareOrDownload } from '../export/share'
-import { HOME_FILE_EXTENSION, homeProgramToFile } from '../teams/homeProgramFile'
+import { HOME_FILE_EXTENSION, HomeFileError, homeProgramToFile, parseHomeProgramFile, type ParsedHomeFile } from '../teams/homeProgramFile'
+import { HomeImportDialog } from './HomeImportDialog'
 import { homeProgramMessage } from '../export/messages'
 
 const clock = () => Date.now()
@@ -46,6 +47,8 @@ export function HomeProgramPanel({ team }: { team: Team }) {
   const [programs, setPrograms] = useState<HomeProgram[] | null>(null)
   const [entries, setEntries] = useState<LibraryEntry[]>([])
   const [openId, setOpenId] = useState<string | null>(null)
+  const [importing, setImporting] = useState<ParsedHomeFile | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
   const today = todayIso()
 
   useEffect(() => {
@@ -97,6 +100,30 @@ export function HomeProgramPanel({ team }: { team: Team }) {
         <button type="button" className={buttonClass} onClick={add}>
           + Neues Heimprogramm
         </button>
+        <button type="button" className={buttonClass} onClick={() => fileInput.current?.click()} title="Eine Heimprogramm-Datei (.heimprogramm.json) zu dieser Mannschaft holen">
+          📂 Datei öffnen
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".json,application/json"
+          className="hidden"
+          onChange={(e) => {
+            const chosen = e.target.files?.[0]
+            e.target.value = ''
+            if (!chosen) return
+            chosen.text().then(
+              (text) => {
+                try {
+                  setImporting(parseHomeProgramFile(text))
+                } catch (err) {
+                  window.alert(err instanceof HomeFileError ? err.message : 'Die Datei konnte nicht gelesen werden.')
+                }
+              },
+              () => window.alert('Die Datei konnte nicht gelesen werden.'),
+            )
+          }}
+        />
         <p className="text-xs text-slate-400">Übungen für zu Hause und wer sie gemacht hat – bleibt nur auf diesem Gerät (kommt mit in die Sicherung).</p>
       </div>
       {programs.length === 0 ? (
@@ -124,6 +151,20 @@ export function HomeProgramPanel({ team }: { team: Team }) {
             )
           })}
         </ul>
+      )}
+      {importing && (
+        <HomeImportDialog
+          file={importing}
+          team={team}
+          entries={entries}
+          onClose={() => setImporting(null)}
+          onImported={(p, added) => {
+            setImporting(null)
+            setEntries((list) => [...added, ...list])
+            setPrograms((list) => sortPrograms([p, ...(list ?? [])], todayIso()))
+            setOpenId(p.id)
+          }}
+        />
       )}
       {open && <ProgramEditor key={open.id} program={open} team={team} entries={entries} today={today} onChange={save} onDelete={() => remove(open)} />}
     </div>
