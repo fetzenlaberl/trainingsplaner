@@ -5,6 +5,7 @@ import { totalMinutes, type TrainingSession } from '../sessions/session'
 import type { Attendance } from './attendance'
 import type { Match } from './match'
 import { matchPlayerStats } from './matchStats'
+import type { TeamPlayer } from './team'
 
 export interface LoadEntry {
   playerId: string
@@ -111,4 +112,59 @@ export function dayLoad(entries: LoadEntry[], date: string): number {
   for (const e of entries) if (e.date === date) perPlayer.set(e.playerId, (perPlayer.get(e.playerId) ?? 0) + e.load)
   if (perPlayer.size === 0) return 0
   return Math.round([...perPlayer.values()].reduce((a, b) => a + b, 0) / perPlayer.size)
+}
+
+export interface PlayerLoadRow {
+  player: TeamPlayer
+  /** Weekly sums, oldest first (same weeks as passed in) */
+  weeks: number[]
+  trend: LoadTrend
+}
+
+/** One row per squad player: weekly sums and the trend of the last week. */
+export function playerLoadRows(players: TeamPlayer[], entries: LoadEntry[], weeks: string[]): PlayerLoadRow[] {
+  return players.map((player) => {
+    const sums = weekSums(entries, weeks, player.id)
+    return { player, weeks: sums, trend: loadTrend(sums) }
+  })
+}
+
+export type LoadSort = 'flag' | 'current' | 'number' | 'name'
+
+export const LOAD_SORTS: { key: LoadSort; name: string }[] = [
+  { key: 'flag', name: 'Auffällige zuerst' },
+  { key: 'current', name: 'Diese Woche (höchste zuerst)' },
+  { key: 'number', name: 'Nummer' },
+  { key: 'name', name: 'Name' },
+]
+
+const FLAG_ORDER: Record<LoadFlag, number> = { high: 0, low: 1, ok: 2, unknown: 3 }
+
+export function sortLoadRows(rows: PlayerLoadRow[], key: LoadSort): PlayerLoadRow[] {
+  const result = [...rows]
+  const num = (r: PlayerLoadRow) => {
+    const n = Number.parseInt(r.player.number, 10)
+    return Number.isNaN(n) ? Infinity : n
+  }
+  if (key === 'flag') result.sort((a, b) => FLAG_ORDER[a.trend.flag] - FLAG_ORDER[b.trend.flag] || (b.trend.ratio ?? 0) - (a.trend.ratio ?? 0))
+  if (key === 'current') result.sort((a, b) => b.trend.current - a.trend.current)
+  if (key === 'number') result.sort((a, b) => num(a) - num(b))
+  if (key === 'name') result.sort((a, b) => a.player.name.localeCompare(b.player.name, 'de'))
+  return result
+}
+
+function csvCell(value: string | number): string {
+  const s = String(value)
+  return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+/** Table for Excel: one row per player, one column per week (Monday's date), trend at the end. */
+export function loadCsv(rows: PlayerLoadRow[], weeks: string[]): string {
+  const header = ['Nr.', 'Name', ...weeks.map((w) => `Woche ab ${w.slice(8, 10)}.${w.slice(5, 7)}.${w.slice(0, 4)}`), 'Schnitt 4 Wochen davor', 'Verhältnis', 'Hinweis']
+  const lines = rows.map((r) =>
+    [r.player.number, r.player.name, ...r.weeks, r.trend.average ?? '', r.trend.ratio === null ? '' : String(r.trend.ratio).replace('.', ','), FLAG_TEXT[r.trend.flag]]
+      .map(csvCell)
+      .join(';'),
+  )
+  return '﻿' + [header.join(';'), ...lines].join('\r\n') + '\r\n'
 }

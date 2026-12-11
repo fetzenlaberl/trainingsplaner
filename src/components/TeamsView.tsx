@@ -29,6 +29,7 @@ import { SaveButton } from './SaveButton'
 import { TrashIcon } from './TrashIcon'
 import { PlayerProfileDialog } from './PlayerProfileDialog'
 import { DevelopmentPanel } from './DevelopmentPanel'
+import { LoadPanel } from './LoadPanel'
 import { openGoals } from '../teams/playerProfile'
 import { MatchesPanel } from './MatchesPanel'
 import { SeasonStatsPanel } from './SeasonStatsPanel'
@@ -52,8 +53,12 @@ export function TeamsView() {
   const [teams, setTeams] = useState<Team[] | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<'squad' | 'matches' | 'stats' | 'development'>('squad')
+  const [tab, setTab] = useState<'squad' | 'matches' | 'stats' | 'development' | 'load'>('squad')
   const phone = useIsPhone()
+  // On the phone the tabs scroll sideways: keep the chosen one in view.
+  useEffect(() => {
+    if (phone) document.querySelector('[aria-label="Ansicht der Mannschaft"] [aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [phone, tab])
 
   useEffect(() => {
     let cancelled = false
@@ -110,7 +115,7 @@ export function TeamsView() {
     <div
       role="tablist"
       aria-label="Ansicht der Mannschaft"
-      className={`mx-auto flex max-w-3xl gap-1 border-b border-slate-700 ${phone ? 'w-full' : 'mb-4'}`}
+      className={`mx-auto flex max-w-3xl gap-1 border-b border-slate-700 ${phone ? 'w-full overflow-x-auto [scrollbar-width:none]' : 'mb-4'}`}
     >
       {(
         [
@@ -118,6 +123,7 @@ export function TeamsView() {
           ['matches', phone ? 'Spiele' : 'Spielberichte'],
           ['stats', 'Auswertung'],
           ['development', 'Entwicklung'],
+          ['load', 'Belastung'],
         ] as const
       ).map(([key, label]) => (
         <button
@@ -148,6 +154,8 @@ export function TeamsView() {
       />
     ) : tab === 'matches' ? (
       <MatchesPanel key={selected.id} team={selected} />
+    ) : tab === 'load' ? (
+      <LoadPanel key={selected.id} team={selected} />
     ) : tab === 'development' ? (
       <DevelopmentPanel key={selected.id} team={selected} onChange={update} />
     ) : (

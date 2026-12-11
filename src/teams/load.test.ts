@@ -60,3 +60,28 @@ describe('training load', () => {
     expect(loadTrend([]).flag).toBe('unknown')
   })
 })
+
+describe('player load table', () => {
+  it('builds rows, sorts conspicuous players first and writes CSV', async () => {
+    const { playerLoadRows, sortLoadRows, loadCsv } = await import('./load')
+    const weeks = ['2026-11-09', '2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07']
+    const p = (id: string, number: string, name: string) => ({ id, number, name, position: null, starter: true })
+    const entries = [
+      ...weeks.slice(0, 4).flatMap((w) => [
+        { playerId: 'a', date: w, load: 1000, source: 'training' as const },
+        { playerId: 'b', date: w, load: 1000, source: 'training' as const },
+      ]),
+      { playerId: 'a', date: '2026-12-08', load: 1500, source: 'training' as const },
+      { playerId: 'b', date: '2026-12-08', load: 1000, source: 'training' as const },
+    ]
+    const rows = playerLoadRows([p('b', '2', 'Ben'), p('a', '7', 'Ada'), p('c', '1', 'Cem')], entries, weeks)
+    expect(rows[1].weeks).toEqual([1000, 1000, 1000, 1000, 1500])
+    expect(rows[1].trend.flag).toBe('high')
+    expect(rows[2].trend.flag).toBe('unknown')
+    expect(sortLoadRows(rows, 'flag').map((r) => r.player.name)).toEqual(['Ada', 'Ben', 'Cem'])
+    expect(sortLoadRows(rows, 'number').map((r) => r.player.name)).toEqual(['Cem', 'Ben', 'Ada'])
+    const csv = loadCsv(rows, weeks)
+    expect(csv.split('\r\n')[0]).toContain('Woche ab 09.11.2026')
+    expect(csv).toContain('7;Ada;1000;1000;1000;1000;1500;1000;1,5;steigt schnell')
+  })
+})
