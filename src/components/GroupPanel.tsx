@@ -7,6 +7,8 @@ import {
   saveGroupSettings,
   GROUP_OBJECTS,
   GROUP_SHAPES,
+  GROUP_FORMATIONS,
+  FIXED_COUNT,
   groupCount,
   groupOffsets,
   MAX_GROUP_COUNT,
@@ -45,6 +47,13 @@ interface Props {
   onStartDrag: (e: ReactPointerEvent, settings: GroupSettings) => void
 }
 
+/** Switching to or from a formation also sets a fitting size (width of the team vs. spacing of cones). */
+function shapeChange(settings: GroupSettings, shape: GroupShape): Partial<GroupSettings> {
+  if (shape === 'formation' && settings.shape !== 'formation') return { shape, size: Math.max(settings.size, 40), object: settings.object.startsWith('player') ? settings.object : 'player-red' }
+  if (shape !== 'formation' && settings.shape === 'formation') return { shape, size: 2 }
+  return { shape }
+}
+
 /** "Gruppe": choose object, shape, count and spacing, then drag the whole group onto the field. */
 export function GroupPanel({ onStartDrag }: Props) {
   const [settings, setSettings] = useState(loadGroupSettings)
@@ -78,7 +87,7 @@ export function GroupPanel({ onStartDrag }: Props) {
       </label>
       <label className="flex flex-col gap-1">
         Form
-        <select className={fieldClass} value={settings.shape} onChange={(e) => change({ shape: e.target.value as GroupShape })}>
+        <select className={fieldClass} value={settings.shape} onChange={(e) => change(shapeChange(settings, e.target.value as GroupShape))}>
           {GROUP_SHAPES.map((s) => (
             <option key={s.key} value={s.key}>
               {s.name}
@@ -86,8 +95,20 @@ export function GroupPanel({ onStartDrag }: Props) {
           ))}
         </select>
       </label>
+      {settings.shape === 'formation' && (
+        <label className="flex flex-col gap-1">
+          Formation
+          <select className={fieldClass} value={settings.formation} onChange={(e) => change({ formation: e.target.value })}>
+            {GROUP_FORMATIONS.map((f) => (
+              <option key={f.key} value={f.key}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className="flex gap-2">
-        {settings.shape !== 'square' && (
+        {FIXED_COUNT[settings.shape] === undefined && (
           <label className="flex flex-1 flex-col gap-1">
             Anzahl
             <input

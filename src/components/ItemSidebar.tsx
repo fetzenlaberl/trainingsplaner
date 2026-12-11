@@ -10,7 +10,7 @@ import { CollapseButton } from './CollapseControls'
 import { ItemPreview } from './ItemPreview'
 import { SquadPanel } from './SquadPanel'
 import { GroupDots, GroupPanel } from './GroupPanel'
-import { facingCentre, groupPositions, groupTemplate, type GroupSettings } from '../items/groupShapes'
+import { facingCentre, formationFacing, groupPositions, groupTemplate, type GroupSettings } from '../items/groupShapes'
 import { ZonePreview } from './ZonePreview'
 import type { DropTarget } from './PitchStage'
 
@@ -151,8 +151,17 @@ export function ItemSidebar({ dropTargetRef }: ItemSidebarProps) {
         const template = groupTemplate(dragged.settings)
         const item = withRememberedStyle(template)
         const places = groupPositions(dragged.settings, pos, useDrillStore.getState().pitch.orientation)
-        const facing = dragged.settings.shape === 'circle' && item.type === 'player'
-        const ids = addItems(places.map((p) => ({ item: facing ? { ...item, rotation: facingCentre(p, pos) } : item, x: p.x, y: p.y })))
+        const orientation = useDrillStore.getState().pitch.orientation
+        const isPlayer = item.type === 'player'
+        const formation = dragged.settings.shape === 'formation'
+        const look = (p: { x: number; y: number }, i: number) => {
+          if (!isPlayer) return item
+          if (dragged.settings.shape === 'circle') return { ...item, rotation: facingCentre(p, pos) }
+          // A formation plays to the right of the screen; shirt numbers 1 (goalkeeper) to 11.
+          if (formation) return { ...item, rotation: formationFacing(pos, orientation), ...(item.label === 'N' ? {} : { label: String(i + 1) }) }
+          return item
+        }
+        const ids = addItems(places.map((p, i) => ({ item: look(p, i), x: p.x, y: p.y })))
         for (const id of ids) noteOrigin(id, template.key)
         selectMany(ids)
         return

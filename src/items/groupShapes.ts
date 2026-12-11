@@ -1,12 +1,13 @@
-// "Gruppe setzen": several objects of one kind at once, as a row, circle, grid, zigzag or the
-// four corners of a square. Places are worked out on the screen ("view") around the drop
+// "Gruppe setzen": several objects of one kind at once, as a row, circle, grid, zigzag, the
+// corners of a square, diamond, hexagon or octagon, a Y, or a formation (4-4-2 …). Places are worked out on the screen ("view") around the drop
 // point, so a row is level on the screen also in portrait.
 
 import { fromView, toView, type Orientation } from '../field/orientation'
 import type { Point } from '../model/types'
 import { ITEM_TEMPLATES, type ItemTemplate } from './palette'
+import { FORMATIONS } from '../teams/formations'
 
-export type GroupShape = 'row' | 'circle' | 'grid' | 'zigzag' | 'square'
+export type GroupShape = 'row' | 'circle' | 'grid' | 'zigzag' | 'square' | 'diamond' | 'hexagon' | 'octagon' | 'y' | 'formation'
 
 export const GROUP_SHAPES: { key: GroupShape; name: string; size: string }[] = [
   { key: 'row', name: 'Reihe', size: 'Abstand' },
@@ -14,7 +15,18 @@ export const GROUP_SHAPES: { key: GroupShape; name: string; size: string }[] = [
   { key: 'grid', name: 'Raster', size: 'Abstand' },
   { key: 'zigzag', name: 'Zickzack', size: 'Abstand' },
   { key: 'square', name: 'Quadrat (4 Ecken)', size: 'Seitenlänge' },
+  { key: 'diamond', name: 'Raute (4 Ecken)', size: 'Diagonale' },
+  { key: 'hexagon', name: 'Sechseck (6 Ecken)', size: 'Durchmesser' },
+  { key: 'octagon', name: 'Achteck (8 Ecken)', size: 'Durchmesser' },
+  { key: 'y', name: 'Ypsilon (4)', size: 'Abstand' },
+  { key: 'formation', name: 'Formation (11)', size: 'Breite' },
 ]
+
+/** Formations offered for groups: the line-up systems of the squad (4-4-2, 4-2-3-1, 3-5-2 …). */
+export const GROUP_FORMATIONS = FORMATIONS.map((f) => ({ key: f.key, name: f.name }))
+
+/** Shapes with a fixed number of places (no "Anzahl" field). */
+export const FIXED_COUNT: Partial<Record<GroupShape, number>> = { square: 4, diamond: 4, hexagon: 6, octagon: 8, y: 4, formation: 11 }
 
 /** Objects offered for groups (keys of `ITEM_TEMPLATES`). */
 export const GROUP_OBJECTS = [
@@ -39,6 +51,8 @@ export interface GroupSettings {
   size: number
   /** Columns of a grid */
   columns: number
+  /** Key of the formation (shape "formation") */
+  formation: string
 }
 
 export const MIN_GROUP_COUNT = 2
@@ -46,7 +60,10 @@ export const MAX_GROUP_COUNT = 30
 export const MIN_GROUP_SIZE = 0.5
 export const MAX_GROUP_SIZE = 100
 
-export const DEFAULT_GROUP: GroupSettings = { object: 'cone', shape: 'row', count: 6, size: 2, columns: 3 }
+export const DEFAULT_GROUP: GroupSettings = { object: 'cone', shape: 'row', count: 6, size: 2, columns: 3, formation: '4-4-2' }
+
+/** Depth of a formation compared with its width (half a pitch: 52.5 × 68 m). */
+const FORMATION_DEPTH = 52.5 / 68
 
 const clamp = (v: number, min: number, max: number, fallback: number) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback)
 
@@ -59,12 +76,27 @@ export function cleanGroupSettings(value: Partial<GroupSettings> | null | undefi
     count: Math.round(clamp(Number(v.count), MIN_GROUP_COUNT, MAX_GROUP_COUNT, DEFAULT_GROUP.count)),
     size: clamp(Number(v.size), MIN_GROUP_SIZE, MAX_GROUP_SIZE, DEFAULT_GROUP.size),
     columns: Math.round(clamp(Number(v.columns), 1, MAX_GROUP_COUNT, DEFAULT_GROUP.columns)),
+    formation: FORMATIONS.some((f) => f.key === v.formation) ? (v.formation as string) : DEFAULT_GROUP.formation,
   }
 }
 
-/** How many objects a shape really places (a square always has four). */
+/** How many objects a shape really places (a square always has four, a formation eleven). */
 export function groupCount(settings: GroupSettings): number {
-  return settings.shape === 'square' ? 4 : settings.count
+  if (settings.shape === 'formation') return formationOf(settings).slots.length
+  return FIXED_COUNT[settings.shape] ?? settings.count
+}
+
+function formationOf(settings: GroupSettings) {
+  return FORMATIONS.find((f) => f.key === settings.formation) ?? FORMATIONS[0]
+}
+
+/** Corners of a regular polygon with the diameter, the first one at the top (a flat side up for even counts > 4). */
+function polygon(n: number, diameter: number, turn: number): Point[] {
+  const r = diameter / 2
+  return Array.from({ length: n }, (_, i) => {
+    const a = -Math.PI / 2 + turn + (i * 2 * Math.PI) / n
+    return { x: round(r * Math.cos(a)), y: round(r * Math.sin(a)) }
+  })
 }
 
 /** Places on the screen (meters), centred on (0, 0). */
@@ -84,6 +116,27 @@ export function groupOffsets(settings: GroupSettings): Point[] {
         const a = -Math.PI / 2 + (i * 2 * Math.PI) / n
         return { x: round(r * Math.cos(a)), y: round(r * Math.sin(a)) }
       })
+    }
+    case 'diamond':
+      return polygon(4, size, 0)
+    case 'hexagon':
+      return polygon(6, size, Math.PI / 6)
+    case 'octagon':
+      return polygon(8, size, Math.PI / 8)
+    case 'y': {
+      // Foot, fork and two arms at 45°, every leg as long as the spacing; centred on the fork.
+      const d = round(size / Math.SQRT2)
+      return [
+        { x: 0, y: size },
+        { x: 0, y: 0 },
+        { x: -d, y: -d },
+        { x: d, y: -d },
+      ]
+    }
+    case 'formation': {
+      // Playing to the right on the screen; the goalkeeper first. Size = width of the formation.
+      const depth = size * FORMATION_DEPTH
+      return formationOf(settings).slots.map((s) => ({ x: round((s.depth - 0.5) * depth), y: round((s.width - 0.5) * size) }))
     }
     case 'square': {
       const h = size / 2
@@ -109,6 +162,12 @@ export function groupPositions(settings: GroupSettings, at: Point, orientation: 
     const p = fromView({ x: centre.x + o.x, y: centre.y + o.y }, orientation)
     return { x: round(p.x), y: round(p.y) }
   })
+}
+
+/** Facing (field degrees) of players in a formation: towards the right of the screen. */
+export function formationFacing(at: Point, orientation: Orientation): number {
+  const v = toView(at, orientation)
+  return facingCentre(at, fromView({ x: v.x + 1, y: v.y }, orientation))
 }
 
 /** Facing of a player in a circle: towards the middle (whole degrees, 0–359, field coordinates). */

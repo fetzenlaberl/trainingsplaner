@@ -55,7 +55,54 @@ describe('group shapes', () => {
       count: 30,
       size: 0.5,
       columns: 1,
+      formation: '4-4-2',
     })
     expect(groupTemplate(settings({ object: 'player-red' })).item.type).toBe('player')
+  })
+})
+
+describe('more group shapes', () => {
+  it('places diamond, hexagon and octagon on a circle with the diameter', () => {
+    const diamond = groupOffsets(settings({ shape: 'diamond', size: 10, count: 20 }))
+    expect(diamond).toEqual([
+      { x: 0, y: -5 },
+      { x: 5, y: 0 },
+      { x: 0, y: 5 },
+      { x: -5, y: 0 },
+    ])
+    for (const [shape, n] of [
+      ['hexagon', 6],
+      ['octagon', 8],
+    ] as const) {
+      const corners = groupOffsets(settings({ shape, size: 10 }))
+      expect(corners).toHaveLength(n)
+      expect(groupCount(settings({ shape, count: 3 }))).toBe(n)
+      for (const p of corners) expect(Math.hypot(p.x, p.y)).toBeCloseTo(5)
+      // A flat side on top: the two top corners are level.
+      const top = [...corners].sort((a, b) => a.y - b.y).slice(0, 2)
+      expect(top[0].y).toBeCloseTo(top[1].y)
+    }
+  })
+
+  it('places a Y with foot, fork and two arms', () => {
+    const y = groupOffsets(settings({ shape: 'y', size: 10 }))
+    expect(y).toHaveLength(4)
+    expect(y[0]).toEqual({ x: 0, y: 10 })
+    expect(y[1]).toEqual({ x: 0, y: 0 })
+    expect(Math.hypot(y[2].x, y[2].y)).toBeCloseTo(10)
+    expect(y[2].x).toBeCloseTo(-y[3].x)
+  })
+
+  it('places a formation with the goalkeeper first, playing to the right', () => {
+    const f = settings({ shape: 'formation', formation: '4-2-3-1', size: 40 })
+    const places = groupOffsets(f)
+    expect(groupCount(f)).toBe(11)
+    expect(places).toHaveLength(11)
+    // Goalkeeper furthest left, striker furthest right, everybody within the width.
+    expect(Math.min(...places.map((p) => p.x))).toBe(places[0].x)
+    expect(Math.max(...places.map((p) => p.x))).toBe(places[10].x)
+    for (const p of places) expect(Math.abs(p.y)).toBeLessThanOrEqual(20)
+    expect(cleanGroupSettings({ shape: 'formation', formation: 'gibt es nicht' }).formation).toBe('4-4-2')
+    expect(cleanGroupSettings({ shape: 'formation', formation: '3-5-2' }).formation).toBe('3-5-2')
   })
 })
