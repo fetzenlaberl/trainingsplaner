@@ -1,16 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { LibraryEntry } from '../library/library'
 import {
   CONTENT_COLORS,
   CONTENT_KEYS,
   CONTENT_PERIODS,
-  contentLabel,
   contentSessions,
   contentSummary,
+  lastTrained,
   percent,
   periodRange,
   rangeWeeks,
   sessionTeams,
+  staleContent,
   weeklyContent,
   type ContentKey,
   type ContentPeriod,
@@ -20,7 +21,10 @@ import { isoWeek } from '../sessions/week'
 import { todayIso } from '../store/drillHelpers'
 import type { DateRange } from '../teams/seasonStats'
 import { rangeText } from '../teams/seasonPdf'
-import { inputClass } from './ui'
+import { listTeams, putTeam } from '../teams/teamDb'
+import { withTargets, type ContentTargets, type Team } from '../teams/team'
+import { CategoryRows, StaleHint, TargetEditor } from './ContentTargets'
+import { buttonClass, inputClass } from './ui'
 
 const PERIOD_KEY = 'trainingsplaner.contentPeriod'
 const TEAM_KEY = 'trainingsplaner.contentTeam'
@@ -80,10 +84,32 @@ export function ContentPanel({ sessions, entries }: { sessions: TrainingSession[
     return CONTENT_PERIODS.some((p) => p.key === v) ? (v as ContentPeriod) : '4w'
   })
   const [custom, setCustom] = useState<DateRange>(() => periodRange('4w', today))
-  const teams = sessionTeams(sessions)
+  const [squads, setSquads] = useState<Team[]>([])
+  const [editing, setEditing] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    listTeams().then(
+      (loaded) => {
+        if (!cancelled) setSquads(loaded)
+      },
+      (err) => console.error(err),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [])
+  // Team names from the sessions and the squads (a squad without sessions simply shows nothing).
+  const teams = [...new Set([...sessionTeams(sessions), ...squads.map((t) => t.name.trim()).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'de'))
   const [teamChoice, setTeamChoice] = useState<string>(() => stored(TEAM_KEY) ?? '')
-  // A remembered team that no longer appears in any session falls back to all teams.
+  // A remembered team that no longer appears anywhere falls back to all teams.
   const team = teams.includes(teamChoice) ? teamChoice : null
+  // The targets belong to a squad: the chosen one, or the only one when all teams are shown.
+  const squad = team
+    ? (squads.find((t) => t.name.trim().toLocaleLowerCase('de') === team.toLocaleLowerCase('de')) ?? null)
+    : squads.length === 1
+      ? squads[0]
+      : null
+  const targets = squad?.contentTargets ?? null
 
   const range = period === 'custom' ? custom : periodRange(period, today)
   const chosen = contentSessions(sessions, range, team)
@@ -91,8 +117,28 @@ export function ContentPanel({ sessions, entries }: { sessions: TrainingSession[
   const weeks = rangeWeeks(range, today)
   const weekly = weeklyContent(chosen, entries, weeks)
   const phaseTotal = summary.byPhase.reduce((s, p) => s + p.minutes, 0)
-  const maxCategory = Math.max(...CONTENT_KEYS.map((k) => summary.byCategory[k]), 1)
-  const rows = CONTENT_KEYS.filter((k) => k !== 'none' || summary.byCategory.none > 0)
+  const stale = targets ? staleContent(targets, lastTrained(contentSessions(sessions, { from: '', to: today }, team), entries, today), today) : []
+  const targetHint =
+    squads.length === 0
+      ? 'Für ein Soll zuerst unter „Mannschaft“ eine Mannschaft anlegen.'
+      : team && !squad
+        ? `„${team}“ gibt es nicht als Mannschaft – das Soll gehört zu einer Mannschaft.`
+        : !squad
+          ? 'Für Soll und Ist oben eine Mannschaft wählen.'
+          : null
+
+  function saveTargets(next: ContentTargets | null) {
+    if (!squad) return
+    const updated: Team = { ...squad, updatedAt: Date.now() }
+    delete updated.contentTargets
+    Object.assign(updated, withTargets(next))
+    setSquads((list) => list.map((t) => (t.id === updated.id ? updated : t)))
+    setEditing(false)
+    putTeam(updated).catch((err) => {
+      console.error(err)
+      window.alert('Das Soll konnte nicht gespeichert werden.')
+    })
+  }
 
   return (
     <div className="h-full overflow-y-auto p-3">
@@ -122,6 +168,7 @@ export function ContentPanel({ sessions, entries }: { sessions: TrainingSession[
               value={team ?? ''}
               onChange={(e) => {
                 setTeamChoice(e.target.value)
+                setEditing(false)
                 remember(TEAM_KEY, e.target.value)
               }}
             >
@@ -167,23 +214,20 @@ export function ContentPanel({ sessions, entries }: { sessions: TrainingSession[
         ) : (
           <>
             <section className="flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900 p-4">
-              <h3 className="font-semibold text-white">Nach Kategorie</h3>
-              <ul className="flex flex-col gap-1.5">
-                {rows.map((k) => {
-                  const min = summary.byCategory[k]
-                  return (
-                    <li key={k} className="flex items-center gap-2 text-sm">
-                      <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: CONTENT_COLORS[k] }} />
-                      <span className={`w-28 shrink-0 ${min ? 'text-slate-100' : 'text-slate-500'}`}>{contentLabel(k)}</span>
-                      <div className="h-3 min-w-0 flex-1 rounded-sm bg-slate-800">
-                        <div className="h-full rounded-sm" style={{ width: `${(min / maxCategory) * 100}%`, background: CONTENT_COLORS[k] }} />
-                      </div>
-                      <span className="w-16 shrink-0 text-right text-slate-200 tabular-nums">{min} min</span>
-                      <span className="w-10 shrink-0 text-right text-xs text-slate-400 tabular-nums">{Math.round(percent(min, summary.minutes))} %</span>
-                    </li>
-                  )
-                })}
-              </ul>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-white">Nach Kategorie</h3>
+                {squad && !editing && (
+                  <button type="button" className={buttonClass} onClick={() => setEditing(true)}>
+                    🎯 {targets ? 'Soll ändern' : 'Soll festlegen'}
+                  </button>
+                )}
+              </div>
+              {editing && squad && (
+                <TargetEditor key={squad.id} teamName={squad.name} targets={targets} onSave={saveTargets} onCancel={() => setEditing(false)} />
+              )}
+              <StaleHint stale={stale} />
+              <CategoryRows summary={summary} targets={targets} />
+              {targetHint && <p className="text-xs text-slate-500">{targetHint}</p>}
               {summary.byCategory.none > 0 && (
                 <p className="text-xs text-slate-500">„ohne Kategorie“ = freie Blöcke und Übungen ohne Kategorie (in der Übung unter „Details“ einstellbar).</p>
               )}

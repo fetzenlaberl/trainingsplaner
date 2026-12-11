@@ -7,6 +7,7 @@ import { addDays } from './week'
 import { BLOCK_PHASES, type BlockPhase, type TrainingSession } from './session'
 import { lastWeeks, weekStart } from '../teams/load'
 import { presetRange, type DateRange } from '../teams/seasonStats'
+import type { ContentTargets } from '../teams/team'
 
 /** Category key of a block: a drill category or 'none' (free block, deleted drill, drill without category). */
 export type ContentKey = Category | 'none'
@@ -135,4 +136,60 @@ export function weeklyContent(sessions: TrainingSession[], entries: LibraryEntry
     }
   }
   return result
+}
+
+/** Above this many percentage points between actual and wanted share a category is "too little" / "too much". */
+export const TARGET_TOLERANCE = 10
+/** A category with a target that was not trained for more than this many days counts as "long not trained". */
+export const STALE_CONTENT_DAYS = 21
+
+export type TargetFlag = 'low' | 'high' | 'ok'
+
+export const TARGET_FLAG_TEXT: Record<TargetFlag, string> = { low: 'zu wenig', high: 'zu viel', ok: 'passt' }
+
+/** Comparison of actual and wanted share; null without a target for the category. */
+export function targetFlag(actualPercent: number, target: number | undefined): TargetFlag | null {
+  if (!target) return null
+  if (actualPercent < target - TARGET_TOLERANCE) return 'low'
+  if (actualPercent > target + TARGET_TOLERANCE) return 'high'
+  return 'ok'
+}
+
+export function targetSum(targets: ContentTargets): number {
+  return CATEGORIES.reduce((s, c) => s + (targets[c] ?? 0), 0)
+}
+
+/** Last date each category was trained, up to and including `today` (null = never). */
+export function lastTrained(sessions: TrainingSession[], entries: LibraryEntry[], today: string): Record<Category, string | null> {
+  const byId = new Map(entries.map((e) => [e.id, e]))
+  const result = Object.fromEntries(CATEGORIES.map((c) => [c, null])) as Record<Category, string | null>
+  for (const s of sessions) {
+    if (s.date > today) continue
+    for (const b of s.blocks) {
+      if (b.phase === 'break') continue
+      const c = blockCategory(b.drillId, byId)
+      if (c !== 'none' && (!result[c] || s.date > result[c]!)) result[c] = s.date
+    }
+  }
+  return result
+}
+
+export interface StaleContent {
+  category: Category
+  /** Last date or null = never */
+  last: string | null
+  /** Whole days since the last time */
+  days: number | null
+}
+
+/** Categories with a target that were not trained for more than STALE_CONTENT_DAYS days (never first). */
+export function staleContent(targets: ContentTargets, last: Record<Category, string | null>, today: string): StaleContent[] {
+  const day = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)))
+  return CATEGORIES.filter((c) => targets[c])
+    .map((category) => {
+      const l = last[category]
+      return { category, last: l, days: l ? Math.round((day(today) - day(l)) / 86_400_000) : null }
+    })
+    .filter((s) => s.days === null || s.days > STALE_CONTENT_DAYS)
+    .sort((a, b) => (b.days ?? Infinity) - (a.days ?? Infinity))
 }

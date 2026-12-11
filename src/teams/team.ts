@@ -1,5 +1,7 @@
 // Squads (teams with players) and their validation for backups.
 import { profileFromData, type PlayerProfile } from './playerProfile'
+import { CATEGORIES } from '../model/serialize'
+import type { Category } from '../model/types'
 
 export type Position =
   | 'TW'
@@ -105,6 +107,25 @@ export interface TeamPlayer {
   profile?: PlayerProfile
 }
 
+/** Wanted share per drill category in percent (whole numbers 0–100; categories without a value are left out). */
+export type ContentTargets = Partial<Record<Category, number>>
+
+/** Valid targets (whole percent 1–100 per known category), or null when none are left. */
+export function contentTargetsFromData(value: unknown): ContentTargets | null {
+  if (!isRecord(value)) return null
+  const result: ContentTargets = {}
+  for (const c of CATEGORIES) {
+    const v = value[c]
+    if (typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 100) result[c] = v
+  }
+  return Object.keys(result).length > 0 ? result : null
+}
+
+/** Spread helper: the field only when there are targets. */
+export function withTargets(targets: ContentTargets | null): { contentTargets?: ContentTargets } {
+  return targets ? { contentTargets: targets } : {}
+}
+
 export interface Team {
   id: string
   name: string
@@ -112,6 +133,8 @@ export interface Team {
   players: TeamPlayer[]
   /** Removed players that can still be restored (newest first) */
   trash?: TeamPlayer[]
+  /** Wanted share of the training content per drill category in percent (missing = none set) */
+  contentTargets?: ContentTargets
   createdAt: number
   updatedAt: number
 }
@@ -280,6 +303,7 @@ export function teamFromData(value: unknown): Team | null {
     color: value.color,
     players,
     ...(trash.length > 0 ? { trash: trash.slice(0, MAX_TRASH) } : {}),
+    ...withTargets(contentTargetsFromData(value.contentTargets)),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
   }
