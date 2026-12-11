@@ -1,3 +1,6 @@
+import { listAttendance } from '../teams/attendanceDb'
+import type { Attendance } from '../teams/attendance'
+import { dayLoad, loadEntries } from '../teams/load'
 import { CalendarButton } from './CalendarButton'
 import { matchEvent, sessionEvent } from '../export/calendar'
 import type { Match } from '../teams/match'
@@ -61,12 +64,14 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
   const [copying, setCopying] = useState(false)
   const [lastImport, setLastImport] = useState(loadLastImport)
   const [matches, setMatches] = useState<{ match: Match; teamName: string }[]>([])
+  const [attendances, setAttendances] = useState<Attendance[]>([])
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([listMatches(), listTeams()]).then(
-      ([all, teams]) => {
+    Promise.all([listMatches(), listTeams(), listAttendance()]).then(
+      ([all, teams, attendance]) => {
         if (cancelled) return
+        setAttendances(attendance)
         const names = new Map(teams.map((t) => [t.id, t.name]))
         setMatches(all.filter((m) => names.has(m.teamId)).map((match) => ({ match, teamName: names.get(match.teamId)! })))
       },
@@ -76,6 +81,13 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
       cancelled = true
     }
   }, [])
+
+  // Measured load (exertion × minutes) of the shown days, all teams together.
+  const entries = loadEntries(
+    attendances,
+    sessions,
+    matches.map((m) => m.match),
+  )
 
   /** Sessions and matches of the shown week as calendar events. */
   function weekEvents() {
@@ -246,6 +258,11 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
                   ))}
                 </select>
               </label>
+              {dayLoad(entries, date) > 0 && (
+                <p className="text-xs text-slate-400" title="Gemessene Belastung: Anstrengung × Minuten, Schnitt der Spieler (aus Anwesenheit und Spielberichten)">
+                  Gemessen: <span className="font-semibold text-slate-200">{dayLoad(entries, date)}</span> AU
+                </p>
+              )}
             </div>
           )
         })}
