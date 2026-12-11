@@ -62,3 +62,11 @@ export function recentAttendance(attendances: Attendance[], playerId: string, un
   }
   return { present, total }
 }
+
+/**
+ * Link that opens WhatsApp (app or WhatsApp Web) with the text ready to send; there you pick the
+ * group yourself. No account, key or server: the text only leaves the device when you press send.
+ */
+export function whatsappUrl(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`
+}

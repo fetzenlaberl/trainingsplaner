@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchMessage, recentAttendance, sessionMessage, shortDate } from './messages'
+import { matchMessage, recentAttendance, sessionMessage, shortDate, whatsappUrl } from './messages'
 import { createSession } from '../sessions/session'
 import { createMatch } from '../teams/match'
 
@@ -57,5 +57,15 @@ describe('group messages', () => {
     const list = [a('2026-11-10', 'present'), a('2026-11-20', 'present'), a('2026-12-01', 'absent'), a('2026-12-08', 'present'), a('2026-12-20', 'present')]
     expect(recentAttendance(list, 'p', '2026-12-12')).toEqual({ present: 2, total: 3 })
     expect(recentAttendance(list, 'x', '2026-12-12')).toEqual({ present: 0, total: 0 })
+  })
+})
+
+describe('WhatsApp link', () => {
+  it('puts the whole text, encoded, into a wa.me link', () => {
+    const url = whatsappUrl('Training Di 18:00\nTreffpunkt: Platz 2 & Kabine ⚽')
+    expect(url.startsWith('https://wa.me/?text=')).toBe(true)
+    expect(decodeURIComponent(url.slice('https://wa.me/?text='.length))).toBe('Training Di 18:00\nTreffpunkt: Platz 2 & Kabine ⚽')
+    expect(url).not.toContain(' ')
+    expect(url).not.toContain('&K')
   })
 })

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { buttonClass, inputClass } from './ui'
+import { whatsappUrl } from '../export/messages'
 
 const canShareText = () => typeof navigator.share === 'function'
 
@@ -60,7 +61,7 @@ export function MessageDialog({ title, initial, onClose }: { title: string; init
         <h2 id="message-title" className="text-base font-semibold text-white">
           {title}
         </h2>
-        <p className="text-sm text-slate-400">Text bei Bedarf ändern, dann kopieren oder teilen.</p>
+        <p className="text-sm text-slate-400">Text bei Bedarf ändern, dann kopieren, teilen oder in WhatsApp öffnen (dort die Gruppe wählen).</p>
         <textarea
           className={`${inputClass} min-h-48 font-sans`}
           aria-label="Nachricht"
@@ -82,6 +83,15 @@ export function MessageDialog({ title, initial, onClose }: { title: string; init
           <button type="button" className={buttonClass} onClick={() => void copy()}>
             📋 Kopieren
           </button>
+          <a
+            href={whatsappUrl(text)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${buttonClass} inline-flex items-center`}
+            title="Öffnet WhatsApp mit dem Text – dort die Gruppe wählen und senden"
+          >
+            💬 In WhatsApp öffnen
+          </a>
           {canShareText() && (
             <button type="button" className={buttonClass} onClick={() => void share()}>
               ↗ Teilen
