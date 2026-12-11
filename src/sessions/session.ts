@@ -240,6 +240,19 @@ export function sortSessions(sessions: TrainingSession[]): TrainingSession[] {
   })
 }
 
+/**
+ * The session list from today on: today and later first (the next one at the top), then the
+ * past ones (the latest first), then sessions without a date (last changed first).
+ */
+export function sessionListGroups<T extends Pick<TrainingSession, 'date' | 'updatedAt'>>(sessions: T[], today: string): { upcoming: T[]; past: T[]; undated: T[] } {
+  const byChange = (a: T, b: T) => b.updatedAt - a.updatedAt
+  return {
+    upcoming: sessions.filter((s) => s.date && s.date >= today).sort((a, b) => a.date.localeCompare(b.date) || byChange(a, b)),
+    past: sessions.filter((s) => s.date && s.date < today).sort((a, b) => b.date.localeCompare(a.date) || byChange(a, b)),
+    undated: sessions.filter((s) => !s.date).sort(byChange),
+  }
+}
+
 export function formatDate(date: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date)
   return match ? `${match[3]}.${match[2]}.${match[1]}` : ''

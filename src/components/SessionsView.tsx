@@ -27,12 +27,14 @@ import {
   moveBlock,
   scheduleRows,
   sortSessions,
+  sessionListGroups,
   totalMinutes,
   type BlockPhase,
   type SessionBlock,
   type TrainingSession,
 } from '../sessions/session'
 import { materialLine, sessionNeeds } from '../sessions/material'
+import { todayIso } from '../store/drillHelpers'
 import { deleteSession, listSessions, putSession, putSessions } from '../sessions/sessionDb'
 import { useViewStore } from '../store/viewStore'
 import { kindInfo, SESSION_KINDS, type SessionKind } from '../sessions/week'
@@ -88,6 +90,22 @@ interface SessionsViewProps {
 }
 
 /** List of training sessions and the editor for the selected one. Changes are saved automatically. */
+/** List headings: from today on, past, without a date (empty groups left out). */
+function listSections(sessions: TrainingSession[]): { title: string; items: TrainingSession[] }[] {
+  const g = sessionListGroups(sessions, todayIso())
+  return [
+    { title: 'Ab heute', items: g.upcoming },
+    { title: 'Vergangen', items: g.past },
+    { title: 'Ohne Datum', items: g.undated },
+  ].filter((section) => section.items.length > 0)
+}
+
+/** The session opened first: the next one from today on, otherwise the latest. */
+function firstInList(sessions: TrainingSession[]): string | null {
+  const g = sessionListGroups(sessions, todayIso())
+  return (g.upcoming[0] ?? g.past[0] ?? g.undated[0])?.id ?? null
+}
+
 export function SessionsView({ initialMode = 'list', hideModeTabs = false }: SessionsViewProps = {}) {
   const [sessions, setSessions] = useState<TrainingSession[] | null>(null)
   const [entries, setEntries] = useState<LibraryEntry[]>([])
@@ -111,7 +129,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
         setNotebooks(loadedNotebooks)
         // Keeps the open session when the lists come again after a Google Drive sync.
         setSelectedId((current) =>
-          current && loadedSessions.some((s) => s.id === current) ? current : (sortSessions(loadedSessions).find((s) => !s.template)?.id ?? null),
+          current && loadedSessions.some((s) => s.id === current) ? current : firstInList(loadedSessions.filter((s) => !s.template)),
         )
       },
       (err) => {
@@ -312,7 +330,11 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
               {regular?.length === 0 && (
                 <li className="p-2 text-sm text-slate-400">Noch keine Einheiten. Leg mit „+ Neue Einheit“ los.</li>
               )}
-              {regular?.map((s) => (
+              {regular && listSections(regular).flatMap(({ title, items }) => [
+                <li key={`h-${title}`} className="mt-2 px-1 pb-1 text-xs font-semibold tracking-wide text-slate-400 uppercase first:mt-0">
+                  {title}
+                </li>,
+                ...items.map((s) => (
                 <li key={s.id}>
                   <button
                     type="button"
@@ -333,7 +355,8 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
                     </span>
                   </button>
                 </li>
-              ))}
+                )),
+              ])}
               {templates.length > 0 && (
                 <li className="mt-3 border-t border-slate-700 px-1 pt-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">Vorlagen</li>
               )}

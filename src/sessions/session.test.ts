@@ -16,6 +16,7 @@ import {
   sessionFromData,
   sessionMetaLine,
   sortSessions,
+  sessionListGroups,
   totalMinutes,
   type TrainingSession,
 } from './session'
@@ -223,5 +224,16 @@ describe('planning faster', () => {
     const n = sessionFromTemplate(t, '2026-12-15', 6)
     expect(n).toMatchObject({ title: 'Standard-Dienstag', date: '2026-12-15' })
     expect(n.template).toBeUndefined()
+  })
+})
+
+describe('session list from today on', () => {
+  it('puts today and the next sessions first, then the past ones, then the undated ones', () => {
+    const s = (id: string, date: string, updatedAt = 1) => ({ id, date, updatedAt })
+    const list = [s('past1', '2026-12-01'), s('today', '2026-12-11'), s('next2', '2026-12-20'), s('none', '', 5), s('next1', '2026-12-13'), s('past2', '2026-12-10'), s('none2', '', 9)]
+    const g = sessionListGroups(list, '2026-12-11')
+    expect(g.upcoming.map((x) => x.id)).toEqual(['today', 'next1', 'next2'])
+    expect(g.past.map((x) => x.id)).toEqual(['past2', 'past1'])
+    expect(g.undated.map((x) => x.id)).toEqual(['none2', 'none'])
   })
 })
