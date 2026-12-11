@@ -4,6 +4,8 @@ import { livePhase, pitchLineup } from '../../teams/liveMatch'
 import type { MatchTag, TagDirection, TagSide } from '../../teams/matchTagData'
 import { screenDirection, toStored, type PitchPoint } from '../../teams/tagPitch'
 import { TagPitch } from './TagPitch'
+import { PLACE_NOTES, parseAlternatives } from '../../teams/tagVoice'
+import { VoiceBar } from './VoiceBar'
 import {
   addTag,
   canChangeMode,
@@ -37,6 +39,8 @@ interface Flow {
   who?: Who
   /** Direction chosen in this flow (before the match has it) */
   direction?: TagDirection
+  /** Note given with a voice/text command ("Strafraum") */
+  note?: string
   step: 'side' | 'result' | 'player' | 'direction' | 'place'
 }
 
@@ -45,6 +49,9 @@ const QUALITY_BORDER: Record<TagQuality, string> = {
   bad: 'border-red-500',
   neutral: 'border-slate-500',
 }
+
+/** Time of a tap (outside the component, so the linter sees it is only used in event handlers) */
+const clock = () => Date.now()
 
 const sameWho = (a: Who | null, b: Who) => !!a && a.side === b.side && a.playerId === b.playerId
 
@@ -65,10 +72,12 @@ interface Props {
   notify: (toast: Omit<ToastData, 'id'>) => void
   /** Back to the match view (cancelling the first question) */
   onLeave: () => void
+  /** Own goalkeepers (squad position TW), for "T"/"Torwart" in commands */
+  keeperIds?: string[]
 }
 
 /** "Analyse" in the live match: players on the pitch as tiles, action buttons below, no scrolling on the phone. */
-export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLeave }: Props) {
+export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLeave, keeperIds = [] }: Props) {
   const [settings, setSettings] = useState<TagSettings>(loadTagSettings)
   const [selected, setSelected] = useState<Who | null>(null)
   const [flow, setFlow] = useState<Flow | null>(null)
@@ -76,6 +85,7 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
   const [viewSide, setViewSide] = useState<TagSide>('own')
   /** The question for the direction at kick-off was put aside (asked again with the first place) */
   const [directionLater, setDirectionLater] = useState(false)
+  const [voice, setVoice] = useState(false)
   const allowed = canTag(match)
   const scouting = match.tagMode === 'scouting'
   const lineup = pitchLineup(match)
@@ -89,16 +99,16 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
   }
 
   /** Last step before saving: the place, when "📍 Ort" is on and a place is useful for the action. */
-  function commit(who: Who, action: TagActionDef, result: string, stamp: TagStamp) {
+  function commit(who: Who, action: TagActionDef, result: string, stamp: TagStamp, note?: string) {
     if (settings.askPlace && (action.location || settings.placeAlways)) {
-      setFlow({ action, stamp, result, who, step: match.tagDirection ? 'place' : 'direction' })
+      setFlow({ action, stamp, result, who, note, step: match.tagDirection ? 'place' : 'direction' })
       return
     }
-    save(who, action, result, stamp, null)
+    save(who, action, result, stamp, null, note)
   }
 
-  function save(who: Who, action: TagActionDef, result: string, stamp: TagStamp, place: PitchPoint | null) {
-    const tag = { ...createTag(stamp, who.side, who.playerId, action.id, result, Date.now()), ...(place ?? {}) }
+  function save(who: Who, action: TagActionDef, result: string, stamp: TagStamp, place: PitchPoint | null, note?: string) {
+    const tag = { ...createTag(stamp, who.side, who.playerId, action.id, result, Date.now()), ...(place ?? {}), ...(note ? { note } : {}) }
     setFlow(null)
     if (!settings.keepPlayer) setSelected(null)
     buzz()
@@ -110,8 +120,32 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
     notify({ text: tagToastText(match, tag), undo: () => undoTag(tag.id) })
   }
 
+  /** A typed or spoken command: saved at once (or after the place), always with a toast and undo. */
+  function runCommand(texts: string[], at: number) {
+    const stamp = tagStamp(match, at)
+    if (!allowed || !stamp) {
+      notify({ text: 'Taggen startet mit dem Anpfiff.' })
+      return
+    }
+    const r = parseAlternatives(texts, {
+      onPitch: lineup.onPitch.map((p) => ({ id: p.playerId, number: p.number })),
+      keeperIds,
+      scouting,
+      opponents: opponents.map((p) => ({ id: p.id, number: p.number })),
+    })
+    if (!r.ok) {
+      buzz()
+      notify({ text: `🎙 ${r.error}` })
+      return
+    }
+    const { command } = r
+    const action = TAG_ACTIONS.find((a) => a.id === command.action)!
+    setFlow(null)
+    commit({ side: command.side, playerId: command.playerId }, action, command.result, stamp, command.place ? PLACE_NOTES[command.place] : undefined)
+  }
+
   function tapAction(action: TagActionDef, result: string | undefined) {
-    const stamp = tagStamp(match, Date.now())
+    const stamp = tagStamp(match, clock())
     if (!allowed || !stamp) {
       notify({ text: 'Taggen startet mit dem Anpfiff.' })
       return
@@ -206,6 +240,16 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
         )}
         <button
           type="button"
+          aria-pressed={voice}
+          aria-label="Befehle (Sprache oder Text)"
+          title="Befehle sprechen oder eintippen, z. B. „10 Pass plus“"
+          onClick={() => setVoice(!voice)}
+          className={`min-h-9 rounded-lg px-2.5 text-sm ${voice ? 'bg-emerald-600' : 'bg-slate-800'}`}
+        >
+          🎙
+        </button>
+        <button
+          type="button"
           aria-pressed={settings.askPlace}
           title="Nach dem Ort auf dem Feld fragen"
           onClick={() => changeSettings({ ...settings, askPlace: !settings.askPlace })}
@@ -220,6 +264,14 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
           ⚙
         </button>
       </div>
+      {voice && (
+        <VoiceBar
+          continuous={settings.voiceContinuous}
+          onCommand={runCommand}
+          onError={(text) => notify({ text: `🎙 ${text}` })}
+          onClose={() => setVoice(false)}
+        />
+      )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
         {tiles.length === 0 && (
@@ -316,8 +368,8 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
           title={`${tagWho(match, flow.who)} · ${tagLabel(flow.action.id, flow.result)}`}
           minute={flow.stamp.minute}
           direction={screenDirection((match.tagDirection ?? flow.direction)!, flow.stamp.half)}
-          onPick={(screen) => save(flow.who!, flow.action, flow.result!, flow.stamp, toStored(screen, (match.tagDirection ?? flow.direction)!, flow.stamp.half))}
-          onSkip={() => save(flow.who!, flow.action, flow.result!, flow.stamp, null)}
+          onPick={(screen) => save(flow.who!, flow.action, flow.result!, flow.stamp, toStored(screen, (match.tagDirection ?? flow.direction)!, flow.stamp.half), flow.note)}
+          onSkip={() => save(flow.who!, flow.action, flow.result!, flow.stamp, null, flow.note)}
           onCancel={() => setFlow(null)}
         />
       )}
@@ -384,6 +436,15 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
               />
               Ort immer (auch bei Pass und Spielverlagerung)
             </label>
+            <label className="flex min-h-11 items-center gap-3">
+              <input type="checkbox" className="h-5 w-5" checked={settings.voiceContinuous} onChange={(e) => changeSettings({ ...settings, voiceContinuous: e.target.checked })} />
+              🎙 Dauer-Zuhören (solange die Befehlsleiste offen ist)
+            </label>
+            <p className="-mt-2 text-xs text-slate-400">
+              Befehle sprechen oder eintippen: „10 Pass plus“, „zehn Zweikampf minus“, „7 Schuss daneben Strafraum“, „T Ballgewinn“, „Gegner Pressing erfolgreich“
+              {scouting ? ', „Gegner 9 Zweikampf plus“' : ''}. Die Spracherkennung des Browsers braucht meist Internet und schickt die Aufnahme an einen Online-Dienst;
+              eintippen geht auch offline.
+            </p>
             <div className="flex flex-col gap-1.5">
               <span className="text-xs text-slate-400">Wir spielen in der 1. Halbzeit nach …</span>
               <div className="flex gap-2">

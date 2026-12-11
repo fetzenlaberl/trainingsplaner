@@ -35,7 +35,7 @@ import type { Attendance } from '../teams/attendance'
 import { CalendarButton } from './CalendarButton'
 import { matchEvent } from '../export/calendar'
 import { MATCH_LENGTHS, matchLength, matchPlayerStats, playedStats } from '../teams/matchStats'
-import type { Team } from '../teams/team'
+import { basePosition, type Team } from '../teams/team'
 import { useSaveState } from '../hooks/useSaveState'
 import { AutoTextarea } from './AutoTextarea'
 import { SaveButton } from './SaveButton'
@@ -120,6 +120,7 @@ export function MatchesPanel({ team }: { team: Team }) {
         teamName={team.name}
         onChange={(change) => save(changed(open, change))}
         onClose={() => setLive(false)}
+        keeperIds={team.players.filter((p) => basePosition(p.position) === 'TW').map((p) => p.id)}
       />
     )
     const back = (

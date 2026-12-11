@@ -23,6 +23,8 @@ interface Props {
   teamName: string
   onChange: (change: Partial<Match>) => void
   onClose: () => void
+  /** Own goalkeepers (squad position TW) for voice commands */
+  keeperIds?: string[]
 }
 
 /** What is being entered: the steps of the picker at the bottom. The minute is taken when the big button is tapped. */
@@ -73,7 +75,7 @@ function useWakeLock() {
 }
 
 /** Full-screen live mode for the touchline: clock, score, big buttons and the latest events. */
-export function LiveMatch({ match, teamName, onChange, onClose }: Props) {
+export function LiveMatch({ match, teamName, onChange, onClose, keeperIds }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   useWakeLock()
@@ -230,7 +232,7 @@ export function LiveMatch({ match, teamName, onChange, onClose }: Props) {
           </section>
           {/* Anchor for the toast over the hint line; sheets keep the whole screen. */}
           <div className="relative">{toast && <Toast toast={toast} onDone={hideToast} />}</div>
-          <TaggingView match={match} onChange={onChange} onGoalTag={handleGoalTag} undoTag={undoTag} notify={notify} onLeave={() => setView('game')} />
+          <TaggingView match={match} onChange={onChange} onGoalTag={handleGoalTag} undoTag={undoTag} notify={notify} onLeave={() => setView('game')} keeperIds={keeperIds} />
         </>
       )}
 
