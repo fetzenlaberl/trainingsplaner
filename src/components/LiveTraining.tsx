@@ -11,25 +11,39 @@ import {
   countdownText,
   goToBlock,
   pauseRun,
+  finishRun,
   remainingMs,
+  reopenRun,
+  runSummary,
   resumeRun,
   startRun,
   type LiveRun,
 } from '../sessions/liveTraining'
 import { phaseInfo, type TrainingSession } from '../sessions/session'
 import { DrillPlayer } from './DrillPlayer'
+import { LiveSummary } from './LiveSummary'
 import { clearLiveRun, saveLiveRun, storedRun } from '../sessions/liveRunStorage'
 
 const clock = () => Date.now()
 
+export interface LiveResult {
+  /** Measured length to put in as the actual length */
+  minutes?: number
+  /** Open the attendance list */
+  toAttendance?: boolean
+}
+
 interface Props {
   session: TrainingSession
   entries: LibraryEntry[]
-  onClose: () => void
+  /** Closes the view; after the summary with the minutes to put into the attendance */
+  onClose: (result?: LiveResult) => void
+  /** The session has an attendance list (not a match, a squad on this device) */
+  canRecord: boolean
 }
 
 /** Full-screen view for the pitch: the current block with picture, a countdown and big buttons. */
-export function LiveTraining({ session, entries, onClose }: Props) {
+export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   useWakeLock()
@@ -72,12 +86,29 @@ export function LiveTraining({ session, entries, onClose }: Props) {
   }
 
   function end() {
-    if (!window.confirm('Training beenden? Die Uhr wird zurückgesetzt.')) return
+    if (!window.confirm('Training beenden? Danach siehst du, wie lange die Blöcke wirklich gedauert haben.')) return
+    setRun((r) => finishRun(r, clock()))
+  }
+
+  function leave(result?: LiveResult) {
     clearLiveRun()
-    onClose()
+    onClose(result)
   }
 
   if (!block) return null
+  if (run.finished) {
+    return (
+      <div ref={ref} role="dialog" aria-modal="true" aria-label="Training beendet" className="fixed inset-0 z-50 overflow-y-auto bg-slate-950 text-slate-100">
+        <LiveSummary
+          session={session}
+          summary={runSummary(run, blocks)}
+          canRecord={canRecord}
+          onBack={() => setRun(reopenRun)}
+          onDone={leave}
+        />
+      </div>
+    )
+  }
   const phase = block.phase ? phaseInfo(block.phase) : null
   const big = 'flex min-h-14 flex-1 items-center justify-center rounded-xl px-3 text-lg font-semibold active:scale-95 disabled:opacity-40'
 
@@ -90,7 +121,7 @@ export function LiveTraining({ session, entries, onClose }: Props) {
             Block {run.index + 1} von {blocks.length}
           </div>
         </div>
-        <button type="button" className="rounded-lg bg-slate-800 px-3 py-2 text-sm" onClick={onClose} title="Ansicht schließen – die Uhr läuft weiter">
+        <button type="button" className="rounded-lg bg-slate-800 px-3 py-2 text-sm" onClick={() => onClose()} title="Ansicht schließen – die Uhr läuft weiter">
           Schließen
         </button>
         <button type="button" className="rounded-lg bg-red-900/70 px-3 py-2 text-sm" onClick={end}>

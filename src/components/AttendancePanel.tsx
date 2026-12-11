@@ -5,6 +5,7 @@ import {
   attendanceCounts,
   emptyAttendance,
   guessTeam,
+  withMinutes,
   playersByNumber,
   withStatus,
   type Attendance,
@@ -35,8 +36,12 @@ function reportError(err: unknown) {
   window.alert('Die Anwesenheit konnte nicht gespeichert werden.')
 }
 
-/** `focus`: opened from the "Heute" card – the list opens and comes into view. */
-export function AttendancePanel({ session, focus = false }: { session: TrainingSession; focus?: boolean }) {
+/**
+ * `focus`: opened from the "Heute" card – the list opens and comes into view.
+ * `presetMinutes`: measured length from "Training live" – put in as the actual length (saved at
+ * once if the attendance exists, else with the first status).
+ */
+export function AttendancePanel({ session, focus = false, presetMinutes }: { session: TrainingSession; focus?: boolean; presetMinutes?: number }) {
   const [teams, setTeams] = useState<Team[] | null>(null)
   const [attendance, setAttendance] = useState<Attendance | null>(null)
   const [open, setOpen] = useState(focus)
@@ -54,7 +59,10 @@ export function AttendancePanel({ session, focus = false }: { session: TrainingS
         if (cancelled) return
         setTeams(loadedTeams)
         const team = (loaded && loadedTeams.find((t) => t.id === loaded.teamId)) || guessTeam(loadedTeams, session.team)
-        setAttendance(loaded ?? (team ? emptyAttendance(session.id, team.id, session.date) : null))
+        const base = loaded ?? (team ? emptyAttendance(session.id, team.id, session.date) : null)
+        const preset = base && presetMinutes ? { ...withMinutes(base, presetMinutes, nowMs()), date: session.date } : base
+        if (loaded && preset && preset !== base) saveAttendance(preset).catch(reportError)
+        setAttendance(preset)
         if (loaded || focus) setOpen(true)
       },
       (err) => {
@@ -66,7 +74,7 @@ export function AttendancePanel({ session, focus = false }: { session: TrainingS
       cancelled = true
     }
     // Loaded once per session (the editor is remounted for another session).
-  }, [session.id, session.team, session.date, focus])
+  }, [session.id, session.team, session.date, focus, presetMinutes])
 
   // Scrolls the list into view once it is there.
   const ready = attendance !== null
@@ -101,7 +109,7 @@ export function AttendancePanel({ session, focus = false }: { session: TrainingS
   }
 
   return (
-    <section ref={sectionRef} className="scroll-mt-16 rounded-xl border border-slate-700 bg-slate-900/60">
+    <section ref={sectionRef} className="scroll-mt-16 sm:scroll-mt-32 rounded-xl border border-slate-700 bg-slate-900/60">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-left">
         <span className="text-slate-400">{open ? '▾' : '▸'}</span>
         <span className="font-semibold text-white">Anwesenheit</span>

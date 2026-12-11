@@ -435,6 +435,9 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
   const isTemplate = session.template === true
   const [messageOpen, setMessageOpen] = useState(false)
   const [liveOpen, setLiveOpen] = useState(false)
+  /** Measured length from "Training live", put into the attendance list (remounted with it) */
+  const [livePreset, setLivePreset] = useState<number | undefined>()
+  const [attendanceKey, setAttendanceKey] = useState(0)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [boardPickerOpen, setBoardPickerOpen] = useState(false)
   const setView = useViewStore((s) => s.setView)
@@ -497,7 +500,20 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
             {hasLiveRun(session) ? '▶ Training fortsetzen' : '▶ Training starten'}
           </button>
         )}
-        {liveOpen && <LiveTraining session={session} entries={entries} onClose={() => setLiveOpen(false)} />}
+        {liveOpen && (
+          <LiveTraining
+            session={session}
+            entries={entries}
+            canRecord={session.kind !== 'match'}
+            onClose={(result) => {
+              setLiveOpen(false)
+              if (result?.toAttendance) {
+                setLivePreset(result.minutes)
+                setAttendanceKey((k) => k + 1)
+              }
+            }}
+          />
+        )}
         {isTemplate ? (
           <button type="button" className={buttonClass} onClick={onUseTemplate} title="Eine neue Einheit (heute) aus dieser Vorlage anlegen">
             Einheit daraus anlegen
@@ -598,7 +614,7 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
         />
       </label>
 
-      {!isTemplate && session.kind !== 'match' && <AttendancePanel session={session} focus={focusAttendance} />}
+      {!isTemplate && session.kind !== 'match' && <AttendancePanel key={attendanceKey} session={session} focus={focusAttendance || attendanceKey > 0} presetMinutes={livePreset} />}
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-semibold text-white">

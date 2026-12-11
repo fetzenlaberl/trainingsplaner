@@ -2,7 +2,7 @@
 // the device (like squads and match reports) and is never synced; it is part of the backup.
 
 import type { Team, TeamPlayer } from './team'
-import { minutesFromData, rpeFromData } from './effort'
+import { MAX_SESSION_MINUTES, MIN_SESSION_MINUTES, minutesFromData, rpeFromData } from './effort'
 import type { TrainingSession } from '../sessions/session'
 
 export type AttendanceStatus = 'present' | 'excused' | 'absent' | 'injured'
@@ -35,6 +35,13 @@ export interface Attendance {
 
 export function emptyAttendance(sessionId: string, teamId: string, date: string): Attendance {
   return { id: sessionId, teamId, date, statuses: {}, updatedAt: 0 }
+}
+
+/** Stores the actual length (kept within 5–300 minutes; 0 or less clears it). */
+export function withMinutes(a: Attendance, minutes: number, now: number): Attendance {
+  const { minutes: _old, ...rest } = a
+  const n = Math.round(minutes)
+  return { ...rest, ...(n > 0 ? { minutes: Math.min(MAX_SESSION_MINUTES, Math.max(MIN_SESSION_MINUTES, n)) } : {}), updatedAt: now }
 }
 
 /** Sets (or with null clears) the status of one player. */

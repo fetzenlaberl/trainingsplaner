@@ -1,6 +1,6 @@
 import { createSession, type TrainingSession } from '../sessions/session'
 import { describe, expect, it } from 'vitest'
-import { allPresent, attendanceCounts, attendanceFromData, emptyAttendance, guessTeam, playersByNumber, withStatus, attendanceSessionsOn } from './attendance'
+import { allPresent, attendanceCounts, attendanceFromData, emptyAttendance, guessTeam, playersByNumber, withStatus, attendanceSessionsOn, withMinutes } from './attendance'
 import type { Team, TeamPlayer } from './team'
 
 const player = (id: string, number: string, name: string): TeamPlayer => ({ id, name, number, position: null, starter: false })
@@ -55,5 +55,15 @@ describe('sessions of a day', () => {
       at('other', '2026-12-10', '18:00'),
     ]
     expect(attendanceSessionsOn(sessions, '2026-12-09').map((s) => s.id)).toEqual(['early', 'late', 'notime'])
+  })
+})
+
+describe('actual length', () => {
+  it('is kept within 5 to 300 minutes and cleared with 0', () => {
+    const a = emptyAttendance('s', 't', '')
+    expect(withMinutes(a, 73.4, 5)).toMatchObject({ minutes: 73, updatedAt: 5 })
+    expect(withMinutes(a, 2, 5).minutes).toBe(5)
+    expect(withMinutes(a, 999, 5).minutes).toBe(300)
+    expect('minutes' in withMinutes({ ...a, minutes: 60 }, 0, 5)).toBe(false)
   })
 })

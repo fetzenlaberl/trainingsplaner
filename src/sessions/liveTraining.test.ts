@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMinute, blockElapsed, countdownText, finishRun, goToBlock, pauseRun, remainingMs, resumeRun, runFromData, startRun } from './liveTraining'
+import { addMinute, blockElapsed, countdownText, finishRun, goToBlock, pauseRun, remainingMs, reopenRun, resumeRun, runFromData, runSummary, startRun } from './liveTraining'
 
 const blocks = [{ durationMin: 10 }, { durationMin: 5 }, { durationMin: 0 }]
 const MIN = 60_000
@@ -43,5 +43,26 @@ describe('live training clock', () => {
     expect(runFromData(run, 's', 2)).toBeNull()
     expect(runFromData({ ...run, index: 7 }, 's', 3)).toBeNull()
     expect(runFromData('x', 's', 3)).toBeNull()
+  })
+})
+
+describe('summary after the session', () => {
+  it('compares planned and actual minutes per block and in total', () => {
+    let run = startRun('s', 3, 0)
+    run = goToBlock(run, 1, 12 * MIN + 20_000)
+    run = finishRun(run, 16 * MIN)
+    const titled = [{ title: 'Aufwärmen', durationMin: 10 }, { title: ' ', durationMin: 5 }, { title: 'Spiel', durationMin: 20 }]
+    expect(runSummary(run, titled)).toEqual({
+      rows: [
+        { title: 'Aufwärmen', plannedMin: 10, actualMin: 12 },
+        { title: 'Block', plannedMin: 5, actualMin: 4 },
+        { title: 'Spiel', plannedMin: 20, actualMin: null },
+      ],
+      plannedMin: 35,
+      actualMin: 16,
+    })
+    const again = reopenRun(run)
+    expect(again.finished).toBeUndefined()
+    expect(again.since).toBeNull()
   })
 })

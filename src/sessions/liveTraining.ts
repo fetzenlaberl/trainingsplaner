@@ -95,3 +95,36 @@ export function runFromData(value: unknown, sessionId: string, blockCount: numbe
     ...(v.finished === true ? { finished: true as const } : {}),
   }
 }
+
+/** Back to the clock after "Beenden" (paused, same times). */
+export function reopenRun(run: LiveRun): LiveRun {
+  const { finished: _done, ...rest } = run
+  return { ...rest, since: null }
+}
+
+export interface SummaryRow {
+  title: string
+  plannedMin: number
+  /** Rounded to whole minutes; null = block never opened */
+  actualMin: number | null
+}
+
+export interface RunSummary {
+  rows: SummaryRow[]
+  plannedMin: number
+  /** Whole session, rounded to whole minutes */
+  actualMin: number
+}
+
+/** Planned and actual minutes per block and for the whole session. */
+export function runSummary(run: LiveRun, blocks: Pick<SessionBlock, 'title' | 'durationMin'>[]): RunSummary {
+  const rows = blocks.map((b, i) => {
+    const spent = run.spentMs[i] ?? 0
+    return { title: b.title.trim() || 'Block', plannedMin: Math.max(0, b.durationMin), actualMin: spent > 0 || i === run.index ? Math.round(spent / MINUTE) : null }
+  })
+  return {
+    rows,
+    plannedMin: rows.reduce((sum, r) => sum + r.plannedMin, 0),
+    actualMin: Math.round(run.spentMs.reduce((sum, ms) => sum + ms, 0) / MINUTE),
+  }
+}
