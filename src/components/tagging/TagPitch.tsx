@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent } from 'react'
+import { useRef, type PointerEvent, type ReactNode } from 'react'
 import { PITCH_LENGTH, PITCH_WIDTH, type TagDirection } from '../../teams/matchTagData'
 import {
   BOX_DEPTH,
@@ -25,12 +25,15 @@ export function TagPitch({
   marker,
   onPick,
   label,
+  children,
 }: {
   direction: TagDirection
   /** Place shown as a dot (screen metres) */
   marker?: PitchPoint | null
   onPick?: (point: PitchPoint) => void
   label: string
+  /** Drawn on the grass below the lines (metres) */
+  children?: ReactNode
 }) {
   const ref = useRef<SVGSVGElement>(null)
   const boxY = (W - BOX_WIDTH) / 2
@@ -59,6 +62,7 @@ export function TagPitch({
       {[0, 1, 2, 3, 4, 5, 6].map((i) => (
         <rect key={i} x={(i * L) / 7} y={0} width={L / 14} height={W} fill="rgba(255,255,255,0.04)" />
       ))}
+      {children}
       <rect x={0} y={0} width={L} height={W} {...line} />
       <line x1={L / 2} y1={0} x2={L / 2} y2={W} {...line} />
       <circle cx={L / 2} cy={W / 2} r={CENTRE_CIRCLE} {...line} />

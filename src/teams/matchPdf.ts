@@ -11,6 +11,7 @@ import {
   type Match,
 } from './match'
 import { matchLength, matchPlayerStats, playedStats } from './matchStats'
+import { addTagPage } from './tagPdf'
 
 const MARGIN = 18
 const PAGE_HEIGHT = 297
@@ -108,6 +109,8 @@ export async function exportMatchPdf(match: Match, teamName: string): Promise<vo
     heading('Notizen')
     text(match.notes.trim())
   }
+
+  addTagPage(doc, match, match.opponent || 'Gegner')
 
   const name = fileNameFromTitle(`Spielbericht ${match.date} ${match.opponent}`)
   downloadBlob(doc.output('blob'), `${name}.pdf`)

@@ -25,6 +25,7 @@ import {
 } from '../teams/match'
 import { deleteMatch, listMatches, putMatch } from '../teams/matchDb'
 import { exportMatchPdf } from '../teams/matchPdf'
+import { TagAnalysis } from './tagging/TagAnalysis'
 import { MessageDialog } from './MessageDialog'
 import { RpeSelect } from './RpeSelect'
 import { withRpeValue } from '../teams/effort'
@@ -308,11 +309,7 @@ function MatchView({ match, teamName, header }: { match: Match; teamName: string
         )}
       </section>
 
-      {(match.tags?.length ?? 0) > 0 && (
-        <p className="text-sm text-slate-400">
-          🏷 {match.tags!.length} Aktionen getaggt ({match.tagMode === 'scouting' ? 'Gegnerbeobachtung' : 'eigenes Spiel'}) – ansehen und ändern im Live-Spiel unter „Analyse“ → „Liste“.
-        </p>
-      )}
+      <TagAnalysis match={match} teamName={teamName} />
 
       {match.notes.trim() && (
         <section className="rounded-xl border border-slate-700 bg-slate-900 p-4">
