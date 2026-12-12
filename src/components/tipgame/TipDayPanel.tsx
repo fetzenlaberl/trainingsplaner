@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createId } from '../../teams/match'
 import { dayPoints, dayWinners, kickoffText, started, tipPoints, withMatch, withoutDay, withoutMatch, withTip, type TipDay, type TipGame } from '../../tipgame/tipGame'
 import { buttonClass, dangerButtonClass, inputClass, toggleButtonClass } from '../ui'
+import { TipRepliesDialog, TipSendDialog } from './TipDialogs'
 import { pointsClass, scoreText } from '../../tipgame/tipFormat'
 import { ScoreInput, TeamBadge, TeamName } from './TipParts'
 
@@ -20,6 +21,8 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
   const [playerId, setPlayerId] = useState<string | null>(null)
   const [newHome, setNewHome] = useState('')
   const [newAway, setNewAway] = useState('')
+  const [dialog, setDialog] = useState<'send' | 'replies' | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const index = Math.max(0, game.days.findIndex((d) => d.id === dayId))
   const day: TipDay | undefined = game.days[index]
   const team = (id: string) => game.teams.find((t) => t.id === id)
@@ -178,7 +181,20 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
       </section>
 
       <section aria-label="Tipps eintragen" className="rounded-xl border border-slate-700 bg-slate-900">
-        <h3 className="border-b border-slate-800 px-3 py-2 text-sm font-semibold text-white">Tipps eintragen</h3>
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-3 py-2">
+          <h3 className="flex-1 text-sm font-semibold text-white">Tipps eintragen</h3>
+          <button type="button" className={buttonClass} disabled={day.matches.length === 0} onClick={() => setDialog('send')} title="Link/QR-Code für die Mitspieler, Nachricht an die Gruppe, Erinnerung">
+            📤 Tippschein
+          </button>
+          <button type="button" className={buttonClass} disabled={day.matches.length === 0} onClick={() => setDialog('replies')} title="Tipps aus Nachrichten der Gruppe übernehmen">
+            📥 Tipps einlesen
+          </button>
+        </div>
+        {notice && (
+          <p role="status" className="px-3 pt-2 text-sm text-emerald-300">
+            {notice}
+          </p>
+        )}
         {game.players.length === 0 ? (
           <p className="px-3 py-2 text-sm text-slate-400">Noch keine Mitspieler – unter „Einstellungen“ eintragen.</p>
         ) : (
@@ -281,6 +297,19 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
           </div>
           <p className="mt-2 text-xs text-slate-500">Grün = genau richtig, hellgrün = richtige Tendenz, grau = daneben. Punkte zählen nur bei Spielen mit Ergebnis.</p>
         </section>
+      )}
+      {dialog === 'send' && <TipSendDialog game={game} day={day} onClose={() => setDialog(null)} />}
+      {dialog === 'replies' && (
+        <TipRepliesDialog
+          game={game}
+          day={day}
+          onClose={() => setDialog(null)}
+          onApply={(next, summary) => {
+            onChange(next)
+            setNotice(summary)
+            setDialog(null)
+          }}
+        />
       )}
     </div>
   )

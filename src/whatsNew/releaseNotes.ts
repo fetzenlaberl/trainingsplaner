@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12h',
+    title: 'Tippspiel: Tippschein fürs Handy',
+    items: [
+      '📤 Tippschein: pro Spieltag ein Link oder QR-Code für die Gruppe – die Mitspieler tippen in der App und schicken ihre Tipps mit einem Knopf zurück.',
+      '📥 Tipps einlesen: Nachrichten aus der Gruppe einfügen – die App erkennt die Tipps (auch einfache Zeilen wie „Alpha - Beta 2:1“), neue Namen und Tipps nach dem Anstoß.',
+      '⏰ Erinnerung an alle, die noch nicht getippt haben, und 💬 Rangliste als Nachricht.',
+    ],
+  },
+  {
     id: '2026-12-12g',
     title: 'Neu: Tippspiel',
     items: [

@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { rankingMessage } from '../../tipgame/tipFormat'
+import { MessageDialog } from '../MessageDialog'
+import { buttonClass } from '../ui'
 import { leagueTable, maxMatchPoints, ranking, type TableMode, type TipGame } from '../../tipgame/tipGame'
 import { TeamName } from './TipParts'
 
@@ -9,9 +12,17 @@ const head = 'px-2 pb-1.5 text-right font-semibold'
 export function TipRanking({ game }: { game: TipGame }) {
   const rows = ranking(game)
   const finished = game.days.reduce((n, d) => n + d.matches.filter((m) => m.result).length, 0)
+  const [message, setMessage] = useState(false)
+  const lastDay = [...game.days].reverse().find((d) => d.matches.some((m) => m.result))
   if (game.players.length === 0) return <p className="text-sm text-slate-400">Noch keine Mitspieler – unter „Einstellungen“ eintragen.</p>
   return (
     <div className="flex flex-col gap-2">
+      <div className="flex justify-end">
+        <button type="button" className={buttonClass} onClick={() => setMessage(true)} title="Rangliste und letzten Spieltag als Nachricht an die Gruppe">
+          💬 Rangliste senden
+        </button>
+      </div>
+      {message && <MessageDialog title="Rangliste an die Gruppe" initial={rankingMessage(game, lastDay)} onClose={() => setMessage(false)} />}
       <div className="overflow-x-auto rounded-xl border border-slate-700 bg-slate-900 p-2">
         <table className="w-full text-sm text-slate-200">
           <thead className="text-xs text-slate-400">
