@@ -165,8 +165,8 @@ export interface Item {
   textBand?: string
   /** Opacity of the band, 0.1–1 (missing = 0.7) */
   textBandAlpha?: number
-  /** Lean of a standing text in the 3D view, 5–90 degrees backwards (only type 'text'; missing = upright) */
-  textTilt?: number
+  /** Lean backwards in the 3D view, 5–90 degrees (90 = lying flat; texts, text boxes, crests and – since part 3 – standing objects; missing = upright). Was `textTilt` up to version 58. */
+  tilt?: number
   /** Text painted flat on the grass: under zones, lines and objects, tilts with the pitch in 3D (only type 'text') */
   textFlat?: true
   /** Shown in black and white: colors become greys (only text, text box, crest and picture; missing = in color) */

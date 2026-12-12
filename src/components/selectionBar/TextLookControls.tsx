@@ -60,7 +60,6 @@ export function TextLookControls({ item }: { item: Item }) {
   const glow = useLiveStep()
   const spacing = useLiveStep()
   const lineHeight = useLiveStep()
-  const tilt = useLiveStep()
   const bandAlpha = useLiveStep()
   const ids = [item.id]
   return (
@@ -79,34 +78,10 @@ export function TextLookControls({ item }: { item: Item }) {
           <button type="button" aria-pressed={!item.textFlat} onClick={() => setTextLook(ids, { textFlat: false })} className={chip(!item.textFlat)} title="Über allem, steht in 3D aufrecht">
             Vordergrund
           </button>
-          <button type="button" aria-pressed={item.textFlat === true} onClick={() => setTextLook(ids, { textFlat: true })} className={chip(item.textFlat === true)} title="Flach auf den Rasen gemalt: unter Zonen, Linien und Objekten, kippt in 3D mit dem Boden">
+          <button type="button" aria-pressed={item.textFlat === true} onClick={() => setTextLook(ids, { textFlat: true })} className={chip(item.textFlat === true)} title="Flach auf den Rasen gemalt: unter Zonen, Linien und Objekten, kippt in 3D mit dem Boden (schräg stellen: „⟋ Neigen“)">
             Auf dem Rasen
           </button>
         </div>
-        {!item.textFlat && (
-          <label className="flex w-full items-center gap-2 text-sm text-slate-400" title="In der 3D-Ansicht lehnt der Text nach hinten – 0° steht aufrecht, 90° liegt flach">
-            Neigung in 3D
-            <input
-              type="range"
-              aria-label="Neigung in 3D"
-              className="flex-1 accent-emerald-500"
-              min={0}
-              max={90}
-              step={5}
-              value={item.textTilt ?? 0}
-              onPointerDown={tilt.begin}
-              onKeyDown={tilt.begin}
-              onChange={(e) => {
-                tilt.begin()
-                setTextLook(ids, { textTilt: Number(e.target.value) }, false)
-              }}
-              onPointerUp={tilt.finish}
-              onKeyUp={tilt.finish}
-              onBlur={tilt.finish}
-            />
-            <span className="w-16 text-right tabular-nums">{item.textTilt ? `${item.textTilt}°` : 'aufrecht'}</span>
-          </label>
-        )}
       </PopoverSection>
       <PopoverSection title="Schriftart">
         <div role="group" aria-label="Schriftart" className="flex flex-wrap gap-1">

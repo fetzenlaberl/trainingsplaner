@@ -22,7 +22,7 @@ import {
   type Mowing,
 } from '../field/pitchStyle'
 import { useDrillStore } from '../store/drillStore'
-import { FOOTNOTE_POSITIONS, FOOTNOTE_SIZES, footnoteText, MIN_FOOTNOTE_OPACITY, useFootnoteStore, type FootnotePosition, type FootnoteSize } from '../settings/footnote'
+import { clampFootnoteTilt, FOOTNOTE_POSITIONS, FOOTNOTE_SIZES, footnoteText, MAX_FOOTNOTE_TILT, MIN_FOOTNOTE_OPACITY, useFootnoteStore, type FootnotePosition, type FootnoteSize } from '../settings/footnote'
 import { useLayoutStore } from '../store/layoutStore'
 import { CustomGridDialog } from './CustomGridDialog'
 import { AreaInputs } from './EmptyFieldControls'
@@ -455,6 +455,20 @@ function FootnoteSection({ open, onToggle }: { open: boolean; onToggle: () => vo
           </select>
         </label>
       </div>
+      <label className="flex items-center gap-2 text-sm text-slate-200" title="Die Fußnote lehnt nach hinten, wie auf den Rasen gelegt – auch in PNG, PDF und Video">
+        <span className={label}>⟋ Neigung</span>
+        <input
+          type="range"
+          aria-label="Neigung der Fußnote"
+          className="flex-1 accent-emerald-500"
+          min={0}
+          max={MAX_FOOTNOTE_TILT}
+          step={5}
+          value={settings.tilt}
+          onChange={(e) => settings.change({ tilt: clampFootnoteTilt(Number(e.target.value)) })}
+        />
+        <span className="w-14 text-right tabular-nums text-slate-400">{settings.tilt ? `${settings.tilt}°` : 'aufrecht'}</span>
+      </label>
       <label className="flex items-center gap-2 text-sm text-slate-200">
         <input
           type="checkbox"

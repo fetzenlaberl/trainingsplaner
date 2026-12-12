@@ -28,6 +28,8 @@ import { GOAL_VIEWS, NO_FILL_OPTION, POLE_LEANS, ROTATE_STEP, SHORT_NAME_TYPES, 
 import { TextBoxControls, TextBoxFrame } from './TextBoxControls'
 import { TextLookControls } from './TextLookControls'
 import { PictureLookControls } from './PictureLookControls'
+import { TiltPopover } from './TiltPopover'
+import { canTilt } from '../../items/tilt'
 
 export function ItemControls({ item, part }: { item: Item; part: Part }) {
   const rotateItem = useDrillStore((s) => s.rotateItem)
@@ -229,6 +231,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
         />
       )}
       {part === 'main' && item.type === 'text' && <TextLookControls item={item} />}
+      {part === 'main' && canTilt(item) && <TiltPopover items={[item]} />}
       {part === 'main' && (item.type === 'image' || item.type === 'crest') && <PictureLookControls item={item} type={item.type} />}
 
       {part === 'more' && (item.type === 'player' || item.type === 'figure') && (

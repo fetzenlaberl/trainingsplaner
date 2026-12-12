@@ -33,9 +33,19 @@ export interface FootnoteSettings {
   opacity: number
   size: FootnoteSize
   position: FootnotePosition
+  /** Leaning back, 0–80 degrees (0 = upright) */
+  tilt: number
 }
 
-export const DEFAULT_FOOTNOTE: FootnoteSettings = { text: '', showDate: true, opacity: DEFAULT_FOOTNOTE_OPACITY, size: 'medium', position: 'bottomRight' }
+export const MAX_FOOTNOTE_TILT = 80
+export const DEFAULT_FOOTNOTE: FootnoteSettings = { text: '', showDate: true, opacity: DEFAULT_FOOTNOTE_OPACITY, size: 'medium', position: 'bottomRight', tilt: 0 }
+
+export function clampFootnoteTilt(value: number): number {
+  return Number.isFinite(value) ? Math.min(MAX_FOOTNOTE_TILT, Math.max(0, Math.round(value / 5) * 5)) : 0
+}
+
+/** Height factor of a leaning footnote: it looks lower the more it leans back. */
+export const footnoteLean = (tilt: number) => Math.cos((clampFootnoteTilt(tilt) * Math.PI) / 180)
 
 export function clampOpacity(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_FOOTNOTE_OPACITY
@@ -52,6 +62,7 @@ export function parseFootnoteSettings(value: unknown): FootnoteSettings {
     opacity: typeof v.opacity === 'number' ? clampOpacity(v.opacity) : DEFAULT_FOOTNOTE.opacity,
     size: FOOTNOTE_SIZES.some((s) => s.key === v.size) ? (v.size as FootnoteSize) : DEFAULT_FOOTNOTE.size,
     position: FOOTNOTE_POSITIONS.some((p) => p.key === v.position) ? (v.position as FootnotePosition) : DEFAULT_FOOTNOTE.position,
+    tilt: typeof v.tilt === 'number' ? clampFootnoteTilt(v.tilt) : 0,
   }
 }
 
@@ -71,9 +82,9 @@ export const useFootnoteStore = create<FootnoteStore>((set, get) => ({
   ...load(),
   change: (change) => {
     set(change)
-    const { text, showDate, opacity, size, position } = get()
+    const { text, showDate, opacity, size, position, tilt } = get()
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ text, showDate, opacity, size, position }))
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ text, showDate, opacity, size, position, tilt }))
     } catch {
       // Storage full or blocked: the setting only lasts until the page is reloaded.
     }
@@ -117,6 +128,7 @@ export interface FootnoteStamp {
   opacity: number
   size: FootnoteSize
   position: FootnotePosition
+  tilt?: number
 }
 
 /** Writes the footnote into a corner of a finished image (PNG, PDF, video frame). */
@@ -139,8 +151,11 @@ export function stampFootnote(
   ctx.fillStyle = footnoteColor(onWhitePitch)
   ctx.font = `${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`
   ctx.textAlign = left ? 'left' : 'right'
-  ctx.textBaseline = top ? 'top' : 'bottom'
-  ctx.fillText(footnote.text, left ? margin : width - margin, top ? margin : height - margin - bottomOffset)
+  // Drawn from its foot line, so leaning back squeezes it towards the foot.
+  ctx.textBaseline = 'bottom'
+  ctx.translate(left ? margin : width - margin, top ? margin + fontSize : height - margin - bottomOffset)
+  ctx.scale(1, footnoteLean(footnote.tilt ?? 0))
+  ctx.fillText(footnote.text, 0, 0)
   ctx.restore()
 }
 
@@ -148,5 +163,5 @@ export function stampFootnote(
 export function currentFootnote(drill: { changedAt?: string; hideFootnote?: boolean }): FootnoteStamp | null {
   const settings = useFootnoteStore.getState()
   const text = footnoteText(settings, drill)
-  return text ? { text, opacity: settings.opacity, size: settings.size, position: settings.position } : null
+  return text ? { text, opacity: settings.opacity, size: settings.size, position: settings.position, tilt: settings.tilt } : null
 }

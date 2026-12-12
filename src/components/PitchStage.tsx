@@ -48,7 +48,7 @@ import { cancelLasso, finishLasso, tapLasso, undoLassoCorner } from './lassoTool
 import { LassoDraft } from './LassoDraft'
 import { AreaDraft, AREA_CLOSE_PX } from './AreaDraft'
 import { useGuideView } from '../store/guideViewStore'
-import { footnoteColor, footnoteFontSize, footnoteText, isLeft, isTop, useFootnoteStore } from '../settings/footnote'
+import { footnoteColor, footnoteFontSize, footnoteLean, footnoteText, isLeft, isTop, useFootnoteStore } from '../settings/footnote'
 import { addStrokePoint, isFreehand, simplifyPath, strokeLength } from '../lines/freehand'
 import { useSelectionStyle } from '../settings/selectionLook'
 
@@ -944,6 +944,7 @@ function FootnoteOverlay({
         fontSize,
         color: footnoteColor(onWhitePitch),
         opacity: settings.opacity,
+        ...(settings.tilt ? { transform: `scaleY(${footnoteLean(settings.tilt)})`, transformOrigin: 'bottom' } : {}),
       }}
     >
       {text}

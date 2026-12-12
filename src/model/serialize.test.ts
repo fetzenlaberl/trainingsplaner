@@ -379,14 +379,14 @@ describe('serializeDrill / parseDrill', () => {
         Object.assign(d.scenes[0].items[0], { type: 'text', textAlign: 'right', textLineHeight: 1.5, textBand: '#000000', textBandAlpha: 0.4, textTilt: 60, mono: true })
       }),
     )
-    expect(drill.scenes[0].items[0]).toMatchObject({ textAlign: 'right', textLineHeight: 1.5, textBand: '#000000', textBandAlpha: 0.4, textTilt: 60, mono: true })
+    expect(drill.scenes[0].items[0]).toMatchObject({ textAlign: 'right', textLineHeight: 1.5, textBand: '#000000', textBandAlpha: 0.4, tilt: 60, mono: true })
     const odd = parseDrill(
       tamper((d) => {
         Object.assign(d.scenes[0].items[0], { textAlign: 'center', textLineHeight: 9, textBand: '', textBandAlpha: 5, textTilt: 2, mono: 'ja' })
       }),
     )
     const item = odd.scenes[0].items[0]
-    expect(['textAlign' in item, item.textLineHeight, 'textBand' in item, item.textBandAlpha, 'textTilt' in item, 'mono' in item]).toEqual([false, 2, false, 1, false, false])
+    expect(['textAlign' in item, item.textLineHeight, 'textBand' in item, item.textBandAlpha, 'tilt' in item, 'mono' in item]).toEqual([false, 2, false, 1, false, false])
   })
 
   it('round-trips pictures on the grass (version 51), bigger up to the pitch width', () => {

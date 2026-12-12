@@ -18,11 +18,13 @@ describe('footnote', () => {
   })
 
   it('reads stored settings safely', () => {
-    const look = { size: 'medium', position: 'bottomRight' }
+    const look = { size: 'medium', position: 'bottomRight', tilt: 0 }
     expect(parseFootnoteSettings({ text: 'jfangm', showDate: false, opacity: 0.5 })).toEqual({ text: 'jfangm', showDate: false, opacity: 0.5, ...look })
     expect(parseFootnoteSettings(null)).toEqual({ text: '', showDate: true, opacity: 0.5, ...look })
     expect(parseFootnoteSettings({ text: 3, opacity: 7, size: 'riesig', position: 'mitte' })).toEqual({ text: '', showDate: true, opacity: 1, ...look })
     expect(parseFootnoteSettings({ text: 'x', size: 'large', position: 'topLeft' })).toMatchObject({ size: 'large', position: 'topLeft' })
+    expect(parseFootnoteSettings({ text: 'x', tilt: 47 }).tilt).toBe(45)
+    expect(parseFootnoteSettings({ text: 'x', tilt: 200 }).tilt).toBe(80)
     expect(clampOpacity(0)).toBe(0.1)
   })
 

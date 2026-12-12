@@ -10,6 +10,8 @@ import { AlphaSlider } from './AlphaSlider'
 import { KitControls } from './KitControls'
 import { AllScenesButton } from './AllScenesButton'
 import { LockButton } from './LockButton'
+import { TiltPopover } from './TiltPopover'
+import { canTilt } from '../../items/tilt'
 import { MonoButton } from './MonoButton'
 import { canBeMono } from '../../items/mono'
 import { LineTypeSelect } from './LineTypeSelect'
@@ -56,6 +58,7 @@ export function MultiControls() {
   const setLook = useDrillStore((s) => s.setItemsLook)
   const ids = (list: Item[]) => list.map((i) => i.id)
   const monoItems = items.filter((i) => canBeMono(i.type))
+  const tiltItems = items.filter(canTilt)
 
   return (
     <div role="group" aria-label="Mehrere bearbeiten" className="flex flex-wrap items-center gap-1.5">
@@ -95,6 +98,7 @@ export function MultiControls() {
       {typeLines.length > 0 && <LineTypeSelect lines={typeLines} />}
       {numberedLines.length > 0 && <StepLookPopover lines={numberedLines} />}
       {items.some(showsKit) && <KitControls items={items.filter(showsKit)} />}
+      {tiltItems.length > 0 && <TiltPopover items={tiltItems} />}
       {monoItems.length > 0 && <MonoButton ids={ids(monoItems)} on={monoItems.every((i) => i.mono === true)} />}
       <button type="button" className={buttonClass} title="Duplizieren (Strg+D)" onClick={() => insertCopies(elements)}>
         Duplizieren

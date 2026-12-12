@@ -3,6 +3,7 @@ import type { TextFamily } from '../items/fonts'
 import type { Item, TextAlign } from '../model/types'
 import { clampBandAlpha, clampLineHeight, clampTilt } from '../items/textLook'
 import { canBeMono } from '../items/mono'
+import { canTilt } from '../items/tilt'
 import { editAllScenes, recorded, type SetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
 
@@ -24,8 +25,6 @@ export interface TextLook {
   /** null = no band */
   textBand?: string | null
   textBandAlpha?: number | null
-  /** null or 0 = upright */
-  textTilt?: number | null
   /** Also the color, opacity and size (for the quick styles) */
   color?: string
   size?: number
@@ -76,11 +75,6 @@ function withLook(item: Item, look: TextLook): Item {
     if (look.textBandAlpha === null) delete next.textBandAlpha
     else next.textBandAlpha = clampBandAlpha(look.textBandAlpha)
   }
-  if (look.textTilt !== undefined) {
-    const v = look.textTilt === null ? 0 : clampTilt(look.textTilt)
-    if (v === 0) delete next.textTilt
-    else next.textTilt = v
-  }
   if (look.color !== undefined) next.color = look.color
   if (look.size !== undefined) next.size = clampItemSize(look.size, 'text')
   if (look.alpha !== undefined) {
@@ -95,8 +89,23 @@ function withLook(item: Item, look: TextLook): Item {
 }
 
 /** Text look ("Aa Schrift"): the same in every scene. */
-export function textActions(set: SetDrill): Pick<DrillState, 'setTextLook' | 'setItemSizeLive' | 'setPictureFlat' | 'setItemsMono'> {
+export function textActions(set: SetDrill): Pick<DrillState, 'setTextLook' | 'setItemSizeLive' | 'setPictureFlat' | 'setItemsMono' | 'setItemsTilt'> {
   return {
+    setItemsTilt: (ids, tilt, record = true) =>
+      set((s) => ({
+        ...(record ? recorded(s) : {}),
+        // Same lean in every scene; only items that can lean.
+        scenes: editAllScenes(s, (scene) => ({
+          items: scene.items.map((item) => {
+            if (!ids.includes(item.id) || !canTilt(item)) return item
+            const next: Item = { ...item }
+            const v = clampTilt(tilt)
+            if (v === 0) delete next.tilt
+            else next.tilt = v
+            return next
+          }),
+        })),
+      })),
     setItemsMono: (ids, mono) =>
       set((s) => ({
         ...recorded(s),
