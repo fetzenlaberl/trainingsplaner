@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { LiveMatch } from './LiveMatch'
 import { RotationPanel } from './RotationPanel'
 import { RatingsPanel } from './RatingsPanel'
+import { PostMatchTagging } from './PostMatchTagging'
 import { matchRatedPlayers } from '../teams/performanceStats'
 import { plannedMinutes } from '../teams/rotation'
 import { OpponentPlayersEditor } from './tagging/OpponentPlayersEditor'
@@ -69,6 +70,7 @@ export function MatchesPanel({ team, onTeamChange }: { team: Team; onTeamChange?
   const [editing, setEditing] = useState(false)
   const [messageFor, setMessageFor] = useState<Match | null>(null)
   const [live, setLive] = useState(false)
+  const [afterwards, setAfterwards] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -121,6 +123,27 @@ export function MatchesPanel({ team, onTeamChange }: { team: Team; onTeamChange?
         ● Live
       </button>
     )
+    const afterButton = (
+      <button
+        type="button"
+        className={buttonClass}
+        title="Aktionen (Pass, Zweikampf, Schuss …) nach dem Spiel mit Minute eintragen, z. B. beim Video"
+        onClick={() => setAfterwards(true)}
+      >
+        🏷 Analyse nachtragen
+      </button>
+    )
+    const afterView = afterwards && (
+      <PostMatchTagging
+        match={open}
+        teamName={team.name}
+        onChange={(change) => save(changed(open, change))}
+        onClose={() => setAfterwards(false)}
+        keeperIds={team.players.filter((p) => basePosition(p.position) === 'TW').map((p) => p.id)}
+        actionSet={team.tagActions}
+        onActionSetChange={onTeamChange ? (set) => onTeamChange(actionSetChange(set)) : undefined}
+      />
+    )
     const liveView = live && (
       <LiveMatch
         match={open}
@@ -140,6 +163,7 @@ export function MatchesPanel({ team, onTeamChange }: { team: Team; onTeamChange?
     return editing ? (
       <>
         {liveView}
+        {afterView}
         <MatchEditor
         key={open.id}
         match={open}
@@ -150,6 +174,7 @@ export function MatchesPanel({ team, onTeamChange }: { team: Team; onTeamChange?
           <div className="sticky -top-4 z-10 flex flex-wrap gap-2 bg-slate-900 py-2">
             {back}
             {liveButton}
+            {afterButton}
             <SaveButton
               dirty={stateOf(open.id) === 'failed'}
               saving={stateOf(open.id) === 'saving'}
@@ -163,6 +188,7 @@ export function MatchesPanel({ team, onTeamChange }: { team: Team; onTeamChange?
     ) : (
       <>
         {liveView}
+        {afterView}
         <MatchView
         match={open}
         teamName={team.name}
@@ -170,6 +196,7 @@ export function MatchesPanel({ team, onTeamChange }: { team: Team; onTeamChange?
           <div className="flex flex-wrap gap-2">
             {back}
             {liveButton}
+            {afterButton}
             <button type="button" className={buttonClass} onClick={() => setEditing(true)}>
               Bearbeiten
             </button>

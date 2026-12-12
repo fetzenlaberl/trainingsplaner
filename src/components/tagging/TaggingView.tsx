@@ -79,10 +79,12 @@ interface Props {
   actionSet?: TagActionSet
   onActionSetChange?: (set: TagActionSet | null) => void
   teamName?: string
+  /** Entering afterwards: this minute and half instead of the live clock, all players of the report as tiles */
+  manualStamp?: TagStamp
 }
 
 /** "Analyse" in the live match: players on the pitch as tiles, action buttons below, no scrolling on the phone. */
-export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLeave, keeperIds = [], actionSet, onActionSetChange, teamName }: Props) {
+export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLeave, keeperIds = [], actionSet, onActionSetChange, teamName, manualStamp }: Props) {
   const buttons = buttonsFor(visibleActions(actionSet))
   const [settings, setSettings] = useState<TagSettings>(loadTagSettings)
   const [selected, setSelected] = useState<Who | null>(null)
@@ -92,9 +94,13 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
   /** The question for the direction at kick-off was put aside (asked again with the first place) */
   const [directionLater, setDirectionLater] = useState(false)
   const [voice, setVoice] = useState(false)
-  const allowed = canTag(match)
+  const allowed = manualStamp !== undefined || canTag(match)
   const scouting = match.tagMode === 'scouting'
-  const lineup = pitchLineup(match)
+  // Afterwards every player of the report can be tagged (starters first, then the bench).
+  const lineup = manualStamp
+    ? { ...pitchLineup(match), onPitch: [...match.players.filter((p) => p.role === 'starter'), ...match.players.filter((p) => p.role !== 'starter')] }
+    : pitchLineup(match)
+  const stampAt = (at: number) => manualStamp ?? tagStamp(match, at)
   const counts = tagCounts(match.tags ?? [])
   const opponents = sortedOpponents(match.opponentPlayers ?? [])
   const taggedOpponents = new Set((match.tags ?? []).filter((t) => t.side === 'opponent' && t.playerId).map((t) => t.playerId!))
@@ -128,7 +134,7 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
 
   /** A typed or spoken command: saved at once (or after the place), always with a toast and undo. */
   function runCommand(texts: string[], at: number) {
-    const stamp = tagStamp(match, at)
+    const stamp = stampAt(at)
     if (!allowed || !stamp) {
       notify({ text: 'Taggen startet mit dem Anpfiff.' })
       return
@@ -151,7 +157,7 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
   }
 
   function tapAction(action: TagActionDef, result: string | undefined) {
-    const stamp = tagStamp(match, clock())
+    const stamp = stampAt(clock())
     if (!allowed || !stamp) {
       notify({ text: 'Taggen startet mit dem Anpfiff.' })
       return
@@ -355,7 +361,7 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
         />
       )}
       {(flow?.step === 'direction' ||
-        (!flow && !sheet && settings.askPlace && !match.tagDirection && !directionLater && livePhase(match) === 'first')) && (
+        (!flow && !sheet && settings.askPlace && !match.tagDirection && !directionLater && livePhase(match) === 'first' && !manualStamp)) && (
         <ChoiceSheet
           title="In welche Richtung spielen wir?"
           text="1. Halbzeit, so wie du gerade aufs Feld und aufs Handy schaust. Zur 2. Halbzeit dreht die Anzeige von selbst."
