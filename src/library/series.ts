@@ -97,3 +97,46 @@ export function seriesFromData(value: unknown): DrillSeries | null {
     updatedAt: value.updatedAt,
   }
 }
+
+export interface StepProgress {
+  /** Last session (on or before today) with the step's drill; '' = never */
+  lastDate: string
+  /** Next planned session after today with the drill; '' = none */
+  plannedDate: string
+}
+
+export interface SeriesProgress {
+  steps: StepProgress[]
+  /** Index of the step to train next; null when the last step was trained last */
+  next: number | null
+}
+
+/**
+ * Where a series stands, from the sessions: when each step was last trained (or is planned), and
+ * which step comes next – the one after the step trained most recently (the first step when none was).
+ */
+export function seriesProgress(
+  series: DrillSeries,
+  sessions: { date: string; template?: boolean; id?: string; blocks: { drillId: string | null }[] }[],
+  today: string,
+  /** Session being edited: does not count, so the suggestion does not jump while planning it */
+  excludeId?: string,
+): SeriesProgress {
+  const steps = series.steps.map((step): StepProgress => {
+    let lastDate = ''
+    let plannedDate = ''
+    for (const s of sessions) {
+      if (s.template || !s.date || (excludeId !== undefined && s.id === excludeId) || !s.blocks.some((b) => b.drillId === step.entryId)) continue
+      if (s.date <= today) {
+        if (s.date > lastDate) lastDate = s.date
+      } else if (!plannedDate || s.date < plannedDate) plannedDate = s.date
+    }
+    return { lastDate, plannedDate }
+  })
+  let latest = -1
+  steps.forEach((p, i) => {
+    if (p.lastDate && (latest < 0 || p.lastDate >= steps[latest].lastDate)) latest = i
+  })
+  const next = latest < 0 ? (series.steps.length ? 0 : null) : latest + 1 < series.steps.length ? latest + 1 : null
+  return { steps, next }
+}

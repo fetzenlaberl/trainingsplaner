@@ -376,7 +376,7 @@ export function LibraryView() {
           📚 Reihen
         </button>
       </div>
-      {seriesMode && <SeriesPanel entries={entries ?? []} initialOpenId={seriesFocus} onChanged={setSeriesList} />}
+      {seriesMode && <SeriesPanel entries={entries ?? []} sessions={sessions} initialOpenId={seriesFocus} onChanged={setSeriesList} />}
       {!seriesMode && (
       <>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-700 bg-slate-900 px-4 py-2">

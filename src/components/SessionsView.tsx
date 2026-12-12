@@ -39,6 +39,7 @@ import { deleteSession, listSessions, putSession, putSessions } from '../session
 import { useViewStore } from '../store/viewStore'
 import { kindInfo, SESSION_KINDS, type SessionKind } from '../sessions/week'
 import { DrillPicker } from './DrillPicker'
+import { SeriesAddDialog } from './SeriesAddDialog'
 import { BoardPagePicker } from './board/BoardPagePicker'
 import { listNotebooks } from '../board/boardDb'
 import { useBoardStore } from '../board/boardStore'
@@ -386,6 +387,7 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
                 key={selected.id}
                 session={selected}
                 focusAttendance={attendanceFor === selected.id}
+                allSessions={sessions ?? []}
                 entries={entries}
                 notebooks={notebooks}
                 canOpenBoard={!hideModeTabs}
@@ -428,9 +430,11 @@ interface SessionEditorProps {
   onRepeat: (dates: string[]) => void
   /** Opens the attendance list and scrolls to it */
   focusAttendance?: boolean
+  /** All sessions, for the next step of a drill series */
+  allSessions: TrainingSession[]
 }
 
-function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, saveState, onSave, onDuplicate, onDelete, onSaveTemplate, onUseTemplate, onRepeat, focusAttendance = false }: SessionEditorProps) {
+function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, saveState, onSave, onDuplicate, onDelete, onSaveTemplate, onUseTemplate, onRepeat, focusAttendance = false, allSessions }: SessionEditorProps) {
   const [repeating, setRepeating] = useState(false)
   const isTemplate = session.template === true
   const [messageOpen, setMessageOpen] = useState(false)
@@ -439,6 +443,7 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
   const [livePreset, setLivePreset] = useState<number | undefined>()
   const [attendanceKey, setAttendanceKey] = useState(0)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [seriesOpen, setSeriesOpen] = useState(false)
   const [boardPickerOpen, setBoardPickerOpen] = useState(false)
   const setView = useViewStore((s) => s.setView)
   const byId = new Map(entries.map((e) => [e.id, e]))
@@ -624,6 +629,9 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
           <button type="button" className={buttonClass} onClick={() => setPickerOpen(true)}>
             + Übung
           </button>
+          <button type="button" className={buttonClass} onClick={() => setSeriesOpen(true)} title="Nächsten Schritt oder alle Schritte einer Übungsreihe einfügen">
+            + Reihe
+          </button>
           <button type="button" className={buttonClass} onClick={() => setBlocks([...session.blocks, freeBlock()])}>
             + Freier Block
           </button>
@@ -801,6 +809,20 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
           onPick={(notebook, index) => {
             setBlocks([...session.blocks, boardBlock(notebook.id, notebook.pages[index].id, boardPageTitle(notebook, index))])
             setBoardPickerOpen(false)
+          }}
+        />
+      )}
+      {seriesOpen && (
+        <SeriesAddDialog
+          entries={entries}
+          sessions={allSessions}
+          session={session}
+          onClose={() => setSeriesOpen(false)}
+          onAdd={(picks) => {
+            // Series are main content (the phase can be changed per block).
+            const added = picks.map(({ entry, note }) => ({ ...drillBlock(entry), notes: note, phase: 'main' as BlockPhase }))
+            setBlocks([...session.blocks, ...added])
+            setSeriesOpen(false)
           }}
         />
       )}

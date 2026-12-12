@@ -6,15 +6,20 @@ import {
   MAX_STEPS,
   moveStep,
   removeStep,
+  seriesProgress,
   sortSeries,
   updateStep,
   type DrillSeries,
 } from '../library/series'
 import { deleteSeries, listSeries, putSeries } from '../library/seriesDb'
 import { useCloudRevision } from '../cloud/cloudSync'
+import { formatDate, type TrainingSession } from '../sessions/session'
+import { todayIso } from '../store/drillHelpers'
 import { DrillPicker } from './DrillPicker'
 import { TrashIcon } from './TrashIcon'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
+
+const clock = () => Date.now()
 
 function reportError(err: unknown) {
   console.error(err)
@@ -24,10 +29,13 @@ function reportError(err: unknown) {
 /** "Reihen" in the library: drills in a fixed order from easy to hard, with a note per step. */
 export function SeriesPanel({
   entries,
+  sessions = [],
   initialOpenId = null,
   onChanged,
 }: {
   entries: LibraryEntry[]
+  /** Sessions, for when each step was last trained */
+  sessions?: TrainingSession[]
   initialOpenId?: string | null
   onChanged?: (all: DrillSeries[]) => void
 }) {
@@ -60,7 +68,7 @@ export function SeriesPanel({
   }
 
   function handleNew() {
-    const s = createSeries(Date.now())
+    const s = createSeries(clock())
     store(s)
     setOpenId(s.id)
   }
@@ -78,6 +86,7 @@ export function SeriesPanel({
   const sorted = sortSeries(all)
   const open = all.find((s) => s.id === openId) ?? null
   const byId = new Map(entries.map((e) => [e.id, e]))
+  const progress = open ? seriesProgress(open, sessions, todayIso()) : null
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
@@ -125,7 +134,7 @@ export function SeriesPanel({
                 placeholder="z. B. Spielaufbau U13"
                 maxLength={80}
                 value={open.title}
-                onChange={(e) => store({ ...open, title: e.target.value, updatedAt: Date.now() })}
+                onChange={(e) => store({ ...open, title: e.target.value, updatedAt: clock() })}
               />
               <button type="button" className={dangerButtonClass} onClick={() => handleDelete(open)}>
                 Reihe löschen
@@ -137,13 +146,18 @@ export function SeriesPanel({
               placeholder="Ziel der Reihe, z. B. sauber von hinten herausspielen gegen hohes Pressing"
               maxLength={1000}
               value={open.description}
-              onChange={(e) => store({ ...open, description: e.target.value, updatedAt: Date.now() })}
+              onChange={(e) => store({ ...open, description: e.target.value, updatedAt: clock() })}
             />
             <ol className="flex flex-col gap-2">
               {open.steps.map((step, index) => {
                 const entry = byId.get(step.entryId)
+                const p = progress?.steps[index]
+                const isNext = progress?.next === index
                 return (
-                  <li key={step.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/40 p-2">
+                  <li
+                    key={step.id}
+                    className={`flex flex-wrap items-center gap-2 rounded-lg border p-2 ${isNext ? 'border-emerald-500 bg-emerald-900/20' : 'border-slate-700 bg-slate-800/40'}`}
+                  >
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-700 text-sm font-bold text-white">
                       {index + 1}
                     </span>
@@ -154,13 +168,24 @@ export function SeriesPanel({
                       <span className={`text-sm font-semibold ${entry ? 'text-white' : 'text-amber-300'}`}>
                         {entry ? entry.drill.title || 'Ohne Titel' : 'Übung nicht mehr in der Bibliothek'}
                       </span>
+                      {p && (
+                        <span className={`text-xs ${p.lastDate ? 'text-slate-400' : 'text-amber-300/80'}`}>
+                          {[
+                            p.lastDate ? `zuletzt trainiert ${formatDate(p.lastDate)}` : 'noch nie trainiert',
+                            p.plannedDate ? `geplant ${formatDate(p.plannedDate)}` : '',
+                            isNext ? 'als Nächstes dran' : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      )}
                       <input
                         className={`${inputClass} py-1 text-sm`}
                         aria-label={`Notiz zu Schritt ${index + 1}`}
                         placeholder="Notiz, z. B. weiter, wenn 80 % der Pässe ankommen"
                         maxLength={300}
                         value={step.note}
-                        onChange={(e) => store(updateStep(open, step.id, { note: e.target.value }, Date.now()))}
+                        onChange={(e) => store(updateStep(open, step.id, { note: e.target.value }, clock()))}
                       />
                     </div>
                     <div className="flex gap-1">
@@ -169,7 +194,7 @@ export function SeriesPanel({
                         className={buttonClass}
                         aria-label="Nach oben"
                         disabled={index === 0}
-                        onClick={() => store(moveStep(open, index, -1, Date.now()))}
+                        onClick={() => store(moveStep(open, index, -1, clock()))}
                       >
                         ↑
                       </button>
@@ -178,7 +203,7 @@ export function SeriesPanel({
                         className={buttonClass}
                         aria-label="Nach unten"
                         disabled={index === open.steps.length - 1}
-                        onClick={() => store(moveStep(open, index, 1, Date.now()))}
+                        onClick={() => store(moveStep(open, index, 1, clock()))}
                       >
                         ↓
                       </button>
@@ -187,7 +212,7 @@ export function SeriesPanel({
                         className={dangerButtonClass}
                         aria-label="Schritt entfernen"
                         title="Schritt entfernen (die Übung bleibt in der Bibliothek)"
-                        onClick={() => store(removeStep(open, step.id, Date.now()))}
+                        onClick={() => store(removeStep(open, step.id, clock()))}
                       >
                         <TrashIcon />
                       </button>
@@ -216,7 +241,7 @@ export function SeriesPanel({
         <DrillPicker
           entries={entries}
           onPick={(entry) => {
-            store(addStep(open, entry.id, Date.now()))
+            store(addStep(open, entry.id, clock()))
             setPicking(false)
           }}
           onClose={() => setPicking(false)}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseBackup, serializeBackup } from './library'
-import { addStep, createSeries, moveStep, removeStep, seriesFromData, seriesOfEntry, stepLabel, updateStep } from './series'
+import { addStep, createSeries, moveStep, removeStep, seriesFromData, seriesOfEntry, seriesProgress, stepLabel, updateStep } from './series'
 
 describe('drill series', () => {
   it('adds, notes, moves and removes steps', () => {
@@ -37,5 +37,32 @@ describe('drill series', () => {
     const backup = parseBackup(serializeBackup({ entries: [], sessions: [], teams: [], days: [], series: [series] }))
     expect(backup.series).toEqual([series])
     expect(parseBackup(serializeBackup({ entries: [], sessions: [], teams: [], days: [] })).series).toEqual([])
+  })
+})
+
+describe('progress of a series', () => {
+  const s = addStep(addStep(addStep(createSeries(1), 'a', 1), 'b', 1), 'c', 1)
+  const session = (date: string, ids: string[], extra = {}) => ({ date, blocks: ids.map((drillId) => ({ drillId })), ...extra })
+
+  it('starts with the first step and goes on after the step trained last', () => {
+    expect(seriesProgress(s, [], '2026-12-12').next).toBe(0)
+    const sessions = [session('2026-12-01', ['a']), session('2026-12-08', ['b', 'x']), session('2026-12-20', ['c']), session('2026-12-05', ['c'], { template: true })]
+    const p = seriesProgress(s, sessions, '2026-12-12')
+    expect(p.steps).toEqual([
+      { lastDate: '2026-12-01', plannedDate: '' },
+      { lastDate: '2026-12-08', plannedDate: '' },
+      { lastDate: '', plannedDate: '2026-12-20' },
+    ])
+    expect(p.next).toBe(2)
+    // After the last step the series is through.
+    expect(seriesProgress(s, [...sessions, session('2026-12-10', ['c'])], '2026-12-12').next).toBeNull()
+    // Going back to an earlier step continues from there.
+    expect(seriesProgress(s, [...sessions, session('2026-12-11', ['a'])], '2026-12-12').next).toBe(1)
+  })
+
+  it('leaves out the session being planned', () => {
+    const sessions = [session('2026-12-01', ['a']), { ...session('2026-12-12', ['b']), id: 'now' }]
+    expect(seriesProgress(s, sessions, '2026-12-12').next).toBe(2)
+    expect(seriesProgress(s, sessions, '2026-12-12', 'now').next).toBe(1)
   })
 })
