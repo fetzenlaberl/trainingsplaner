@@ -17,6 +17,7 @@ import {
   withNote,
   withPart,
   withScore,
+  withSuggestedZeros,
 } from './performance'
 
 describe('performance ratings', () => {
@@ -47,6 +48,14 @@ describe('performance ratings', () => {
     expect(withScore(r, 'a', 0)!.motm).toBeUndefined()
     expect(ratingsFromData(JSON.parse(JSON.stringify(r)))!.motm).toBe('a')
     expect(ratingsFromData({ scale: 5, motm: 'x', players: {} })).toEqual({ scale: 5, motm: 'x', players: {} })
+  })
+
+  it('pre-sets "not played" only where nothing is entered', () => {
+    const r = withNote(withScore(undefined, 'a', 4)!, 'c', 'nur Notiz')!
+    const next = withSuggestedZeros(r, ['a', 'b', 'c'])!
+    expect(next.players).toEqual({ a: { score: 4 }, b: { score: 0 }, c: { note: 'nur Notiz', score: 0 } })
+    expect(withSuggestedZeros(next, ['a', 'b'])).toBe(next)
+    expect(withSuggestedZeros(undefined, [])).toBeUndefined()
   })
 
   it('reads old marks 1–10 as 1–5', () => {

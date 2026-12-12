@@ -15,8 +15,18 @@ export function shortDate(date: string): string {
   return `${WEEKDAYS[day]} ${m[3]}.${m[2]}.`
 }
 
-/** Message for a match: date, opponent, meeting point, kick-off, venue and the players in the squad. */
-export function matchMessage(match: Match, teamName: string): string {
+/** Name of the Man of the Match from the line-up, or "" when none is set. */
+export function motmPlayerName(match: Pick<Match, 'players' | 'ratings'>): string {
+  const id = match.ratings?.motm
+  const p = id ? match.players.find((mp) => mp.playerId === id) : undefined
+  return p ? p.name.trim() || matchPlayerLabel(p) : ''
+}
+
+/**
+ * Message for a match: date, opponent, meeting point, kick-off, venue and the players in the
+ * squad; with `motm` also the Man of the Match (never the marks themselves).
+ */
+export function matchMessage(match: Match, teamName: string, motm = false): string {
   const opponent = match.opponent.trim() || 'Gegner offen'
   const head = [shortDate(match.date), `${match.venue === 'home' ? 'Heimspiel' : 'Auswärts'} gegen ${opponent}`].filter(Boolean).join(' · ')
   const players = [...match.players.filter((p) => p.role === 'starter'), ...match.players.filter((p) => p.role === 'bench')]
@@ -28,6 +38,7 @@ export function matchMessage(match: Match, teamName: string): string {
     match.time ? `Anstoß ${match.time} Uhr` : '',
     match.place?.trim() ? `📍 ${match.place.trim()}` : '',
     names.length ? `\nDabei (${names.length}): ${names.join(', ')}` : '',
+    motm && motmPlayerName(match) ? `\n🏆 Man of the Match: ${motmPlayerName(match)}` : '',
   ]
     .filter(Boolean)
     .join('\n')

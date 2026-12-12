@@ -141,7 +141,7 @@ export function LiveSummary({ session, summary, entries, canRecord, onBack, onDo
       )}
       {canRecord && (
         <p className="-mt-2 text-xs text-slate-400">
-          Trägt die Dauer als „tatsächlich“ in die Anwesenheit ein (zählt für die Belastung) und öffnet die Liste für Anwesenheit und Anstrengung.
+          Trägt die Dauer als „tatsächlich“ in die Anwesenheit ein (zählt für die Belastung) und öffnet die Liste für Anwesenheit und Anstrengung – dort mit „⚡ Schnell bewerten“ gleich die Noten 0–5 und den 🏆 Man of the Match vergeben.
         </p>
       )}
       <div className="flex gap-2">

@@ -9,10 +9,22 @@ const canShareText = () => typeof navigator.share === 'function'
  * A ready-made message for the team group: can be changed, then copied or handed to WhatsApp & Co.
  * through the share sheet (where the device has one).
  */
-export function MessageDialog({ title, initial, onClose }: { title: string; initial: string; onClose: () => void }) {
+export function MessageDialog({
+  title,
+  initial,
+  onClose,
+  toggle,
+}: {
+  title: string
+  initial: string
+  onClose: () => void
+  /** Optional check box that rewrites the text, e.g. "🏆 Man of the Match nennen" (off at first) */
+  toggle?: { label: string; text: (on: boolean) => string }
+}) {
   const dialogRef = useRef<HTMLDivElement>(null)
   useFocusTrap(dialogRef)
   const [text, setText] = useState(initial)
+  const [toggled, setToggled] = useState(false)
   const [status, setStatus] = useState<string | null>(null)
   const onCloseRef = useRef(onClose)
   useEffect(() => {
@@ -62,6 +74,21 @@ export function MessageDialog({ title, initial, onClose }: { title: string; init
           {title}
         </h2>
         <p className="text-sm text-slate-400">Text bei Bedarf ändern, dann kopieren, teilen oder in WhatsApp öffnen (dort die Gruppe wählen).</p>
+        {toggle && (
+          <label className="flex min-h-10 items-center gap-2 text-sm text-slate-200">
+            <input
+              type="checkbox"
+              className="h-5 w-5 accent-emerald-500"
+              checked={toggled}
+              onChange={(e) => {
+                setToggled(e.target.checked)
+                setText(toggle.text(e.target.checked))
+                setStatus(null)
+              }}
+            />
+            {toggle.label}
+          </label>
+        )}
         <textarea
           className={`${inputClass} min-h-48 font-sans`}
           aria-label="Nachricht"

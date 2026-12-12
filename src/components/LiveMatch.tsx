@@ -21,6 +21,10 @@ import type { MatchTag } from '../teams/matchTagData'
 import { addGoalTag, removeEventAndTags, removeTag, tagsOfEvent, tagToastText } from '../teams/matchTags'
 import { ChoiceSheet, Toast, type ToastData } from './tagging/Sheet'
 import { TaggingView } from './tagging/TaggingView'
+import { QuickRatingSheet } from './QuickRatingSheet'
+import { matchQuickInfo } from '../teams/performanceStats'
+import { withSuggestedZeros, ratingTotal } from '../teams/performance'
+import type { TeamPlayer } from '../teams/team'
 
 interface Props {
   match: Match
@@ -32,6 +36,8 @@ interface Props {
   /** The team's own action buttons and how to change them (missing = all actions, no editing) */
   actionSet?: TagActionSet
   onActionSetChange?: (set: TagActionSet | null) => void
+  /** Players of the line-up as squad players, for "⭐ Jetzt bewerten" after the final whistle */
+  ratingPlayers?: TeamPlayer[]
 }
 
 /** What is being entered: the steps of the picker at the bottom. The minute is taken when the big button is tapped. */
@@ -53,7 +59,15 @@ const NEXT_LABEL: Record<LivePhase | 'before', string> = {
 }
 
 /** Full-screen live mode for the touchline: clock, score, big buttons and the latest events. */
-export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actionSet, onActionSetChange }: Props) {
+export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actionSet, onActionSetChange, ratingPlayers = [] }: Props) {
+  const [rating, setRating] = useState(false)
+  const quick = matchQuickInfo(match)
+  const ratedCount = ratingPlayers.filter((p) => ratingTotal(match.ratings, p.id) !== null || match.ratings?.players[p.id]?.score === 0).length
+  function openRating() {
+    const next = withSuggestedZeros(match.ratings, quick.zero)
+    if (next !== match.ratings) onChange({ ratings: next })
+    setRating(true)
+  }
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   useWakeLock()
@@ -257,7 +271,14 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
               {NEXT_LABEL[phase]}
             </button>
           ) : (
-            <p className="mt-2 text-sm text-slate-400">Spiel beendet – Ereignisse kannst du weiter nachtragen.</p>
+            <>
+              <p className="mt-2 text-sm text-slate-400">Spiel beendet – Ereignisse kannst du weiter nachtragen.</p>
+              {ratingPlayers.length > 0 && (
+                <button type="button" onClick={openRating} className="mt-2 min-h-12 rounded-xl bg-emerald-600 px-6 text-base font-bold hover:bg-emerald-500">
+                  ⭐ Jetzt bewerten{ratedCount > 0 ? ` (${ratedCount}/${ratingPlayers.length})` : ''}
+                </button>
+              )}
+            </>
           )}
         </section>
 
@@ -371,6 +392,16 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
               },
             },
           ]}
+        />
+      )}
+      {rating && (
+        <QuickRatingSheet
+          title={`${teamName} – ${match.opponent.trim() || 'Gegner'}`}
+          players={ratingPlayers}
+          ratings={match.ratings}
+          hints={quick.hints}
+          onChange={(ratings) => onChange({ ratings: ratings ?? undefined })}
+          onClose={() => setRating(false)}
         />
       )}
     </div>

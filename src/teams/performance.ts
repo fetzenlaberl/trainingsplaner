@@ -135,6 +135,21 @@ const withoutMotm = (r: Ratings): Ratings => {
   return rest
 }
 
+/**
+ * Pre-sets "not played" (0) for these players – only where nothing is entered yet (no mark, no
+ * points), so a later hand-made mark is never overwritten. Unchanged ratings come back as they are.
+ */
+export function withSuggestedZeros(r: Ratings | undefined, playerIds: string[]): Ratings | undefined {
+  const todo = playerIds.filter((id) => {
+    const p = r?.players[id]
+    return !p || (p.score === undefined && !p.parts)
+  })
+  if (todo.length === 0) return r
+  let next: Ratings | null = r ?? emptyRatings()
+  for (const id of todo) next = withScore(next ?? undefined, id, NOT_PLAYED)
+  return next ?? undefined
+}
+
 /** Sets the Man of the Match, or clears it when this player is it already (toggle). */
 export function withMotm(r: Ratings | undefined, playerId: string): Ratings | null {
   const base = r ?? emptyRatings()

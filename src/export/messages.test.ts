@@ -39,6 +39,11 @@ describe('group messages', () => {
         'Dabei (3): Lena, 5, Tom',
       ].join('\n'),
     )
+    // The Man of the Match only when asked for, never the marks.
+    const rated = { ...m, ratings: { scale: 5 as const, motm: 'a', players: { a: { score: 5 } } } }
+    expect(matchMessage(rated, 'U13')).toBe(matchMessage(m, 'U13'))
+    expect(matchMessage(rated, 'U13', true).split('\n').slice(-2)).toEqual(['', '🏆 Man of the Match: Lena'])
+    expect(matchMessage(m, 'U13', true)).toBe(matchMessage(m, 'U13'))
   })
 
   it('leaves out what is not given', () => {

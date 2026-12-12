@@ -1,4 +1,5 @@
 import { MarkSelect, MotmButton } from './MarkSelect'
+import { QuickRatingSheet } from './QuickRatingSheet'
 import { useState } from 'react'
 import {
   DEFAULT_CRITERIA,
@@ -16,6 +17,7 @@ import {
   withNote,
   withPart,
   withScore,
+  withSuggestedZeros,
   type RatingCriterion,
   type Ratings,
 } from '../teams/performance'
@@ -39,6 +41,8 @@ export function RatingsPanel({
   onTeamCriteria,
   hint,
   sheet,
+  suggestZero = [],
+  quickHints,
 }: {
   ratings: Ratings | undefined
   players: TeamPlayer[]
@@ -51,10 +55,20 @@ export function RatingsPanel({
   hint: string
   /** Title and line below for the PDF/CSV sheet, e.g. "Bewertung U13 – FC Beispiel" */
   sheet?: { title: string; subtitle: string }
+  /** Players pre-set to "not played" when "⚡ Schnell bewerten" opens (e.g. bench without minutes) */
+  suggestZero?: string[]
+  /** Short line per player in the quick sheet, e.g. "67 Min." */
+  quickHints?: Record<string, string>
 }) {
   const [open, setOpen] = useState(() => ratings !== undefined)
   const [editing, setEditing] = useState(false)
   const [noteFor, setNoteFor] = useState<string | null>(null)
+  const [quick, setQuick] = useState(false)
+  function openQuick() {
+    const next = withSuggestedZeros(ratings, suggestZero)
+    if (next !== ratings) onChange(next ?? null)
+    setQuick(true)
+  }
   const team = teamCriteria ?? DEFAULT_CRITERIA
   const detailed = ratings?.detailed === true
   const criteria = detailed ? (ratings?.criteria ?? team) : team
@@ -68,14 +82,21 @@ export function RatingsPanel({
 
   return (
     <section className="rounded-xl border border-slate-700 bg-slate-900/60" aria-label="Bewertung">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left">
-        <span className="text-slate-400">{open ? '▾' : '▸'}</span>
-        <span className="font-semibold text-white">⭐ Bewertung</span>
-        <span className="text-sm text-slate-400">
-          {rated ? `${rated} von ${players.length} bewertet · Ø ${markText(average)}` : 'Leistung 0–5, auch nachträglich'}
-        </span>
-        {motm && <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-300">🏆 {playerLabel(motm) || 'Ohne Namen'}</span>}
-      </button>
+      <div className="flex flex-wrap items-center gap-1 pr-2">
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-w-0 flex-1 flex-wrap items-center gap-2 px-3 py-2 text-left">
+          <span className="text-slate-400">{open ? '▾' : '▸'}</span>
+          <span className="font-semibold text-white">⭐ Bewertung</span>
+          <span className="text-sm text-slate-400">
+            {rated ? `${rated} von ${players.length} bewertet · Ø ${markText(average)}` : 'Leistung 0–5, auch nachträglich'}
+          </span>
+          {motm && <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-300">🏆 {playerLabel(motm) || 'Ohne Namen'}</span>}
+        </button>
+        {players.length > 0 && (
+          <button type="button" className={`${buttonClass} bg-emerald-800 hover:bg-emerald-700`} onClick={openQuick} title="Große farbige Knöpfe 0–5 und 🏆 – gut für das Handy am Platz">
+            ⚡ Schnell bewerten
+          </button>
+        )}
+      </div>
       {open && (
         <div className="flex flex-col gap-2 border-t border-slate-700 p-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -251,6 +272,16 @@ export function RatingsPanel({
             {detailed && ' Gesamt = Punkte 1–5 gewichtet nach Prozent (fehlende Eigenschaften zählen nicht).'}
           </p>
         </div>
+      )}
+      {quick && (
+        <QuickRatingSheet
+          title={sheet?.title ?? hint}
+          players={players}
+          ratings={ratings}
+          hints={quickHints}
+          onChange={onChange}
+          onClose={() => setQuick(false)}
+        />
       )}
     </section>
   )

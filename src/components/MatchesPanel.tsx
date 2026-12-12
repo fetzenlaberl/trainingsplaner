@@ -5,7 +5,7 @@ import { LiveMatch } from './LiveMatch'
 import { RotationPanel } from './RotationPanel'
 import { RatingsPanel } from './RatingsPanel'
 import { PostMatchTagging } from './PostMatchTagging'
-import { matchRatedPlayers } from '../teams/performanceStats'
+import { matchQuickInfo, matchRatedPlayers } from '../teams/performanceStats'
 import { plannedMinutes } from '../teams/rotation'
 import { OpponentPlayersEditor } from './tagging/OpponentPlayersEditor'
 import {
@@ -154,6 +154,7 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
         keeperIds={team.players.filter((p) => basePosition(p.position) === 'TW').map((p) => p.id)}
         actionSet={team.tagActions}
         onActionSetChange={onTeamChange ? (set) => onTeamChange(actionSetChange(set)) : undefined}
+        ratingPlayers={matchRatedPlayers(open, team)}
       />
     )
     const back = (
@@ -217,7 +218,14 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
             <button type="button" className={buttonClass} onClick={() => setMessageFor(open)} title="Fertige Nachricht für die Mannschafts-Gruppe: Treffpunkt, Anstoß, wer dabei ist">
               💬 Nachricht
             </button>
-            {messageFor && <MessageDialog title="Nachricht an die Gruppe" initial={matchMessage(messageFor, team.name)} onClose={() => setMessageFor(null)} />}
+            {messageFor && (
+              <MessageDialog
+                title="Nachricht an die Gruppe"
+                initial={matchMessage(messageFor, team.name)}
+                toggle={messageFor.ratings?.motm ? { label: '🏆 Man of the Match nennen (die Noten selbst nie)', text: (on) => matchMessage(messageFor, team.name, on) } : undefined}
+                onClose={() => setMessageFor(null)}
+              />
+            )}
             <button type="button" className={dangerButtonClass} onClick={() => handleDelete(open)}>
               <TrashIcon /> Löschen
             </button>
@@ -705,6 +713,8 @@ function MatchEditor({
         players={matchRatedPlayers(match, team)}
         teamCriteria={team.ratingCriteria}
         hint="Spieler aus Startelf und Bank"
+        suggestZero={matchQuickInfo(match).zero}
+        quickHints={matchQuickInfo(match).hints}
         sheet={{ title: `Bewertung ${team.name} – ${match.opponent.trim() || 'Spiel'}`, subtitle: `${dateText(match.date)} · ${matchScore(match).for}:${matchScore(match).against}` }}
         onChange={(ratings) => onChange({ ratings: ratings ?? undefined })}
         onTeamCriteria={(ratingCriteria) => onTeamChange?.({ ratingCriteria })}

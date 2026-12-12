@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Attendance } from './attendance'
 import { createMatch } from './match'
 import { withDetailed, withNote, withPart, withScore } from './performance'
-import { playerRatingPoints, ratingSummary } from './performanceStats'
+import { matchQuickInfo, playerRatingPoints, ratingSummary } from './performanceStats'
 import { ratingsCsv } from './ratingsExport'
 import { markPairText, playerSeasonRows } from './seasonStats'
 import type { Team, TeamPlayer } from './team'
@@ -40,5 +40,19 @@ describe('performance marks over the season', () => {
     r = withNote(r, 'a', 'gut')!
     expect(ratingsCsv(r, team.players).split('\r\n')).toEqual(['﻿Nr.;Name;Technik (60 %);Taktik (40 %);Gesamt;Man of the Match;Notiz', '7;Max;4;3;3,6;;gut', ''])
     expect(ratingsCsv(withScore(undefined, 'b', 5)!, team.players).split('\r\n')[1]).toBe('9;Ben;5;;')
+  })
+
+  it('suggests "not played" for the bench without minutes', () => {
+    const match = {
+      ...createMatch(team, 1),
+      durationMin: 60,
+      players: [
+        { playerId: 'a', name: 'Max', number: '7', role: 'starter' as const },
+        { playerId: 'b', name: 'Ben', number: '9', role: 'bench' as const },
+        { playerId: 'c', name: 'Cem', number: '3', role: 'bench' as const },
+      ],
+      events: [{ id: 'e', kind: 'sub' as const, minute: '40', playerId: 'a', otherId: 'c' }],
+    }
+    expect(matchQuickInfo(match as never)).toEqual({ zero: ['b'], hints: { a: '40 Min.', b: 'nicht eingewechselt', c: '20 Min.' } })
   })
 })

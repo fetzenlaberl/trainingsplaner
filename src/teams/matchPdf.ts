@@ -1,3 +1,4 @@
+import { motmPlayerName } from '../export/messages'
 import { downloadBlob } from '../export/download'
 import { fileNameFromTitle } from '../model/serialize'
 import {
@@ -59,6 +60,8 @@ export async function exportMatchPdf(match: Match, teamName: string): Promise<vo
   const half = halfTimeText(match)
   text(`${scoreText(match)}${half ? `  (Halbzeit ${half})` : ''}`, 22, 'bold')
   text(match.venue === 'home' ? 'Heimspiel' : 'Auswärtsspiel', 10)
+  const motm = motmPlayerName(match)
+  if (motm) text(`Man of the Match: ${motm}`, 11, 'bold')
 
   const starters = match.players.filter((p) => p.role === 'starter')
   const bench = match.players.filter((p) => p.role === 'bench')

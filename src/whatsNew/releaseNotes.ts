@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12d',
+    title: 'Schnell bewerten am Platz',
+    items: [
+      '⚡ Schnell bewerten: große farbige Knöpfe 0–5 und 🏆 je Spieler – im Spielbericht und in der Anwesenheit oben bei „⭐ Bewertung“.',
+      'Nach dem Abpfiff im Live-Spiel: „⭐ Jetzt bewerten“. Bankspieler ohne Einsatz stehen schon auf „0 – nicht eingesetzt“, die Spielminuten stehen daneben.',
+      'Man of the Match steht im Spielbericht-PDF und auf Wunsch in der Nachricht an die Gruppe (Häkchen; die Noten nie).',
+    ],
+  },
+  {
     id: '2026-12-12c',
     title: 'Bewertung 0–5 und Man of the Match',
     items: [

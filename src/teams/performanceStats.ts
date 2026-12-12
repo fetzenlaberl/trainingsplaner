@@ -3,6 +3,7 @@
 
 import type { Attendance } from './attendance'
 import type { Match } from './match'
+import { matchPlayerStats } from './matchStats'
 import { DEFAULT_CRITERIA, ratingTotal } from './performance'
 import type { Team, TeamPlayer } from './team'
 
@@ -79,4 +80,20 @@ export function criteriaAverages(playerId: string, matches: Pick<Match, 'ratings
     }
   }
   return [...sums].map(([name, list]) => ({ name, avg: mean(list)!, count: list.length }))
+}
+
+/**
+ * For "⚡ Schnell bewerten" in a match: bench players who did not come on (pre-set to "not
+ * played") and the minutes per player as a hint ("67 Min.", "nicht eingewechselt").
+ */
+export function matchQuickInfo(match: Pick<Match, 'players' | 'events' | 'durationMin'>): { zero: string[]; hints: Record<string, string> } {
+  const zero: string[] = []
+  const hints: Record<string, string> = {}
+  for (const s of matchPlayerStats(match)) {
+    if (!s.appeared) {
+      zero.push(s.playerId)
+      hints[s.playerId] = 'nicht eingewechselt'
+    } else hints[s.playerId] = s.minutes === null ? '? Min.' : `${s.minutes} Min.`
+  }
+  return { zero, hints }
 }
