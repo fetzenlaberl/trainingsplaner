@@ -15,6 +15,8 @@ import {
 } from '../teams/homeProgram'
 import { createId } from '../teams/match'
 import { TrashIcon } from './TrashIcon'
+import { HomePlanDialog } from './HomePlanDialog'
+import { pdfTexts, planFromCsv, planFromPdf, type PlanRow } from '../teams/homePlanImport'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
 const clock = () => Date.now()
@@ -27,6 +29,22 @@ export function HomeUnitsEditor({ program, onChange, extraActions }: { program: 
   const units = program.units ?? []
   const [openId, setOpenId] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
+  const [plan, setPlan] = useState<PlanRow[] | null>(null)
+  const [reading, setReading] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  async function readPlan(file: File) {
+    setReading(true)
+    try {
+      const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
+      setPlan(isPdf ? planFromPdf(await pdfTexts(file), program.from) : planFromCsv(await file.text(), program.from))
+    } catch (err) {
+      console.error(err)
+      window.alert('Die Datei konnte nicht gelesen werden.')
+    } finally {
+      setReading(false)
+    }
+  }
   const set = (next: HomeUnit[]) => onChange(withUnits(program, next, clock()))
   const update = (id: string, change: Partial<HomeUnit>) => set(units.map((u) => (u.id === id ? { ...u, ...change } : u)))
 
@@ -41,6 +59,26 @@ export function HomeUnitsEditor({ program, onChange, extraActions }: { program: 
         <button type="button" className={buttonClass} onClick={() => setPicking(true)} title="Einheiten aus dem Einheitenplaner (z. B. „Heimprogramm A + Kraft · W1“, „DP1“) übernehmen">
           📅 Aus Einheiten übernehmen
         </button>
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={reading || units.length >= MAX_UNITS}
+          onClick={() => fileInput.current?.click()}
+          title="Plan aus einer CSV-Tabelle (Datum, Titel, Inhalt) oder einem PDF-Kalender einlesen"
+        >
+          {reading ? 'Wird gelesen …' : '📄 Plan einlesen'}
+        </button>
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".csv,.txt,.pdf,text/csv,text/plain,application/pdf"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ''
+            if (file) void readPlan(file)
+          }}
+        />
         <button
           type="button"
           className={buttonClass}
@@ -110,6 +148,20 @@ export function HomeUnitsEditor({ program, onChange, extraActions }: { program: 
             </li>
           ))}
         </ul>
+      )}
+      {plan && (
+        <HomePlanDialog
+          rows={plan}
+          program={program}
+          onClose={() => setPlan(null)}
+          onTake={(rows) => {
+            const added = rows.map((r): HomeUnit => ({ id: createId('unit'), date: r.date, title: r.title, content: r.content }))
+            const dates = [...added.map((u) => u.date), program.from, program.to].sort()
+            const widened = { ...program, from: dates[0], to: dates[dates.length - 1] }
+            onChange(withUnits(widened, [...units, ...added], clock()))
+            setPlan(null)
+          }}
+        />
       )}
       {picking && (
         <SessionUnitsDialog
