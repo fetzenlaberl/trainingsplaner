@@ -20,6 +20,8 @@ import { ScoutReports } from './ScoutReports'
 import { ScoutToSquad } from './ScoutToSquad'
 import { fitOf, profileName, profileOf, weightsFor, type ProfileKey, type Weights } from '../../scouting/scoutFit'
 import { exportScoutPdf } from '../../scouting/scoutExport'
+import { ScoutPhoto } from './ScoutPhoto'
+import { ScoutVisits } from './ScoutVisits'
 
 const box = 'flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3'
 const field = 'flex flex-col gap-1 text-xs text-slate-400'
@@ -37,7 +39,21 @@ function Section({ title, children, extra }: { title: string; children: ReactNod
 }
 
 /** Everything about one player in focus; every change is saved at once. */
-export function ScoutEditor({ player, today, weights, onChange, onDelete }: { player: ScoutPlayer; today: string; weights: Partial<Record<ProfileKey, Weights>>; onChange: (p: ScoutPlayer) => void; onDelete: () => void }) {
+export function ScoutEditor({
+  player,
+  today,
+  weights,
+  onChange,
+  onDelete,
+  onShare,
+}: {
+  player: ScoutPlayer
+  today: string
+  weights: Partial<Record<ProfileKey, Weights>>
+  onChange: (p: ScoutPlayer) => void
+  onDelete: () => void
+  onShare: () => void
+}) {
   const [bornText, setBornText] = useState(bornInput(player.born))
   const change = (c: Partial<ScoutPlayer>) => onChange({ ...player, ...c, updatedAt: Date.now() })
   const bornOk = bornText.trim() === '' || parseBorn(bornText) !== ''
@@ -46,7 +62,10 @@ export function ScoutEditor({ player, today, weights, onChange, onDelete }: { pl
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className={buttonClass} title="Spieler als Datei an einen Trainerkollegen geben" onClick={onShare}>
+          📤 Teilen
+        </button>
         <button
           type="button"
           className={buttonClass}
@@ -62,7 +81,19 @@ export function ScoutEditor({ player, today, weights, onChange, onDelete }: { pl
         </button>
       </div>
       <Section title="Steckbrief">
-        <input className={`${inputClass} text-lg font-semibold`} aria-label="Name" placeholder="Name des Spielers" value={player.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} />
+        <div className="flex items-start gap-3">
+          <ScoutPhoto
+            photo={player.photo}
+            name={player.name}
+            onChange={(photo) => {
+              const next: ScoutPlayer = { ...player, updatedAt: Date.now() }
+              if (photo) next.photo = photo
+              else delete next.photo
+              onChange(next)
+            }}
+          />
+          <input className={`${inputClass} min-w-0 flex-1 text-lg font-semibold`} aria-label="Name" placeholder="Name des Spielers" value={player.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} />
+        </div>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           <label className={field}>
             Geboren (Datum oder Jahrgang)
@@ -226,6 +257,7 @@ export function ScoutEditor({ player, today, weights, onChange, onDelete }: { pl
         </p>
       </Section>
 
+      <ScoutVisits player={player} today={today} onChange={onChange} />
       <ScoutReports player={player} today={today} onChange={onChange} />
 
       <div className="grid gap-3 lg:grid-cols-2">

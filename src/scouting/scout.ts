@@ -154,6 +154,10 @@ export interface ScoutPlayer {
   notes: string
   /** Observations, newest first not guaranteed (see `sortedReports`) */
   reports?: ScoutReport[]
+  /** Planned observations (Sichtung geplant) */
+  visits?: ScoutVisit[]
+  /** Small photo as JPEG data URL (stays on the device) */
+  photo?: string
   createdAt: number
   updatedAt: number
 }
@@ -178,6 +182,36 @@ export interface ScoutReport {
 }
 
 export const MAX_REPORTS = 100
+
+/** A planned observation: where and when the player can be seen. */
+export interface ScoutVisit {
+  id: string
+  /** JJJJ-MM-TT */
+  date: string
+  /** HH:MM or '' */
+  time: string
+  /** Match or occasion */
+  match: string
+  place: string
+  notes: string
+}
+
+export const MAX_VISITS = 50
+/** Longest photo data URL that is kept (about 150 KB of JPEG) */
+export const MAX_PHOTO = 200_000
+
+/** Checked planned observations (for loading and files). */
+export function visitsFromData(value: unknown): ScoutVisit[] {
+  const out: ScoutVisit[] = []
+  for (const v of Array.isArray(value) ? value : []) {
+    if (!isRecord(v) || typeof v.id !== 'string' || typeof v.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v.date) || out.length >= MAX_VISITS || out.some((x) => x.id === v.id)) continue
+    out.push({ id: v.id, date: v.date, time: typeof v.time === 'string' && /^\d{2}:\d{2}$/.test(v.time) ? v.time : '', match: text(v.match, 120), place: text(v.place, 120), notes: text(v.notes, 1000) })
+  }
+  return out
+}
+
+/** A photo is kept only as a JPEG/PNG/WebP data URL of a sensible size. */
+export const photoOk = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_PHOTO && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v)
 
 export function createReport(id: string, today: string, position: Position | null): ScoutReport {
   return { id, date: today, match: '', minutes: null, position, mark: 0, areas: {}, notes: '', observer: '' }
@@ -401,6 +435,7 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
       observer: text(r.observer, 60),
     })
   }
+  const visits = visitsFromData(value.visits)
   const born = typeof value.born === 'string' && /^\d{4}(-\d{2}-\d{2})?$/.test(value.born) ? value.born : ''
   const height = typeof value.height === 'number' && Number.isInteger(value.height) && value.height >= 100 && value.height <= 230 ? value.height : null
   const positions = Array.isArray(value.positions) ? [...new Set(value.positions.filter((p): p is Position => SCOUT_POSITIONS.includes(p as Position)))] : []
@@ -429,6 +464,8 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
     links: list(value.links).filter((l) => /^https?:\/\//i.test(l)),
     notes: text(value.notes, MAX_TEXT),
     ...(reports.length ? { reports } : {}),
+    ...(visits.length ? { visits } : {}),
+    ...(photoOk(value.photo) ? { photo: value.photo } : {}),
     createdAt: typeof value.createdAt === 'number' ? value.createdAt : 0,
     updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : 0,
   }

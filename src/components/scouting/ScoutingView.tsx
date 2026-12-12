@@ -28,10 +28,14 @@ import { ScoutPlan } from './ScoutPlan'
 import { ScoutWeights } from './ScoutWeights'
 import { loadWeights, saveWeights, type ProfileKey, type Weights } from '../../scouting/scoutFit'
 import { downloadScoutsCsv } from '../../scouting/scoutExport'
+import { FocusFileError, parseScoutFile } from '../../scouting/scoutFile'
+import { ScoutAppointments } from './ScoutAppointments'
+import { ScoutImportDialog, ScoutShareDialog } from './ScoutFileDialogs'
 
-type Tab = 'players' | 'compare' | 'plan'
+type Tab = 'players' | 'dates' | 'compare' | 'plan'
 const TABS: { key: Tab; name: string }[] = [
   { key: 'players', name: 'Spieler' },
+  { key: 'dates', name: 'Termine' },
   { key: 'compare', name: 'Vergleich' },
   { key: 'plan', name: 'Kaderplanung' },
 ]
@@ -57,6 +61,7 @@ function ScoutCard({ p, today, active, onOpen }: { p: ScoutPlayer; today: string
       className={`flex w-full flex-col gap-1 rounded-lg border px-3 py-2 text-left ${active ? 'border-emerald-500 bg-emerald-900/40' : 'border-slate-700 bg-slate-900 hover:bg-slate-800'} ${done ? 'opacity-60' : ''}`}
     >
       <span className="flex items-center gap-2">
+        {p.photo && <img src={p.photo} alt="" className="h-8 w-6 shrink-0 rounded object-cover" />}
         <span className={`rounded px-1.5 text-xs font-bold ${p.priority === 'A' ? 'bg-amber-400 text-slate-900' : p.priority === 'B' ? 'bg-slate-600 text-white' : 'bg-slate-800 text-slate-300'}`} title={`Priorität ${p.priority}`}>
           {p.priority}
         </span>
@@ -110,6 +115,18 @@ export function ScoutingView() {
   const [tab, setTab] = useState<Tab>('players')
   const [weights, setWeightsState] = useState<Partial<Record<ProfileKey, Weights>>>(loadWeights)
   const [weighting, setWeighting] = useState(false)
+  const [sharing, setSharing] = useState<string[] | null>(null)
+  const [incoming, setIncoming] = useState<ScoutPlayer[] | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+  async function openFile(file: File) {
+    try {
+      setIncoming(parseScoutFile(await file.text()))
+    } catch (err) {
+      if (!(err instanceof FocusFileError)) console.error(err)
+      setError(err instanceof FocusFileError ? err.message : 'Die Datei konnte nicht gelesen werden.')
+    }
+  }
   function setWeights(all: Partial<Record<ProfileKey, Weights>>) {
     setWeightsState(all)
     saveWeights(all)
@@ -175,6 +192,7 @@ export function ScoutingView() {
   const open = all.find((p) => p.id === openId) ?? null
   const counts = Object.fromEntries(STATUSES.map((s) => [s.key, all.filter((p) => p.status === s.key).length]))
   const openCount = all.filter((p) => p.status !== 'signed' && p.status !== 'dropped').length
+  const upcomingCount = all.reduce((n, p) => n + (p.visits ?? []).filter((v) => v.date >= today).length, 0)
 
   const list = (
     <div className="flex flex-col gap-2">
@@ -298,7 +316,7 @@ export function ScoutingView() {
     </div>
   )
 
-  const editor = open && <ScoutEditor key={open.id} player={open} today={today} weights={weights} onChange={save} onDelete={() => remove(open)} />
+  const editor = open && <ScoutEditor key={open.id} player={open} today={today} weights={weights} onChange={save} onDelete={() => remove(open)} onShare={() => setSharing([open.id])} />
 
   const bar = (
     <div className="flex flex-wrap items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
@@ -306,10 +324,34 @@ export function ScoutingView() {
         {TABS.map((t) => (
           <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`min-h-9 rounded-md px-3 text-sm font-semibold ${tab === t.key ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'}`}>
             {t.name}
+            {t.key === 'dates' && upcomingCount > 0 && <span className="ml-1 rounded-full bg-amber-500 px-1.5 text-xs text-slate-950">{upcomingCount}</span>}
           </button>
         ))}
       </div>
       <span className="flex-1" />
+      {notice && (
+        <span role="status" className="text-sm text-emerald-300">
+          {notice}
+        </span>
+      )}
+      <button type="button" className={buttonClass} disabled={all.length === 0} onClick={() => setSharing(open ? [open.id] : shown.map((p) => p.id))} title="Spieler als Datei (.fokus.json) an einen Trainerkollegen geben">
+        📤 Teilen
+      </button>
+      <button type="button" className={buttonClass} onClick={() => fileInput.current?.click()} title="Eine Spieler-im-Fokus-Datei (.fokus.json) öffnen">
+        📥 Öffnen
+      </button>
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".json,application/json"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f) void openFile(f)
+        }}
+      />
       <button type="button" className={buttonClass} onClick={() => setWeighting(true)} title="Gewichtung der Merkmale je Positionsprofil für die Eignung">
         ⚖ Gewichtung
       </button>
@@ -318,9 +360,29 @@ export function ScoutingView() {
       </button>
     </div>
   )
-  const weightsDialog = weighting && <ScoutWeights own={weights} onChange={setWeights} onClose={() => setWeighting(false)} />
+  const weightsDialog = (
+    <>
+      {weighting && <ScoutWeights own={weights} onChange={setWeights} onClose={() => setWeighting(false)} />}
+      {sharing && <ScoutShareDialog players={sortScouts(all, 'name')} initial={sharing} onClose={() => setSharing(null)} />}
+      {incoming && (
+        <ScoutImportDialog
+          players={all}
+          incoming={incoming}
+          onClose={() => setIncoming(null)}
+          onApply={(list, summary) => {
+            for (const p of list) save(p)
+            setIncoming(null)
+            setNotice(`Übernommen: ${summary}`)
+            if (list.length === 1) openPlayer(list[0].id)
+          }}
+        />
+      )}
+    </>
+  )
   const wide =
-    tab === 'compare' ? (
+    tab === 'dates' ? (
+      <ScoutAppointments players={all} today={today} onChange={save} onOpen={openPlayer} />
+    ) : tab === 'compare' ? (
       <ScoutCompare players={all.filter((p) => p.status !== 'dropped')} today={today} weights={weights} initial={openId ? [openId] : []} onOpen={openPlayer} />
     ) : tab === 'plan' ? (
       <ScoutPlan players={all} weights={weights} onOpen={openPlayer} />

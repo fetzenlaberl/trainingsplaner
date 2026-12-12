@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12p',
+    title: 'Spieler im Fokus: Termine, Foto und Teilen',
+    items: [
+      '📅 Sichtungen planen – alle Termine im neuen Reiter „Termine“, auch als Kalender-Datei. Danach mit einem Tipp zum Bericht.',
+      '📷 Foto je Spieler (bleibt auf dem Gerät).',
+      '📤 Spieler als Datei an einen Trainerkollegen geben und 📥 mit Vorschau öffnen – Vertrauliches nur, wenn du es ankreuzt.',
+    ],
+  },
+  {
     id: '2026-12-12o',
     title: 'Tippspiel: Ergebnisse einlesen, Joker und Sondertipps',
     items: [

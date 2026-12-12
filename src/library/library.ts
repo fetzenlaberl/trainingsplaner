@@ -47,7 +47,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 39: players in focus (`scouts`, scouting of players of other clubs).
 // Version 40: observation reports of players in focus (`scouts[].reports`).
 // Version 41: leagues of the tip game (`tipLeagues`), teams with league/country, matches with competition, league-specific tip games.
-export const BACKUP_VERSION = 41
+// Version 42: tip game joker and special tips (`jokerOn`, `jokers`, `bonus`), players in focus with planned observations and photo.
+export const BACKUP_VERSION = 42
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',
