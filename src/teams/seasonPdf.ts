@@ -1,7 +1,7 @@
 import { downloadBlob } from '../export/download'
 import { fileNameFromTitle } from '../model/serialize'
 import { dateText } from './match'
-import { attendanceText, cardsText, type DateRange, type PlayerSeasonRow, type TeamRecord } from './seasonStats'
+import { attendanceText, cardsText, markPairText, type DateRange, type PlayerSeasonRow, type TeamRecord } from './seasonStats'
 import { cellText, PLAYER_ACTIONS, type ComparisonRow } from './tagStats'
 import type { TagSeasonRow } from './tagSeason'
 
@@ -46,9 +46,10 @@ export async function exportSeasonPdf(
   const cols: { title: string; x: number; align: 'left' | 'right'; value: (r: PlayerSeasonRow) => string }[] = [
     { title: 'Nr.', x: MARGIN + 8, align: 'right', value: (r) => r.number },
     { title: 'Spieler', x: MARGIN + 12, align: 'left', value: (r) => r.name + (r.inSquad ? '' : ' (nicht mehr im Kader)') },
-    { title: 'Training', x: MARGIN + 118, align: 'right', value: attendanceText },
-    { title: 'Heim', x: MARGIN + 135, align: 'right', value: (r) => (r.homePct === null ? '' : `${r.homePct} %`) },
-    { title: 'Einsätze', x: MARGIN + 152, align: 'right', value: (r) => String(r.appearances) },
+    { title: 'Training', x: MARGIN + 104, align: 'right', value: attendanceText },
+    { title: 'Heim', x: MARGIN + 118, align: 'right', value: (r) => (r.homePct === null ? '' : `${r.homePct} %`) },
+    { title: 'Note S/T', x: MARGIN + 138, align: 'right', value: (r) => (r.matchMark === null && r.trainingMark === null ? '' : markPairText(r)) },
+    { title: 'Einsätze', x: MARGIN + 154, align: 'right', value: (r) => String(r.appearances) },
     { title: 'Startelf', x: MARGIN + 168, align: 'right', value: (r) => String(r.starts) },
     { title: 'Minuten', x: MARGIN + 186, align: 'right', value: (r) => String(r.minutes) + (r.unknownMinutes ? '*' : '') },
     { title: 'Spielzeit', x: MARGIN + 204, align: 'right', value: (r) => (r.playPct === null ? '' : `${r.playPct} %`) },

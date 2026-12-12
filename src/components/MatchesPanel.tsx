@@ -690,6 +690,7 @@ function MatchEditor({
         players={matchRatedPlayers(match, team)}
         teamCriteria={team.ratingCriteria}
         hint="Spieler aus Startelf und Bank"
+        sheet={{ title: `Bewertung ${team.name} – ${match.opponent.trim() || 'Spiel'}`, subtitle: `${dateText(match.date)} · ${matchScore(match).for}:${matchScore(match).against}` }}
         onChange={(ratings) => onChange({ ratings: ratings ?? undefined })}
         onTeamCriteria={(ratingCriteria) => onTeamChange?.({ ratingCriteria })}
       />

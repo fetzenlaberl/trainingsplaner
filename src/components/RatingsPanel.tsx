@@ -19,6 +19,9 @@ import {
 import { playerLabel, type TeamPlayer } from '../teams/team'
 import { TrashIcon } from './TrashIcon'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
+import { ratingsCsv, ratingsPdf } from '../teams/ratingsExport'
+import { downloadBlob } from '../export/download'
+import { fileNameFromTitle } from '../model/serialize'
 
 const MARKS = Array.from({ length: MAX_MARK }, (_, i) => MAX_MARK - i)
 
@@ -53,6 +56,7 @@ export function RatingsPanel({
   onChange,
   onTeamCriteria,
   hint,
+  sheet,
 }: {
   ratings: Ratings | undefined
   players: TeamPlayer[]
@@ -63,6 +67,8 @@ export function RatingsPanel({
   onTeamCriteria: (criteria: RatingCriterion[]) => void
   /** Who is listed, e.g. "Spieler im Kader des Spiels" */
   hint: string
+  /** Title and line below for the PDF/CSV sheet, e.g. "Bewertung U13 – FC Beispiel" */
+  sheet?: { title: string; subtitle: string }
 }) {
   const [open, setOpen] = useState(() => ratings !== undefined)
   const [editing, setEditing] = useState(false)
@@ -121,6 +127,33 @@ export function RatingsPanel({
               </button>
             )}
             <span className="text-xs text-slate-400">{hint}</span>
+            {sheet && rated > 0 && (
+              <span className="ml-auto flex gap-1">
+                <button
+                  type="button"
+                  className={buttonClass}
+                  title="Bewertungsblatt als PDF (nur für das Trainerteam)"
+                  onClick={() =>
+                    ratingsPdf(ratings, players, sheet.title, sheet.subtitle)
+                      .then(({ blob, fileName }) => downloadBlob(blob, fileName))
+                      .catch((err) => {
+                        console.error(err)
+                        window.alert('Das PDF konnte nicht erstellt werden.')
+                      })
+                  }
+                >
+                  📄 PDF
+                </button>
+                <button
+                  type="button"
+                  className={buttonClass}
+                  title="Bewertung als Tabelle für Excel"
+                  onClick={() => downloadBlob(new Blob([ratingsCsv(ratings, players)], { type: 'text/csv;charset=utf-8' }), `${fileNameFromTitle(sheet.title)}.csv`)}
+                >
+                  CSV
+                </button>
+              </span>
+            )}
           </div>
           {detailed && editing && (
             <CriteriaEditor

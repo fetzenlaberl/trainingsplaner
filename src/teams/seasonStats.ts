@@ -2,6 +2,7 @@
 // training attendance, appearances, minutes, goals, assists and cards in a date range.
 
 import { homeShare, homeShareText, type HomeEntry } from './homeProgram'
+import { ratingTotal } from './performance'
 import type { Attendance } from './attendance'
 import { matchOutcome, matchScore, type Match } from './match'
 import { matchLength, matchPlayerStats } from './matchStats'
@@ -100,6 +101,13 @@ export interface PlayerSeasonRow {
   yellow: number
   yellowRed: number
   red: number
+  /** Mean performance mark 1–10 of the rated matches / trainings (null = none rated) */
+  matchMark: number | null
+  matchMarks: number
+  trainingMark: number | null
+  trainingMarks: number
+  /** Mean mark of the home programme, null without marks */
+  homeMark: number | null
 }
 
 function emptyRow(playerId: string, name: string, number: string, inSquad: boolean): PlayerSeasonRow {
@@ -131,6 +139,11 @@ function emptyRow(playerId: string, name: string, number: string, inSquad: boole
     yellow: 0,
     yellowRed: 0,
     red: 0,
+    matchMark: null,
+    matchMarks: 0,
+    trainingMark: null,
+    trainingMarks: 0,
+    homeMark: null,
   }
 }
 
@@ -186,7 +199,23 @@ export function playerSeasonRows(
       row[status === 'present' ? 'present' : status]++
     }
   }
+  // Performance marks: sums first, means below.
+  const sums = new Map<string, { m: number; t: number }>()
+  const addMark = (id: string, kind: 'm' | 't', total: number | null) => {
+    const row = rows.get(id)
+    if (!row || total === null) return
+    const sum = sums.get(id) ?? { m: 0, t: 0 }
+    sum[kind] += total
+    sums.set(id, sum)
+    if (kind === 'm') row.matchMarks++
+    else row.trainingMarks++
+  }
+  for (const m of matches) for (const id of Object.keys(m.ratings?.players ?? {})) addMark(id, 'm', ratingTotal(m.ratings, id))
+  for (const a of attendances) for (const id of Object.keys(a.ratings?.players ?? {})) addMark(id, 't', ratingTotal(a.ratings, id))
   for (const row of rows.values()) {
+    const sum = sums.get(row.playerId)
+    if (sum && row.matchMarks) row.matchMark = Math.round((sum.m / row.matchMarks) * 10) / 10
+    if (sum && row.trainingMarks) row.trainingMark = Math.round((sum.t / row.trainingMarks) * 10) / 10
     row.attendancePct = row.trainings ? Math.round((row.present / row.trainings) * 100) : null
     row.playPct = row.possibleMinutes ? Math.round((row.minutes / row.possibleMinutes) * 100) : null
     const share = homeShare(home, row.playerId)
@@ -195,17 +224,19 @@ export function playerSeasonRows(
     row.homePartial = share.partial
     row.homeMissed = share.missed
     row.homePct = share.pct
+    row.homeMark = share.avgScore
   }
   return [...rows.values()]
 }
 
-export type SortKey = 'number' | 'name' | 'attendancePct' | 'homePct' | 'absenceDays' | 'appearances' | 'starts' | 'minutes' | 'playPct' | 'goals' | 'assists' | 'cards'
+export type SortKey = 'number' | 'name' | 'attendancePct' | 'homePct' | 'mark' | 'absenceDays' | 'appearances' | 'starts' | 'minutes' | 'playPct' | 'goals' | 'assists' | 'cards'
 
 export const SORT_COLUMNS: { key: SortKey; name: string; title: string }[] = [
   { key: 'number', name: 'Nr.', title: 'Rückennummer' },
   { key: 'name', name: 'Spieler', title: 'Name' },
   { key: 'attendancePct', name: 'Training', title: 'Trainingsbeteiligung (da / eingetragen)' },
   { key: 'homePct', name: 'Heim', title: 'Heimprogramm (gemacht, teilweise zählt halb / eingetragen)' },
+  { key: 'mark', name: 'Note', title: 'Leistungsnote 1–10: Schnitt der bewerteten Spiele / Trainings' },
   { key: 'absenceDays', name: 'Ausfall', title: 'Ausfalltage laut Kader (verletzt, krank, Urlaub …) im Zeitraum bis heute' },
   { key: 'appearances', name: 'Einsätze', title: 'Spiele mit Einsatz' },
   { key: 'starts', name: 'Startelf', title: 'davon in der Startelf' },
@@ -236,6 +267,8 @@ export function sortRows(rows: PlayerSeasonRow[], key: SortKey, descending: bool
         return r.homePct ?? -1
       case 'playPct':
         return r.playPct ?? -1
+      case 'mark':
+        return (r.matchMark ?? -1) * 100 + (r.trainingMark ?? -1)
       case 'cards':
         return cardWeight(r)
       default:
@@ -274,6 +307,14 @@ function csvCell(value: string | number): string {
 }
 
 /** Table for Excel (semicolon-separated, as German Excel expects; UTF-8 with BOM). */
+const decimal = (n: number | null) => (n === null ? '' : String(n).replace('.', ','))
+
+/** "7,2 / 6,8" (matches / trainings), "–" without marks. */
+export function markPairText(r: Pick<PlayerSeasonRow, 'matchMark' | 'trainingMark'>): string {
+  if (r.matchMark === null && r.trainingMark === null) return '–'
+  return `${decimal(r.matchMark) || '–'} / ${decimal(r.trainingMark) || '–'}`
+}
+
 export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string {
   const header = [
     'Nr.',
@@ -299,6 +340,11 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
     'Gelb',
     'Gelb-Rot',
     'Rot',
+    'Note Spiele Ø',
+    'Spiele bewertet',
+    'Note Training Ø',
+    'Trainings bewertet',
+    'Note Heimprogramm Ø',
   ]
   const lines = rows.map((r) =>
     [
@@ -325,6 +371,11 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
       r.yellow,
       r.yellowRed,
       r.red,
+      decimal(r.matchMark),
+      r.matchMarks,
+      decimal(r.trainingMark),
+      r.trainingMarks,
+      decimal(r.homeMark),
     ]
       .map(csvCell)
       .join(';'),

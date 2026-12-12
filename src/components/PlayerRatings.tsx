@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Attendance } from '../teams/attendance'
+import { markColor, markText } from '../teams/performance'
+import { playerRatingPoints, type RatingPoint } from '../teams/performanceStats'
 import { listAttendance } from '../teams/attendanceDb'
 import type { Match } from '../teams/match'
 import { listMatches } from '../teams/matchDb'
@@ -66,14 +68,43 @@ export function PlayerSeasonLine({ team, playerId, today }: { team: Team; player
     `${row.minutes} Min.`,
     `${row.goals} ${row.goals === 1 ? 'Tor' : 'Tore'}`,
     `${row.assists} ${row.assists === 1 ? 'Vorlage' : 'Vorlagen'}`,
+    ...(row.matchMarks ? [`Note Spiele Ø ${markText(row.matchMark)} (${row.matchMarks})`] : []),
+    ...(row.trainingMarks ? [`Note Training Ø ${markText(row.trainingMark)} (${row.trainingMarks})`] : []),
   ]
+  const points = playerRatingPoints(
+    playerId,
+    seasonMatches,
+    data.attendance.filter((a) => inRange(a.date, range)),
+  )
   return (
     <>
       <p className="rounded-lg bg-slate-800/60 px-3 py-2 text-sm text-slate-300">
         <span className="font-semibold text-slate-200">Saison {season}:</span> {parts.join(' · ')}
       </p>
+      <MarkTrend points={points} />
       <PlayerTagHistory history={playerTagHistory(playerId, seasonMatches)} />
     </>
+  )
+}
+
+/** Performance marks of the season as bars (matches dark, trainings light), the last 20, oldest left. */
+function MarkTrend({ points }: { points: RatingPoint[] }) {
+  if (points.length === 0) return null
+  const shown = points.slice(-20)
+  return (
+    <div className="flex flex-col gap-1 rounded-lg bg-slate-800/60 px-3 py-2">
+      <span className="text-xs text-slate-400">Leistungsnoten (■ Spiel, □ Training)</span>
+      <div className="flex h-12 items-end gap-1" aria-label="Verlauf der Leistungsnoten">
+        {shown.map((p, i) => (
+          <span
+            key={`${p.date}-${i}`}
+            title={`${p.date.split('-').reverse().join('.')} ${p.kind === 'match' ? 'Spiel' : 'Training'} ${p.label}: ${markText(p.total)}`}
+            className={`w-3 rounded-t-sm ${p.kind === 'training' ? 'opacity-50' : ''}`}
+            style={{ height: `${(p.total / 10) * 100}%`, backgroundColor: markColor(p.total) }}
+          />
+        ))}
+      </div>
+    </div>
   )
 }
 

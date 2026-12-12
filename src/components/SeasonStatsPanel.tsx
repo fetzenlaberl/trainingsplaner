@@ -22,7 +22,9 @@ import {
   type DateRange,
   type RangePreset,
   type SortKey,
+  markPairText,
 } from '../teams/seasonStats'
+import { markText } from '../teams/performance'
 import { exportSeasonPdf, rangeText } from '../teams/seasonPdf'
 import { downloadBlob } from '../export/download'
 import { fileNameFromTitle } from '../model/serialize'
@@ -181,6 +183,16 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
                   <td className={num} title={r.homeRecorded ? `Heimprogramm: ${homeText(r)} – ${r.homeDone} gemacht · ${r.homePartial} teilweise · ${r.homeMissed} nicht gemacht` : 'Kein Heimprogramm eingetragen'}>
                     {r.homePct === null ? '–' : `${r.homePct} %`}
                   </td>
+                  <td
+                    className={num}
+                    title={
+                      r.matchMarks || r.trainingMarks
+                        ? `Leistungsnote: Spiele ${r.matchMarks ? `Ø ${markText(r.matchMark)} (${r.matchMarks})` : '–'} · Trainings ${r.trainingMarks ? `Ø ${markText(r.trainingMark)} (${r.trainingMarks})` : '–'}${r.homeMark !== null ? ` · Heimprogramm Ø ${markText(r.homeMark)}` : ''}`
+                        : 'Noch nicht bewertet'
+                    }
+                  >
+                    {markPairText(r)}
+                  </td>
                   <td className={`${num} ${r.absenceDays ? 'text-violet-300' : ''}`} title="Ausfalltage laut Kader im Zeitraum bis heute">
                     {r.absenceDays ? `${r.absenceDays} T.` : ''}
                   </td>
@@ -206,7 +218,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
       )}
       <TagSeasonSection team={team} matches={matches} />
       <p className="text-xs text-slate-400">
-        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Heim = Heimprogramm (gemacht, „teilweise“ zählt halb, von allen eingetragenen Wochen). Ausfall = Tage verletzt, krank, Urlaub … laut Kader im Zeitraum bis heute. Spielzeit = Minuten von den möglichen Minuten der Spiele, in deren Aufstellung der Spieler stand. Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
+        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Heim = Heimprogramm (gemacht, „teilweise“ zählt halb, von allen eingetragenen Wochen). Note = Schnitt der Leistungsnoten 1–10 aus Spielen / Trainings („⭐ Bewertung“). Ausfall = Tage verletzt, krank, Urlaub … laut Kader im Zeitraum bis heute. Spielzeit = Minuten von den möglichen Minuten der Spiele, in deren Aufstellung der Spieler stand. Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
       </p>
     </div>
   )

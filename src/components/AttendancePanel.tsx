@@ -124,6 +124,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
       players={presentPlayers}
       teamCriteria={team.ratingCriteria}
       hint="alle, die da waren"
+      sheet={{ title: `Bewertung ${team.name} – ${session.title.trim() || 'Training'}`, subtitle: session.date ? session.date.split('-').reverse().join('.') : '' }}
       onChange={(ratings) =>
         store((a) => {
           const { ratings: _old, ...rest } = a

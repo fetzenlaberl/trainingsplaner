@@ -6,6 +6,7 @@ import { dateText } from './match'
 import { listMatches } from './matchDb'
 import { RATING_AREAS, ratingTrend, sortedGoals, sortedRatings } from './playerProfile'
 import { attendanceText, homeText, inRange, playerSeasonRows, presetRange } from './seasonStats'
+import { markText } from './performance'
 import { listHomePrograms } from './homeProgramDb'
 import { homeEntries } from './homeProgram'
 import { playerTagHistory, tagHistoryText } from './tagSeason'
@@ -81,7 +82,7 @@ export async function developmentPdf(team: Team, player: TeamPlayer, today: stri
   if (row) {
     const season = `${range.from.slice(0, 4)}/${range.to.slice(2, 4)}`
     paragraph(
-      `Saison ${season}: Training ${attendanceText(row)}${row.homeRecorded ? ` · Heimprogramm ${homeText(row)}` : ''} · ${row.appearances} Spiele (${row.starts} in der Startelf) · ${row.minutes} Minuten · ${row.goals} Tore · ${row.assists} Vorlagen`,
+      `Saison ${season}: Training ${attendanceText(row)}${row.homeRecorded ? ` · Heimprogramm ${homeText(row)}` : ''} · ${row.appearances} Spiele (${row.starts} in der Startelf) · ${row.minutes} Minuten · ${row.goals} Tore · ${row.assists} Vorlagen${row.matchMarks ? ` · Note Spiele Ø ${markText(row.matchMark)}` : ''}${row.trainingMarks ? ` · Note Training Ø ${markText(row.trainingMark)}` : ''}`,
       10,
       MARGIN,
       WIDTH,
