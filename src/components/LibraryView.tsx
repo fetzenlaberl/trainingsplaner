@@ -58,6 +58,9 @@ import { listDayIntensities, putDayIntensities } from '../sessions/dayDb'
 import { listWeekFoci, putWeekFoci } from '../sessions/weekDb'
 import { listAttendance, putAttendances } from '../teams/attendanceDb'
 import { listHomePrograms, putHomePrograms } from '../teams/homeProgramDb'
+import { listSeries, putSeries } from '../library/seriesDb'
+import { seriesOfEntry, stepLabel, type DrillSeries } from '../library/series'
+import { SeriesPanel } from './SeriesPanel'
 import { backupReminderText, loadLastBackup, saveLastBackup } from '../settings/backupReminder'
 import type { Category, DrillArea } from '../model/types'
 import { useViewStore } from '../store/viewStore'
@@ -91,6 +94,11 @@ export function LibraryView() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<Category | null>(null)
   const [area, setArea] = useState<DrillArea | null>(null)
+  /** Tab "Reihen" instead of the drill list */
+  const [seriesMode, setSeriesMode] = useState(false)
+  const [seriesList, setSeriesList] = useState<DrillSeries[]>([])
+  /** Series to open when the tab is shown from a card's hint */
+  const [seriesFocus, setSeriesFocus] = useState<string | null>(null)
   const [ageGroup, setAgeGroup] = useState<AgeGroup | null>(null)
   const [players, setPlayers] = useState<PlayerRange | null>(null)
   const [favorites, setFavorites] = useState(false)
@@ -139,6 +147,13 @@ export function LibraryView() {
         console.error(err)
         if (!cancelled) setError(LOAD_ERROR)
       },
+    )
+    // Series hints on the cards are extra information as well.
+    listSeries().then(
+      (loaded) => {
+        if (!cancelled) setSeriesList(loaded)
+      },
+      (err) => console.error(err),
     )
     // Usage in sessions is extra information: without it the library still works.
     listSessions().then(
@@ -208,6 +223,7 @@ export function LibraryView() {
         weeks: await listWeekFoci(),
         attendance: await listAttendance(),
         homePrograms: await listHomePrograms(),
+        series: await listSeries(),
       }
       const blob = new Blob([serializeBackup(backup)], { type: 'application/json' })
       downloadBlob(blob, `trainingsplaner-sicherung-${todayStamp()}.json`)
@@ -248,6 +264,8 @@ export function LibraryView() {
       await putAttendances(attendance.toStore)
       const homePrograms = planImport(await listHomePrograms(), backup.homePrograms ?? [])
       await putHomePrograms(homePrograms.toStore)
+      const series = planImport(await listSeries(), backup.series ?? [])
+      await putSeries(series.toStore)
       // Day intensities simply take the value from the backup.
       await putDayIntensities(backup.days)
       const skipped = drills.skipped + sessions.skipped + teams.skipped + matches.skipped + journal.skipped + notebooks.skipped
@@ -330,16 +348,37 @@ export function LibraryView() {
             key={label}
             type="button"
             role="tab"
-            aria-selected={area === key}
-            onClick={() => setArea(key)}
+            aria-selected={!seriesMode && area === key}
+            onClick={() => {
+              setArea(key)
+              setSeriesMode(false)
+            }}
             className={`shrink-0 rounded-t-md px-4 py-2 text-sm font-semibold whitespace-nowrap ${
-              area === key ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+              !seriesMode && area === key ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             {label}
           </button>
         ))}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={seriesMode}
+          onClick={() => {
+            setSeriesFocus(null)
+            setSeriesMode(true)
+          }}
+          title="Übungen in einer festen Reihenfolge, vom Leichten zum Schweren"
+          className={`shrink-0 rounded-t-md px-4 py-2 text-sm font-semibold whitespace-nowrap ${
+            seriesMode ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          📚 Reihen
+        </button>
       </div>
+      {seriesMode && <SeriesPanel entries={entries ?? []} initialOpenId={seriesFocus} onChanged={setSeriesList} />}
+      {!seriesMode && (
+      <>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-700 bg-slate-900 px-4 py-2">
         <input
           type="search"
@@ -638,6 +677,20 @@ export function LibraryView() {
                   {FIELD_TYPE_LABELS[entry.drill.fieldType]} · {entry.drill.scenes.length}{' '}
                   {entry.drill.scenes.length === 1 ? 'Szene' : 'Szenen'} · geändert {formatDate(entry.updatedAt)}
                 </p>
+                {seriesOfEntry(seriesList, entry.id).map(({ series, step }) => (
+                  <button
+                    key={series.id}
+                    type="button"
+                    className="w-fit rounded-full bg-sky-800/70 px-2 py-0.5 text-left text-xs text-sky-100 hover:bg-sky-700"
+                    title="Zur Reihe"
+                    onClick={() => {
+                      setSeriesFocus(series.id)
+                      setSeriesMode(true)
+                    }}
+                  >
+                    📚 {stepLabel(series, step)}
+                  </button>
+                ))}
                 {entry.drill.area === 'tactic' && (
                   <span className="w-fit rounded-full bg-violet-700/70 px-2 py-0.5 text-xs text-violet-100">
                     {AREA_LABELS.tactic}
@@ -744,6 +797,8 @@ export function LibraryView() {
           ))}
         </ul>
       </div>
+      </>
+      )}
       {designFor && (
         <DesignDialog
           mode="apply"
