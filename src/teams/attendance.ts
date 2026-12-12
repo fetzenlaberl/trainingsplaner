@@ -52,11 +52,21 @@ export function withStatus(a: Attendance, playerId: string, status: AttendanceSt
   return { ...a, statuses, updatedAt: now }
 }
 
-/** Marks every player of the squad without a status as present. */
-export function allPresent(a: Attendance, team: Team, now: number): Attendance {
+/**
+ * Marks every player of the squad without a status as present – players who are out that day
+ * (`presets` from their absences) get their pre-set status instead.
+ */
+export function allPresent(a: Attendance, team: Team, now: number, presets: Record<string, AttendanceStatus> = {}): Attendance {
   const statuses = { ...a.statuses }
-  for (const p of team.players) statuses[p.id] ??= 'present'
+  for (const p of team.players) statuses[p.id] ??= presets[p.id] ?? 'present'
   return { ...a, statuses, updatedAt: now }
+}
+
+/** Adds the pre-set statuses of absent players who have no status yet. */
+export function withPresets(a: Attendance, presets: Record<string, AttendanceStatus>): Attendance {
+  const statuses = { ...a.statuses }
+  for (const [id, status] of Object.entries(presets)) statuses[id] ??= status
+  return { ...a, statuses }
 }
 
 /** Counts per status among the current squad players. */

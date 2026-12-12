@@ -1,4 +1,5 @@
 import { fileNameFromTitle } from '../model/serialize'
+import { absenceKindInfo, absenceOn, absenceReason } from '../teams/absence'
 import { useEffect, useState } from 'react'
 import { LiveMatch } from './LiveMatch'
 import { OpponentPlayersEditor } from './tagging/OpponentPlayersEditor'
@@ -575,9 +576,17 @@ function MatchEditor({
         <ul className="flex flex-col gap-1">
           {rows.map((row) => {
             const role = roleOf(row.playerId)
+            const out = absenceOn(team.players.find((p) => p.id === row.playerId)?.absences, until)
             return (
               <li key={row.playerId} className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-sm text-slate-200">{matchPlayerLabel({ ...row, role: 'bench' })}</span>
+                <span className={`min-w-0 flex-1 truncate text-sm ${out ? 'text-slate-500' : 'text-slate-200'}`}>
+                  {matchPlayerLabel({ ...row, role: 'bench' })}
+                  {out && (
+                    <span className="ml-2 text-xs text-violet-300" title={out.note || 'Ausfall laut Kader'}>
+                      {absenceKindInfo(out.kind).icon} {absenceReason(out)}
+                    </span>
+                  )}
+                </span>
                 <TrainingHint {...recentAttendance(attendance, row.playerId, until)} />
                 {role !== 'none' && (
                   <RpeSelect

@@ -7,11 +7,13 @@ import {
   guessTeam,
   withMinutes,
   playersByNumber,
+  withPresets,
   withStatus,
   type Attendance,
   type AttendanceStatus,
 } from '../teams/attendance'
 import { listAttendance, saveAttendance } from '../teams/attendanceDb'
+import { absenceKindInfo, absenceOn, absencePresets, absenceReason } from '../teams/absence'
 import { listTeams } from '../teams/teamDb'
 import type { Team } from '../teams/team'
 import type { TrainingSession } from '../sessions/session'
@@ -87,6 +89,10 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
   const team = teams.find((t) => t.id === attendance.teamId) ?? teams[0]
   const players = playersByNumber(team.players)
   const counts = attendanceCounts(attendance, players)
+  // Players who are out on the session's day (from their absences in the squad): pre-set, taken
+  // over with the first entry and by "Alle da".
+  const presets = absencePresets(team.players, session.date)
+  const presetCount = Object.keys(presets).length
   const presentIds = players.filter((p) => attendance.statuses[p.id] === 'present').map((p) => p.id)
   const planned = totalMinutes(session)
   const withRpe = (a: Attendance, rpe: Record<string, number> | undefined): Attendance => {
@@ -95,9 +101,11 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
   }
 
   /** Applies a change to the latest attendance and stores it. */
-  function store(edit: (current: Attendance) => Attendance) {
+  function store(edit: (current: Attendance) => Attendance, usePresets = true) {
     if (!latest.current) return
-    const dated = { ...edit(latest.current), date: session.date }
+    const first = usePresets && Object.keys(latest.current.statuses).length === 0
+    const edited = edit(latest.current)
+    const dated = { ...(first ? withPresets(edited, presets) : edited), date: session.date }
     latest.current = dated
     setAttendance(dated)
     saveAttendance(dated).catch(reportError)
@@ -105,7 +113,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
 
   function chooseTeam(teamId: string) {
     if (Object.keys(attendance!.statuses).length > 0 && !window.confirm('Die schon eingetragene Anwesenheit gehört zur anderen Mannschaft und wird entfernt. Weiter?')) return
-    store(() => ({ ...emptyAttendance(session.id, teamId, session.date), updatedAt: nowMs() }))
+    store(() => ({ ...emptyAttendance(session.id, teamId, session.date), updatedAt: nowMs() }), false)
   }
 
   return (
@@ -115,7 +123,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
         <span className="font-semibold text-white">Anwesenheit</span>
         <span className="text-sm text-slate-400">
           {counts.present + counts.excused + counts.absent + counts.injured === 0
-            ? 'noch nicht eingetragen'
+            ? `noch nicht eingetragen${presetCount ? ` · ${presetCount} ${presetCount === 1 ? 'fällt' : 'fallen'} aus` : ''}`
             : `${counts.present} von ${players.length} da` +
               (counts.excused ? ` · ${counts.excused} entschuldigt` : '') +
               (counts.absent ? ` · ${counts.absent} fehlen` : '') +
@@ -135,7 +143,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
               </select>
             )}
             {teams.length === 1 && <span className="text-sm text-slate-300">{team.name}</span>}
-            <button type="button" className={buttonClass} disabled={counts.open === 0} onClick={() => store((a) => allPresent(a, team, nowMs()))} title="Alle ohne Eintrag als „da“ markieren">
+            <button type="button" className={buttonClass} disabled={counts.open === 0} onClick={() => store((a) => allPresent(a, team, nowMs(), presets))} title="Alle ohne Eintrag als „da“ markieren – wer laut Kader ausfällt, bekommt seinen Ausfall">
               ✓ Alle da
             </button>
             <span className="text-xs text-slate-400">Bleibt nur auf diesem Gerät (wie der Kader).</span>
@@ -179,10 +187,19 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
           <ul className="grid gap-1 sm:grid-cols-2">
             {players.map((p) => {
               const current = attendance.statuses[p.id] ?? null
+              const out = absenceOn(p.absences, session.date)
+              const suggested = current === null ? presets[p.id] : undefined
               return (
                 <li key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-800 px-2 py-1">
                   <span className="w-7 text-right text-sm font-semibold text-slate-400 tabular-nums">{p.number}</span>
-                  <span className="min-w-0 flex-1 truncate text-sm text-white">{p.name || 'Ohne Namen'}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-white">
+                    {p.name || 'Ohne Namen'}
+                    {out && (
+                      <span className="block truncate text-xs text-violet-300" title={out.note || undefined}>
+                        {absenceKindInfo(out.kind).icon} {absenceReason(out)}
+                      </span>
+                    )}
+                  </span>
                   <div role="group" aria-label={`Anwesenheit ${p.name}`} className="flex gap-1">
                     {ATTENDANCE_STATUSES.map((st) => (
                       <button
@@ -192,7 +209,9 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
                         aria-label={`${p.name}: ${st.name}`}
                         aria-pressed={current === st.key}
                         onClick={() => store((a) => withStatus(a, p.id, a.statuses[p.id] === st.key ? null : (st.key as AttendanceStatus), nowMs()))}
-                        className={`h-9 w-9 rounded-md text-sm font-bold ${current === st.key ? 'text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
+                        className={`h-9 w-9 rounded-md text-sm font-bold ${current === st.key ? 'text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'} ${
+                          suggested === st.key ? 'outline-2 outline-offset-1 outline-violet-400 outline-dashed' : ''
+                        }`}
                         style={current === st.key ? { backgroundColor: st.color } : undefined}
                       >
                         {st.short}
@@ -211,7 +230,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
             })}
           </ul>
           <p className="text-xs text-slate-400">
-            {ATTENDANCE_STATUSES.map((s) => `${s.short} ${s.name}`).join(' · ')} – nochmal tippen entfernt den Eintrag. Anstrengung: 1 = sehr leicht bis 10 = maximal, am besten kurz nach dem Training fragen.
+            {ATTENDANCE_STATUSES.map((s) => `${s.short} ${s.name}`).join(' · ')} – nochmal tippen entfernt den Eintrag.{presetCount > 0 && ' Gestrichelt = vorgemerkt, weil der Spieler laut Kader ausfällt; wird mit dem ersten Eintrag übernommen.'} Anstrengung: 1 = sehr leicht bis 10 = maximal, am besten kurz nach dem Training fragen.
           </p>
         </div>
       )}

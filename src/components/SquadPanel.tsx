@@ -7,6 +7,8 @@ import { itemForPlayer, placeLineup, realignTeam } from '../teams/lineupActions'
 import { NAME_STYLES, playerLabel, SQUAD_LOOKS, type NameStyle, type SquadLook, type Team } from '../teams/team'
 import { listTeams } from '../teams/teamDb'
 import { useViewStore } from '../store/viewStore'
+import { todayIso } from '../store/drillHelpers'
+import { absenceBadge, absenceKindInfo, absenceOn } from '../teams/absence'
 import { buttonClass, inputClass } from './ui'
 
 const NAME_STYLE_KEY = 'trainingsplaner.squadNameStyle'
@@ -206,6 +208,7 @@ export function SquadPanel({ onStartDrag }: SquadPanelProps) {
             {team.players.map((player) => {
               const item = itemForPlayer(team, player, nameStyle, look)
               const placed = onPitch.has(`${item.label ?? ''}|${item.name ?? ''}`)
+              const out = absenceOn(player.absences, todayIso())
               return (
                 <li key={player.id}>
                   <button
@@ -222,7 +225,12 @@ export function SquadPanel({ onStartDrag }: SquadPanelProps) {
                     >
                       {player.number || '–'}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">{player.name || 'Ohne Namen'}</span>
+                    <span className={`min-w-0 flex-1 truncate ${out ? 'text-slate-500' : ''}`}>{player.name || 'Ohne Namen'}</span>
+                    {out && (
+                      <span className="text-xs text-violet-300" title={absenceBadge(out, false)}>
+                        {absenceKindInfo(out.kind).icon}
+                      </span>
+                    )}
                     {player.starter && <span className="text-[10px] text-emerald-300">S</span>}
                     {placed && <span className="text-xs text-emerald-400">✓</span>}
                   </button>

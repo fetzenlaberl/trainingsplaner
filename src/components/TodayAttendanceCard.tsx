@@ -5,6 +5,7 @@ import { ATTENDANCE_CHANGED, listAttendance } from '../teams/attendanceDb'
 import { listTeams } from '../teams/teamDb'
 import type { TrainingSession } from '../sessions/session'
 import { kindInfo, toIsoDate } from '../sessions/week'
+import { absentListText, absentPlayers } from '../teams/absence'
 
 interface Props {
   sessions: TrainingSession[]
@@ -38,15 +39,28 @@ export function TodayAttendanceCard({ sessions, onOpen }: Props) {
     }
   }, [hasToday])
 
-  /** "12/16 da · 2 offen", "Anwesenheit noch offen · 16 Spieler" or null without a squad */
-  function lineText(session: TrainingSession): string | null {
+  function teamOf(session: TrainingSession): Team | null {
     if (!data) return null
     const saved = data.all.find((a) => a.id === session.id)
-    const team = (saved && data.teams.find((t) => t.id === saved.teamId)) || guessTeam(data.teams, session.team)
-    if (!team) return null
+    return (saved && data.teams.find((t) => t.id === saved.teamId)) || guessTeam(data.teams, session.team)
+  }
+
+  /** "12/16 da · 2 offen", "Anwesenheit noch offen · 16 Spieler" or null without a squad */
+  function lineText(session: TrainingSession): string | null {
+    const team = teamOf(session)
+    if (!data || !team) return null
+    const saved = data.all.find((a) => a.id === session.id)
     if (!saved) return `Anwesenheit noch offen · ${team.players.length} Spieler`
     const c = attendanceCounts(saved, team.players)
     return `${c.present}/${team.players.length} da${c.open ? ` · ${c.open} offen` : ''}`
+  }
+
+  /** "2 fallen aus: Anna (verletzt bis 20.12.), Ben (Urlaub)" or null */
+  function outText(session: TrainingSession): string | null {
+    const team = teamOf(session)
+    const out = team ? absentPlayers(team.players, today) : []
+    if (out.length === 0) return null
+    return `${out.length} ${out.length === 1 ? 'fällt' : 'fallen'} aus: ${absentListText(out)}`
   }
 
   if (todays.length === 0) return null
@@ -54,6 +68,7 @@ export function TodayAttendanceCard({ sessions, onOpen }: Props) {
     <div className="flex shrink-0 flex-col gap-1 border-b border-slate-700 bg-emerald-950/60 px-3 py-2">
       {todays.map((session) => {
         const text = lineText(session)
+        const out = outText(session)
         const kind = kindInfo(session.kind)
         return (
           <button
@@ -69,6 +84,11 @@ export function TodayAttendanceCard({ sessions, onOpen }: Props) {
                 {session.startTime && <span className="font-normal text-emerald-200"> · {session.startTime}</span>}
               </span>
               {text && <span className="block truncate text-xs text-emerald-200">{text}</span>}
+              {out && (
+                <span className="block truncate text-xs text-violet-200" title={out}>
+                  {out}
+                </span>
+              )}
             </span>
             <span className="shrink-0 text-sm font-semibold text-emerald-300">Anwesenheit ›</span>
           </button>

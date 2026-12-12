@@ -142,3 +142,31 @@ export function absencesFromData(value: unknown): Absence[] | null {
   }
   return result.length > 0 ? result : null
 }
+
+/** Players out on the day with their absence, in squad order. */
+export function absentPlayers<P extends { id: string; absences?: Absence[] }>(players: P[], day: string): { player: P; absence: Absence }[] {
+  const result: { player: P; absence: Absence }[] = []
+  for (const player of players) {
+    const absence = absenceOn(player.absences, day)
+    if (absence) result.push({ player, absence })
+  }
+  return result
+}
+
+/** Attendance status to pre-set per player id for a session on the day (only players who are out). */
+export function absencePresets(players: { id: string; absences?: Absence[] }[], day: string): Record<string, AttendanceStatus> {
+  const presets: Record<string, AttendanceStatus> = {}
+  for (const { player, absence } of absentPlayers(players, day)) presets[player.id] = absenceKindInfo(absence.kind).attendance
+  return presets
+}
+
+/** "verletzt bis 20.12." / "Urlaub" (open or without end) – short reason for lists. */
+export function absenceReason(absence: Absence): string {
+  const name = absenceKindInfo(absence.kind).name
+  return absence.until ? `${name} bis ${dayMonth(absence.until)}` : name
+}
+
+/** "Anna (verletzt bis 20.12.), Ben (Urlaub)". */
+export function absentListText(list: { player: { name: string; number: string }; absence: Absence }[]): string {
+  return list.map(({ player, absence }) => `${player.name.trim() || `Nr. ${player.number}`} (${absenceReason(absence)})`).join(', ')
+}

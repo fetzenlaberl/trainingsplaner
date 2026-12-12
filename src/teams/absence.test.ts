@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   absenceBadge,
+  absencePresets,
+  absentListText,
+  absentPlayers,
   absenceOn,
   absencesFromData,
   createAbsence,
@@ -11,6 +14,7 @@ import {
   type Absence,
 } from './absence'
 import { setPlayerAbsences, teamFromData, type Team } from './team'
+import { allPresent, emptyAttendance, withPresets } from './attendance'
 
 const a = (id: string, from: string, until: string | null, kind: Absence['kind'] = 'injured'): Absence => ({ id, kind, from, until, note: '' })
 
@@ -81,5 +85,28 @@ describe('absences', () => {
     const withAbsence = { ...team, players: setPlayerAbsences(team.players, 'p', [absence]) }
     expect(teamFromData(JSON.parse(JSON.stringify(withAbsence)))?.players[0].absences).toEqual([absence])
     expect('absences' in setPlayerAbsences(withAbsence.players, 'p', [])[0]).toBe(false)
+  })
+
+  it('pre-sets the attendance of players who are out on the day', () => {
+    const team: Team = {
+      id: 't',
+      name: 'U12',
+      color: '#f00',
+      players: [
+        { id: 'a', name: 'Anna', number: '7', position: null, starter: true, absences: [a('1', '2026-12-01', '2026-12-20')] },
+        { id: 'b', name: '', number: '9', position: null, starter: true, absences: [a('2', '2026-12-10', null, 'holiday')] },
+        { id: 'c', name: 'Cem', number: '4', position: null, starter: true },
+      ],
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    expect(absencePresets(team.players, '2026-12-12')).toEqual({ a: 'injured', b: 'excused' })
+    expect(absencePresets(team.players, '2026-12-21')).toEqual({ b: 'excused' })
+    expect(absentListText(absentPlayers(team.players, '2026-12-12'))).toBe('Anna (verletzt bis 20.12.), Nr. 9 (Urlaub)')
+    const presets = absencePresets(team.players, '2026-12-12')
+    const empty = emptyAttendance('s', 't', '2026-12-12')
+    expect(allPresent(empty, team, 5, presets).statuses).toEqual({ a: 'injured', b: 'excused', c: 'present' })
+    // A status the coach set wins over the pre-set one.
+    expect(withPresets({ ...empty, statuses: { a: 'present' } }, presets).statuses).toEqual({ a: 'present', b: 'excused' })
   })
 })
