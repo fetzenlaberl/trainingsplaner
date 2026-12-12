@@ -77,7 +77,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
   const attendance = data.attendance.filter((a) => inRange(a.date, range))
   const record = teamRecord(matches)
   const home = data.home.filter((e) => inRange(e.date, range))
-  const rows = sortRows(playerSeasonRows(team, matches, attendance, home), sort.key, sort.descending)
+  const rows = sortRows(playerSeasonRows(team, matches, attendance, home, { range, today: todayText() }), sort.key, sort.descending)
 
   function chooseSort(key: SortKey) {
     setSort((s) => (s.key === key ? { key, descending: !s.descending } : { key, descending: defaultDescending(key) }))
@@ -181,6 +181,9 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
                   <td className={num} title={r.homeRecorded ? `Heimprogramm: ${homeText(r)} – ${r.homeDone} gemacht · ${r.homePartial} teilweise · ${r.homeMissed} nicht gemacht` : 'Kein Heimprogramm eingetragen'}>
                     {r.homePct === null ? '–' : `${r.homePct} %`}
                   </td>
+                  <td className={`${num} ${r.absenceDays ? 'text-violet-300' : ''}`} title="Ausfalltage laut Kader im Zeitraum bis heute">
+                    {r.absenceDays ? `${r.absenceDays} T.` : ''}
+                  </td>
                   <td className={num}>{r.appearances}</td>
                   <td className={num}>{r.starts}</td>
                   <td className={num}>
@@ -200,7 +203,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
       )}
       <TagSeasonSection team={team} matches={matches} />
       <p className="text-xs text-slate-400">
-        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Heim = Heimprogramm (gemacht, „teilweise“ zählt halb, von allen eingetragenen Wochen). Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
+        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Heim = Heimprogramm (gemacht, „teilweise“ zählt halb, von allen eingetragenen Wochen). Ausfall = Tage verletzt, krank, Urlaub … laut Kader im Zeitraum bis heute. Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
       </p>
     </div>
   )

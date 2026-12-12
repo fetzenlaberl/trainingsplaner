@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   absenceBadge,
+  absenceDays,
+  absenceOverview,
+  absencesCsv,
   absencePresets,
   absentListText,
   absentPlayers,
@@ -108,5 +111,30 @@ describe('absences', () => {
     expect(allPresent(empty, team, 5, presets).statuses).toEqual({ a: 'injured', b: 'excused', c: 'present' })
     // A status the coach set wins over the pre-set one.
     expect(withPresets({ ...empty, statuses: { a: 'present' } }, presets).statuses).toEqual({ a: 'present', b: 'excused' })
+  })
+
+  it('counts the days out within a range, up to today, overlaps once', () => {
+    const list = [a('1', '2026-11-25', '2026-12-05'), a('2', '2026-12-04', null, 'sick'), a('3', '2026-12-20', '2026-12-30', 'holiday')]
+    // 25.11.–12.12. = 18 days; the holiday after today does not count yet.
+    expect(absenceDays(list, { from: '', to: '' }, '2026-12-12')).toBe(18)
+    expect(absenceDays(list, { from: '2026-12-01', to: '' }, '2026-12-12')).toBe(12)
+    expect(absenceDays(list, { from: '2026-07-01', to: '2026-11-30' }, '2026-12-12')).toBe(6)
+    expect(absenceDays(undefined, { from: '', to: '' }, '2026-12-12')).toBe(0)
+  })
+
+  it('splits the absences of the squad into now, later and over', () => {
+    const players = [
+      { name: 'Anna', number: '7', absences: [a('1', '2026-12-01', null), a('2', '2026-10-01', '2026-10-10')] },
+      { name: 'Ben', number: '9', absences: [a('3', '2026-12-10', '2026-12-14'), a('4', '2026-12-23', '2027-01-06', 'holiday')] },
+    ]
+    const o = absenceOverview(players, '2026-12-12')
+    expect(o.current.map((x) => x.absence.id)).toEqual(['3', '1'])
+    expect(o.upcoming.map((x) => x.absence.id)).toEqual(['4'])
+    expect(o.past.map((x) => x.absence.id)).toEqual(['2'])
+    const csv = absencesCsv(players, '2026-12-12').split('\r\n')
+    expect(csv[0]).toBe('\uFEFFNr.;Name;Art;von;bis;Tage bis heute;Notiz')
+    expect(csv[1]).toBe('9;Ben;Urlaub;23.12.2026;06.01.2027;0;')
+    expect(csv[2]).toBe('9;Ben;verletzt;10.12.2026;14.12.2026;3;')
+    expect(csv[3]).toBe('7;Anna;verletzt;01.12.2026;offen;12;')
   })
 })

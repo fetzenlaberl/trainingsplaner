@@ -23,6 +23,7 @@ import {
 import { absenceBadge, currentOrNextAbsence } from '../teams/absence'
 import { todayIso } from '../store/drillHelpers'
 import { AbsenceDialog } from './AbsenceDialog'
+import { AbsenceOverviewPanel } from './AbsenceOverviewPanel'
 import { CSV_TEMPLATE, decodeCsv, parsePlayersCsv, type CsvPlayer } from '../teams/teamCsv'
 import { ImportError, readPdfText } from '../import/fileImport'
 import { parseMatchReport, type ReportTeam } from '../teams/matchReport'
@@ -582,6 +583,7 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
           )
         })}
       </ol>
+      <AbsenceOverviewPanel team={team} today={today} onOpen={setAbsenceId} />
       {(team.trash?.length ?? 0) > 0 && (
         <details className="rounded-lg border border-slate-700 bg-slate-900/60 p-2">
           <summary className="flex min-h-10 cursor-pointer items-center gap-2 px-1 text-sm text-slate-300">

@@ -170,3 +170,89 @@ export function absenceReason(absence: Absence): string {
 export function absentListText(list: { player: { name: string; number: string }; absence: Absence }[]): string {
   return list.map(({ player, absence }) => `${player.name.trim() || `Nr. ${player.number}`} (${absenceReason(absence)})`).join(', ')
 }
+
+/** Whole days between two yyyy-mm-dd dates, both included (0 when the end is before the start). */
+function daysBetween(from: string, to: string): number {
+  if (to < from) return 0
+  const t = (d: string) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)))
+  return Math.round((t(to) - t(from)) / 86_400_000) + 1
+}
+
+/**
+ * Days out within the range (`from`/`to` empty = open), counted up to today at most – a holiday
+ * planned for next week has not been missed yet. Overlapping absences count each day once.
+ */
+export function absenceDays(absences: Absence[] | undefined, range: { from: string; to: string }, today: string): number {
+  const spans: [string, string][] = []
+  for (const a of absences ?? []) {
+    const start = range.from && range.from > a.from ? range.from : a.from
+    let end = a.until ?? today
+    if (end > today) end = today
+    if (range.to && range.to < end) end = range.to
+    if (end >= start) spans.push([start, end])
+  }
+  spans.sort((x, y) => x[0].localeCompare(y[0]))
+  let total = 0
+  let reached = ''
+  for (const [start, end] of spans) {
+    if (end <= reached) continue
+    const from = reached && start <= reached ? shiftDay(reached, 1) : start
+    total += daysBetween(from, end)
+    reached = end
+  }
+  return total
+}
+
+export interface AbsenceOverview<P> {
+  /** Out today, the soonest return first (open ends last) */
+  current: { player: P; absence: Absence }[]
+  /** Starting after today, the soonest first */
+  upcoming: { player: P; absence: Absence }[]
+  /** Already over, the latest first */
+  past: { player: P; absence: Absence }[]
+}
+
+/** All absences of the squad, split into now, later and over. */
+export function absenceOverview<P extends { absences?: Absence[] }>(players: P[], today: string): AbsenceOverview<P> {
+  const all = players.flatMap((player) => (player.absences ?? []).map((absence) => ({ player, absence })))
+  return {
+    current: all
+      .filter((x) => coversDay(x.absence, today))
+      .sort((a, b) => (a.absence.until ?? '9999').localeCompare(b.absence.until ?? '9999')),
+    upcoming: all.filter((x) => x.absence.from > today).sort((a, b) => a.absence.from.localeCompare(b.absence.from)),
+    past: all
+      .filter((x) => x.absence.until !== null && x.absence.until < today)
+      .sort((a, b) => (b.absence.until ?? '').localeCompare(a.absence.until ?? '')),
+  }
+}
+
+function csvCell(value: string | number): string {
+  const s = String(value)
+  return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+}
+
+function germanDate(date: string): string {
+  return date ? `${date.slice(8, 10)}.${date.slice(5, 7)}.${date.slice(0, 4)}` : ''
+}
+
+/** All absences as a table for Excel (semicolon, UTF-8 with BOM), newest first. */
+export function absencesCsv(players: { name: string; number: string; absences?: Absence[] }[], today: string): string {
+  const rows = players
+    .flatMap((player) => (player.absences ?? []).map((absence) => ({ player, absence })))
+    .sort((a, b) => b.absence.from.localeCompare(a.absence.from))
+  const header = ['Nr.', 'Name', 'Art', 'von', 'bis', 'Tage bis heute', 'Notiz']
+  const lines = rows.map(({ player, absence }) =>
+    [
+      player.number,
+      player.name,
+      absenceKindInfo(absence.kind).name,
+      germanDate(absence.from),
+      absence.until ? germanDate(absence.until) : 'offen',
+      absenceDays([absence], { from: '', to: '' }, today),
+      absence.note,
+    ]
+      .map(csvCell)
+      .join(';'),
+  )
+  return '﻿' + [header.join(';'), ...lines].join('\r\n') + '\r\n'
+}

@@ -54,6 +54,7 @@ export async function exportSeasonPdf(
     { title: 'Tore', x: MARGIN + 202, align: 'right', value: (r) => String(r.goals || '') },
     { title: 'Vorl.', x: MARGIN + 216, align: 'right', value: (r) => String(r.assists || '') },
     { title: 'G/GR/R', x: MARGIN + 238, align: 'right', value: cardsText },
+    { title: 'Ausfall', x: MARGIN + 262, align: 'right', value: (r) => (r.absenceDays ? `${r.absenceDays} T.` : '') },
   ]
   const head = () => {
     doc.setFont('helvetica', 'bold')

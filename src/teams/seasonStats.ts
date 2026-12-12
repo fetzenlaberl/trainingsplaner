@@ -6,6 +6,7 @@ import type { Attendance } from './attendance'
 import { matchOutcome, matchScore, type Match } from './match'
 import { matchPlayerStats } from './matchStats'
 import type { Team } from './team'
+import { absenceDays } from './absence'
 
 export interface DateRange {
   /** YYYY-MM-DD, inclusive; empty = open */
@@ -82,6 +83,8 @@ export interface PlayerSeasonRow {
   homeMissed: number
   /** (done + half of partial) / recorded in percent, null without entries */
   homePct: number | null
+  /** Days out (injured, sick, holiday …) in the range up to today, from the squad's absences */
+  absenceDays: number
   appearances: number
   starts: number
   /** Sum of the known minutes */
@@ -112,6 +115,7 @@ function emptyRow(playerId: string, name: string, number: string, inSquad: boole
     homePartial: 0,
     homeMissed: 0,
     homePct: null,
+    absenceDays: 0,
     appearances: 0,
     starts: 0,
     minutes: 0,
@@ -124,11 +128,23 @@ function emptyRow(playerId: string, name: string, number: string, inSquad: boole
   }
 }
 
-/** Rows of the current squad plus former players who appear in the given reports. */
-/** Rows of the current squad plus former players who appear in the given reports (home programme entries optional). */
-export function playerSeasonRows(team: Team, matches: Match[], attendances: Attendance[], home: HomeEntry[] = []): PlayerSeasonRow[] {
+/**
+ * Rows of the current squad plus former players who appear in the given reports (home programme
+ * entries optional; with `absence` the days out in that range up to today are counted).
+ */
+export function playerSeasonRows(
+  team: Team,
+  matches: Match[],
+  attendances: Attendance[],
+  home: HomeEntry[] = [],
+  absence?: { range: DateRange; today: string },
+): PlayerSeasonRow[] {
   const rows = new Map<string, PlayerSeasonRow>()
-  for (const p of team.players) rows.set(p.id, emptyRow(p.id, p.name, p.number, true))
+  for (const p of team.players) {
+    const row = emptyRow(p.id, p.name, p.number, true)
+    if (absence) row.absenceDays = absenceDays(p.absences, absence.range, absence.today)
+    rows.set(p.id, row)
+  }
   for (const m of matches) {
     for (const s of matchPlayerStats(m)) {
       let row = rows.get(s.playerId)
@@ -170,13 +186,14 @@ export function playerSeasonRows(team: Team, matches: Match[], attendances: Atte
   return [...rows.values()]
 }
 
-export type SortKey = 'number' | 'name' | 'attendancePct' | 'homePct' | 'appearances' | 'starts' | 'minutes' | 'goals' | 'assists' | 'cards'
+export type SortKey = 'number' | 'name' | 'attendancePct' | 'homePct' | 'absenceDays' | 'appearances' | 'starts' | 'minutes' | 'goals' | 'assists' | 'cards'
 
 export const SORT_COLUMNS: { key: SortKey; name: string; title: string }[] = [
   { key: 'number', name: 'Nr.', title: 'Rückennummer' },
   { key: 'name', name: 'Spieler', title: 'Name' },
   { key: 'attendancePct', name: 'Training', title: 'Trainingsbeteiligung (da / eingetragen)' },
   { key: 'homePct', name: 'Heim', title: 'Heimprogramm (gemacht, teilweise zählt halb / eingetragen)' },
+  { key: 'absenceDays', name: 'Ausfall', title: 'Ausfalltage laut Kader (verletzt, krank, Urlaub …) im Zeitraum bis heute' },
   { key: 'appearances', name: 'Einsätze', title: 'Spiele mit Einsatz' },
   { key: 'starts', name: 'Startelf', title: 'davon in der Startelf' },
   { key: 'minutes', name: 'Minuten', title: 'Spielminuten' },
@@ -256,6 +273,7 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
     'Heimprogramm teilweise',
     'Heimprogramm nicht gemacht',
     'Heimprogramm %',
+    'Ausfalltage',
     'Einsätze',
     'Startelf',
     'Minuten',
@@ -280,6 +298,7 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
       r.homePartial,
       r.homeMissed,
       r.homePct ?? '',
+      r.absenceDays,
       r.appearances,
       r.starts,
       r.minutes,
