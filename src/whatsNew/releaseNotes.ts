@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12m',
+    title: 'Spieler im Fokus: vergleichen und entscheiden',
+    items: [
+      '⚖ Eignung je Position: gewichteter Schnitt der Merkmale – die Gewichte kannst du selbst einstellen.',
+      'Vergleich von 2–3 Spielern nebeneinander und Kaderplanung: je Position dein Kader und die Kandidaten.',
+      '📄 Scouting-Bericht als PDF, Liste als CSV, und zugesagte Spieler mit einem Knopf in den Kader übernehmen.',
+    ],
+  },
+  {
     id: '2026-12-12l',
     title: 'Spieler im Fokus: Sichtungsberichte',
     items: [

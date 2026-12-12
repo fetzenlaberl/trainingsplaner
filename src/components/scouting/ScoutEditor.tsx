@@ -14,9 +14,12 @@ import {
   TRAITS,
   type ScoutPlayer,
 } from '../../scouting/scout'
-import { dangerButtonClass, inputClass, toggleButtonClass } from '../ui'
+import { buttonClass, dangerButtonClass, inputClass, toggleButtonClass } from '../ui'
 import { LinesField, MarkBadge, MarkButtons, PositionPicker } from './ScoutParts'
 import { ScoutReports } from './ScoutReports'
+import { ScoutToSquad } from './ScoutToSquad'
+import { fitOf, profileName, profileOf, weightsFor, type ProfileKey, type Weights } from '../../scouting/scoutFit'
+import { exportScoutPdf } from '../../scouting/scoutExport'
 
 const box = 'flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3'
 const field = 'flex flex-col gap-1 text-xs text-slate-400'
@@ -34,14 +37,30 @@ function Section({ title, children, extra }: { title: string; children: ReactNod
 }
 
 /** Everything about one player in focus; every change is saved at once. */
-export function ScoutEditor({ player, today, onChange, onDelete }: { player: ScoutPlayer; today: string; onChange: (p: ScoutPlayer) => void; onDelete: () => void }) {
+export function ScoutEditor({ player, today, weights, onChange, onDelete }: { player: ScoutPlayer; today: string; weights: Partial<Record<ProfileKey, Weights>>; onChange: (p: ScoutPlayer) => void; onDelete: () => void }) {
   const [bornText, setBornText] = useState(bornInput(player.born))
   const change = (c: Partial<ScoutPlayer>) => onChange({ ...player, ...c, updatedAt: Date.now() })
   const bornOk = bornText.trim() === '' || parseBorn(bornText) !== ''
   const overall = overallAverage(player)
+  const fitProfiles = [...new Set(player.positions.flatMap((p) => profileOf(p) ?? []))]
 
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex justify-end">
+        <button
+          type="button"
+          className={buttonClass}
+          title="Scouting-Bericht als PDF"
+          onClick={() =>
+            exportScoutPdf(player, today, weights).catch((err) => {
+              console.error(err)
+              window.alert('Das PDF konnte nicht erstellt werden.')
+            })
+          }
+        >
+          📄 Bericht (PDF)
+        </button>
+      </div>
       <Section title="Steckbrief">
         <input className={`${inputClass} text-lg font-semibold`} aria-label="Name" placeholder="Name des Spielers" value={player.name} maxLength={80} onChange={(e) => change({ name: e.target.value })} />
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -132,6 +151,7 @@ export function ScoutEditor({ player, today, onChange, onDelete }: { player: Sco
               </button>
             ))}
           </div>
+          {player.status === 'signed' && <ScoutToSquad player={player} />}
           <label className={field}>
             Vertrag, Wechselbereitschaft, Kosten
             <textarea className={`${inputClass} min-h-16 py-2 text-sm`} maxLength={1000} value={player.availability} onChange={(e) => change({ availability: e.target.value })} />
@@ -161,6 +181,18 @@ export function ScoutEditor({ player, today, onChange, onDelete }: { player: Sco
             <MarkButtons label="Potenzial" value={player.potential} onChange={(potential) => change({ potential })} />
           </div>
         </div>
+        {fitProfiles.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-300">
+            {fitProfiles.map((k) => {
+              const f = fitOf(player, weightsFor(k, weights))
+              return (
+                <span key={k} className="flex items-center gap-1" title="Gewichteter Schnitt der Merkmale für dieses Positionsprofil">
+                  Eignung {profileName(k)} <MarkBadge value={f.score} /> <span className="text-xs text-slate-500">{f.coverage} % bewertet</span>
+                </span>
+              )
+            })}
+          </div>
+        )}
         <div className="grid gap-3 lg:grid-cols-2">
           {AREAS.map((a) => (
             <div key={a.key} className="flex flex-col gap-1.5 rounded-lg bg-slate-950/50 p-2">

@@ -23,6 +23,18 @@ import { deleteScout, listScouts, putScouts } from '../../scouting/scoutDb'
 import { buttonClass, inputClass } from '../ui'
 import { ScoutEditor } from './ScoutEditor'
 import { ReportForm } from './ScoutReports'
+import { ScoutCompare } from './ScoutCompare'
+import { ScoutPlan } from './ScoutPlan'
+import { ScoutWeights } from './ScoutWeights'
+import { loadWeights, saveWeights, type ProfileKey, type Weights } from '../../scouting/scoutFit'
+import { downloadScoutsCsv } from '../../scouting/scoutExport'
+
+type Tab = 'players' | 'compare' | 'plan'
+const TABS: { key: Tab; name: string }[] = [
+  { key: 'players', name: 'Spieler' },
+  { key: 'compare', name: 'Vergleich' },
+  { key: 'plan', name: 'Kaderplanung' },
+]
 import { MarkBadge } from './ScoutParts'
 
 const SORT_KEY = 'trainingsplaner.scoutSort'
@@ -95,6 +107,17 @@ export function ScoutingView() {
   const [quickClub, setQuickClub] = useState('')
   const [quickKey, setQuickKey] = useState(0)
   const saveFailed = useRef(false)
+  const [tab, setTab] = useState<Tab>('players')
+  const [weights, setWeightsState] = useState<Partial<Record<ProfileKey, Weights>>>(loadWeights)
+  const [weighting, setWeighting] = useState(false)
+  function setWeights(all: Partial<Record<ProfileKey, Weights>>) {
+    setWeightsState(all)
+    saveWeights(all)
+  }
+  function openPlayer(id: string) {
+    setOpenId(id)
+    setTab('players')
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -275,11 +298,48 @@ export function ScoutingView() {
     </div>
   )
 
-  const editor = open && <ScoutEditor key={open.id} player={open} today={today} onChange={save} onDelete={() => remove(open)} />
+  const editor = open && <ScoutEditor key={open.id} player={open} today={today} weights={weights} onChange={save} onDelete={() => remove(open)} />
+
+  const bar = (
+    <div className="flex flex-wrap items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
+      <div role="tablist" aria-label="Ansicht" className="flex gap-1">
+        {TABS.map((t) => (
+          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`min-h-9 rounded-md px-3 text-sm font-semibold ${tab === t.key ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-800'}`}>
+            {t.name}
+          </button>
+        ))}
+      </div>
+      <span className="flex-1" />
+      <button type="button" className={buttonClass} onClick={() => setWeighting(true)} title="Gewichtung der Merkmale je Positionsprofil für die Eignung">
+        ⚖ Gewichtung
+      </button>
+      <button type="button" className={buttonClass} disabled={shown.length === 0} onClick={() => downloadScoutsCsv(shown, today, weights)} title="Die gezeigten Spieler (Filter beachten) als Tabelle für Excel">
+        CSV
+      </button>
+    </div>
+  )
+  const weightsDialog = weighting && <ScoutWeights own={weights} onChange={setWeights} onClose={() => setWeighting(false)} />
+  const wide =
+    tab === 'compare' ? (
+      <ScoutCompare players={all.filter((p) => p.status !== 'dropped')} today={today} weights={weights} initial={openId ? [openId] : []} onOpen={openPlayer} />
+    ) : tab === 'plan' ? (
+      <ScoutPlan players={all} weights={weights} onOpen={openPlayer} />
+    ) : null
+
+  if (wide)
+    return (
+      <div className="flex h-full flex-col overflow-hidden">
+        {bar}
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">{wide}</div>
+        {weightsDialog}
+      </div>
+    )
 
   if (phone)
     return (
-      <div className="h-full overflow-y-auto p-3">
+      <div className="flex h-full flex-col overflow-hidden">
+        {bar}
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
         {open ? (
           <div className="flex flex-col gap-2">
             <button type="button" className={`${buttonClass} self-start`} onClick={() => setOpenId(null)}>
@@ -292,15 +352,21 @@ export function ScoutingView() {
         )}
         {quickSheet}
       </div>
+        {weightsDialog}
+      </div>
     )
 
   return (
-    <div className="flex h-full overflow-hidden">
+    <div className="flex h-full flex-col overflow-hidden">
+      {bar}
+    <div className="flex min-h-0 flex-1 overflow-hidden">
       <aside className="flex w-80 shrink-0 flex-col overflow-y-auto border-r border-slate-700 bg-slate-950 p-3">{list}</aside>
       <section className="min-w-0 flex-1 overflow-y-auto p-4">
         {editor || <p className="text-sm text-slate-400">{all.length ? 'Wähle links einen Spieler.' : ''}</p>}
       </section>
       {quickSheet}
+    </div>
+      {weightsDialog}
     </div>
   )
 }

@@ -1,0 +1,261 @@
+// Scouting report of one player as PDF (A4) and the list of players as CSV for Excel.
+
+import { downloadBlob } from '../export/download'
+import { fileNameFromTitle } from '../model/serialize'
+import { MARK_LEVELS } from '../teams/performance'
+import { safeCell } from '../teams/tagExport'
+import { hexRgb } from '../teams/ratingsExport'
+import {
+  ageText,
+  areaAverage,
+  AREAS,
+  BUILDS,
+  dateText,
+  FEET,
+  overallAverage,
+  positionList,
+  PRIORITIES,
+  reportSummary,
+  sortedReports,
+  STATUSES,
+  type ScoutPlayer,
+} from './scout'
+import { mainFit, profileName, type ProfileKey, type Weights } from './scoutFit'
+
+const line = (cells: (string | number | null)[]) => cells.map(safeCell).join(';')
+const num = (v: number | null) => (v === null ? '' : String(v).replace('.', ','))
+
+export function scoutsCsv(players: ScoutPlayer[], today: string, own: Partial<Record<ProfileKey, Weights>>): string {
+  const out = [
+    line([
+      'Name',
+      'Alter',
+      'Geboren',
+      'Größe',
+      'Fuß',
+      'Verein',
+      'Mannschaft',
+      'Liga',
+      'Positionen',
+      'Status',
+      'Priorität',
+      'Niveau',
+      'Potenzial',
+      ...AREAS.map((a) => `Ø ${a.name}`),
+      'Ø gesamt',
+      'Eignung',
+      'Sichtungen',
+      'Ø Sichtung',
+      'Zuletzt gesehen',
+      'Stärken',
+      'Schwächen',
+      'Charakter',
+      'Vertrag/Wechsel',
+    ]),
+  ]
+  for (const p of players) {
+    const s = reportSummary(p)
+    const fit = mainFit(p, own)
+    out.push(
+      line([
+        p.name,
+        ageText(p.born, today).split(' ')[0] || '',
+        p.born.length === 10 ? dateText(p.born) : p.born,
+        p.height,
+        FEET.find((f) => f.key === p.foot)?.name ?? '',
+        p.club,
+        p.squad,
+        p.league,
+        p.positions.join(', '),
+        STATUSES.find((x) => x.key === p.status)!.name,
+        p.priority,
+        p.level || '',
+        p.potential || '',
+        ...AREAS.map((a) => num(areaAverage(p, a.key))),
+        num(overallAverage(p)),
+        fit?.fit.score ? `${num(fit.fit.score)} (${profileName(fit.profile)}, ${fit.fit.coverage} % bewertet)` : '',
+        s.count || '',
+        num(s.average),
+        s.last ? dateText(s.last) : '',
+        p.strengths.join(', '),
+        p.weaknesses.join(', '),
+        [...p.traits, p.character].filter(Boolean).join(', '),
+        p.availability,
+      ]),
+    )
+  }
+  return '﻿' + out.join('\r\n') + '\r\n'
+}
+
+export function downloadScoutsCsv(players: ScoutPlayer[], today: string, own: Partial<Record<ProfileKey, Weights>>): void {
+  downloadBlob(new Blob([scoutsCsv(players, today, own)], { type: 'text/csv;charset=utf-8' }), `Spieler-im-Fokus-${today}.csv`)
+}
+
+const M = 14
+const W = 210
+const H = 297
+const colorOf = (mark: number) => MARK_LEVELS.find((l) => l.mark === Math.round(mark))?.color ?? '#94a3b8'
+
+/** Scouting report: profile, assessment with coloured marks, strengths, character, observations. */
+export async function exportScoutPdf(p: ScoutPlayer, today: string, own: Partial<Record<ProfileKey, Weights>>): Promise<void> {
+  const { jsPDF } = await import('jspdf')
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  doc.setProperties({ title: `Scouting-Bericht ${p.name}` })
+  let y = M + 4
+  const need = (h: number) => {
+    if (y + h > H - M) {
+      doc.addPage()
+      y = M + 4
+    }
+  }
+  const heading = (t: string) => {
+    need(12)
+    y += 2
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(11)
+    doc.text(t, M, y)
+    y += 5.5
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(9)
+  }
+  const para = (t: string, x = M, width = W - 2 * M) => {
+    for (const l of doc.splitTextToSize(t, width) as string[]) {
+      need(4.6)
+      doc.text(l, x, y)
+      y += 4.4
+    }
+  }
+  const badge = (value: number | null, x: number, yy: number) => {
+    if (!value) {
+      doc.text('–', x + 4, yy, { align: 'center' })
+      return
+    }
+    const [r, g, b] = hexRgb(colorOf(value))
+    doc.setFillColor(r, g, b)
+    doc.roundedRect(x, yy - 3.4, 8, 4.6, 0.8, 0.8, 'F')
+    doc.setTextColor(255, 255, 255)
+    doc.setFont('helvetica', 'bold')
+    doc.text(Number.isInteger(value) ? String(value) : value.toFixed(1).replace('.', ','), x + 4, yy, { align: 'center' })
+    doc.setTextColor(0, 0, 0)
+    doc.setFont('helvetica', 'normal')
+  }
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(16)
+  doc.text(p.name || 'Ohne Namen', M, y)
+  doc.setFontSize(9)
+  doc.setFont('helvetica', 'normal')
+  doc.text(`Scouting-Bericht · Stand ${dateText(today)}`, W - M, y, { align: 'right' })
+  y += 7
+  const facts: [string, string][] = [
+    ['Alter', ageText(p.born, today) || '–'],
+    ['Größe', p.height ? `${p.height} cm` : '–'],
+    ['Fuß', FEET.find((f) => f.key === p.foot)?.name ?? '–'],
+    ['Körperbau', BUILDS.find((b) => b.key === p.build)?.name ?? '–'],
+    ['Verein', [p.club, p.squad].filter(Boolean).join(' ') || '–'],
+    ['Liga', p.league || '–'],
+    ['Positionen', positionList(p.positions) || '–'],
+    ['Status', `${STATUSES.find((s) => s.key === p.status)!.name} · Priorität ${PRIORITIES.find((x) => x.key === p.priority)!.name}`],
+  ]
+  facts.forEach(([k, v], i) => {
+    const x = i % 2 === 0 ? M : W / 2
+    if (i % 2 === 0) need(5)
+    doc.setFont('helvetica', 'bold')
+    doc.text(`${k}:`, x, y)
+    doc.setFont('helvetica', 'normal')
+    doc.text((doc.splitTextToSize(v, W / 2 - M - 22) as string[])[0], x + 22, y)
+    if (i % 2 === 1) y += 5
+  })
+  if (p.availability) {
+    doc.setFont('helvetica', 'bold')
+    doc.text('Vertrag/Wechsel:', M, y)
+    doc.setFont('helvetica', 'normal')
+    para(p.availability, M + 30, W - 2 * M - 30)
+  }
+
+  heading('Einschätzung')
+  const fit = mainFit(p, own)
+  doc.text('Niveau', M, y)
+  badge(p.level || null, M + 16, y)
+  doc.text('Potenzial', M + 30, y)
+  badge(p.potential || null, M + 48, y)
+  doc.text('Ø gesamt', M + 62, y)
+  badge(overallAverage(p), M + 79, y)
+  if (fit?.fit.score) {
+    doc.text(`Eignung ${profileName(fit.profile)}`, M + 93, y)
+    badge(fit.fit.score, M + 93 + doc.getTextWidth(`Eignung ${profileName(fit.profile)}`) + 3, y)
+    doc.text(`(${fit.fit.coverage} % bewertet)`, M + 93 + doc.getTextWidth(`Eignung ${profileName(fit.profile)}`) + 14, y)
+  }
+  y += 7
+  const colW = (W - 2 * M) / 2
+  const startY = y
+  let maxY = y
+  AREAS.forEach((a, i) => {
+    const x = M + (i % 2) * colW
+    if (i % 2 === 0 && i > 0) y = maxY + 2
+    let yy = i % 2 === 0 ? y : y
+    doc.setFont('helvetica', 'bold')
+    doc.text(a.name, x, yy)
+    badge(areaAverage(p, a.key), x + colW - 14, yy)
+    doc.setFont('helvetica', 'normal')
+    yy += 5
+    for (const c of a.criteria) {
+      doc.text(c.name, x + 2, yy)
+      badge(p.ratings[c.key] ?? null, x + colW - 14, yy)
+      yy += 5
+    }
+    maxY = Math.max(maxY, yy)
+  })
+  y = Math.max(maxY, startY) + 1
+  doc.setFontSize(7.5)
+  doc.text('Noten: 1 schwach · 2 unter Durchschnitt · 3 Durchschnitt · 4 gut · 5 sehr gut', M, y)
+  doc.setFontSize(9)
+  y += 3
+
+  if (p.strengths.length || p.weaknesses.length) {
+    heading('Stärken und Schwächen')
+    const rows = Math.max(p.strengths.length, p.weaknesses.length)
+    doc.setFont('helvetica', 'bold')
+    doc.text('Stärken', M, y)
+    doc.text('Schwächen', W / 2, y)
+    doc.setFont('helvetica', 'normal')
+    y += 5
+    for (let i = 0; i < rows; i++) {
+      need(4.6)
+      if (p.strengths[i]) doc.text(`+ ${(doc.splitTextToSize(p.strengths[i], W / 2 - M - 6) as string[])[0]}`, M, y)
+      if (p.weaknesses[i]) doc.text(`– ${(doc.splitTextToSize(p.weaknesses[i], W / 2 - M - 6) as string[])[0]}`, W / 2, y)
+      y += 4.6
+    }
+  }
+  if (p.traits.length || p.character) {
+    heading('Charakter')
+    if (p.traits.length) para(p.traits.join(' · '))
+    if (p.character) para(p.character)
+  }
+  const reports = sortedReports(p)
+  if (reports.length) {
+    const s = reportSummary(p)
+    heading(`Sichtungen (${s.count}×${s.minutes ? `, ${s.minutes} Min.` : ''}${s.average ? `, Ø ${String(s.average).replace('.', ',')}` : ''})`)
+    for (const r of reports) {
+      need(9)
+      badge(r.mark || null, M, y)
+      doc.setFont('helvetica', 'bold')
+      doc.text(dateText(r.date), M + 10, y)
+      doc.setFont('helvetica', 'normal')
+      const meta = [r.match, r.position ? `als ${r.position}` : '', r.minutes !== null ? `${r.minutes} Min.` : '', r.observer ? `von ${r.observer}` : ''].filter(Boolean).join(' · ')
+      doc.text((doc.splitTextToSize(meta, W - 2 * M - 32) as string[])[0] ?? '', M + 30, y)
+      y += 4.6
+      if (r.notes) para(r.notes, M + 10, W - 2 * M - 10)
+      y += 1
+    }
+  }
+  if (p.notes) {
+    heading('Notizen')
+    para(p.notes)
+  }
+  if (p.links.length) {
+    heading('Links')
+    for (const l of p.links) para(l)
+  }
+  downloadBlob(doc.output('blob'), `${fileNameFromTitle(`Scouting ${p.name || 'Spieler'}`)}.pdf`)
+}
