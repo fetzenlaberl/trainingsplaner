@@ -37,7 +37,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 33: absences of squad players (`player.absences`: injured, sick, holiday … from/until).
 // Version 34: substitution plan of a match for fair playing time (`match.rotation`).
 // Version 35: drill series (`series`: library drills in a fixed order with a note per step).
-export const BACKUP_VERSION = 35
+// Version 36: home programmes with units (`units`) and performance marks 1–10 (`scores`).
+export const BACKUP_VERSION = 36
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

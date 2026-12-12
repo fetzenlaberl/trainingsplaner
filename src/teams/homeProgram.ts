@@ -1,6 +1,7 @@
 // Home programme ("Heimprogramm"): exercises the players do at home for a while (title, period,
 // description, optional library drills) and per player whether they did it – for the whole period
-// or week by week. Personal data like attendance: stays on the device, part of the backup.
+// or week by week, or per unit (e.g. "A + Kraft · W1" on a given day) with a performance mark 1–10.
+// Personal data like attendance: stays on the device, part of the backup.
 
 import { addDays, isoWeek } from '../sessions/week'
 import { mondayOf } from '../sessions/season'
@@ -24,6 +25,25 @@ export const WHOLE_PERIOD = 'all'
 export const MAX_PROGRAM_WEEKS = 26
 export const MAX_PROGRAM_TEXT = 4000
 
+/** One planned unit of the programme, e.g. "A + Kraft · W1" on 28.12. */
+export interface HomeUnit {
+  id: string
+  date: string
+  title: string
+  /** What to do (may be empty) */
+  content: string
+  /** Session of the planner it was taken from (to avoid taking it twice) */
+  sessionId?: string
+}
+
+export const MAX_UNITS = 80
+export const MIN_SCORE = 1
+export const MAX_SCORE = 10
+const UNIT_PREFIX = 'u:'
+/** Period key of a unit */
+export const unitKey = (id: string) => `${UNIT_PREFIX}${id}`
+export const isUnitKey = (period: string) => period.startsWith(UNIT_PREFIX)
+
 export interface HomeProgram {
   id: string
   teamId: string
@@ -38,6 +58,10 @@ export interface HomeProgram {
   drillIds: string[]
   /** Status per period key and squad player id */
   results: Record<string, Record<string, HomeStatus>>
+  /** Units to record one by one (when there are any, they replace weeks/whole period) */
+  units?: HomeUnit[]
+  /** Performance mark 1–10 given by the coach, per period key and squad player id */
+  scores?: Record<string, Record<string, number>>
   createdAt: number
   updatedAt: number
 }
@@ -66,16 +90,30 @@ export function homeProgramFromData(value: unknown): HomeProgram | null {
   if (!value || typeof value !== 'object') return null
   const v = value as Record<string, unknown>
   if (typeof v.id !== 'string' || typeof v.teamId !== 'string' || !isDate(v.from) || !isDate(v.to)) return null
+  const units = unitsFromData(v.units)
+  const unitKeys = new Set(units.map((u) => unitKey(u.id)))
+  const validPeriod = (period: string) => period === WHOLE_PERIOD || isDate(period) || unitKeys.has(period)
   const results: HomeProgram['results'] = {}
   if (v.results && typeof v.results === 'object') {
     for (const [period, byPlayer] of Object.entries(v.results as Record<string, unknown>)) {
-      if (period !== WHOLE_PERIOD && !isDate(period)) continue
+      if (!validPeriod(period)) continue
       if (!byPlayer || typeof byPlayer !== 'object') continue
       const clean: Record<string, HomeStatus> = {}
       for (const [playerId, status] of Object.entries(byPlayer as Record<string, unknown>)) {
         if (typeof status === 'string' && STATUS_KEYS.includes(status)) clean[playerId] = status as HomeStatus
       }
       if (Object.keys(clean).length > 0) results[period] = clean
+    }
+  }
+  const scores: Record<string, Record<string, number>> = {}
+  if (v.scores && typeof v.scores === 'object') {
+    for (const [period, byPlayer] of Object.entries(v.scores as Record<string, unknown>)) {
+      if (!validPeriod(period) || !byPlayer || typeof byPlayer !== 'object') continue
+      const clean: Record<string, number> = {}
+      for (const [playerId, score] of Object.entries(byPlayer as Record<string, unknown>)) {
+        if (typeof score === 'number' && Number.isInteger(score) && score >= MIN_SCORE && score <= MAX_SCORE) clean[playerId] = score
+      }
+      if (Object.keys(clean).length > 0) scores[period] = clean
     }
   }
   return {
@@ -88,29 +126,91 @@ export function homeProgramFromData(value: unknown): HomeProgram | null {
     weekly: v.weekly === true,
     drillIds: Array.isArray(v.drillIds) ? v.drillIds.filter((d): d is string => typeof d === 'string') : [],
     results,
+    ...(units.length ? { units } : {}),
+    ...(Object.keys(scores).length ? { scores } : {}),
     createdAt: typeof v.createdAt === 'number' ? v.createdAt : 0,
     updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : 0,
   }
 }
 
-/** The periods to record: the Mondays of all weeks in the period, or the whole period. */
-export function programPeriods(p: Pick<HomeProgram, 'from' | 'to' | 'weekly'>): string[] {
+function unitsFromData(value: unknown): HomeUnit[] {
+  if (!Array.isArray(value)) return []
+  const units: HomeUnit[] = []
+  for (const u of value) {
+    if (!u || typeof u !== 'object') continue
+    const r = u as Record<string, unknown>
+    if (typeof r.id !== 'string' || !isDate(r.date) || units.some((x) => x.id === r.id)) continue
+    units.push({
+      id: r.id,
+      date: r.date,
+      title: typeof r.title === 'string' ? r.title.slice(0, 120) : '',
+      content: typeof r.content === 'string' ? r.content.slice(0, MAX_PROGRAM_TEXT) : '',
+      ...(typeof r.sessionId === 'string' ? { sessionId: r.sessionId } : {}),
+    })
+    if (units.length >= MAX_UNITS) break
+  }
+  return sortUnits(units)
+}
+
+export function sortUnits(units: HomeUnit[]): HomeUnit[] {
+  return [...units].sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title, 'de'))
+}
+
+/** New units list: sorted, at most MAX_UNITS; marks of removed units are dropped. */
+export function withUnits(p: HomeProgram, units: HomeUnit[], now: number): HomeProgram {
+  const list = sortUnits(units).slice(0, MAX_UNITS)
+  const keep = new Set(list.map((u) => unitKey(u.id)))
+  const keepPeriod = (period: string) => !isUnitKey(period) || keep.has(period)
+  const results = Object.fromEntries(Object.entries(p.results).filter(([k]) => keepPeriod(k)))
+  const scores = Object.fromEntries(Object.entries(p.scores ?? {}).filter(([k]) => keepPeriod(k)))
+  const next: HomeProgram = { ...p, results, updatedAt: now }
+  if (list.length) next.units = list
+  else delete next.units
+  if (Object.keys(scores).length) next.scores = scores
+  else delete next.scores
+  return next
+}
+
+/** The periods to record: the units, else the Mondays of all weeks in the period, else the whole period. */
+export function programPeriods(p: Pick<HomeProgram, 'from' | 'to' | 'weekly' | 'units'>): string[] {
+  if (p.units?.length) return p.units.map((u) => unitKey(u.id))
   if (!p.weekly) return [WHOLE_PERIOD]
   const weeks: string[] = []
   for (let monday = mondayOf(p.from); monday <= p.to && weeks.length < MAX_PROGRAM_WEEKS; monday = addDays(monday, 7)) weeks.push(monday)
   return weeks
 }
 
-/** "KW 50 · 7.12." or "Gesamter Zeitraum". */
-export function periodLabel(period: string): string {
+const WEEKDAY_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
+
+/** "Mo 28.12." */
+export function shortDay(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return `${WEEKDAY_SHORT[new Date(y, m - 1, d).getDay()]} ${d}.${m}.`
+}
+
+/** The unit of a period key (undefined for weeks and the whole period). */
+export function unitOf(p: Pick<HomeProgram, 'units'>, period: string): HomeUnit | undefined {
+  return isUnitKey(period) ? p.units?.find((u) => unitKey(u.id) === period) : undefined
+}
+
+/** "KW 50 · 7.12.", "Gesamter Zeitraum" or for a unit "Mo 28.12. · A + Kraft · W1". */
+export function periodLabel(period: string, p?: Pick<HomeProgram, 'units'>): string {
   if (period === WHOLE_PERIOD) return 'Gesamter Zeitraum'
+  if (isUnitKey(period)) {
+    const unit = p && unitOf(p, period)
+    return unit ? `${shortDay(unit.date)} · ${unit.title.trim() || 'Einheit'}` : 'Einheit'
+  }
   const [, m, d] = period.split('-').map(Number)
   return `KW ${isoWeek(period)} · ${d}.${m}.`
 }
 
 /** The period that holds today (else the last one before it, else the first). */
-export function currentPeriod(p: Pick<HomeProgram, 'from' | 'to' | 'weekly'>, today: string): string {
+export function currentPeriod(p: Pick<HomeProgram, 'from' | 'to' | 'weekly' | 'units'>, today: string): string {
   const periods = programPeriods(p)
+  if (p.units?.length) {
+    const past = [...p.units].reverse().find((u) => u.date <= today)
+    return unitKey((past ?? p.units[0]).id)
+  }
   if (!p.weekly) return WHOLE_PERIOD
   const thisWeek = mondayOf(today)
   return [...periods].reverse().find((w) => w <= thisWeek) ?? periods[0]
@@ -125,6 +225,19 @@ export function withHomeStatus(p: HomeProgram, period: string, playerId: string,
   if (Object.keys(byPlayer).length === 0) delete results[period]
   else results[period] = byPlayer
   return { ...p, results, updatedAt: now }
+}
+
+/** Sets (or with null clears) the performance mark 1–10 of one player in one period. */
+export function withHomeScore(p: HomeProgram, period: string, playerId: string, score: number | null, now: number): HomeProgram {
+  const byPlayer = { ...(p.scores?.[period] ?? {}) }
+  if (score === null) delete byPlayer[playerId]
+  else byPlayer[playerId] = Math.min(MAX_SCORE, Math.max(MIN_SCORE, Math.round(score)))
+  const scores = { ...(p.scores ?? {}) }
+  if (Object.keys(byPlayer).length === 0) delete scores[period]
+  else scores[period] = byPlayer
+  const next: HomeProgram = { ...p, scores, updatedAt: now }
+  if (Object.keys(scores).length === 0) delete next.scores
+  return next
 }
 
 /** Marks every squad player without a status in the period as done. */
@@ -154,16 +267,22 @@ export interface HomeEntry {
   playerId: string
   date: string
   status: HomeStatus
+  /** Performance mark 1–10, when given */
+  score?: number
 }
 
 /** All recorded statuses of the programmes (only periods that still belong to the programme). */
 export function homeEntries(programs: HomeProgram[]): HomeEntry[] {
   return programs.flatMap((p) => {
     const valid = new Set(programPeriods(p))
+    const dateOf = (period: string) => (period === WHOLE_PERIOD ? p.from : (unitOf(p, period)?.date ?? period))
     return Object.entries(p.results)
       .filter(([period]) => valid.has(period))
       .flatMap(([period, byPlayer]) =>
-        Object.entries(byPlayer).map(([playerId, status]) => ({ playerId, date: period === WHOLE_PERIOD ? p.from : period, status })),
+        Object.entries(byPlayer).map(([playerId, status]) => {
+          const score = p.scores?.[period]?.[playerId]
+          return { playerId, date: dateOf(period), status, ...(score !== undefined ? { score } : {}) }
+        }),
       )
   })
 }
@@ -175,17 +294,26 @@ export interface HomeShare {
   missed: number
   /** (done + half of partial) / recorded in percent, null without entries */
   pct: number | null
+  /** Average performance mark (one decimal), null without marks */
+  avgScore: number | null
 }
 
 /** How much of the home programme a player did. */
 export function homeShare(entries: HomeEntry[], playerId: string): HomeShare {
-  const share: HomeShare = { recorded: 0, done: 0, partial: 0, missed: 0, pct: null }
+  const share: HomeShare = { recorded: 0, done: 0, partial: 0, missed: 0, pct: null, avgScore: null }
+  let sum = 0
+  let marks = 0
   for (const e of entries) {
     if (e.playerId !== playerId) continue
     share.recorded++
     share[e.status]++
+    if (e.score !== undefined) {
+      sum += e.score
+      marks++
+    }
   }
   if (share.recorded) share.pct = Math.round(((share.done + share.partial / 2) / share.recorded) * 100)
+  if (marks) share.avgScore = Math.round((sum / marks) * 10) / 10
   return share
 }
 
@@ -227,4 +355,15 @@ export function checklistRows(p: Pick<HomeProgram, 'from' | 'to'>): ChecklistRow
     })
   }
   return rows
+}
+
+/** A session of the planner as a unit: title, day, and goal plus notes as content. */
+export function unitFromSession(s: { id: string; title: string; date: string; goal?: string; notes?: string }, id: string): HomeUnit {
+  const content = [s.goal?.trim(), s.notes?.trim()].filter(Boolean).join('\n\n')
+  return { id, date: s.date, title: s.title.trim().slice(0, 120), content: content.slice(0, MAX_PROGRAM_TEXT), sessionId: s.id }
+}
+
+/** Sessions that look like home work: kind "Sonstiges" or a title with Heimprogramm, Kraft, A/B or DP. */
+export function looksLikeHomeUnit(s: { title: string; kind?: string }): boolean {
+  return s.kind === 'other' || /heim|kraft|dehn|\bdp\s?\d|^\s*[ab]\s*\+|lauf/i.test(s.title)
 }

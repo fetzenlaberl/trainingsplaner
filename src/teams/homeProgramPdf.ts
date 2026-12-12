@@ -2,7 +2,7 @@ import type { LibraryEntry } from '../library/library'
 import { descriptionBlocks } from '../model/descriptionBlocks'
 import { drillInfoLine } from '../model/drillInfo'
 import { fileNameFromTitle } from '../model/serialize'
-import { checklistRows, homeShareText, type HomeProgram, type HomeStatus } from './homeProgram'
+import { checklistRows, homeShareText, shortDay, type HomeProgram, type HomeStatus } from './homeProgram'
 import type { ParticipantTable } from './homeParticipants'
 import { dateText } from './match'
 
@@ -80,6 +80,39 @@ export async function homeProgramPdf(program: HomeProgram, drills: LibraryEntry[
     y += Math.max(pictureH, 30) + 7
   }
 
+  // With units: one row per unit (day, title, what to do) and a box to tick.
+  if (program.units?.length) {
+    const boxW = 14
+    const dayW = 22
+    const textW = WIDTH - dayW - boxW - 4
+    ensure(14)
+    font(12, 'bold')
+    doc.text('Einheiten zum Abhaken', MARGIN, y)
+    y += 6
+    doc.setDrawColor(150)
+    doc.setLineWidth(0.3)
+    for (const unit of program.units) {
+      const content = unit.content.trim() ? (doc.splitTextToSize(unit.content.trim(), textW) as string[]) : []
+      font(9)
+      const shown = content.slice(0, 8)
+      const rowH = Math.max(11, 6 + lineH(9) * shown.length + 2)
+      ensure(rowH)
+      doc.rect(MARGIN, y, WIDTH, rowH)
+      font(9, 'bold')
+      doc.text(shortDay(unit.date), MARGIN + 1.5, y + 4.5)
+      font(10, 'bold')
+      doc.text((doc.splitTextToSize(unit.title.trim() || 'Einheit', textW) as string[])[0] ?? '', MARGIN + dayW, y + 4.5)
+      font(9, 'normal', 60)
+      shown.forEach((line, k) => doc.text(line, MARGIN + dayW, y + 8.5 + lineH(9) * k))
+      doc.rect(MARGIN + WIDTH - boxW + 3, y + 2.5, 7, 7)
+      y += rowH
+    }
+    font(8, 'normal', 110)
+    ensure(6)
+    doc.text('Jede Einheit, die du gemacht hast, ankreuzen.', MARGIN, y + 4)
+    return { blob: doc.output('blob'), fileName: `${fileNameFromTitle(title)}.pdf` }
+  }
+
   // Tick table: one row per week, Monday to Sunday with the date; days outside are grey.
   const rows = checklistRows(program)
   const labelW = 22
@@ -131,7 +164,7 @@ export async function participantPdf(program: HomeProgram, table: ParticipantTab
   const pageW = 297
   const pageH = 210
   const nameW = 55
-  const shareW = 38
+  const shareW = table.hasScores ? 52 : 38
   const colW = Math.min(22, (pageW - 2 * MARGIN - nameW - shareW) / Math.max(1, table.periods.length))
   const rowH = 7
   let y = MARGIN + 5
@@ -146,11 +179,22 @@ export async function participantPdf(program: HomeProgram, table: ParticipantTab
   doc.setTextColor(0)
   y += 8
   const colX = (k: number) => MARGIN + nameW + k * colW + colW / 2
+  const withUnits = (program.units?.length ?? 0) > 0
   const head = () => {
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(table.periods.length > 10 ? 6.5 : 8)
     table.labels.forEach((label, k) => doc.text(table.periods.length > 1 ? label.split(' · ')[0] : 'Zeitraum', colX(k), y, { align: 'center' }))
-    doc.text('Anteil', pageW - MARGIN, y, { align: 'right' })
+    doc.text(table.hasScores ? 'Anteil · Note Ø' : 'Anteil', pageW - MARGIN, y, { align: 'right' })
+    if (withUnits) {
+      // Second line with the unit's title, cut to the column.
+      y += 3.2
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(5.8)
+      table.labels.forEach((label, k) => {
+        const name = label.split(' · ').slice(1).join(' · ').replace(/^Heimprogramm\s*/i, '')
+        doc.text((doc.splitTextToSize(name, colW - 1) as string[])[0] ?? '', colX(k), y, { align: 'center' })
+      })
+    }
     doc.setDrawColor(150)
     doc.line(MARGIN, y + 1.5, pageW - MARGIN, y + 1.5)
     y += 6
@@ -195,10 +239,20 @@ export async function participantPdf(program: HomeProgram, table: ParticipantTab
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9.5)
     doc.text(`${r.number ? `${r.number}  ` : ''}${r.name}`, MARGIN + 1, y)
-    r.statuses.forEach((s, k) => mark(s, colX(k), y - 1.2))
+    r.statuses.forEach((s, k) => {
+      const score = r.scores[k]
+      mark(s, colX(k) - (score !== null ? 2.2 : 0), y - 1.2)
+      if (score !== null) {
+        doc.setFont('helvetica', 'bold')
+        doc.setFontSize(7.5)
+        doc.setTextColor(30, 64, 175)
+        doc.text(String(score), colX(k) + 2.8, y, { align: 'center' })
+        doc.setTextColor(0)
+      }
+    })
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9.5)
-    doc.text(homeShareText(r.share), pageW - MARGIN, y, { align: 'right' })
+    doc.text(homeShareText(r.share) + (r.share.avgScore !== null ? ` · Ø ${String(r.share.avgScore).replace('.', ',')}` : ''), pageW - MARGIN, y, { align: 'right' })
     y += rowH
   })
   // Counts per week below the table.

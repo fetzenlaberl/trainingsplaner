@@ -57,7 +57,7 @@ describe('home programme', () => {
     const entries = homeEntries([p])
     expect(entries).toHaveLength(3)
     const share = homeShare(entries, 'x')
-    expect(share).toEqual({ recorded: 3, done: 1, partial: 1, missed: 1, pct: 50 })
+    expect(share).toEqual({ recorded: 3, done: 1, partial: 1, missed: 1, pct: 50, avgScore: null })
     expect(homeShareText(share)).toBe('50 % (1 gemacht, 1 teilweise von 3)')
     expect(homeShareText({ pct: 100, done: 2, partial: 0, recorded: 2 })).toBe('100 % (2/2)')
     expect(homeShare(entries, 'nobody').pct).toBeNull()

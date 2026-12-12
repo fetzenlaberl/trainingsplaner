@@ -16,8 +16,11 @@ import {
   periodLabel,
   programPeriods,
   sortPrograms,
+  withHomeScore,
   withHomeStatus,
   withWeekly,
+  MAX_SCORE,
+  unitOf,
   type HomeProgram,
   type HomeStatus,
 } from '../teams/homeProgram'
@@ -33,6 +36,7 @@ import { downloadBlob } from '../export/download'
 import { shareOrDownload } from '../export/share'
 import { HOME_FILE_EXTENSION, HomeFileError, homeProgramToFile, parseHomeProgramFile, type ParsedHomeFile } from '../teams/homeProgramFile'
 import { HomeImportDialog } from './HomeImportDialog'
+import { HomeUnitsEditor } from './HomeUnitsEditor'
 import { homeProgramMessage } from '../export/messages'
 
 const clock = () => Date.now()
@@ -198,6 +202,8 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
   const [busy, setBusy] = useState(false)
   const [withList, setWithList] = useState(false)
   const shown = periods.includes(period) ? period : periods[0]
+  const hasUnits = (program.units?.length ?? 0) > 0
+  const shownUnit = unitOf(program, shown)
   const change = (values: Partial<HomeProgram>) => onChange({ ...program, ...values, updatedAt: clock() })
   const players = playersByNumber(team.players)
   const counts = homeCounts(program, shown, players)
@@ -357,9 +363,20 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
         </div>
       </div>
 
+      <div className="border-t border-slate-700 pt-3">
+        <HomeUnitsEditor
+          program={program}
+          onChange={(next) => {
+            onChange(next)
+            setPeriod(currentPeriod(next, today))
+          }}
+        />
+      </div>
+
       <div className="flex flex-col gap-2 border-t border-slate-700 pt-3">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-sm font-semibold text-white">Teilnehmer</h3>
+          {!hasUnits && (
           <label className="flex items-center gap-2 text-sm text-slate-300">
             <input
               type="checkbox"
@@ -375,9 +392,10 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
             />
             Woche für Woche eintragen
           </label>
+          )}
         </div>
-        {program.weekly && (
-          <div role="group" aria-label="Woche" className="flex flex-wrap gap-1">
+        {(program.weekly || hasUnits) && (
+          <div role="group" aria-label={hasUnits ? 'Einheit' : 'Woche'} className="flex flex-wrap gap-1">
             {periods.map((w) => {
               const c = homeCounts(program, w, players)
               const filled = players.length - c.open
@@ -389,7 +407,7 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
                   onClick={() => setPeriod(w)}
                   className={`min-h-9 rounded-md px-3 text-sm ${w === shown ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
                 >
-                  {periodLabel(w)}
+                  {periodLabel(w, program)}
                   {filled > 0 && <span className="ml-1 text-xs opacity-75">({filled})</span>}
                 </button>
               )
@@ -401,7 +419,7 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
-              <span>{periodLabel(shown)}:</span>
+              <span>{periodLabel(shown, program)}:</span>
               {HOME_STATUSES.map((s) => (
                 <span key={s.key} className="tabular-nums">
                   <span style={{ color: s.color }}>{s.short}</span> {counts[s.key]} {s.name}
@@ -413,16 +431,19 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
                 Alle übrigen „gemacht“
               </button>
             </div>
+            {shownUnit?.content && <p className="rounded-lg bg-slate-800/60 px-3 py-2 text-xs whitespace-pre-line text-slate-300">{shownUnit.content}</p>}
             <ul className="flex flex-col divide-y divide-slate-800 rounded-lg border border-slate-700">
               {players.map((p) => {
                 const status = program.results[shown]?.[p.id]
+                const score = program.scores?.[shown]?.[p.id]
                 const share = homeShare(allEntries, p.id)
                 return (
                   <li key={p.id} className="flex flex-wrap items-center gap-2 px-3 py-1.5">
                     <span className="min-w-40 flex-1 text-sm text-slate-200">{playerLabel(p) || 'Ohne Namen'}</span>
-                    {program.weekly && (
-                      <span className="text-xs text-slate-400 tabular-nums" title="Über alle Wochen dieses Heimprogramms">
+                    {(program.weekly || hasUnits) && (
+                      <span className="text-xs text-slate-400 tabular-nums" title={hasUnits ? 'Über alle Einheiten dieses Heimprogramms' : 'Über alle Wochen dieses Heimprogramms'}>
                         {homeShareText(share)}
+                        {share.avgScore !== null && ` · Ø ${String(share.avgScore).replace('.', ',')}`}
                       </span>
                     )}
                     <span role="group" aria-label={`Heimprogramm ${playerLabel(p)}`} className="flex gap-1">
@@ -445,11 +466,25 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
                         </button>
                       ))}
                     </span>
+                    <select
+                      className={`${inputClass} h-9 w-24 py-0 text-sm`}
+                      aria-label={`Leistung ${playerLabel(p)} (1–10)`}
+                      title="Leistung 1–10 (10 = sehr gut), vom Trainer vergeben"
+                      value={score ?? ''}
+                      onChange={(e) => onChange(withHomeScore(program, shown, p.id, e.target.value ? Number(e.target.value) : null, clock()))}
+                    >
+                      <option value="">Note –</option>
+                      {Array.from({ length: MAX_SCORE }, (_, i) => MAX_SCORE - i).map((n) => (
+                        <option key={n} value={n}>
+                          Note {n}
+                        </option>
+                      ))}
+                    </select>
                   </li>
                 )
               })}
             </ul>
-            <p className="text-xs text-slate-500">Antippen setzt, nochmal antippen nimmt es weg. In der „Auswertung“ zählt „teilweise“ halb.</p>
+            <p className="text-xs text-slate-500">Antippen setzt, nochmal antippen nimmt es weg. In der „Auswertung“ zählt „teilweise“ halb. Die Note 1–10 bewertet die Leistung (10 = sehr gut), nicht die Anstrengung.</p>
           </>
         )}
       </div>

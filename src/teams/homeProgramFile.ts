@@ -17,12 +17,14 @@ export class HomeFileError extends Error {}
 export interface FilePlayer {
   number: string
   name: string
-  /** Status per period key (Monday of the week or the whole period) */
+  /** Status per period key (Monday of the week, the whole period or a unit) */
   statuses: Record<string, HomeStatus>
+  /** Performance mark 1–10 per period key */
+  scores?: Record<string, number>
 }
 
 export interface ParsedHomeFile {
-  program: Pick<HomeProgram, 'title' | 'description' | 'from' | 'to' | 'weekly'>
+  program: Pick<HomeProgram, 'title' | 'description' | 'from' | 'to' | 'weekly' | 'units'>
   drills: { id: string; drill: Drill }[]
   players: FilePlayer[]
 }
@@ -37,7 +39,10 @@ export function homeProgramToFile(program: HomeProgram, entries: LibraryEntry[],
     ? team.players.flatMap((p) => {
         const statuses: Record<string, HomeStatus> = {}
         for (const [period, byPlayer] of Object.entries(program.results)) if (byPlayer[p.id]) statuses[period] = byPlayer[p.id]
-        return Object.keys(statuses).length ? [{ number: p.number, name: p.name.trim() || playerLabel(p), statuses }] : []
+        const scores: Record<string, number> = {}
+        for (const [period, byPlayer] of Object.entries(program.scores ?? {})) if (byPlayer[p.id]) scores[period] = byPlayer[p.id]
+        if (!Object.keys(statuses).length && !Object.keys(scores).length) return []
+        return [{ number: p.number, name: p.name.trim() || playerLabel(p), statuses, ...(Object.keys(scores).length ? { scores } : {}) }]
       })
     : []
   return JSON.stringify(
@@ -45,7 +50,7 @@ export function homeProgramToFile(program: HomeProgram, entries: LibraryEntry[],
       format: HOME_FILE_FORMAT,
       version: HOME_FILE_VERSION,
       drillVersion: FILE_VERSION,
-      program: { title: program.title, description: program.description, from: program.from, to: program.to, weekly: program.weekly },
+      program: { title: program.title, description: program.description, from: program.from, to: program.to, weekly: program.weekly, ...(program.units?.length ? { units: program.units } : {}) },
       drills,
       ...(withResults ? { players } : {}),
     },
@@ -80,10 +85,12 @@ export function parseHomeProgramFile(text: string): ParsedHomeFile {
     if (!isRecord(p) || !isRecord(p.statuses)) return []
     const statuses: Record<string, HomeStatus> = {}
     for (const [period, s] of Object.entries(p.statuses)) if (typeof s === 'string' && STATUS_KEYS.includes(s)) statuses[period] = s as HomeStatus
-    return [{ number: typeof p.number === 'string' ? p.number : '', name: typeof p.name === 'string' ? p.name : '', statuses }]
+    const scores: Record<string, number> = {}
+    if (isRecord(p.scores)) for (const [period, n] of Object.entries(p.scores)) if (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 10) scores[period] = n
+    return [{ number: typeof p.number === 'string' ? p.number : '', name: typeof p.name === 'string' ? p.name : '', statuses, ...(Object.keys(scores).length ? { scores } : {}) }]
   })
-  const { title, description, from, to, weekly } = program
-  return { program: { title, description, from, to, weekly }, drills, players }
+  const { title, description, from, to, weekly, units } = program
+  return { program: { title, description, from, to, weekly, ...(units ? { units } : {}) }, drills, players }
 }
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLocaleLowerCase('de')
@@ -152,10 +159,12 @@ export function libraryForDrills(drills: ParsedHomeFile['drills'], entries: Libr
 /** The new programme for the chosen team, with the results of the matched players. */
 export function programFromFile(file: ParsedHomeFile, teamId: string, drillIds: string[], matched: Map<number, string>, id: string, now: number): HomeProgram {
   const results: HomeProgram['results'] = {}
+  const scores: Record<string, Record<string, number>> = {}
   file.players.forEach((p, i) => {
     const playerId = matched.get(i)
     if (!playerId) return
     for (const [period, status] of Object.entries(p.statuses)) (results[period] ??= {})[playerId] = status
+    for (const [period, n] of Object.entries(p.scores ?? {})) (scores[period] ??= {})[playerId] = n
   })
-  return homeProgramFromData({ ...file.program, id, teamId, drillIds, results, createdAt: now, updatedAt: now })!
+  return homeProgramFromData({ ...file.program, id, teamId, drillIds, results, scores, createdAt: now, updatedAt: now })!
 }

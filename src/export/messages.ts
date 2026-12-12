@@ -2,7 +2,7 @@
 import { SESSION_KINDS } from '../sessions/week'
 import { createSession, type TrainingSession } from '../sessions/session'
 import type { Attendance } from '../teams/attendance'
-import type { HomeProgram } from '../teams/homeProgram'
+import { shortDay, type HomeProgram } from '../teams/homeProgram'
 import { matchPlayerLabel, meetingText, type Match } from '../teams/match'
 
 const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
@@ -49,15 +49,16 @@ export function sessionMessage(session: TrainingSession): string {
 }
 
 /** Message for a home programme: title, period, what to do, the drills and how to report back. */
-export function homeProgramMessage(program: Pick<HomeProgram, 'title' | 'description' | 'from' | 'to' | 'weekly'>, drillTitles: string[], teamName: string): string {
+export function homeProgramMessage(program: Pick<HomeProgram, 'title' | 'description' | 'from' | 'to' | 'weekly' | 'units'>, drillTitles: string[], teamName: string): string {
   const title = program.title.trim() || 'Heimprogramm'
   const drills = drillTitles.map((t) => t.trim() || 'Übung ohne Titel')
   return [
     `🏠 ${teamName.trim() ? `${teamName.trim()} – ` : ''}${title}`,
     `Zeitraum: ${shortDate(program.from)} – ${shortDate(program.to)}`,
     program.description.trim() ? `\n${program.description.trim()}` : '',
+    program.units?.length ? `\nEinheiten:\n${program.units.map((u) => `${shortDay(u.date)}: ${u.title.trim() || 'Einheit'}`).join('\n')}` : '',
     drills.length ? `\nÜbungen:\n${drills.map((t, i) => `${i + 1}. ${t}`).join('\n')}` : '',
-    `\n${program.weekly ? 'Bitte am Ende jeder Woche kurz Bescheid geben' : 'Bitte am Ende kurz Bescheid geben'}: ✓ gemacht, ½ teilweise oder ✗ nicht geschafft.`,
+    `\n${program.units?.length ? 'Bitte nach jeder Einheit kurz Bescheid geben' : program.weekly ? 'Bitte am Ende jeder Woche kurz Bescheid geben' : 'Bitte am Ende kurz Bescheid geben'}: ✓ gemacht, ½ teilweise oder ✗ nicht geschafft.`,
   ]
     .filter(Boolean)
     .join('\n')

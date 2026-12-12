@@ -12,12 +12,16 @@ export interface ParticipantRow {
   name: string
   /** Status per period (null = not recorded) */
   statuses: (HomeStatus | null)[]
+  /** Performance mark per period (null = none) */
+  scores: (number | null)[]
   share: HomeShare
 }
 
 export interface ParticipantTable {
   periods: string[]
   labels: string[]
+  /** Any performance mark given (then the CSV/PDF show them) */
+  hasScores: boolean
   rows: ParticipantRow[]
   /** Counts per period among the squad */
   totals: Record<HomeStatus | 'open', number>[]
@@ -29,12 +33,14 @@ export function participantTable(program: HomeProgram, team: Team): ParticipantT
   const players = playersByNumber(team.players)
   return {
     periods,
-    labels: periods.map(periodLabel),
+    labels: periods.map((period) => periodLabel(period, program)),
+    hasScores: Object.keys(program.scores ?? {}).length > 0,
     rows: players.map((p) => ({
       playerId: p.id,
       number: p.number,
       name: p.name.trim() || playerLabel(p) || 'Ohne Namen',
       statuses: periods.map((period) => program.results[period]?.[p.id] ?? null),
+      scores: periods.map((period) => program.scores?.[period]?.[p.id] ?? null),
       share: homeShare(entries, p.id),
     })),
     totals: periods.map((period) => homeCounts(program, period, players)),
@@ -47,11 +53,23 @@ const statusName = (s: HomeStatus | null) => (s ? HOME_STATUSES.find((x) => x.ke
 export function participantCsv(table: ParticipantTable): string {
   const line = (cells: (string | number | null)[]) => cells.map(safeCell).join(';')
   const lines = [
-    line(['Nr.', 'Name', ...table.labels, 'gemacht', 'teilweise', 'nicht gemacht', 'eingetragen', 'Anteil %']),
-    ...table.rows.map((r) => line([r.number, r.name, ...r.statuses.map(statusName), r.share.done, r.share.partial, r.share.missed, r.share.recorded, r.share.pct])),
+    line(['Nr.', 'Name', ...table.labels.flatMap((l) => (table.hasScores ? [l, 'Note'] : [l])), 'gemacht', 'teilweise', 'nicht gemacht', 'eingetragen', 'Anteil %', ...(table.hasScores ? ['Notenschnitt'] : [])]),
+    ...table.rows.map((r) =>
+      line([
+        r.number,
+        r.name,
+        ...r.statuses.flatMap((st, i) => (table.hasScores ? [statusName(st), r.scores[i]] : [statusName(st)])),
+        r.share.done,
+        r.share.partial,
+        r.share.missed,
+        r.share.recorded,
+        r.share.pct,
+        ...(table.hasScores ? [r.share.avgScore === null ? '' : String(r.share.avgScore).replace('.', ',')] : []),
+      ]),
+    ),
     '',
-    ...HOME_STATUSES.map((s) => line(['', s.name, ...table.totals.map((t) => t[s.key])])),
-    line(['', 'offen', ...table.totals.map((t) => t.open)]),
+    ...HOME_STATUSES.map((s) => line(['', s.name, ...table.totals.flatMap((t) => (table.hasScores ? [t[s.key], ''] : [t[s.key]]))])),
+    line(['', 'offen', ...table.totals.flatMap((t) => (table.hasScores ? [t.open, ''] : [t.open]))]),
   ]
   return '﻿' + lines.join('\r\n') + '\r\n'
 }
