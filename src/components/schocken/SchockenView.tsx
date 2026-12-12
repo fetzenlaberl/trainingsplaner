@@ -1,0 +1,100 @@
+import { useState } from 'react'
+import { createId } from '../../teams/match'
+import { balance } from '../../schocken/bank'
+import { createEvening } from '../../schocken/evening'
+import { euro } from '../../schocken/rules'
+import { buttonClass, inputClass } from '../ui'
+import { SchockenCash } from './SchockenCash'
+import { SchockenStats, SchockenRules } from './SchockenInfo'
+import { SchockenRound } from './SchockenRound'
+import { Dice } from './SchockenParts'
+import { useSchocken } from './useSchocken'
+
+type Tab = 'game' | 'cash' | 'stats' | 'rules'
+const TABS: { key: Tab; name: string }[] = [
+  { key: 'game', name: 'Spiel' },
+  { key: 'cash', name: 'Kasse' },
+  { key: 'stats', name: 'Wertung' },
+  { key: 'rules', name: 'Regeln' },
+]
+
+/** Schocken at the regulars' table: real dice, the app keeps discs, halves, final and the cash. */
+export function SchockenView() {
+  const { data, error, update, updateEvening } = useSchocken()
+  const [tab, setTab] = useState<Tab>('game')
+  const [names, setNames] = useState<string | null>(null)
+  const [starter, setStarter] = useState(0)
+
+  if (!data) return <div className="p-4 text-slate-400">{error || 'Lädt …'}</div>
+  const e = data.evening
+  const lastNames = data.past[0]?.rows.map((r) => r.name).join('\n') ?? ''
+  const nameText = names ?? lastNames
+  const list = nameText.split('\n').map((n) => n.trim()).filter(Boolean)
+
+  function start() {
+    if (update((d) => ({ ...d, evening: createEvening(createId('sa'), list, starter, createId, Date.now(), d.penalties) }))) {
+      setNames(null)
+      setStarter(0)
+      setTab('game')
+    }
+  }
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <div className="flex shrink-0 flex-col gap-2 border-b border-slate-700 bg-slate-900 px-3 pt-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Dice roll="111" size={16} />
+          <b className="text-white">Schocken</b>
+          <span className="text-xs text-slate-400">
+            {e ? `${e.players.length} am Tisch · ` : ''}Sau {euro(balance(data, 'sau'))} · nur auf diesem Gerät
+          </span>
+        </div>
+        <nav className="flex gap-1" aria-label="Schocken">
+          {TABS.map((t) => (
+            <button key={t.key} type="button" aria-current={tab === t.key ? 'page' : undefined} onClick={() => setTab(t.key)} className={`border-b-2 px-3 py-2 text-sm font-semibold ${tab === t.key ? 'border-emerald-400 text-emerald-300' : 'border-transparent text-slate-400 hover:text-slate-200'}`}>
+              {t.name}
+            </button>
+          ))}
+        </nav>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        <div className="mx-auto flex max-w-3xl flex-col gap-3">
+          {error && (
+            <p role="alert" className="rounded border border-red-700 bg-red-950/50 p-2 text-sm text-red-200">
+              {error}
+            </p>
+          )}
+          {tab === 'game' &&
+            (e ? (
+              <SchockenRound evening={e} onChange={updateEvening} />
+            ) : (
+              <section className="flex flex-col gap-3 rounded-lg border border-slate-700 bg-slate-900 p-3">
+                <b className="text-lg text-white">Neuer Abend</b>
+                <p className="text-sm text-slate-300">Gewürfelt wird mit echten Würfeln am Tisch – hier stehen Scheiben, Hälften, Finale und Kasse.</p>
+                <label className="flex flex-col gap-1 text-sm text-slate-300">
+                  Namen in Sitzreihenfolge (einer pro Zeile)
+                  <textarea className={`${inputClass} py-1`} rows={6} placeholder={'Anna\nBen\nCem'} value={nameText} onChange={(ev) => setNames(ev.target.value)} />
+                </label>
+                <label className="flex flex-col gap-1 text-sm text-slate-300">
+                  Wer beginnt?
+                  <select className={inputClass} value={Math.min(starter, Math.max(0, list.length - 1))} onChange={(ev) => setStarter(Number(ev.target.value))}>
+                    {list.map((n, i) => (
+                      <option key={`${n}-${i}`} value={i}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" className={`${buttonClass} self-start bg-emerald-700 hover:bg-emerald-600`} disabled={list.length < 2} onClick={start}>
+                  Abend beginnen
+                </button>
+              </section>
+            ))}
+          {tab === 'cash' && <SchockenCash data={data} onChange={update} />}
+          {tab === 'stats' && <SchockenStats data={data} onChange={update} />}
+          {tab === 'rules' && <SchockenRules data={data} onChange={update} />}
+        </div>
+      </div>
+    </div>
+  )
+}

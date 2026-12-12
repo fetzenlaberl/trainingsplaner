@@ -18,6 +18,7 @@ import { JournalView } from './components/JournalView'
 import { BoardView } from './components/board/BoardView'
 import { TipGameView } from './components/tipgame/TipGameView'
 import { ScoutingView } from './components/scouting/ScoutingView'
+import { SchockenView } from './components/schocken/SchockenView'
 import { TipSlipGate } from './components/tipgame/TipSlipGate'
 import { Timeline } from './components/Timeline'
 import { buttonClass } from './components/ui'
@@ -51,6 +52,7 @@ const VIEWS: { view: View; label: string }[] = [
   { view: 'board', label: 'Zeichenbrett' },
   { view: 'tipgame', label: 'Tippspiel' },
   { view: 'scouting', label: 'Im Fokus' },
+  { view: 'schocken', label: 'Schocken' },
 ]
 
 export default function App() {
@@ -275,6 +277,8 @@ function DesktopApp() {
             <TipGameView />
           ) : view === 'scouting' ? (
             <ScoutingView />
+          ) : view === 'schocken' ? (
+            <SchockenView />
           ) : (
             <TeamsView />
           )}

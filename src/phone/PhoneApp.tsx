@@ -8,6 +8,7 @@ import { JournalView } from '../components/JournalView'
 import { TeamsView } from '../components/TeamsView'
 import { TipGameView } from '../components/tipgame/TipGameView'
 import { ScoutingView } from '../components/scouting/ScoutingView'
+import { SchockenView } from '../components/schocken/SchockenView'
 import { buttonClass } from '../components/ui'
 import { useFullscreen } from '../hooks/useFullscreen'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
@@ -33,7 +34,7 @@ const TABS: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'week', label: 'Woche', icon: '▤' },
   { tab: 'team', label: 'Team', icon: '👥' },
   { tab: 'journal', label: 'Journal', icon: '✎' },
-  { tab: 'tip', label: 'Tipp', icon: '🎯' },
+  { tab: 'tip', label: 'Spiele', icon: '🎯' },
   { tab: 'focus', label: 'Fokus', icon: '🔭' },
 ]
 
@@ -45,6 +46,8 @@ export function PhoneApp() {
   const view = useViewStore((s) => s.view)
   const setView = useViewStore((s) => s.setView)
   const [tab, setTab] = useState<Tab>('library')
+  // The "Spiele" tab holds the tip game and Schocken (switch at the top).
+  const [games, setGames] = useState<'tipgame' | 'schocken'>('tipgame')
   // Opening a drill (from the library or a session) switches the shared view to "editor".
   const showingDrill = view === 'editor'
   // A search hit switches to the tab that shows it (the view there opens the hit itself).
@@ -62,7 +65,7 @@ export function PhoneApp() {
     usePlaybackStore.getState().stop()
     useDrillStore.getState().select(null)
     setTab(next)
-    setView(next === 'library' ? 'library' : next === 'journal' ? 'journal' : next === 'team' ? 'teams' : next === 'tip' ? 'tipgame' : next === 'focus' ? 'scouting' : 'sessions')
+    setView(next === 'library' ? 'library' : next === 'journal' ? 'journal' : next === 'team' ? 'teams' : next === 'tip' ? (games === 'schocken' ? 'schocken' : 'tipgame') : next === 'focus' ? 'scouting' : 'sessions')
   }
 
   return (
@@ -77,7 +80,30 @@ export function PhoneApp() {
         ) : tab === 'team' ? (
           <TeamsView />
         ) : tab === 'tip' ? (
-          <TipGameView />
+          <div className="flex h-full flex-col">
+            <div className="flex shrink-0 gap-1 border-b border-slate-700 bg-slate-950 px-2 py-1" role="group" aria-label="Spiel wählen">
+              {(
+                [
+                  ['tipgame', '🎯 Tippspiel'],
+                  ['schocken', '🎲 Schocken'],
+                ] as const
+              ).map(([key, name]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={games === key}
+                  onClick={() => {
+                    setGames(key)
+                    setView(key)
+                  }}
+                  className={`flex-1 rounded px-2 py-1 text-sm font-semibold ${games === key ? 'bg-emerald-700 text-white' : 'text-slate-400'}`}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <div className="min-h-0 flex-1">{games === 'schocken' ? <SchockenView /> : <TipGameView />}</div>
+          </div>
         ) : tab === 'focus' ? (
           <ScoutingView />
         ) : (

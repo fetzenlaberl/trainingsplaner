@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12r',
+    title: 'Neu: Schocken',
+    items: [
+      '🎲 Schocken für den Stammtisch: mit echten Würfeln spielen, die App führt Scheiben, Hälften und Finale.',
+      '💶 Strafen und Kasse (Sau, Spielerkassa, Getränkekasse) bleiben über alle Abende erhalten.',
+      '🏆 Wertung des Abends und über alle Abende. Auf dem Handy unter „🎯 Spiele“.',
+    ],
+  },
+  {
     id: '2026-12-12q',
     title: 'Gegnerbeobachtung → Spieler im Fokus',
     items: ['🔭 In der Spielanalyse einen beobachteten Gegnerspieler mit einem Tipp in „Im Fokus“ übernehmen – mit Sichtungsbericht und seinen Zahlen aus dem Spiel.'],

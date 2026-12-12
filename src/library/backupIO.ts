@@ -18,10 +18,11 @@ import { listSeries, putSeries } from './seriesDb'
 import { listTipGames, putTipGames } from '../tipgame/tipGameDb'
 import { listScouts, putScouts } from '../scouting/scoutDb'
 import { listTipLeagues, putTipLeagues } from '../tipgame/tipLeagueDb'
+import { loadSchocken, saveSchocken } from '../schocken/schockenDb'
 
 /** Everything stored in this browser, as one backup. */
 export async function collectBackup(): Promise<Backup> {
-  const [entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues] = await Promise.all([
+  const [entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schockenData] = await Promise.all([
     listEntries(),
     listSessions(),
     listTeams(),
@@ -38,8 +39,9 @@ export async function collectBackup(): Promise<Backup> {
     listTipGames(),
     listScouts(),
     listTipLeagues(),
+    loadSchocken(),
   ])
-  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues }
+  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken: schockenData.updatedAt ? [schockenData] : [] }
 }
 
 export async function backupText(): Promise<string> {
@@ -116,6 +118,8 @@ export async function restoreBackup(text: string): Promise<RestoreResult> {
   const tipGames = planImport(await listTipGames(), backup.tipGames ?? [])
   const scouts = planImport(await listScouts(), backup.scouts ?? [])
   const tipLeagues = planImport(await listTipLeagues(), backup.tipLeagues ?? [])
+  const ownSchocken = await loadSchocken()
+  const schocken = planImport(ownSchocken.updatedAt ? [ownSchocken] : [], backup.schocken ?? [])
   await putEntries(drills.toStore)
   await putSessions(sessions.toStore)
   await putTeams(teams.toStore)
@@ -131,14 +135,15 @@ export async function restoreBackup(text: string): Promise<RestoreResult> {
   await putTipGames(tipGames.toStore)
   await putScouts(scouts.toStore)
   await putTipLeagues(tipLeagues.toStore)
+  for (const s of schocken.toStore) await saveSchocken(s)
   // Day intensities simply take the value from the backup.
   await putDayIntensities(backup.days)
-  const all = [drills, sessions, teams, matches, journal, designs, notebooks, templates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues]
+  const all = [drills, sessions, teams, matches, journal, designs, notebooks, templates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken]
   const stored = all.reduce((n, p) => n + p.toStore.length, 0)
   const skipped = all.reduce((n, p) => n + p.skipped, 0)
   const summary =
     `${drills.toStore.length} Übung(en), ${sessions.toStore.length} Einheit(en), ${teams.toStore.length} Mannschaft(en), ${matches.toStore.length} Spielbericht(e), ` +
-    `${attendance.toStore.length} Anwesenheitsliste(n), ${homePrograms.toStore.length} Heimprogramm(e), ${tipGames.toStore.length} Tippspiel(e), ${scouts.toStore.length} Spieler im Fokus, ${journal.toStore.length} Journal-Eintrag/-Einträge und ${notebooks.toStore.length} Heft(e) eingelesen.` +
+    `${attendance.toStore.length} Anwesenheitsliste(n), ${homePrograms.toStore.length} Heimprogramm(e), ${tipGames.toStore.length} Tippspiel(e), ${scouts.toStore.length} Spieler im Fokus, ${schocken.toStore.length ? 'Schocken, ' : ''}${journal.toStore.length} Journal-Eintrag/-Einträge und ${notebooks.toStore.length} Heft(e) eingelesen.` +
     (skipped > 0 ? ` ${skipped} übersprungen, weil hier schon dieselbe oder eine neuere Fassung ist.` : '')
   return { stored, skipped, summary }
 }

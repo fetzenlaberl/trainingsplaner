@@ -16,6 +16,7 @@ import { seriesFromData, type DrillSeries } from './series'
 import { tipGameFromData, type TipGame } from '../tipgame/tipGame'
 import { scoutFromData, type ScoutPlayer } from '../scouting/scout'
 import { leagueFromData, type TipLeague } from '../tipgame/tipLeague'
+import { schockDataFrom, type SchockData } from '../schocken/bank'
 
 export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Backup versions follow the drill file versions (2: waypoints, 3: zones, 4: text boxes etc.).
@@ -48,7 +49,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 40: observation reports of players in focus (`scouts[].reports`).
 // Version 41: leagues of the tip game (`tipLeagues`), teams with league/country, matches with competition, league-specific tip games.
 // Version 42: tip game joker and special tips (`jokerOn`, `jokers`, `bonus`), players in focus with planned observations and photo.
-export const BACKUP_VERSION = 42
+// Version 43: Schocken (`schocken`: evening, cash book, past evenings).
+export const BACKUP_VERSION = 43
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',
@@ -303,12 +305,14 @@ export interface Backup {
   scouts?: ScoutPlayer[]
   /** Leagues of the tip game (missing in older backups) */
   tipLeagues?: TipLeague[]
+  /** Schocken: the one record of the device (missing in older backups) */
+  schocken?: SchockData[]
 }
 
 /** Backup of drills and training sessions as one file. */
-export function serializeBackup({ entries, sessions, teams, days, matches = [], journal = [], designs = [], notebooks = [], pageTemplates = [], weeks = [], attendance = [], homePrograms = [], series = [], tipGames = [], scouts = [], tipLeagues = [] }: Backup): string {
+export function serializeBackup({ entries, sessions, teams, days, matches = [], journal = [], designs = [], notebooks = [], pageTemplates = [], weeks = [], attendance = [], homePrograms = [], series = [], tipGames = [], scouts = [], tipLeagues = [], schocken = [] }: Backup): string {
   return JSON.stringify(
-    { format: BACKUP_FORMAT, version: BACKUP_VERSION, entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues },
+    { format: BACKUP_FORMAT, version: BACKUP_VERSION, entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken },
     null,
     2,
   )
@@ -350,7 +354,8 @@ export function parseBackup(text: string): Backup {
     !(data.series === undefined || Array.isArray(data.series)) ||
     !(data.tipGames === undefined || Array.isArray(data.tipGames)) ||
     !(data.scouts === undefined || Array.isArray(data.scouts)) ||
-    !(data.tipLeagues === undefined || Array.isArray(data.tipLeagues))
+    !(data.tipLeagues === undefined || Array.isArray(data.tipLeagues)) ||
+    !(data.schocken === undefined || Array.isArray(data.schocken))
   ) {
     throw new DrillFileError('Die Sicherung ist beschädigt oder unvollständig.')
   }
@@ -429,6 +434,7 @@ export function parseBackup(text: string): Backup {
     if (!l) throw new DrillFileError('Die Sicherung ist beschädigt oder unvollständig.')
     return l
   })
+  const schocken = ((data.schocken as unknown[] | undefined) ?? []).slice(0, 1).map(schockDataFrom)
   const entries = data.entries.map((value): LibraryEntry => {
     if (
       !isRecord(value) ||
@@ -448,7 +454,7 @@ export function parseBackup(text: string): Backup {
       ...entryMeta(value),
     }
   })
-  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues }
+  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken }
 }
 
 /**

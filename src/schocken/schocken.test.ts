@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest'
+import { addMovement, allTime, balance, closeEvening, drinksToSau, emptyData, reverseMovement, schockDataFrom, type SchockData } from './bank'
+import { activeIds, addEntry, bookRound, changeEntry, createEvening, eveningTable, joinable, needsFinal, nextSection, preview, resolveThrows, setBelly, setRevealed, throwOrder, toggleEntrant, undo, type Evening } from './evening'
+import { rollKey, SchockError, throwValue } from './rules'
+
+let n = 0
+const id = (p: string) => `${p}${++n}`
+const start = () => createEvening('e1', ['Anna', 'Ben', 'Cem'], 0, id, 1, undefined, '2026-12-12')
+const pid = (e: Evening, name: string) => e.players.find((p) => p.name === name)!.id
+const round = (e: Evening, best: string, worst: string, roll: string, extra: Partial<Parameters<typeof bookRound>[1]> = {}) =>
+  bookRound(e, { bestId: pid(e, best), worstId: pid(e, worst), roll, extras: [], ...extra }, 2, id)
+
+describe('throws', () => {
+  it('ranks the combinations like the house rules', () => {
+    const order = ['111', '124', '116', '115', '114', '555', '113', '666', '222', '112', '456', '345', '234', '123', '665', '621', '122']
+    const ranks = order.map((r) => throwValue(r).rank)
+    expect([...ranks].sort((a, b) => b - a)).toEqual(ranks)
+    expect([throwValue('421').name, throwValue('421').discs, throwValue('652').name, throwValue('311').discs]).toEqual(['Jule', 7, 'Hausnummer 652', 3])
+    expect(rollKey('6-4 2')).toBe('246')
+    expect(() => throwValue('7')).toThrow(SchockError)
+  })
+})
+
+describe('an evening', () => {
+  it('moves discs from the middle, then between players; the loser starts', () => {
+    let e = start()
+    e = round(e, 'Anna', 'Ben', '116')
+    expect([e.middle, e.players.map((p) => p.discs)]).toEqual([7, [0, 6, 0]])
+    expect(e.starterId).toBe(pid(e, 'Ben'))
+    expect(throwOrder(e).map((x) => e.players.find((p) => p.id === x)!.name)).toEqual(['Ben', 'Cem', 'Anna'])
+    e = round(e, 'Cem', 'Anna', '124')
+    expect([e.middle, e.players.map((p) => p.discs)]).toEqual([0, [7, 6, 0]])
+    // middle empty: Cem without discs is out, unless he throws along
+    expect(activeIds(e).map((x) => e.players.find((p) => p.id === x)!.name)).toEqual(['Anna', 'Ben'])
+    expect(joinable(e)).toEqual([pid(e, 'Cem')])
+    e = round(e, 'Anna', 'Ben', '456')
+    expect(e.players.map((p) => p.discs)).toEqual([5, 8, 0])
+    expect(() => round(e, 'Cem', 'Ben', '111')).toThrow(/aufnehmen|Spieler der Runde/)
+    e = toggleEntrant(e, pid(e, 'Cem'), 3)
+    e = round(e, 'Ben', 'Cem', '112')
+    // Cem got 2 discs from Ben
+    expect(e.players.map((p) => p.discs)).toEqual([5, 6, 2])
+    expect(e.entrants).toEqual([])
+  })
+
+  it('ends a half with all 13 or with Schock aus, books penalties, plays a final', () => {
+    let e = start()
+    e = round(e, 'Anna', 'Ben', '111', { served: true, extras: [{ playerId: pid(e, 'Cem'), roll: '122' }] })
+    const s0 = start()
+    expect(preview(s0, { bestId: pid(s0, 'Anna'), worstId: pid(s0, 'Ben'), roll: '111', extras: [] })).toContain('verliert sofort die 1. Hälfte')
+    expect([e.ended, e.losers, e.players.map((p) => [p.discs, p.halves, p.shocks])]).toEqual([true, [pid(e, 'Ben')], [[0, 0, 1], [13, 1, 0], [0, 0, 0]]])
+    expect(e.ledger.map((x) => [x.name, x.reason, x.cents])).toEqual([
+      ['Anna', 'Schock aus · aus der Hand', 200],
+      ['Cem', '1-2-2', 100],
+    ])
+    e = nextSection(e, 3)
+    expect([e.half, e.middle, e.players.map((p) => p.discs)]).toEqual([2, 13, [0, 0, 0]])
+    e = round(e, 'Ben', 'Cem', '111')
+    expect(needsFinal(e)).toBe(true)
+    e = nextSection(e, 4)
+    expect([e.phase, e.finalPlayers.map((x) => e.players.find((p) => p.id === x)!.name)]).toEqual(['final', ['Ben', 'Cem']])
+    expect(activeIds(e)).toEqual(e.finalPlayers)
+    // Anna (no half lost) may join the final
+    expect(joinable(e)).toEqual([pid(e, 'Anna')])
+    e = round(e, 'Ben', 'Cem', '111')
+    expect([e.ended, e.gameLoser, e.players.find((p) => p.name === 'Cem')!.games]).toEqual([true, pid(e, 'Cem'), 1])
+    e = nextSection(e, 5)
+    expect([e.game, e.half, e.phase, e.losers]).toEqual([2, 1, 'half', []])
+    expect(eveningTable(e).map((r) => [r.name, r.rounds, r.halves, r.games, r.open])).toEqual([
+      ['Cem', 2, 1, 1, 100],
+      ['Ben', 1, 1, 0, 200],
+      ['Anna', 0, 0, 0, 200],
+    ])
+  })
+
+  it('the same loser of both halves loses without final', () => {
+    let e = round(start(), 'Anna', 'Ben', '111')
+    e = nextSection(e, 3)
+    e = round(e, 'Cem', 'Ben', '111')
+    expect([needsFinal(e), e.gameLoser]).toEqual([false, pid(e, 'Ben')])
+  })
+
+  it('needs the reveal order for equal throws and finds best and worst', () => {
+    let e = start()
+    const t = [
+      { playerId: pid(e, 'Anna'), roll: '665' },
+      { playerId: pid(e, 'Ben'), roll: '566' },
+      { playerId: pid(e, 'Cem'), roll: '122' },
+    ]
+    expect(() => resolveThrows(e, t)).toThrow(/Reihenfolge/)
+    e = setRevealed(e, [pid(e, 'Ben'), pid(e, 'Anna')], 2)
+    const r = resolveThrows(e, t)
+    expect([r.best.playerId, r.worst.playerId]).toEqual([pid(e, 'Ben'), pid(e, 'Cem')])
+    // a better extra throw is refused
+    expect(() => round(e, 'Anna', 'Cem', '665', { extras: [{ playerId: pid(e, 'Ben'), roll: '566' }] })).toThrow(/besseren Wurf/)
+    // Bauchstich: starter reveals first, Schock aus counts as served
+    e = setBelly(start(), true, 2)
+    expect(() => setRevealed(e, [pid(e, 'Ben')], 3)).toThrow(/Starter/)
+    e = round(e, 'Ben', 'Cem', '111')
+    expect(e.ledger[0].cents).toBe(200)
+  })
+
+  it('undoes step by step', () => {
+    const a = start()
+    const b = round(a, 'Anna', 'Ben', '116')
+    const c = round(b, 'Anna', 'Ben', '113')
+    expect(undo(c).players.map((p) => p.discs)).toEqual(b.players.map((p) => p.discs))
+    expect(undo(undo(c)).middle).toBe(13)
+  })
+})
+
+describe('cash', () => {
+  it('keeps the Sau over evenings: paid penalties, deposits, withdrawals, transfers', () => {
+    let e = round(start(), 'Anna', 'Ben', '111')
+    e = addEntry(e, { playerId: pid(e, 'Cem'), reason: 'Freikaufen', cents: 500, fund: 'drinks' }, 'x1', 3)
+    e = changeEntry(e, e.ledger[0].id, { paid: true }, 4, '2026-12-12')
+    e = changeEntry(e, 'x1', { paid: true }, 4, '2026-12-12')
+    let d: SchockData = { ...emptyData(), evening: e }
+    expect([balance(d, 'sau'), balance(d, 'drinks')]).toEqual([100, 500])
+    d = drinksToSau(d, 'x1', 5)
+    expect([balance(d, 'sau'), balance(d, 'drinks')]).toEqual([600, 0])
+    d = addMovement(d, { kind: 'deposit', cents: 1000, date: '2026-12-12', reason: 'Anfangsbestand' }, 'm1', 6)
+    d = addMovement(d, { kind: 'transfer', cents: 1500, date: '2026-12-12', reason: '' }, 'm2', 7)
+    expect([balance(d, 'sau'), balance(d, 'players')]).toEqual([100, 1500])
+    expect(() => addMovement(d, { kind: 'withdrawal', cents: 200, date: '2026-12-12', reason: 'Rechnung' }, 'm3', 8)).toThrow(/nicht in der Sau/)
+    expect(() => reverseMovement(d, 'm1', 9)).toThrow(/stornieren/)
+    d = closeEvening(d, 10)
+    expect([d.evening, d.entries.length, balance(d, 'sau'), d.past[0].rows[0].name]).toEqual([null, 2, 100, 'Ben'])
+    expect(allTime(d)[0]).toMatchObject({ name: 'Ben', evenings: 1, halves: 1 })
+    const back = schockDataFrom(JSON.parse(JSON.stringify(d)))
+    expect(back).toEqual(d)
+    expect(schockDataFrom({ evening: { ...e, middle: 5 } }).evening).toBeNull()
+  })
+})
