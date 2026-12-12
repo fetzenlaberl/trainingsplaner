@@ -1169,7 +1169,10 @@ describe('text look', () => {
     store().setItemsTilt([player, cone], 30, true, 'labelTilt')
     store().setItemsTilt([cone], 30)
     const [p, c] = [player, cone].map((id) => store().scenes[0].items.find((i) => i.id === id)!)
-    expect([p.labelTilt, c.labelTilt, c.tilt]).toEqual([30, undefined, undefined])
+    expect([p.labelTilt, c.labelTilt, c.tilt]).toEqual([30, undefined, 30])
+    const ball = store().addItem({ type: 'ball', label: '', color: '#ffffff', size: 1 }, 40, 20)
+    store().setItemsTilt([ball, player], 90)
+    expect([ball, player].map((id) => store().scenes[0].items.find((i) => i.id === id)!.tilt)).toEqual([undefined, 90])
   })
 
   it('switches texts, text boxes, crests and pictures to black and white in every scene', () => {

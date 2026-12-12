@@ -52,12 +52,12 @@ function TiltRow({ items, which, label }: { items: Item[]; which: 'tilt' | 'labe
 export function TiltPopover({ items }: { items: Item[] }) {
   const own = items.filter(canTilt)
   const labelled = items.filter(canLabelTilt)
-  const first = own[0]?.tilt ?? labelled[0]?.labelTilt ?? 0
+  const first = own.length ? (own[0].tilt ?? 0) : (labelled[0]?.labelTilt ?? 0)
   const shown = own.length ? own.every((i) => (i.tilt ?? 0) === first) : labelled.every((i) => (i.labelTilt ?? 0) === first)
   return (
     <Popover label={`⟋ Neigen${shown && first ? ` ${tiltText(first)}` : ''}`} title="In der 3D-Ansicht nach hinten neigen oder flach hinlegen" width="w-80">
       {own.length > 0 && (
-        <PopoverSection title="Neigung in 3D">
+        <PopoverSection title={labelled.length ? 'Objekt' : 'Neigung in 3D'}>
           <TiltRow items={own} which="tilt" label="Neigung in 3D" />
         </PopoverSection>
       )}

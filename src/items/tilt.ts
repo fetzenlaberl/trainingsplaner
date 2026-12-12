@@ -3,10 +3,13 @@
 // (`leanFactor` in src/perspective/upright.ts); the flat 2D view does not change.
 
 import type { Item, ItemType } from '../model/types'
-import { isStanding } from '../perspective/upright'
+import { isStanding, STANDING_TYPES } from '../perspective/upright'
 
-/** Types that can lean: signs (text, text box, crest). */
-export const TILT_TYPES: readonly ItemType[] = ['text', 'textbox', 'crest']
+/** Round things look the same from every side, so they do not lean. */
+const ROUND: readonly ItemType[] = ['ball', 'medicineBall']
+
+/** Types that can lean: signs (text, text box, crest) and every other standing object except balls. */
+export const TILT_TYPES: readonly ItemType[] = STANDING_TYPES.filter((t) => !ROUND.includes(t))
 
 /** Stands in 3D and is of a type that can lean (texts on the grass already lie flat). */
 export function canTilt(item: Pick<Item, 'type'> & { textFlat?: boolean; flat?: boolean }): boolean {
