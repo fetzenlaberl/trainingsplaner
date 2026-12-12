@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { rankingMessage } from '../../tipgame/tipFormat'
 import { MessageDialog } from '../MessageDialog'
-import { buttonClass } from '../ui'
+import { buttonClass, inputClass } from '../ui'
 import { downloadTipCsv, exportTipPdf } from '../../tipgame/tipExport'
-import { leagueTable, maxMatchPoints, ranking, type TableMode, type TipGame } from '../../tipgame/tipGame'
+import { competitions, leagueTable, mainCompetition, maxMatchPoints, ranking, type TableMode, type TipGame } from '../../tipgame/tipGame'
 import { TeamName } from './TipParts'
 
 const num = 'px-2 py-1.5 text-right tabular-nums'
@@ -99,10 +99,25 @@ const MODES: { key: TableMode; name: string }[] = [
 /** League table from the entered results. */
 export function TipLeagueTable({ game }: { game: TipGame }) {
   const [mode, setMode] = useState<TableMode>('all')
-  const rows = leagueTable(game, mode)
+  const list = competitions(game)
+  const [chosen, setChosen] = useState<string | null>(null)
+  // default: the game's league (league-specific game), else all matches
+  const competition = chosen === null ? mainCompetition(game) : chosen === '*' ? undefined : chosen
+  const rows = leagueTable(game, mode, competition)
   const team = (id: string) => game.teams.find((t) => t.id === id)
   return (
     <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+      {list.length > 1 && (
+        <select className={inputClass} aria-label="Wettbewerb" value={competition ?? '*'} onChange={(e) => setChosen(e.target.value)}>
+          <option value="*">Alle Spiele</option>
+          {list.map((c) => (
+            <option key={c} value={c}>
+              {c || 'ohne Wettbewerb'}
+            </option>
+          ))}
+        </select>
+      )}
       <div role="group" aria-label="Tabelle" className="flex w-fit gap-1 rounded-lg bg-slate-800 p-1">
         {MODES.map((m) => (
           <button
@@ -115,6 +130,7 @@ export function TipLeagueTable({ game }: { game: TipGame }) {
             {m.name}
           </button>
         ))}
+      </div>
       </div>
       {rows.length === 0 ? (
         <p className="text-sm text-slate-400">Noch keine Spiele angelegt.</p>

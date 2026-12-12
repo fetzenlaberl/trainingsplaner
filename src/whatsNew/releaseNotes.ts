@@ -10,6 +10,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12n',
+    title: 'Tippspiel: Ligen, Import und internationale Spiele',
+    items: [
+      '🏆 Liga-Tippspiel: beim Anlegen eine Liga wählen – ihre Mannschaften kommen gleich mit. Oder frei mit nationalen und internationalen Spielen.',
+      '📄 Mannschaften und Ligen aus CSV, PDF oder einer kopierten Tabelle importieren und als Liga für weitere Tippspiele speichern.',
+      '⬇ Spieltag-Vorlage (CSV) für Excel und Import von Spieltagen aus CSV/PDF – in den Einstellungen und direkt bei den Spieltagen.',
+      'Wettbewerb je Spiel (z. B. Champions League, Länderspiel, Pokal) und Tabelle je Wettbewerb.',
+    ],
+  },
+  {
     id: '2026-12-12m',
     title: 'Spieler im Fokus: vergleichen und entscheiden',
     items: [

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { createId } from '../../teams/match'
-import { dayPoints, dayWinners, kickoffText, started, tipPoints, withMatch, withoutDay, withoutMatch, withTip, type TipDay, type TipGame } from '../../tipgame/tipGame'
+import { competitionOf, competitions, dayPoints, dayWinners, kickoffText, MAX_COMPETITION, started, tipPoints, withMatch, withoutDay, withoutMatch, withTip, type TipDay, type TipGame } from '../../tipgame/tipGame'
 import { buttonClass, dangerButtonClass, inputClass, toggleButtonClass } from '../ui'
 import { TipRepliesDialog, TipSendDialog } from './TipDialogs'
 import { pointsClass, scoreText } from '../../tipgame/tipFormat'
 import { ScoreInput, TeamBadge, TeamName } from './TipParts'
+import { TipScheduleImport } from './TipScheduleImport'
 
 const clock = () => Date.now()
 
@@ -23,6 +24,8 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
   const [newAway, setNewAway] = useState('')
   const [dialog, setDialog] = useState<'send' | 'replies' | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
+  const [newCompetition, setNewCompetition] = useState('')
   const index = Math.max(0, game.days.findIndex((d) => d.id === dayId))
   const day: TipDay | undefined = game.days[index]
   const team = (id: string) => game.teams.find((t) => t.id === id)
@@ -35,15 +38,36 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
     setEditing(true)
   }
 
+  const importBox = (intoDay: string) => (
+    <section aria-label="Spieltag importieren" className="rounded-xl border border-slate-700 bg-slate-900 p-3">
+      <h3 className="mb-2 text-sm font-semibold text-white">Spieltag / Spielplan importieren</h3>
+      <TipScheduleImport
+        game={game}
+        intoDay={intoDay}
+        onApply={(g, summary) => {
+          onChange(g)
+          setNotice(summary)
+          setImporting(false)
+          if (!day && g.days[0]) onDay(g.days[0].id)
+        }}
+      />
+    </section>
+  )
+
   if (!day)
     return (
-      <div className="flex flex-col items-start gap-2 rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300">
-        <p>Noch keine Spieltage. Lege einen an oder füge unter „Einstellungen“ einen ganzen Spielplan ein.</p>
-        <button type="button" className={buttonClass} onClick={addDay}>
-          + Spieltag
-        </button>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col items-start gap-2 rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300">
+          <p>Noch keine Spieltage. Lege einen an, importiere unten einen vorbereiteten Spieltag (CSV/PDF) oder füge unter „Einstellungen“ einen ganzen Spielplan ein.</p>
+          <button type="button" className={buttonClass} onClick={addDay}>
+            + Spieltag
+          </button>
+        </div>
+        {importBox('')}
       </div>
     )
+  const competitionList = competitions(game).filter(Boolean)
+  const showCompetition = competitionList.length > 1 || (competitionList.length === 1 && competitionList[0] !== game.league)
 
   const points = dayPoints(game, day)
   const winners = dayWinners(game, day)
@@ -54,7 +78,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
     const last = day!.matches.at(-1)
     onChange({
       ...game,
-      days: game.days.map((d) => (d.id !== day!.id ? d : { ...d, matches: [...d.matches, { id: createId('tm'), home: newHome, away: newAway, date: last?.date ?? '', time: last?.time ?? '', result: null }] })),
+      days: game.days.map((d) => (d.id !== day!.id ? d : { ...d, matches: [...d.matches, { id: createId('tm'), home: newHome, away: newAway, date: last?.date ?? '', time: last?.time ?? '', result: null, ...(newCompetition.trim() && newCompetition.trim() !== game.league ? { competition: newCompetition.trim().slice(0, MAX_COMPETITION) } : {}) }] })),
       updatedAt: clock(),
     })
     setNewHome('')
@@ -84,10 +108,14 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
         <button type="button" className={toggleButtonClass(editing)} aria-pressed={editing} onClick={() => setEditing(!editing)}>
           ✎ Spiele bearbeiten
         </button>
+        <button type="button" className={toggleButtonClass(importing)} aria-pressed={importing} onClick={() => setImporting(!importing)} title="Vorbereiteten Spieltag oder Spielplan aus CSV/PDF übernehmen">
+          📄 Import
+        </button>
         <button type="button" className={buttonClass} onClick={addDay}>
           + Spieltag
         </button>
       </div>
+      {importing && importBox(day.name)}
 
       {editing && (
         <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-700 bg-slate-900 p-3">
@@ -111,6 +139,11 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
         </div>
       )}
 
+      <datalist id="tip-day-competitions">
+        {[...new Set([...competitionList, 'Länderspiel', 'Champions League', 'Europa League', 'Conference League', 'Pokal'])].map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
       <section aria-label="Spiele und Ergebnisse" className="rounded-xl border border-slate-700 bg-slate-900">
         <h3 className="border-b border-slate-800 px-3 py-2 text-sm font-semibold text-white">Spiele und Ergebnisse</h3>
         {day.matches.length === 0 && <p className="px-3 py-2 text-sm text-slate-400">Noch keine Spiele – unten eintragen („✎ Spiele bearbeiten“).</p>}
@@ -120,6 +153,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
               <span className="w-full shrink-0 text-xs text-slate-400 tabular-nums sm:w-28">
                 {kickoffText(m) || 'Termin offen'}
                 {started(m, now) && !m.result && <span className="block text-amber-300">läuft / vorbei</span>}
+                {showCompetition && competitionOf(game, m) && <span className="mt-0.5 block w-fit max-w-full truncate rounded bg-slate-800 px-1 text-[11px] text-slate-300">{competitionOf(game, m)}</span>}
               </span>
               <span className="grid min-w-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm text-slate-100">
                 <TeamName team={team(m.home)} align="right" />
@@ -130,6 +164,16 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
                 <span className="flex flex-wrap items-center gap-1">
                   <input type="date" aria-label="Datum" className={`${inputClass} h-10 w-36`} value={m.date} onChange={(e) => onChange(withMatch(game, day.id, m.id, { date: e.target.value }, clock()))} />
                   <input type="time" aria-label="Anstoß" className={`${inputClass} h-10 w-24`} value={m.time} onChange={(e) => onChange(withMatch(game, day.id, m.id, { time: e.target.value }, clock()))} />
+                  <input
+                    aria-label="Wettbewerb"
+                    title="Wettbewerb (leer = Liga des Tippspiels / ohne)"
+                    placeholder={game.league || 'Wettbewerb'}
+                    list="tip-day-competitions"
+                    maxLength={MAX_COMPETITION}
+                    className={`${inputClass} h-10 w-36`}
+                    value={m.competition ?? ''}
+                    onChange={(e) => onChange(withMatch(game, day.id, m.id, { competition: e.target.value.trim() && e.target.value !== game.league ? e.target.value : undefined }, clock()))}
+                  />
                   <button
                     type="button"
                     className={dangerButtonClass}
@@ -171,6 +215,15 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
                       </option>
                     ))}
                 </select>
+                <input
+                  aria-label="Wettbewerb des neuen Spiels"
+                  placeholder={game.league || 'Wettbewerb (optional)'}
+                  list="tip-day-competitions"
+                  maxLength={MAX_COMPETITION}
+                  className={`${inputClass} w-40`}
+                  value={newCompetition}
+                  onChange={(e) => setNewCompetition(e.target.value)}
+                />
                 <button type="button" className={buttonClass} disabled={!newHome || !newAway || newHome === newAway} onClick={addMatch}>
                   + Spiel
                 </button>

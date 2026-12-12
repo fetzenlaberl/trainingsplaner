@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { createId } from '../../teams/match'
-import { createTipGame, currentDay, ranking, type TipGame } from '../../tipgame/tipGame'
+import { createTipGame, currentDay, MAX_COMPETITION, ranking, type TipGame } from '../../tipgame/tipGame'
+import { withLeagueTeams } from '../../tipgame/tipLeague'
+import { listTipLeagues } from '../../tipgame/tipLeagueDb'
+import { useTipLeagues } from './useTipLeagues'
 import { deleteTipGame, listTipGames, putTipGames } from '../../tipgame/tipGameDb'
 import { buttonClass, inputClass } from '../ui'
 import { TipDayPanel } from './TipDayPanel'
@@ -34,6 +37,9 @@ export function TipGameView() {
   const [tab, setTab] = useState<Tab>('days')
   const [dayId, setDayId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [creating, setCreating] = useState(false)
+  const [newLeague, setNewLeague] = useState('')
+  const [leagues, setLeagues] = useTipLeagues()
   const saveFailed = useRef(false)
 
   useEffect(() => {
@@ -79,8 +85,19 @@ export function TipGameView() {
     )
   }
 
-  function handleNew() {
-    const g = { ...createTipGame(createId('tg'), Date.now(), seasonGuess()), name: games?.length ? `Tippspiel ${games.length + 1}` : 'Tippspiel' }
+  /** New tip game; with a league name a league-specific one (teams from the catalogue when it has that league). */
+  async function handleNew(leagueName = '') {
+    const name = leagueName.trim().slice(0, MAX_COMPETITION)
+    let g: TipGame = { ...createTipGame(createId('tg'), Date.now(), seasonGuess()), name: name ? `Tippspiel ${name}` : games?.length ? `Tippspiel ${games.length + 1}` : 'Tippspiel' }
+    if (name) {
+      g.league = name
+      // read the catalogue again: a league may just have been saved in the settings
+      const fresh = await listTipLeagues().catch(() => leagues)
+      const known = fresh.find((l) => l.name.toLocaleLowerCase('de') === name.toLocaleLowerCase('de'))
+      if (known) g = withLeagueTeams(g, { ...known, name }, Date.now(), createId).game
+    }
+    setCreating(false)
+    setNewLeague('')
     setGames((list) => [g, ...(list ?? [])])
     void putTipGames([g]).catch((err) => {
       console.error(err)
@@ -118,7 +135,10 @@ export function TipGameView() {
           ) : (
             <span className="flex-1 text-sm text-slate-400">Noch kein Tippspiel</span>
           )}
-          <button type="button" className={buttonClass} onClick={handleNew}>
+          <button type="button" className={buttonClass} aria-expanded={creating} onClick={() => {
+              if (!creating) listTipLeagues().then(setLeagues, (err) => console.error(err))
+              setCreating(!creating)
+            }}>
             + Neues Tippspiel
           </button>
           {game && (
@@ -128,6 +148,41 @@ export function TipGameView() {
             </span>
           )}
         </div>
+        {creating && (
+          <div role="group" aria-label="Neues Tippspiel" className="mb-2 flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-800/60 p-3 text-sm text-slate-200">
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className={buttonClass} onClick={() => void handleNew()}>
+                🌍 Frei – nationale und internationale Spiele
+              </button>
+              <span className="text-slate-400">oder ligaspezifisch:</span>
+              <input
+                className={`${inputClass} min-w-40 flex-1 sm:max-w-64`}
+                aria-label="Liga des neuen Tippspiels"
+                list="tip-new-league"
+                maxLength={MAX_COMPETITION}
+                placeholder="Liga wählen oder eintippen"
+                value={newLeague}
+                onChange={(e) => setNewLeague(e.target.value)}
+              />
+              <datalist id="tip-new-league">
+                {leagues.map((l) => (
+                  <option key={l.id} value={l.name}>
+                    {`${l.teams.length} Mannschaften`}
+                  </option>
+                ))}
+              </datalist>
+              <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} disabled={!newLeague.trim()} onClick={() => void handleNew(newLeague)}>
+                🏆 Liga-Tippspiel anlegen
+              </button>
+            </div>
+            <p className="text-xs text-slate-400">
+              {leagues.length
+                ? `Gespeicherte Ligen: ${leagues.map((l) => l.name).join(', ')} – deren Mannschaften kommen gleich mit.`
+                : 'Ligen mit ihren Mannschaften speicherst du unter „Einstellungen → Mannschaften und Ligen importieren“.'}{' '}
+              Auch im Liga-Tippspiel sind Pokal- und internationale Spiele möglich; die Tabelle zeigt dann zuerst die Liga.
+            </p>
+          </div>
+        )}
         {game && (
           <nav aria-label="Bereiche des Tippspiels" className="-mb-px flex gap-1 overflow-x-auto">
             {TABS.map((t) => (

@@ -1,7 +1,7 @@
 // Phase 3 of the tip game: statistics (points curve, ranks per day, head-to-head, most frequent
 // tips and results, league table over time) and the Hall of Fame. Nothing here is stored.
 
-import { dayPoints, leagueTable, ranking, tipPoints, type TipGame } from './tipGame'
+import { dayPoints, leagueTable, mainCompetition, ranking, tipPoints, type TipGame } from './tipGame'
 
 /** Match days that have at least one result, in order */
 const playedDays = (game: TipGame) => game.days.filter((d) => d.matches.some((m) => m.result))
@@ -126,7 +126,7 @@ export function tableHistory(game: TipGame): { days: string[]; teams: { teamId: 
   const ranks = new Map<string, number[]>()
   days.forEach((day, i) => {
     const upTo = game.days.slice(0, game.days.indexOf(day) + 1)
-    for (const r of leagueTable({ ...game, days: upTo })) {
+    for (const r of leagueTable({ ...game, days: upTo }, 'all', mainCompetition(game))) {
       if (!ranks.has(r.teamId)) ranks.set(r.teamId, [])
       ranks.get(r.teamId)![i] = r.rank
     }

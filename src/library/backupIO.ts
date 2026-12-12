@@ -17,10 +17,11 @@ import { listEntries, putEntries } from './libraryDb'
 import { listSeries, putSeries } from './seriesDb'
 import { listTipGames, putTipGames } from '../tipgame/tipGameDb'
 import { listScouts, putScouts } from '../scouting/scoutDb'
+import { listTipLeagues, putTipLeagues } from '../tipgame/tipLeagueDb'
 
 /** Everything stored in this browser, as one backup. */
 export async function collectBackup(): Promise<Backup> {
-  const [entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts] = await Promise.all([
+  const [entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues] = await Promise.all([
     listEntries(),
     listSessions(),
     listTeams(),
@@ -36,8 +37,9 @@ export async function collectBackup(): Promise<Backup> {
     listSeries(),
     listTipGames(),
     listScouts(),
+    listTipLeagues(),
   ])
-  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts }
+  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues }
 }
 
 export async function backupText(): Promise<string> {
@@ -113,6 +115,7 @@ export async function restoreBackup(text: string): Promise<RestoreResult> {
   const series = planImport(await listSeries(), backup.series ?? [])
   const tipGames = planImport(await listTipGames(), backup.tipGames ?? [])
   const scouts = planImport(await listScouts(), backup.scouts ?? [])
+  const tipLeagues = planImport(await listTipLeagues(), backup.tipLeagues ?? [])
   await putEntries(drills.toStore)
   await putSessions(sessions.toStore)
   await putTeams(teams.toStore)
@@ -127,9 +130,10 @@ export async function restoreBackup(text: string): Promise<RestoreResult> {
   await putSeries(series.toStore)
   await putTipGames(tipGames.toStore)
   await putScouts(scouts.toStore)
+  await putTipLeagues(tipLeagues.toStore)
   // Day intensities simply take the value from the backup.
   await putDayIntensities(backup.days)
-  const all = [drills, sessions, teams, matches, journal, designs, notebooks, templates, weeks, attendance, homePrograms, series, tipGames, scouts]
+  const all = [drills, sessions, teams, matches, journal, designs, notebooks, templates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues]
   const stored = all.reduce((n, p) => n + p.toStore.length, 0)
   const skipped = all.reduce((n, p) => n + p.skipped, 0)
   const summary =

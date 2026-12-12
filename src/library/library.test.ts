@@ -113,7 +113,7 @@ describe('backup', () => {
   ]
 
   it('round-trips the library', () => {
-    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [] }))).toEqual({ entries, sessions: [], teams: [], days: [], matches: [], journal: [], designs: [], notebooks: [], pageTemplates: [], weeks: [], attendance: [], homePrograms: [], series: [], tipGames: [], scouts: [] })
+    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [] }))).toEqual({ entries, sessions: [], teams: [], days: [], matches: [], journal: [], designs: [], notebooks: [], pageTemplates: [], weeks: [], attendance: [], homePrograms: [], series: [], tipGames: [], scouts: [], tipLeagues: [] })
   })
 
   it('round-trips notebooks of the drawing board and rejects broken ones', () => {
@@ -124,6 +124,8 @@ describe('backup', () => {
     expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [], tipGames: [tg] })).tipGames).toEqual([tg])
     const sc = { ...createScout('sc1', 5), name: 'Anton', positions: ['ST' as const], ratings: { passing: 4 } }
     expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [], scouts: [sc] })).scouts).toEqual([sc])
+    const tl = { id: 'tl1', name: 'Testliga', country: 'Österreich', international: false, teams: [{ name: 'SV Alpha', short: 'SVA', color: '#ff0000' }], createdAt: 1, updatedAt: 2 }
+    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [], tipLeagues: [tl] })).tipLeagues).toEqual([tl])
     const data = JSON.parse(serializeBackup({ entries, sessions: [], teams: [], days: [] }))
     data.notebooks = [{ id: 'x' }]
     expect(() => parseBackup(JSON.stringify(data))).toThrow()

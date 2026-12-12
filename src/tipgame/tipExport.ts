@@ -3,7 +3,7 @@
 import { downloadBlob } from '../export/download'
 import { fileNameFromTitle } from '../model/serialize'
 import { safeCell } from '../teams/tagExport'
-import { dayPoints, dayWinners, kickoffText, leagueTable, maxMatchPoints, ranking, tipPoints, type TipGame } from './tipGame'
+import { dayPoints, dayWinners, kickoffText, leagueTable, mainCompetition, maxMatchPoints, ranking, tipPoints, type TipGame } from './tipGame'
 
 const line = (cells: (string | number | null)[]) => cells.map(safeCell).join(';')
 
@@ -112,10 +112,10 @@ export async function exportTipPdf(game: TipGame): Promise<void> {
     }
   }
 
-  const table = leagueTable(game)
+  const table = leagueTable(game, 'all', mainCompetition(game))
   if (table.length) {
     y += 4
-    heading('Tabelle')
+    heading(mainCompetition(game) ? `Tabelle ${mainCompetition(game)}` : 'Tabelle')
     const tc: [string, number, 'left' | 'right'][] = [
       ['#', MARGIN + 6, 'right'],
       ['Mannschaft', MARGIN + 10, 'left'],

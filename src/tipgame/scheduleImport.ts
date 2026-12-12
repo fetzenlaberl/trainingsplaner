@@ -2,9 +2,29 @@
 // becomes match days with matches; unknown teams are created. Understood per line:
 //   "1. Spieltag" / "Spieltag 1" / "1. Runde"         → a new match day
 //   "SV A - FC B", "SV A – FC B", "SV A vs FC B"       → a match (optionally with "12.01.2027 15:30" and "2:1")
-//   CSV with ; or tab: day number, date, time, home, away, result in any order (header row is skipped)
+//   CSV with ; or tab: day number, date, time, home, away, result in any order (header row is skipped);
+//   with a header row (Spieltag; Datum; Uhrzeit; Heim; Gast; Wettbewerb; Ergebnis) the columns are taken from it
+//   (the prepared template `SCHEDULE_TEMPLATE`)
 
-import { findTeam, shortName, TEAM_COLORS, type Score, type TipGame, type TipMatch } from './tipGame'
+import { findTeam, MAX_COMPETITION, shortName, TEAM_COLORS, type Score, type TipGame, type TipMatch } from './tipGame'
+
+/** Prepared match day CSV (Excel, semicolon). */
+export const SCHEDULE_TEMPLATE =
+  '\uFEFFSpieltag;Datum;Uhrzeit;Heim;Gast;Wettbewerb;Ergebnis\r\n' +
+  '1;15.08.2027;15:30;SV Alpha;FC Beta;Bundesliga;\r\n' +
+  '1;15.08.2027;18:00;Union Gamma;SC Delta;Bundesliga;\r\n' +
+  '1;17.08.2027;21:00;FC Beta;Real Ejemplo;Champions League;\r\n' +
+  '1;18.08.2027;20:45;Österreich;Italien;Länderspiel;\r\n'
+
+const COLUMN: Record<'day' | 'date' | 'time' | 'home' | 'away' | 'competition' | 'result', RegExp> = {
+  day: /^(spieltag|runde|matchday|round|sp\.?|st)$/i,
+  date: /^(datum|date|tag)$/i,
+  time: /^(uhrzeit|zeit|anstoß|anstoss|beginn|time|kick-?off)$/i,
+  home: /^(heim|heimmannschaft|home|heimteam)$/i,
+  away: /^(gast|gastmannschaft|auswärts|away|gastteam)$/i,
+  competition: /^(wettbewerb|bewerb|liga|competition|league|turnier)$/i,
+  result: /^(ergebnis|resultat|result|score|endstand)$/i,
+}
 
 export interface ParsedMatch {
   home: string
@@ -12,6 +32,7 @@ export interface ParsedMatch {
   date: string
   time: string
   result: Score | null
+  competition?: string
 }
 
 export interface ParsedSchedule {
@@ -87,13 +108,15 @@ const clean = (s: string) =>
     .replace(/\s+/g, ' ')
     .trim()
 
-/** Reads a fixture list; nothing is changed yet. */
-export function parseSchedule(text: string, game: Pick<TipGame, 'teams' | 'days'>, today: string): ParsedSchedule {
+/** Reads a fixture list; nothing is changed yet. `competition` is given to matches without their own. */
+export function parseSchedule(text: string, game: Pick<TipGame, 'teams' | 'days'>, today: string, competition = '', intoDay = ''): ParsedSchedule {
   const days: ParsedSchedule['days'] = []
   const unread: string[] = []
   const known = new Set<string>()
   const newTeams: string[] = []
   let current: ParsedSchedule['days'][number] | null = null
+  let columns: Partial<Record<keyof typeof COLUMN, number>> | null = null
+  const fallback = competition.trim().slice(0, MAX_COMPETITION)
   const dayNamed = (name: string) => {
     let d = days.find((x) => x.name === name)
     if (!d) {
@@ -102,6 +125,8 @@ export function parseSchedule(text: string, game: Pick<TipGame, 'teams' | 'days'
     }
     return d
   }
+  // matches without a day of their own go into this day (the shown match day)
+  if (intoDay) current = dayNamed(intoDay)
   const note = (team: string) => {
     const key = team.toLocaleLowerCase('de')
     if (known.has(key) || findTeam(game, team)) return
@@ -120,7 +145,25 @@ export function parseSchedule(text: string, game: Pick<TipGame, 'teams' | 'days'
     const cells = /[;\t]/.test(line) ? line.split(/[;\t]/).map((c) => c.trim().replace(/^"|"$/g, '')) : null
     let match: ParsedMatch | null = null
     let dayName: string | null = null
-    if (cells) {
+    if (cells && !columns && cells.filter((c) => Object.values(COLUMN).some((re) => re.test(c))).length >= 2 && cells.some((c) => COLUMN.home.test(c))) {
+      columns = {}
+      cells.forEach((c, i) => {
+        for (const [k, re] of Object.entries(COLUMN)) if (re.test(c) && columns![k as keyof typeof COLUMN] === undefined) columns![k as keyof typeof COLUMN] = i
+      })
+      continue
+    }
+    if (cells && columns && columns.home !== undefined && columns.away !== undefined) {
+      const get = (k: keyof typeof COLUMN) => (columns![k] !== undefined ? (cells[columns![k]!] ?? '').trim() : '')
+      const when = takeParts(`${get('date')} ${get('time') ? `${get('time').replace(/\s*uhr$/i, '')} Uhr` : ''}`, today)
+      const res = RESULT.exec(get('result'))
+      const day = /(\d{1,3})/.exec(get('day'))
+      if (day) dayName = `${day[1]}. Spieltag`
+      else if (get('day')) dayName = get('day').slice(0, 80)
+      const comp = get('competition').slice(0, MAX_COMPETITION) || fallback
+      const home = get('home').replace(/\s+/g, ' ').slice(0, 80)
+      const away = get('away').replace(/\s+/g, ' ').slice(0, 80)
+      if (home && away) match = { home, away, date: when.date, time: when.time, result: res ? { home: Number(res[1]), away: Number(res[2]) } : null, ...(comp ? { competition: comp } : {}) }
+    } else if (cells) {
       if (cells.some((c) => /^(heim|gast|home|away|heimmannschaft)$/i.test(c))) continue
       const { date, time, result } = takeParts(cells.join(' ; '), today)
       const teams: string[] = []
@@ -144,6 +187,7 @@ export function parseSchedule(text: string, game: Pick<TipGame, 'teams' | 'days'
       unread.push(line)
       continue
     }
+    if (!match.competition && fallback) match.competition = fallback
     note(match.home)
     note(match.away)
     const day: ParsedSchedule['days'][number] = dayName ? dayNamed(dayName) : (current ?? dayNamed(`${game.days.length + 1}. Spieltag`))
@@ -171,9 +215,27 @@ export function applySchedule(game: TipGame, parsed: ParsedSchedule, now: number
       days.push(day)
     }
     for (const m of pd.matches) {
-      const match: TipMatch = { id: newId('tm'), home: teamId(m.home), away: teamId(m.away), date: m.date, time: m.time, result: m.result }
+      const competition = m.competition && m.competition !== game.league ? m.competition : ''
+      const match: TipMatch = { id: newId('tm'), home: teamId(m.home), away: teamId(m.away), date: m.date, time: m.time, result: m.result, ...(competition ? { competition } : {}) }
       day.matches.push(match)
     }
   }
   return { ...game, teams, days, updatedAt: now }
+}
+
+/** The text of a PDF (fixture list, team list or table) as lines, top to bottom on every page. */
+export async function pdfLines(file: File): Promise<string[]> {
+  const { pdfTexts, linesOf } = await import('../teams/homePlanImport')
+  return (await pdfTexts(file)).flatMap((page) => linesOf(page))
+}
+
+/** Text of a chosen file: CSV/text as text (UTF-8, else Windows-1252), PDF as its lines. */
+export async function fileText(file: File): Promise<string> {
+  if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return (await pdfLines(file)).join('\n')
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/^\uFEFF/, '')
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes)
+  }
 }

@@ -17,6 +17,10 @@ export interface TipTeam {
   /** Up to 4 characters for the badge */
   short: string
   color: string
+  /** League of the team, e.g. "Bundesliga" (optional) */
+  league?: string
+  /** Country, e.g. "Österreich" – useful for international matches (optional) */
+  country?: string
 }
 
 export interface Score {
@@ -33,6 +37,8 @@ export interface TipMatch {
   /** HH:MM, empty = not known */
   time: string
   result: Score | null
+  /** Competition, e.g. "Bundesliga", "Champions League", "Länderspiel" (missing = none / the game's league) */
+  competition?: string
 }
 
 export interface TipDay {
@@ -60,6 +66,8 @@ export interface TipGame {
   closed?: true
   /** What there is to win (free text) */
   prizes?: string
+  /** League-specific tip game: name of the league (its matches without competition belong to it) */
+  league?: string
   /** Winners of earlier seasons entered by hand */
   honors?: Honor[]
   createdAt: number
@@ -77,7 +85,8 @@ export const MAX_GOALS = 99
 export const MAX_POINTS_RULE = 20
 export const TEAM_COLORS = ['#dc2626', '#2563eb', '#16a34a', '#eab308', '#7c3aed', '#0891b2', '#ea580c', '#db2777', '#334155', '#65a30d', '#0f766e', '#a16207']
 
-const LIMITS = { teams: 60, days: 80, matches: 40, players: 200, name: 80 }
+const LIMITS = { teams: 200, days: 80, matches: 60, players: 200, name: 80 }
+export const MAX_COMPETITION = 60
 
 export function createTipGame(id: string, now: number, season = ''): TipGame {
   return { id, name: 'Tippspiel', season, rules: { ...DEFAULT_RULES }, teams: [], days: [], players: [], tips: {}, createdAt: now, updatedAt: now }
@@ -113,7 +122,16 @@ export function tipGameFromData(value: unknown): TipGame | null {
     if (!isRecord(t) || typeof t.id !== 'string' || teams.length >= LIMITS.teams || teams.some((x) => x.id === t.id)) continue
     const name = text(t.name, LIMITS.name)
     if (!name) continue
-    teams.push({ id: t.id, name, short: text(t.short, 4) || shortName(name), color: typeof t.color === 'string' && /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : TEAM_COLORS[teams.length % TEAM_COLORS.length] })
+    const league = text(t.league, MAX_COMPETITION).trim()
+    const country = text(t.country, 40).trim()
+    teams.push({
+      id: t.id,
+      name,
+      short: text(t.short, 4) || shortName(name),
+      color: typeof t.color === 'string' && /^#[0-9a-f]{6}$/i.test(t.color) ? t.color : TEAM_COLORS[teams.length % TEAM_COLORS.length],
+      ...(league ? { league } : {}),
+      ...(country ? { country } : {}),
+    })
   }
   const teamIds = new Set(teams.map((t) => t.id))
   const days: TipDay[] = []
@@ -125,7 +143,8 @@ export function tipGameFromData(value: unknown): TipGame | null {
       if (!isRecord(m) || typeof m.id !== 'string' || matchIds.has(m.id) || matches.length >= LIMITS.matches) continue
       if (typeof m.home !== 'string' || typeof m.away !== 'string' || !teamIds.has(m.home) || !teamIds.has(m.away) || m.home === m.away) continue
       matchIds.add(m.id)
-      matches.push({ id: m.id, home: m.home, away: m.away, date: isDate(m.date) ? m.date : '', time: isTime(m.time) ? m.time : '', result: scoreFromData(m.result) })
+      const competition = text(m.competition, MAX_COMPETITION).trim()
+      matches.push({ id: m.id, home: m.home, away: m.away, date: isDate(m.date) ? m.date : '', time: isTime(m.time) ? m.time : '', result: scoreFromData(m.result), ...(competition ? { competition } : {}) })
     }
     days.push({ id: d.id, name: text(d.name, LIMITS.name) || `${days.length + 1}. Spieltag`, matches })
   }
@@ -158,6 +177,7 @@ export function tipGameFromData(value: unknown): TipGame | null {
     if (places.length) honors.push({ id: h.id, season: text(h.season, 40), places: places.slice(0, 10) })
   }
   const prizes = text(v.prizes, 2000)
+  const gameLeague = text(v.league, MAX_COMPETITION).trim()
   return {
     id: value.id as string,
     name: text(v.name, LIMITS.name) || 'Tippspiel',
@@ -169,6 +189,7 @@ export function tipGameFromData(value: unknown): TipGame | null {
     tips,
     ...(v.closed === true ? { closed: true as const } : {}),
     ...(prizes ? { prizes } : {}),
+    ...(gameLeague ? { league: gameLeague } : {}),
     ...(honors.length ? { honors } : {}),
     createdAt: typeof v.createdAt === 'number' ? v.createdAt : 0,
     updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : 0,
@@ -368,7 +389,24 @@ export interface TableRow {
 }
 
 /** League table from the results (3 points a win, 1 a draw); all, home or away matches. */
-export function leagueTable(game: TipGame, mode: TableMode = 'all'): TableRow[] {
+/** Competition of a match: its own, else the game's league, else '' (none). */
+export const competitionOf = (game: Pick<TipGame, 'league'>, m: Pick<TipMatch, 'competition'>) => m.competition || game.league || ''
+
+/** All competitions of the game in order of first appearance ('' = matches without one). */
+export function competitions(game: TipGame): string[] {
+  const out: string[] = []
+  for (const d of game.days) for (const m of d.matches) if (!out.includes(competitionOf(game, m))) out.push(competitionOf(game, m))
+  return out
+}
+
+/** Competition the main table is about: the game's league when other competitions are mixed in, else all matches (undefined). */
+export function mainCompetition(game: TipGame): string | undefined {
+  const list = competitions(game)
+  return game.league && list.includes(game.league) && list.length > 1 ? game.league : undefined
+}
+
+/** League table; with `competition` only the matches of that competition (undefined = all matches). */
+export function leagueTable(game: TipGame, mode: TableMode = 'all', competition?: string): TableRow[] {
   const rows = new Map<string, TableRow>(game.teams.map((t) => [t.id, { teamId: t.id, rank: 0, played: 0, won: 0, drawn: 0, lost: 0, goalsFor: 0, goalsAgainst: 0, points: 0 }]))
   const add = (teamId: string, own: number, other: number) => {
     const r = rows.get(teamId)
@@ -384,14 +422,15 @@ export function leagueTable(game: TipGame, mode: TableMode = 'all'): TableRow[] 
       r.points += 1
     } else r.lost++
   }
+  const counts = (m: TipMatch) => competition === undefined || competitionOf(game, m) === competition
   for (const d of game.days)
     for (const m of d.matches) {
-      if (!m.result) continue
+      if (!m.result || !counts(m)) continue
       if (mode !== 'away') add(m.home, m.result.home, m.result.away)
       if (mode !== 'home') add(m.away, m.result.away, m.result.home)
     }
   const name = (id: string) => game.teams.find((t) => t.id === id)?.name ?? ''
-  const used = new Set(game.days.flatMap((d) => d.matches.flatMap((m) => [m.home, m.away])))
+  const used = new Set(game.days.flatMap((d) => d.matches.flatMap((m) => (counts(m) ? [m.home, m.away] : []))))
   const list = [...rows.values()].filter((r) => used.has(r.teamId))
   const diff = (r: TableRow) => r.goalsFor - r.goalsAgainst
   list.sort((a, b) => b.points - a.points || diff(b) - diff(a) || b.goalsFor - a.goalsFor || name(a.teamId).localeCompare(name(b.teamId), 'de'))

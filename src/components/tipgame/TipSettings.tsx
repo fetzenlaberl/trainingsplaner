@@ -1,17 +1,13 @@
 import { useState } from 'react'
 import { createId } from '../../teams/match'
-import { applySchedule, parseSchedule, type ParsedSchedule } from '../../tipgame/scheduleImport'
-import { findTeam, maxMatchPoints, MAX_POINTS_RULE, shortName, TEAM_COLORS, teamInUse, withoutPlayer, type TipGame, type TipRules } from '../../tipgame/tipGame'
+import { findTeam, maxMatchPoints, MAX_COMPETITION, MAX_POINTS_RULE, shortName, TEAM_COLORS, teamInUse, withoutPlayer, type TipGame, type TipRules, type TipTeam } from '../../tipgame/tipGame'
 import { buttonClass, dangerButtonClass, inputClass } from '../ui'
 import { TeamBadge } from './TipParts'
+import { TipLeagues } from './TipLeagues'
+import { TipScheduleImport } from './TipScheduleImport'
+import { useTipLeagues } from './useTipLeagues'
 
 const clock = () => Date.now()
-
-function todayText(): string {
-  const d = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
 
 const RULE_FIELDS: { key: keyof TipRules; name: string; hint: string }[] = [
   { key: 'tendency', name: 'Richtige Tendenz', hint: 'Sieg, Unentschieden oder Niederlage richtig' },
@@ -24,8 +20,8 @@ const RULE_FIELDS: { key: keyof TipRules; name: string; hint: string }[] = [
 export function TipSettings({ game, onChange, onDelete }: { game: TipGame; onChange: (g: TipGame) => void; onDelete: () => void }) {
   const [teamName, setTeamName] = useState('')
   const [playerName, setPlayerName] = useState('')
-  const [scheduleText, setScheduleText] = useState('')
-  const [preview, setPreview] = useState<ParsedSchedule | null>(null)
+  const [scheduleNotice, setScheduleNotice] = useState<string | null>(null)
+  const [leagues] = useTipLeagues()
   const change = (values: Partial<TipGame>) => onChange({ ...game, ...values, updatedAt: clock() })
 
   function addTeam() {
@@ -58,6 +54,27 @@ export function TipSettings({ game, onChange, onDelete }: { game: TipGame; onCha
           <label className="flex w-36 flex-col gap-1 text-xs text-slate-400">
             Saison
             <input className={inputClass} value={game.season} maxLength={40} placeholder="z. B. 2026/27" onChange={(e) => change({ season: e.target.value })} />
+          </label>
+          <label className="flex min-w-48 flex-1 flex-col gap-1 text-xs text-slate-400">
+            Liga (ligaspezifisches Tippspiel)
+            <input
+              className={inputClass}
+              list="tip-league-names"
+              value={game.league ?? ''}
+              maxLength={MAX_COMPETITION}
+              placeholder="leer = frei: nationale und internationale Spiele"
+              onChange={(e) => {
+                const next = { ...game, updatedAt: clock() }
+                if (e.target.value.trim()) next.league = e.target.value
+                else delete next.league
+                onChange(next)
+              }}
+            />
+            <datalist id="tip-league-names">
+              {leagues.map((l) => (
+                <option key={l.id} value={l.name} />
+              ))}
+            </datalist>
           </label>
         </div>
       </section>
@@ -124,6 +141,43 @@ export function TipSettings({ game, onChange, onDelete }: { game: TipGame; onCha
                 maxLength={4}
                 onChange={(e) => change({ teams: game.teams.map((x) => (x.id === t.id ? { ...x, short: e.target.value.toLocaleUpperCase('de') } : x)) })}
               />
+              <input
+                className={`${inputClass} w-32`}
+                aria-label={`Liga von ${t.name}`}
+                title="Liga der Mannschaft (optional)"
+                placeholder="Liga"
+                list="tip-league-names"
+                value={t.league ?? ''}
+                maxLength={MAX_COMPETITION}
+                onChange={(e) =>
+                  change({
+                    teams: game.teams.map((x) => {
+                      if (x.id !== t.id) return x
+                      const n: TipTeam = { ...x, league: e.target.value }
+                      if (!e.target.value.trim()) delete n.league
+                      return n
+                    }),
+                  })
+                }
+              />
+              <input
+                className={`${inputClass} w-28`}
+                aria-label={`Land von ${t.name}`}
+                title="Land (für internationale Spiele, optional)"
+                placeholder="Land"
+                value={t.country ?? ''}
+                maxLength={40}
+                onChange={(e) =>
+                  change({
+                    teams: game.teams.map((x) => {
+                      if (x.id !== t.id) return x
+                      const n: TipTeam = { ...x, country: e.target.value }
+                      if (!e.target.value.trim()) delete n.country
+                      return n
+                    }),
+                  })
+                }
+              />
               <input type="color" aria-label="Farbe" className="h-10 w-12 cursor-pointer rounded-md border border-slate-600 bg-slate-800" value={t.color} onChange={(e) => change({ teams: game.teams.map((x) => (x.id === t.id ? { ...x, color: e.target.value } : x)) })} />
               <button
                 type="button"
@@ -182,63 +236,22 @@ export function TipSettings({ game, onChange, onDelete }: { game: TipGame; onCha
         <p className="text-xs text-slate-500">Nur Spitznamen oder Vornamen – keine Kontaktdaten nötig. Alles bleibt auf diesem Gerät.</p>
       </section>
 
+      <TipLeagues game={game} onChange={onChange} />
+
       <section aria-label="Spielplan einfügen" className={box}>
-        <h3 className="text-sm font-semibold text-white">Spielplan einfügen</h3>
-        <p className="text-xs text-slate-400">
-          Text von einer Webseite, aus einem PDF oder einer Nachricht einfügen: Zeilen wie „1. Spieltag“ beginnen einen Spieltag, Zeilen wie „Sa 12.09. 15:30 SV Alpha - FC Beta“ werden Spiele (ein Ergebnis wie „2:1“ wird übernommen). Auch CSV mit Spalten Spieltag; Datum; Zeit; Heim; Gast; Ergebnis. Neue Mannschaften werden angelegt.
-        </p>
-        <textarea
-          className={`${inputClass} min-h-32 py-2 font-mono text-xs`}
-          aria-label="Spielplan"
-          value={scheduleText}
-          onChange={(e) => {
-            setScheduleText(e.target.value)
-            setPreview(null)
+        <h3 className="text-sm font-semibold text-white">Spielplan / Spieltage importieren</h3>
+        <TipScheduleImport
+          game={game}
+          knownCompetitions={leagues.map((l) => l.name)}
+          onApply={(g, summary) => {
+            onChange(g)
+            setScheduleNotice(summary)
           }}
-          placeholder={'1. Spieltag\nSa 12.09. 15:30 SV Alpha - FC Beta\nSo 13.09. 10:30 Union Gamma - Neustadt'}
         />
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={buttonClass} disabled={!scheduleText.trim()} onClick={() => setPreview(parseSchedule(scheduleText, game, todayText()))}>
-            Vorschau
-          </button>
-          {preview && preview.days.length > 0 && (
-            <button
-              type="button"
-              className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`}
-              onClick={() => {
-                onChange(applySchedule(game, preview, clock(), createId))
-                setPreview(null)
-                setScheduleText('')
-              }}
-            >
-              Übernehmen ({preview.days.reduce((n, d) => n + d.matches.length, 0)} Spiele)
-            </button>
-          )}
-        </div>
-        {preview && (
-          <div className="rounded-lg bg-slate-800/60 p-2 text-sm text-slate-200">
-            {preview.days.length === 0 && <p className="text-amber-300">Keine Spiele erkannt.</p>}
-            {preview.days.map((d) => (
-              <div key={d.name} className="mb-1">
-                <p className="font-semibold">
-                  {d.name}
-                  {game.days.some((x) => x.name === d.name) && <span className="ml-1 text-xs font-normal text-slate-400">(gibt es schon – Spiele werden angehängt)</span>}
-                </p>
-                <ul className="ml-3 text-xs text-slate-300">
-                  {d.matches.map((m, i) => (
-                    <li key={i}>
-                      {m.date && `${m.date.split('-').reverse().join('.')} `}
-                      {m.time && `${m.time} `}
-                      {m.home} – {m.away}
-                      {m.result && ` ${m.result.home}:${m.result.away}`}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-            {preview.newTeams.length > 0 && <p className="text-xs text-emerald-300">Neue Mannschaften: {preview.newTeams.join(', ')}</p>}
-            {preview.unread.length > 0 && <p className="text-xs text-amber-300">Nicht verstanden ({preview.unread.length}): {preview.unread.slice(0, 5).join(' · ')}</p>}
-          </div>
+        {scheduleNotice && (
+          <p role="status" className="text-sm text-emerald-300">
+            {scheduleNotice}
+          </p>
         )}
       </section>
 

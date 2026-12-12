@@ -5,11 +5,11 @@ const DB_NAME = 'trainingsplaner'
 // Version 10: own page templates of the drawing board. Version 11: week foci of the season planning.
 // Version 12: training attendance (stays on the device). Version 13: home programmes (stay on the device).
 // Version 14: drill series (synced). Version 15: tip games (stay on the device).
-// Version 16: players in focus (scouting, stay on the device).
-const DB_VERSION = 16
+// Version 16: players in focus (scouting, stay on the device). Version 17: leagues of the tip game (stay on the device).
+const DB_VERSION = 17
 
-export type StoreName = 'drills' | 'sessions' | 'teams' | 'days' | 'matches' | 'journal' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'attendance' | 'homePrograms' | 'series' | 'tipGames' | 'scouts'
-const STORES: StoreName[] = ['drills', 'sessions', 'teams', 'days', 'matches', 'journal', 'designs', 'notebooks', 'pageTemplates', 'weeks', 'attendance', 'homePrograms', 'series', 'tipGames', 'scouts']
+export type StoreName = 'drills' | 'sessions' | 'teams' | 'days' | 'matches' | 'journal' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'attendance' | 'homePrograms' | 'series' | 'tipGames' | 'scouts' | 'tipLeagues'
+const STORES: StoreName[] = ['drills', 'sessions', 'teams', 'days', 'matches', 'journal', 'designs', 'notebooks', 'pageTemplates', 'weeks', 'attendance', 'homePrograms', 'series', 'tipGames', 'scouts', 'tipLeagues']
 
 /** Stores synced with Google Drive. Squad, match reports, journal, attendance, home programmes and tip games stay on the device only. */
 export type SyncedStore = 'drills' | 'sessions' | 'days' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'series'
