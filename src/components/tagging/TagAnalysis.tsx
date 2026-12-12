@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { OpponentToFocus } from '../scouting/OpponentToFocus'
 import { downloadBlob } from '../../export/download'
 import { fileNameFromTitle } from '../../model/serialize'
 import type { Match } from '../../teams/match'
@@ -28,6 +29,8 @@ const select = 'min-h-10 rounded-lg border border-slate-600 bg-slate-800 px-2 te
 /** Evaluation of the live tagging in the match report (only shown when something was tagged). */
 export function TagAnalysis({ match, teamName }: { match: Match; teamName: string }) {
   const [period, setPeriod] = useState('all')
+  const [focusId, setFocusId] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const all = match.tags ?? []
   if (all.length === 0) return null
   const tags = filterTags(all, period, match)
@@ -66,7 +69,24 @@ export function TagAnalysis({ match, teamName }: { match: Match; teamName: strin
 
       <Comparison rows={comparisonRows(tags)} opponent={match.opponent || 'Gegner'} />
       <PlayerTable title="Unsere Spieler" rows={own} withMinutes />
-      {opponents.length > 0 && <PlayerTable title="Gegnerspieler" rows={opponents} withMinutes={false} />}
+      {opponents.length > 0 && <PlayerTable title="Gegnerspieler" rows={opponents} withMinutes={false} onFocus={setFocusId} />}
+      {notice && (
+        <p role="status" className="-mt-2 text-sm text-emerald-300">
+          {notice}
+        </p>
+      )}
+      {focusId && match.opponentPlayers?.some((p) => p.id === focusId) && (
+        <OpponentToFocus
+          match={match}
+          teamName={teamName}
+          opponent={match.opponentPlayers.find((p) => p.id === focusId)!}
+          onClose={() => setFocusId(null)}
+          onDone={(text) => {
+            setFocusId(null)
+            setNotice(text)
+          }}
+        />
+      )}
       <Heatmap match={match} tags={tags} />
     </section>
   )
@@ -115,7 +135,7 @@ export function Comparison({ rows, opponent }: { rows: ComparisonRow[]; opponent
   )
 }
 
-function PlayerTable({ title, rows, withMinutes }: { title: string; rows: PlayerTagRow[]; withMinutes: boolean }) {
+function PlayerTable({ title, rows, withMinutes, onFocus }: { title: string; rows: PlayerTagRow[]; withMinutes: boolean; onFocus?: (id: string) => void }) {
   if (rows.length === 0) return null
   return (
     <div>
@@ -142,7 +162,14 @@ function PlayerTable({ title, rows, withMinutes }: { title: string; rows: Player
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="border-t border-slate-800 text-slate-200">
-                <td className="sticky left-0 bg-slate-900 py-1 pr-3 whitespace-nowrap">{r.label}</td>
+                <td className="sticky left-0 bg-slate-900 py-1 pr-3 whitespace-nowrap">
+                  {onFocus && (
+                    <button type="button" className="mr-1 rounded px-1 hover:bg-slate-700" aria-label={`${r.label} in „Im Fokus“ übernehmen`} title="In „Spieler im Fokus“ übernehmen (mit Sichtungsbericht dieses Spiels)" onClick={() => onFocus(r.id)}>
+                      🔭
+                    </button>
+                  )}
+                  {r.label}
+                </td>
                 {withMinutes && <td className="px-2 py-1 text-right tabular-nums text-slate-400">{r.minutes ?? '?'}</td>}
                 <td className="px-2 py-1 text-right font-semibold tabular-nums">{r.total}</td>
                 {withMinutes && <td className="px-2 py-1 text-right tabular-nums text-slate-400">{r.per90 === null ? '–' : r.per90.toLocaleString('de-AT')}</td>}

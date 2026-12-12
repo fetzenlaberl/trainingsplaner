@@ -10,6 +10,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12q',
+    title: 'Gegnerbeobachtung → Spieler im Fokus',
+    items: ['🔭 In der Spielanalyse einen beobachteten Gegnerspieler mit einem Tipp in „Im Fokus“ übernehmen – mit Sichtungsbericht und seinen Zahlen aus dem Spiel.'],
+  },
+  {
     id: '2026-12-12p',
     title: 'Spieler im Fokus: Termine, Foto und Teilen',
     items: [
