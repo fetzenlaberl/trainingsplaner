@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12f',
+    title: 'Notenübersicht der Saison',
+    items: [
+      '🎨 Notenübersicht in der „Auswertung“ der Mannschaft: alle Noten auf einen Blick – Spieler × Spiele (oder Trainings, oder beides), farbig wie die Noten, mit 🏆.',
+      'Rechts Schnitt und Form (letzte 3 Noten) mit Pfeil ↑/↓; sortieren nach Nummer, Schnitt oder Form. Spaltenkopf antippen öffnet das Spiel bzw. die Einheit.',
+      'Als PDF (A4 quer, farbig) oder CSV für Excel.',
+    ],
+  },
+  {
     id: '2026-12-12e',
     title: 'Heimprogramm-Noten 0–5',
     items: [
