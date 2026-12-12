@@ -4,6 +4,8 @@ import { QrCode } from '../../share/QrCode'
 import { createId } from '../../teams/match'
 import { missingTippers, reminderMessage, scoreText } from '../../tipgame/tipFormat'
 import { dayDeadline, kickoff, kickoffText, type TipDay, type TipGame } from '../../tipgame/tipGame'
+import { applyResults, readResults, type ResultsRead } from '../../tipgame/resultsImport'
+import { fileText } from '../../tipgame/scheduleImport'
 import { applyReplies, readReplies, slipFromGame, slipMessage, slipUrl, type RepliesRead } from '../../tipgame/tipSlip'
 import { MessageDialog } from '../MessageDialog'
 import { buttonClass, inputClass } from '../ui'
@@ -140,7 +142,7 @@ export function TipRepliesDialog({ game, day, onApply, onClose }: { game: TipGam
     onApply(next, `${stored} Tipp${stored === 1 ? '' : 's'} übernommen${added.length ? `, neu dabei: ${added.join(', ')}` : ''}.`)
   }
 
-  const anyLate = read?.replies.some((r, i) => chosen[i] && r.tips.some((t) => t.late))
+  const anyLate = read?.replies.some((r, i) => chosen[i] && (r.tips.some((t) => t.late) || (game.jokerOn && r.jokerLate)))
   return (
     <Shell title="📥 Tipps einlesen" onClose={onClose} wide>
       <p className="text-sm text-slate-400">
@@ -186,6 +188,7 @@ export function TipRepliesDialog({ game, day, onApply, onClose }: { game: TipGam
                       <span key={t.matchId} className={t.late ? 'text-amber-300' : 'text-slate-300'} title={t.late ? 'Nach dem Anstoß geschickt' : undefined}>
                         {team(m?.home ?? '')?.short}–{team(m?.away ?? '')?.short} {scoreText(t.score)}
                         {t.late && ' ⏰'}
+                        {game.jokerOn && r.joker === t.matchId && <span title={r.jokerLate ? 'Joker nach dem Anstoß gesetzt' : 'Joker'}>{r.jokerLate ? ' 🃏⏰' : ' 🃏'}</span>}
                       </span>
                     )
                   })}
@@ -205,6 +208,121 @@ export function TipRepliesDialog({ game, day, onApply, onClose }: { game: TipGam
             </button>
           </div>
           <p className="text-xs text-slate-500">Vorhandene Tipps derselben Spiele werden ersetzt. Unbekannte Namen werden als neue Mitspieler angelegt.</p>
+        </div>
+      )}
+    </Shell>
+  )
+}
+
+/** "📥 Ergebnisse einlesen": results of many matches from a web page, PDF, CSV or the group chat. */
+export function TipResultsDialog({ game, day, onApply, onClose }: { game: TipGame; day: TipDay; onApply: (g: TipGame, summary: string) => void; onClose: () => void }) {
+  const [text, setText] = useState('')
+  const [read, setRead] = useState<ResultsRead | null>(null)
+  const [chosen, setChosen] = useState<boolean[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const team = (id: string) => game.teams.find((t) => t.id === id)
+  const match = (id: string) => game.days.flatMap((d) => d.matches).find((m) => m.id === id)
+
+  function readText(t: string) {
+    const r = readResults(t, game, day)
+    setRead(r)
+    // results that would change nothing are not ticked
+    setChosen(r.results.map((x) => !x.old || x.old.home !== x.result.home || x.old.away !== x.result.away))
+  }
+
+  async function readFile(file: File) {
+    setError(null)
+    try {
+      const t = await fileText(file)
+      setText(t)
+      readText(t)
+    } catch (err) {
+      console.error(err)
+      setError('Die Datei konnte nicht gelesen werden.')
+    }
+  }
+
+  const count = chosen.filter(Boolean).length
+  return (
+    <Shell title="📥 Ergebnisse einlesen" onClose={onClose} wide>
+      <p className="text-sm text-slate-400">
+        Ergebnisse von einer Webseite, aus einer PDF/CSV oder aus dem Gruppen-Chat einfügen – eine Zeile je Spiel, z. B. „SV Alpha - FC Beta 2:1“ oder „SV Alpha 2:1 FC Beta“. Die Mannschaften werden über ihre Namen erkannt, Halbzeitstände in Klammern und Anstoßzeiten übersprungen. Spiele von „{day.name}“ zuerst, sonst der passende Spieltag.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <label className={`${buttonClass} cursor-pointer`}>
+          📄 Datei wählen (CSV/PDF)
+          <input
+            type="file"
+            accept=".csv,.txt,.pdf,text/csv,text/plain,application/pdf"
+            className="sr-only"
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) void readFile(f)
+              e.target.value = ''
+            }}
+          />
+        </label>
+      </div>
+      <textarea
+        className={`${inputClass} min-h-36 py-2 text-xs`}
+        aria-label="Ergebnisse"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          setRead(null)
+        }}
+        placeholder={'SV Alpha - FC Beta 2:1\nUnion Gamma 0:0 SC Delta'}
+      />
+      {error && <p className="text-sm text-red-300">{error}</p>}
+      <div className="flex gap-2">
+        <button type="button" className={buttonClass} disabled={!text.trim()} onClick={() => readText(text)}>
+          Lesen
+        </button>
+      </div>
+      {read && (
+        <div className="flex flex-col gap-2">
+          {read.results.length === 0 && <p className="text-sm text-amber-300">Keine Ergebnisse zu Spielen dieses Tippspiels erkannt.</p>}
+          <ul className="flex flex-col divide-y divide-slate-800 rounded-lg border border-slate-700">
+            {read.results.map((r, i) => {
+              const m = match(r.matchId)
+              const same = r.old && r.old.home === r.result.home && r.old.away === r.result.away
+              return (
+                <li key={r.matchId}>
+                  <label className="flex min-h-10 items-center gap-2 px-3 py-1.5 text-sm text-slate-200">
+                    <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={chosen[i] ?? false} onChange={(e) => setChosen(chosen.map((c, k) => (k === i ? e.target.checked : c)))} />
+                    <span className="min-w-0 flex-1 truncate">
+                      {team(m?.home ?? '')?.name} – {team(m?.away ?? '')?.name}
+                    </span>
+                    <span className="font-semibold tabular-nums">{scoreText(r.result)}</span>
+                    <span className="w-28 text-right text-xs text-slate-400">
+                      {r.dayId !== day.id && `${game.days.find((d) => d.id === r.dayId)?.name} · `}
+                      {same ? 'schon so' : r.old ? `war ${scoreText(r.old)}` : 'neu'}
+                    </span>
+                  </label>
+                </li>
+              )
+            })}
+          </ul>
+          {read.unread.length > 0 && <p className="text-xs text-amber-300">Nicht zugeordnet ({read.unread.length}): {read.unread.slice(0, 5).join(' · ')}</p>}
+          <div className="flex justify-end">
+            <button
+              type="button"
+              className={PRIMARY}
+              disabled={count === 0}
+              onClick={() =>
+                onApply(
+                  applyResults(
+                    game,
+                    read.results.filter((_, i) => chosen[i]),
+                    Date.now(),
+                  ),
+                  `${count} Ergebnis${count === 1 ? '' : 'se'} übernommen.`,
+                )
+              }
+            >
+              Übernehmen ({count})
+            </button>
+          </div>
         </div>
       )}
     </Shell>

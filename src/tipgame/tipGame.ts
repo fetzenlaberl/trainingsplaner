@@ -2,7 +2,9 @@
 // own teams, match days and fellow players on this device and enters their tips and the results.
 // Points per match (default like the old fetzenlaberl tip game): right tendency 3, plus 1 each for
 // the right home and away goals and optionally for the right goal difference – the extra points
-// only with the right tendency.
+// only with the right tendency. Optional joker: per match day one match per player counts twice.
+
+import { bonusFromData, bonusPoints, type BonusQuestion } from './tipBonus'
 
 export interface TipRules {
   tendency: number
@@ -70,6 +72,12 @@ export interface TipGame {
   league?: string
   /** Winners of earlier seasons entered by hand */
   honors?: Honor[]
+  /** Joker allowed: per match day each player marks one match whose points count twice */
+  jokerOn?: true
+  /** Joker per match day id and player id: the match id */
+  jokers?: Record<string, Record<string, string>>
+  /** Special tips for the season (champion, top scorer …) */
+  bonus?: BonusQuestion[]
   createdAt: number
   updatedAt: number
 }
@@ -177,6 +185,16 @@ export function tipGameFromData(value: unknown): TipGame | null {
     if (places.length) honors.push({ id: h.id, season: text(h.season, 40), places: places.slice(0, 10) })
   }
   const prizes = text(v.prizes, 2000)
+  const jokers: Record<string, Record<string, string>> = {}
+  if (isRecord(v.jokers))
+    for (const [dayId, byPlayer] of Object.entries(v.jokers)) {
+      const day = days.find((d) => d.id === dayId)
+      if (!day || !isRecord(byPlayer)) continue
+      const clean: Record<string, string> = {}
+      for (const [playerId, matchId] of Object.entries(byPlayer)) if (playerIds.has(playerId) && typeof matchId === 'string' && day.matches.some((m) => m.id === matchId)) clean[playerId] = matchId
+      if (Object.keys(clean).length) jokers[dayId] = clean
+    }
+  const bonus = bonusFromData(v.bonus, playerIds)
   const gameLeague = text(v.league, MAX_COMPETITION).trim()
   return {
     id: value.id as string,
@@ -191,6 +209,9 @@ export function tipGameFromData(value: unknown): TipGame | null {
     ...(prizes ? { prizes } : {}),
     ...(gameLeague ? { league: gameLeague } : {}),
     ...(honors.length ? { honors } : {}),
+    ...(v.jokerOn === true ? { jokerOn: true as const } : {}),
+    ...(Object.keys(jokers).length ? { jokers } : {}),
+    ...(bonus.length ? { bonus } : {}),
     createdAt: typeof v.createdAt === 'number' ? v.createdAt : 0,
     updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : 0,
   }
@@ -252,7 +273,8 @@ export function withMatch(game: TipGame, dayId: string, matchId: string, change:
 export function withoutMatch(game: TipGame, dayId: string, matchId: string, now: number): TipGame {
   const tips = { ...game.tips }
   delete tips[matchId]
-  return { ...game, days: game.days.map((d) => (d.id !== dayId ? d : { ...d, matches: d.matches.filter((m) => m.id !== matchId) })), tips, updatedAt: now }
+  const jokers = cleanJokers(game.jokers, (dayKey, m) => !(dayKey === dayId && m === matchId))
+  return { ...game, jokers, days: game.days.map((d) => (d.id !== dayId ? d : { ...d, matches: d.matches.filter((m) => m.id !== matchId) })), tips, updatedAt: now }
 }
 
 /** Removes a match day with all its matches and tips. */
@@ -260,7 +282,8 @@ export function withoutDay(game: TipGame, dayId: string, now: number): TipGame {
   const day = game.days.find((d) => d.id === dayId)
   const tips = { ...game.tips }
   for (const m of day?.matches ?? []) delete tips[m.id]
-  return { ...game, days: game.days.filter((d) => d.id !== dayId), tips, updatedAt: now }
+  const jokers = cleanJokers(game.jokers, (dayKey) => dayKey !== dayId)
+  return { ...game, jokers, days: game.days.filter((d) => d.id !== dayId), tips, updatedAt: now }
 }
 
 /** Removes a fellow player with all tips. */
@@ -270,7 +293,39 @@ export function withoutPlayer(game: TipGame, playerId: string, now: number): Tip
     const { [playerId]: _gone, ...rest } = byPlayer
     if (Object.keys(rest).length) tips[matchId] = rest
   }
-  return { ...game, players: game.players.filter((p) => p.id !== playerId), tips, updatedAt: now }
+  const jokers = cleanJokers(game.jokers, (_d, _m, p) => p !== playerId)
+  const bonus = game.bonus?.map((q) => {
+    const { [playerId]: _tip, ...rest } = q.tips
+    return { ...q, tips: rest }
+  })
+  return { ...game, players: game.players.filter((p) => p.id !== playerId), tips, jokers, ...(bonus ? { bonus } : {}), updatedAt: now }
+}
+
+/** Keeps the jokers for which `keep(dayId, matchId, playerId)` is true (undefined when none are left). */
+function cleanJokers(jokers: TipGame['jokers'], keep: (dayId: string, matchId: string, playerId: string) => boolean): TipGame['jokers'] {
+  if (!jokers) return undefined
+  const out: NonNullable<TipGame['jokers']> = {}
+  for (const [dayId, byPlayer] of Object.entries(jokers)) {
+    const clean = Object.fromEntries(Object.entries(byPlayer).filter(([p, m]) => keep(dayId, m, p)))
+    if (Object.keys(clean).length) out[dayId] = clean
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
+/** The joker match of a player on a day (only while jokers are switched on). */
+export const jokerOf = (game: Pick<TipGame, 'jokerOn' | 'jokers'>, dayId: string, playerId: string): string | undefined => (game.jokerOn ? game.jokers?.[dayId]?.[playerId] : undefined)
+
+/** Sets (matchId) or removes (null) the joker of a player on a day. */
+export function withJoker(game: TipGame, dayId: string, playerId: string, matchId: string | null, now: number): TipGame {
+  const byPlayer = { ...(game.jokers?.[dayId] ?? {}) }
+  if (matchId) byPlayer[playerId] = matchId
+  else delete byPlayer[playerId]
+  const jokers = { ...(game.jokers ?? {}) }
+  if (Object.keys(byPlayer).length) jokers[dayId] = byPlayer
+  else delete jokers[dayId]
+  const next: TipGame = { ...game, jokers, updatedAt: now }
+  if (!Object.keys(jokers).length) delete next.jokers
+  return next
 }
 
 /** Teams used in a match cannot be removed. */
@@ -301,6 +356,13 @@ export function tipPoints(rules: TipRules, tip: Score, result: Score): TipPoints
   return { points, tendency, exact }
 }
 
+/** Points of a player's tip on a match of a day, doubled with the joker. */
+export function matchPoints(game: TipGame, dayId: string, matchId: string, playerId: string, tip: Score, result: Score): TipPoints & { joker: boolean } {
+  const p = tipPoints(game.rules, tip, result)
+  const joker = jokerOf(game, dayId, playerId) === matchId
+  return { ...p, points: joker ? p.points * 2 : p.points, joker }
+}
+
 /** Most points one match can give. */
 export const maxMatchPoints = (r: TipRules) => r.tendency + r.homeGoals + r.awayGoals + r.difference
 
@@ -309,7 +371,7 @@ export function dayPoints(game: TipGame, day: TipDay): Record<string, number> {
   const points: Record<string, number> = Object.fromEntries(game.players.map((p) => [p.id, 0]))
   for (const m of day.matches) {
     if (!m.result) continue
-    for (const [playerId, tip] of Object.entries(game.tips[m.id] ?? {})) if (playerId in points) points[playerId] += tipPoints(game.rules, tip, m.result).points
+    for (const [playerId, tip] of Object.entries(game.tips[m.id] ?? {})) if (playerId in points) points[playerId] += matchPoints(game, day.id, m.id, playerId, tip, m.result).points
   }
   return points
 }
@@ -339,11 +401,13 @@ export interface RankingRow {
   /** Match days with at least one tip */
   daysTipped: number
   dayWins: number
+  /** Points from special tips (included in `points`) */
+  bonus: number
 }
 
 /** The ranking: points, then exact hits, then right tendencies, then name. */
 export function ranking(game: TipGame): RankingRow[] {
-  const rows: RankingRow[] = game.players.map((p) => ({ playerId: p.id, name: p.name, rank: 0, points: 0, tipped: 0, tendencies: 0, exact: 0, quote: null, daysTipped: 0, dayWins: 0 }))
+  const rows: RankingRow[] = game.players.map((p) => ({ playerId: p.id, name: p.name, rank: 0, points: 0, tipped: 0, tendencies: 0, exact: 0, quote: null, daysTipped: 0, dayWins: 0, bonus: 0 }))
   const byId = new Map(rows.map((r) => [r.playerId, r]))
   for (const day of game.days) {
     const tippedDay = new Set<string>()
@@ -353,7 +417,7 @@ export function ranking(game: TipGame): RankingRow[] {
         if (!row) continue
         tippedDay.add(playerId)
         if (!m.result) continue
-        const p = tipPoints(game.rules, tip, m.result)
+        const p = matchPoints(game, day.id, m.id, playerId, tip, m.result)
         row.tipped++
         row.points += p.points
         if (p.tendency) row.tendencies++
@@ -362,6 +426,11 @@ export function ranking(game: TipGame): RankingRow[] {
     }
     for (const id of tippedDay) byId.get(id)!.daysTipped++
     for (const id of dayWinners(game, day)) byId.get(id)!.dayWins++
+  }
+  const extra = bonusPoints(game)
+  for (const r of rows) {
+    r.bonus = extra[r.playerId] ?? 0
+    r.points += r.bonus
   }
   for (const r of rows) if (r.tipped) r.quote = Math.round((r.tendencies / r.tipped) * 100)
   rows.sort((a, b) => b.points - a.points || b.exact - a.exact || b.tendencies - a.tendencies || a.name.localeCompare(b.name, 'de'))

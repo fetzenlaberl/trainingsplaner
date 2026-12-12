@@ -98,6 +98,20 @@ export function TipSettings({ game, onChange, onDelete }: { game: TipGame; onCha
           />
           Saison abgeschlossen – die drei Besten kommen in die Hall of Fame
         </label>
+        <label className="flex min-h-10 items-center gap-2 text-sm text-slate-200">
+          <input
+            type="checkbox"
+            className="h-5 w-5 accent-amber-500"
+            checked={game.jokerOn === true}
+            onChange={(e) => {
+              const next = { ...game, updatedAt: clock() }
+              if (e.target.checked) next.jokerOn = true
+              else delete next.jokerOn
+              onChange(next)
+            }}
+          />
+          🃏 Joker – jeder Mitspieler darf je Spieltag ein Spiel doppelt zählen lassen (auch im Tippschein)
+        </label>
       </section>
 
       <section aria-label="Punkte" className={box}>

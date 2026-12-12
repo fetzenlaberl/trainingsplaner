@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12o',
+    title: 'Tippspiel: Ergebnisse einlesen, Joker und Sondertipps',
+    items: [
+      '📥 Ergebnisse einlesen: Ergebnisliste aus Webseite, PDF, CSV oder Gruppen-Chat einfügen – alle Spiele auf einmal.',
+      '🃏 Joker: je Spieltag zählt ein Spiel doppelt – auch im Tippschein-Link für die Mitspieler.',
+      'Neuer Reiter „Sondertipps“: Meister, Absteiger, Torschützenkönig … mit eigenen Punkten in der Rangliste.',
+    ],
+  },
+  {
     id: '2026-12-12n',
     title: 'Tippspiel: Ligen, Import und internationale Spiele',
     items: [

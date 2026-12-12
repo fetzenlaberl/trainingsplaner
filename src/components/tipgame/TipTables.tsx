@@ -12,6 +12,7 @@ const head = 'px-2 pb-1.5 text-right font-semibold'
 /** Ranking of the fellow players. */
 export function TipRanking({ game }: { game: TipGame }) {
   const rows = ranking(game)
+  const hasBonus = !!game.bonus?.some((q) => q.answer.trim())
   const finished = game.days.reduce((n, d) => n + d.matches.filter((m) => m.result).length, 0)
   const [message, setMessage] = useState(false)
   const lastDay = [...game.days].reverse().find((d) => d.matches.some((m) => m.result))
@@ -58,6 +59,11 @@ export function TipRanking({ game }: { game: TipGame }) {
               <th className={head} title="Richtige Tendenz in Prozent der getippten Spiele">Quote</th>
               <th className={head} title="Spieltage mit mindestens einem Tipp">Spieltage</th>
               <th className={head} title="Spieltage mit den meisten Punkten (auch geteilt)">🏅</th>
+              {hasBonus && (
+                <th className={head} title="Punkte aus Sondertipps (in den Punkten enthalten)">
+                  Sonder
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -75,6 +81,7 @@ export function TipRanking({ game }: { game: TipGame }) {
                 <td className={num}>{r.quote === null ? '–' : `${r.quote} %`}</td>
                 <td className={num}>{r.daysTipped}</td>
                 <td className={`${num} text-amber-300`}>{r.dayWins || ''}</td>
+                {hasBonus && <td className={num}>{r.bonus || ''}</td>}
               </tr>
             ))}
           </tbody>

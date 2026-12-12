@@ -6,17 +6,19 @@ import { listTipLeagues } from '../../tipgame/tipLeagueDb'
 import { useTipLeagues } from './useTipLeagues'
 import { deleteTipGame, listTipGames, putTipGames } from '../../tipgame/tipGameDb'
 import { buttonClass, inputClass } from '../ui'
+import { TipBonus } from './TipBonus'
 import { TipDayPanel } from './TipDayPanel'
 import { TipSettings } from './TipSettings'
 import { TipLeagueTable, TipRanking } from './TipTables'
 import { TipStats } from './TipStats'
 import { TipHallOfFame } from './TipHallOfFame'
 
-type Tab = 'days' | 'ranking' | 'table' | 'stats' | 'fame' | 'settings'
+type Tab = 'days' | 'ranking' | 'table' | 'bonus' | 'stats' | 'fame' | 'settings'
 const TABS: { key: Tab; name: string }[] = [
   { key: 'days', name: 'Spieltage' },
   { key: 'ranking', name: 'Rangliste' },
   { key: 'table', name: 'Tabelle' },
+  { key: 'bonus', name: 'Sondertipps' },
   { key: 'stats', name: 'Statistik' },
   { key: 'fame', name: 'Hall of Fame' },
   { key: 'settings', name: 'Einstellungen' },
@@ -142,7 +144,7 @@ export function TipGameView() {
             + Neues Tippspiel
           </button>
           {game && (
-            <span className="text-xs text-slate-400">
+            <span className="w-full text-xs text-slate-400 sm:w-auto">
               {game.players.length} Mitspieler · {game.days.length} Spieltage
               {leader && ` · vorne: ${leader.name} (${leader.points})`}
             </span>
@@ -215,6 +217,8 @@ export function TipGameView() {
             <TipRanking game={game} />
           ) : tab === 'table' ? (
             <TipLeagueTable game={game} />
+          ) : tab === 'bonus' ? (
+            <TipBonus game={game} onChange={save} />
           ) : tab === 'stats' ? (
             <TipStats game={game} />
           ) : tab === 'fame' ? (

@@ -36,6 +36,8 @@ export interface TipSlip {
   rules: TipRules
   matches: SlipMatch[]
   players: { id: string; name: string }[]
+  /** Joker allowed (one match counts twice) */
+  joker?: boolean
 }
 
 /** What a fellow player sends back. */
@@ -48,6 +50,8 @@ export interface TipReply {
   tips: { match: string; score: Score }[]
   /** When the tips were sent (device time, "YYYY-MM-DDTHH:MM") */
   at: string
+  /** Match id of the joker */
+  joker?: string
 }
 
 // ---------------------------------------------------------------- slip
@@ -65,6 +69,7 @@ export function slipFromGame(game: TipGame, day: TipDay): TipSlip {
     rules: game.rules,
     matches: day.matches.map((m) => ({ id: m.id, home: team(m.home), away: team(m.away), date: m.date, time: m.time })),
     players: game.players.map((p) => ({ id: p.id, name: p.name })),
+    ...(game.jokerOn ? { joker: true } : {}),
   }
 }
 
@@ -84,6 +89,7 @@ export function encodeSlipHash(slip: TipSlip): string {
     [slip.rules.tendency, slip.rules.homeGoals, slip.rules.awayGoals, slip.rules.difference],
     slip.matches.map((m) => [m.id, ...t(m.home), ...t(m.away), m.date, m.time]),
     slip.players.map((p) => [p.id, p.name]),
+    ...(slip.joker ? [1] : []),
   ]
   return `#${HASH_KEY}=${LINK_VERSION}.${pack(data)}`
 }
@@ -118,13 +124,14 @@ export function decodeSlipHash(hash: string): TipSlip {
     rules: { tendency: int(rules[0], 3), homeGoals: int(rules[1], 1), awayGoals: int(rules[2], 1), difference: int(rules[3], 0) },
     matches: matches.filter((m): m is unknown[] => Array.isArray(m) && typeof m[0] === 'string').map((m) => ({ id: m[0] as string, home: team(m, 1), away: team(m, 4), date: str(m[7], 10), time: str(m[8], 5) })),
     players: players.filter((p): p is unknown[] => Array.isArray(p) && typeof p[0] === 'string').map((p) => ({ id: p[0] as string, name: str(p[1], 80) })),
+    ...(data[7] === 1 ? { joker: true } : {}),
   }
 }
 
 // ---------------------------------------------------------------- reply
 
 export function replyCode(r: TipReply): string {
-  return CODE_PREFIX + pack([r.game, r.day, r.playerId, r.name, r.at, r.tips.map((t) => [t.match, t.score.home, t.score.away])])
+  return CODE_PREFIX + pack([r.game, r.day, r.playerId, r.name, r.at, r.tips.map((t) => [t.match, t.score.home, t.score.away]), ...(r.joker ? [r.joker] : [])])
 }
 
 function decodeReply(code: string): TipReply | null {
@@ -134,7 +141,8 @@ function decodeReply(code: string): TipReply | null {
     const tips = (d[5] as unknown[])
       .filter((t): t is [string, number, number] => Array.isArray(t) && typeof t[0] === 'string' && [t[1], t[2]].every((n) => Number.isInteger(n) && n >= 0 && n <= MAX_GOALS))
       .map(([match, home, away]) => ({ match, score: { home, away } }))
-    return { game: str(d[0]), day: str(d[1]), playerId: str(d[2]), name: str(d[3], 80).trim(), at: str(d[4], 16), tips }
+    const joker = str(d[6])
+    return { game: str(d[0]), day: str(d[1]), playerId: str(d[2]), name: str(d[3], 80).trim(), at: str(d[4], 16), tips, ...(joker ? { joker } : {}) }
   } catch {
     return null
   }
@@ -146,7 +154,7 @@ const scoreText = (s: Score) => `${s.home}:${s.away}`
 export function replyMessage(slip: TipSlip, reply: TipReply): string {
   const lines = slip.matches.flatMap((m) => {
     const t = reply.tips.find((x) => x.match === m.id)
-    return t ? [`${m.home.name} – ${m.away.name} ${scoreText(t.score)}`] : []
+    return t ? [`${m.home.name} – ${m.away.name} ${scoreText(t.score)}${reply.joker === m.id ? ' 🃏 Joker' : ''}`] : []
   })
   return [`🎯 Meine Tipps · ${slip.gameName} · ${slip.dayName}`, `Name: ${reply.name}`, ...lines, '', replyCode(reply)].join('\n')
 }
@@ -183,6 +191,9 @@ export interface ReadReply {
   at: string
   /** Read from a code (true) or from plain lines */
   coded: boolean
+  /** Match id of the joker, `jokerLate` = set after its kick-off */
+  joker?: string
+  jokerLate?: boolean
 }
 
 export interface RepliesRead {
@@ -238,11 +249,13 @@ function chatMessages(text: string): ChatMessage[] {
 }
 
 const LINE_SCORE = /(\d{1,2})\s*:\s*(\d{1,2})\s*$/
+const JOKER_MARK = /🃏|\bjoker\b/giu
 
 /** Plain lines "Alpha - Beta 2:1" of a message for the matches of a day. */
 function plainTips(game: TipGame, day: TipDay, text: string): { matchId: string; score: Score }[] {
   const tips: { matchId: string; score: Score }[] = []
-  for (const raw of text.split(/\r?\n/)) {
+  for (const line of text.split(/\r?\n/)) {
+    const raw = line.replace(JOKER_MARK, ' ')
     const sm = LINE_SCORE.exec(raw.trim())
     if (!sm) continue
     const rest = raw.trim().slice(0, sm.index)
@@ -290,7 +303,10 @@ export function readReplies(text: string, game: TipGame, day: TipDay | undefined
           const k = kickoff(m)
           return [{ matchId: m.id, score: t.score, late: !!at && k !== null && at >= k }]
         })
-        if (tips.length) put({ playerId: playerFor(game, reply.playerId, reply.name), name: reply.name, dayId: d.id, tips, at, coded: true })
+        const jm = reply.joker ? d.matches.find((x) => x.id === reply.joker) : undefined
+        const jk = jm ? kickoff(jm) : null
+        if (tips.length)
+          put({ playerId: playerFor(game, reply.playerId, reply.name), name: reply.name, dayId: d.id, tips, at, coded: true, ...(jm ? { joker: jm.id, jokerLate: !!at && jk !== null && at >= jk } : {}) })
       }
       continue
     }
@@ -300,6 +316,10 @@ export function readReplies(text: string, game: TipGame, day: TipDay | undefined
     const nameLine = /^\s*name\s*:\s*(.+)$/im.exec(msg.text)
     const name = (nameLine?.[1] ?? msg.sender).trim().slice(0, 80)
     if (!name) continue
+    const jokerLine = msg.text.split(/\r?\n/).find((l) => new RegExp(JOKER_MARK.source, 'iu').test(l))
+    const jokerMatch = jokerLine ? plainTips(game, day, jokerLine)[0]?.matchId : undefined
+    const jm = jokerMatch ? day.matches.find((x) => x.id === jokerMatch) : undefined
+    const jk = jm ? kickoff(jm) : null
     put({
       playerId: playerFor(game, '', name),
       name,
@@ -311,6 +331,7 @@ export function readReplies(text: string, game: TipGame, day: TipDay | undefined
       }),
       at: msg.at,
       coded: false,
+      ...(jm ? { joker: jm.id, jokerLate: !!msg.at && jk !== null && msg.at >= jk } : {}),
     })
   }
   read.replies = [...byKey.values()]
@@ -324,6 +345,7 @@ export function readReplies(text: string, game: TipGame, day: TipDay | undefined
 export function applyReplies(game: TipGame, replies: ReadReply[], withLate: boolean, now: number, newId: (prefix: string) => string): { game: TipGame; stored: number; added: string[] } {
   const players = [...game.players]
   const tips = { ...game.tips }
+  const jokers = { ...(game.jokers ?? {}) }
   const added: string[] = []
   let stored = 0
   for (const r of replies) {
@@ -342,6 +364,9 @@ export function applyReplies(game: TipGame, replies: ReadReply[], withLate: bool
       tips[t.matchId] = { ...(tips[t.matchId] ?? {}), [playerId]: t.score }
       stored++
     }
+    if (game.jokerOn && r.joker && (!r.jokerLate || withLate)) jokers[r.dayId] = { ...(jokers[r.dayId] ?? {}), [playerId]: r.joker }
   }
-  return { game: { ...game, players, tips, updatedAt: now }, stored, added }
+  const next: TipGame = { ...game, players, tips, updatedAt: now }
+  if (Object.keys(jokers).length) next.jokers = jokers
+  return { game: next, stored, added }
 }

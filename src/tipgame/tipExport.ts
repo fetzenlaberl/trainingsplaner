@@ -3,7 +3,8 @@
 import { downloadBlob } from '../export/download'
 import { fileNameFromTitle } from '../model/serialize'
 import { safeCell } from '../teams/tagExport'
-import { dayPoints, dayWinners, kickoffText, leagueTable, mainCompetition, maxMatchPoints, ranking, tipPoints, type TipGame } from './tipGame'
+import { bonusHits } from './tipBonus'
+import { dayPoints, dayWinners, jokerOf, kickoffText, leagueTable, mainCompetition, matchPoints, maxMatchPoints, ranking, type TipGame } from './tipGame'
 
 const line = (cells: (string | number | null)[]) => cells.map(safeCell).join(';')
 
@@ -11,20 +12,21 @@ const line = (cells: (string | number | null)[]) => cells.map(safeCell).join(';'
 export function tipGameCsv(game: TipGame): string {
   const team = (id: string) => game.teams.find((t) => t.id === id)?.name ?? '?'
   const rows = ranking(game)
-  const out = [line(['Platz', 'Mitspieler', 'Punkte', 'Tipps', 'Tendenz', 'Volltreffer', 'Quote %', 'Spieltage', 'Spieltagssiege'])]
-  for (const r of rows) out.push(line([r.rank, r.name, r.points, r.tipped, r.tendencies, r.exact, r.quote ?? '', r.daysTipped, r.dayWins]))
+  const out = [line(['Platz', 'Mitspieler', 'Punkte', 'Tipps', 'Tendenz', 'Volltreffer', 'Quote %', 'Spieltage', 'Spieltagssiege', 'Sondertipps'])]
+  for (const r of rows) out.push(line([r.rank, r.name, r.points, r.tipped, r.tendencies, r.exact, r.quote ?? '', r.daysTipped, r.dayWins, r.bonus]))
   const matches = game.days.flatMap((d) => d.matches.map((m) => ({ d, m })))
   out.push('', line(['Mitspieler', ...matches.map(({ d, m }) => `${d.name}: ${team(m.home)} – ${team(m.away)}${m.result ? ` (${m.result.home}:${m.result.away})` : ''}`)]))
   for (const r of rows)
     out.push(
       line([
         r.name,
-        ...matches.map(({ m }) => {
+        ...matches.map(({ d, m }) => {
           const t = game.tips[m.id]?.[r.playerId]
           if (!t) return ''
-          const p = m.result ? tipPoints(game.rules, t, m.result).points : null
+          const p = m.result ? matchPoints(game, d.id, m.id, r.playerId, t, m.result).points : null
+          const joker = jokerOf(game, d.id, r.playerId) === m.id ? ' Joker' : ''
           // Always with a bracket: a bare "2:1" would turn into a time in Excel
-          return `${t.home}:${t.away} (${p ?? 'offen'})`
+          return `${t.home}:${t.away} (${p ?? 'offen'}${joker})`
         }),
       ]),
     )
@@ -138,6 +140,37 @@ export async function exportTipPdf(game: TipGame): Promise<void> {
     })
   }
 
+  // Special tips: question, answer and every tip (right ones bold)
+  if (game.bonus?.length) {
+    y += 4
+    heading('Sondertipps')
+    for (const q of game.bonus) {
+      need(10)
+      doc.setFont('helvetica', 'bold')
+      doc.text(`${q.question} (${q.points} P.)${q.answer ? ` – richtig: ${q.answer}` : ' – noch offen'}`.slice(0, 110), MARGIN, y)
+      y += 4.5
+      doc.setFont('helvetica', 'normal')
+      for (const p of game.players) {
+        const tip = q.tips[p.id]
+        if (!tip) continue
+        need(4.5)
+        const hits = bonusHits(q, tip)
+        if (hits) doc.setFont('helvetica', 'bold')
+        doc.text(`${p.name}: ${tip}${hits ? ` (+${hits * q.points})` : ''}`.slice(0, 110), MARGIN + 4, y)
+        doc.setFont('helvetica', 'normal')
+        y += 4.2
+      }
+      y += 1.5
+    }
+  }
+  if (game.jokerOn) {
+    need(6)
+    doc.setFontSize(8)
+    doc.text('J = Joker: dieses Spiel zählt doppelt.', MARGIN, y + 2)
+    doc.setFontSize(9)
+    y += 4
+  }
+
   // Every match day: matches with result, then each player's tips and points
   for (const day of game.days) {
     if (!day.matches.length) continue
@@ -170,9 +203,10 @@ export async function exportTipPdf(game: TipGame): Promise<void> {
       day.matches.forEach((m, k) => {
         const t = game.tips[m.id]?.[p.id]
         if (!t) return
-        const pts = m.result ? tipPoints(game.rules, t, m.result) : null
+        const pts = m.result ? matchPoints(game, day.id, m.id, p.id, t, m.result) : null
+        const joker = jokerOf(game, day.id, p.id) === m.id ? 'J ' : ''
         if (pts?.exact) doc.setFont('helvetica', 'bold')
-        doc.text(`${t.home}:${t.away}${pts ? ` (${pts.points})` : ''}`, MARGIN + 44 + k * colW + colW / 2, y, { align: 'center' })
+        doc.text(`${joker}${t.home}:${t.away}${pts ? ` (${pts.points})` : ''}`, MARGIN + 44 + k * colW + colW / 2, y, { align: 'center' })
         doc.setFont('helvetica', 'normal')
       })
       doc.text(String(points[p.id]), PAGE_W - MARGIN, y, { align: 'right' })

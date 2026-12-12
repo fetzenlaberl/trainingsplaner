@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { createId } from '../../teams/match'
-import { competitionOf, competitions, dayPoints, dayWinners, kickoffText, MAX_COMPETITION, started, tipPoints, withMatch, withoutDay, withoutMatch, withTip, type TipDay, type TipGame } from '../../tipgame/tipGame'
+import { competitionOf, competitions, dayPoints, dayWinners, jokerOf, kickoffText, matchPoints, MAX_COMPETITION, started, withJoker, withMatch, withoutDay, withoutMatch, withTip, type TipDay, type TipGame } from '../../tipgame/tipGame'
 import { buttonClass, dangerButtonClass, inputClass, toggleButtonClass } from '../ui'
-import { TipRepliesDialog, TipSendDialog } from './TipDialogs'
+import { TipRepliesDialog, TipResultsDialog, TipSendDialog } from './TipDialogs'
 import { pointsClass, scoreText } from '../../tipgame/tipFormat'
 import { ScoreInput, TeamBadge, TeamName } from './TipParts'
 import { TipScheduleImport } from './TipScheduleImport'
@@ -22,7 +22,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
   const [playerId, setPlayerId] = useState<string | null>(null)
   const [newHome, setNewHome] = useState('')
   const [newAway, setNewAway] = useState('')
-  const [dialog, setDialog] = useState<'send' | 'replies' | null>(null)
+  const [dialog, setDialog] = useState<'send' | 'replies' | 'results' | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [newCompetition, setNewCompetition] = useState('')
@@ -145,7 +145,12 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
         ))}
       </datalist>
       <section aria-label="Spiele und Ergebnisse" className="rounded-xl border border-slate-700 bg-slate-900">
-        <h3 className="border-b border-slate-800 px-3 py-2 text-sm font-semibold text-white">Spiele und Ergebnisse</h3>
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-3 py-2">
+          <h3 className="flex-1 text-sm font-semibold text-white">Spiele und Ergebnisse</h3>
+          <button type="button" className={buttonClass} disabled={day.matches.length === 0} onClick={() => setDialog('results')} title="Ergebnisse aus Webseite, PDF/CSV oder Chat übernehmen">
+            📥 Ergebnisse einlesen
+          </button>
+        </div>
         {day.matches.length === 0 && <p className="px-3 py-2 text-sm text-slate-400">Noch keine Spiele – unten eintragen („✎ Spiele bearbeiten“).</p>}
         <ul className="divide-y divide-slate-800">
           {day.matches.map((m) => (
@@ -276,7 +281,8 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
                 {day.matches.map((m) => {
                   const tip = game.tips[m.id]?.[player.id]
                   const late = started(m, now)
-                  const p = tip && m.result ? tipPoints(game.rules, tip, m.result) : null
+                  const p = tip && m.result ? matchPoints(game, day.id, m.id, player.id, tip, m.result) : null
+                  const joker = jokerOf(game, day.id, player.id) === m.id
                   return (
                     <li key={m.id} className="flex flex-wrap items-center gap-2 py-1.5 text-sm text-slate-200">
                       <span className="flex min-w-0 flex-1 items-center gap-1.5">
@@ -288,6 +294,18 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
                       </span>
                       {late && !tip && <span className="text-xs text-amber-300" title="Das Spiel hat schon begonnen">nach Anstoß</span>}
                       <ScoreInput label={`Tipp ${player.name}: ${team(m.home)?.name} gegen ${team(m.away)?.name}`} value={tip} onChange={(s) => onChange(withTip(game, m.id, player.id, s, clock()))} />
+                      {game.jokerOn && (
+                        <button
+                          type="button"
+                          aria-pressed={joker}
+                          aria-label={`Joker ${player.name}: ${team(m.home)?.name} gegen ${team(m.away)?.name}`}
+                          title={joker ? 'Joker: zählt doppelt (antippen zum Entfernen)' : 'Joker auf dieses Spiel setzen (eines je Spieltag)'}
+                          onClick={() => onChange(withJoker(game, day.id, player.id, joker ? null : m.id, clock()))}
+                          className={`h-10 w-10 rounded-lg text-lg ${joker ? 'bg-amber-500' : 'bg-slate-800 opacity-50 hover:opacity-100'}`}
+                        >
+                          🃏
+                        </button>
+                      )}
                       <span className={`w-12 rounded px-1 text-center text-xs font-semibold tabular-nums ${p ? pointsClass(p.points, p.exact, p.tendency) : 'text-slate-600'}`}>{p ? `${p.points} P.` : ''}</span>
                     </li>
                   )
@@ -333,11 +351,13 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
                       </td>
                       {day.matches.map((m) => {
                         const tip = game.tips[m.id]?.[p.id]
-                        const r = tip && m.result ? tipPoints(game.rules, tip, m.result) : null
+                        const r = tip && m.result ? matchPoints(game, day.id, m.id, p.id, tip, m.result) : null
+                        const joker = jokerOf(game, day.id, p.id) === m.id
                         return (
                           <td key={m.id} className="border-t border-slate-800 px-1 py-1 text-center">
                             <span className={`inline-block min-w-11 rounded px-1 tabular-nums ${r ? pointsClass(r.points, r.exact, r.tendency) : 'text-slate-400'}`} title={r ? `${r.points} Punkte` : undefined}>
                               {tip ? scoreText(tip) : '·'}
+                              {joker && <span aria-label="Joker"> 🃏</span>}
                             </span>
                           </td>
                         )
@@ -348,8 +368,20 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-slate-500">Grün = genau richtig, hellgrün = richtige Tendenz, grau = daneben. Punkte zählen nur bei Spielen mit Ergebnis.</p>
+          <p className="mt-2 text-xs text-slate-500">Grün = genau richtig, hellgrün = richtige Tendenz, grau = daneben. Punkte zählen nur bei Spielen mit Ergebnis.{game.jokerOn ? ' 🃏 = Joker, zählt doppelt.' : ''}</p>
         </section>
+      )}
+      {dialog === 'results' && (
+        <TipResultsDialog
+          game={game}
+          day={day}
+          onClose={() => setDialog(null)}
+          onApply={(next, summary) => {
+            onChange(next)
+            setNotice(summary)
+            setDialog(null)
+          }}
+        />
       )}
       {dialog === 'send' && <TipSendDialog game={game} day={day} onClose={() => setDialog(null)} />}
       {dialog === 'replies' && (

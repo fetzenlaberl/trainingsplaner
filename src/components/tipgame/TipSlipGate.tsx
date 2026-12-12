@@ -50,6 +50,8 @@ interface Draft {
   playerId: string
   name: string
   tips: Record<string, Score>
+  /** Match id of the joker */
+  joker?: string
 }
 
 const draftKey = (slip: TipSlip) => `trainingsplaner.tipSlip.${slip.game}.${slip.day}`
@@ -104,6 +106,7 @@ function TipSlipSheet({ slip, onClose }: { slip: TipSlip; onClose: () => void })
         name,
         at: nowText(),
         tips: slip.matches.flatMap((m) => (draft.tips[m.id] ? [{ match: m.id, score: draft.tips[m.id] }] : [])),
+        ...(slip.joker && draft.joker && draft.tips[draft.joker] ? { joker: draft.joker } : {}),
       }),
     )
   }
@@ -189,6 +192,16 @@ function TipSlipSheet({ slip, onClose }: { slip: TipSlip; onClose: () => void })
                       <span className="truncate">{m.away.name}</span>
                     </span>
                   </div>
+                  {slip.joker && (
+                    <button
+                      type="button"
+                      aria-pressed={draft.joker === m.id}
+                      onClick={() => update({ ...draft, joker: draft.joker === m.id ? undefined : m.id })}
+                      className={`mt-1 min-h-9 rounded-full px-3 text-xs ${draft.joker === m.id ? 'bg-amber-500 font-semibold text-slate-950' : 'bg-slate-800 text-slate-300'}`}
+                    >
+                      🃏 {draft.joker === m.id ? 'Joker – zählt doppelt' : 'Joker hier setzen'}
+                    </button>
+                  )}
                 </li>
               )
             })}
@@ -200,7 +213,7 @@ function TipSlipSheet({ slip, onClose }: { slip: TipSlip; onClose: () => void })
             {!name ? 'Zuerst den Namen wählen. ' : ''}„Tipps senden“ macht eine Nachricht mit deinen Tipps und einem Code – schick sie in die Gruppe oder an den Spielleiter. Punkte: richtige Tendenz {slip.rules.tendency}
             {slip.rules.homeGoals ? `, Heimtore +${slip.rules.homeGoals}` : ''}
             {slip.rules.awayGoals ? `, Gasttore +${slip.rules.awayGoals}` : ''}
-            {slip.rules.difference ? `, Tordifferenz +${slip.rules.difference}` : ''} (höchstens {maxMatchPoints(slip.rules)} je Spiel). Deine Tipps bleiben auf diesem Gerät gemerkt, bis du sie schickst.
+            {slip.rules.difference ? `, Tordifferenz +${slip.rules.difference}` : ''} (höchstens {maxMatchPoints(slip.rules)} je Spiel){slip.joker ? '; dein 🃏 Joker zählt bei einem Spiel doppelt' : ''}. Deine Tipps bleiben auf diesem Gerät gemerkt, bis du sie schickst.
           </p>
         </div>
       </div>
