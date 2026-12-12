@@ -1,3 +1,4 @@
+import { useJump } from '../search/useJump'
 import { SaveButton } from './SaveButton'
 import { PhoneFold } from './PhoneFold'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
@@ -39,6 +40,7 @@ const chipClass = (active: boolean) =>
 export function JournalView() {
   const [entries, setEntries] = useState<JournalEntry[] | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  useJump(['journal'], entries !== null, (t) => setSelectedId(t.id))
   const [query, setQuery] = useState('')
   const [tag, setTag] = useState<string | null>(null)
   const [showTrash, setShowTrash] = useState(false)

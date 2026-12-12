@@ -1,3 +1,4 @@
+import { useJump } from '../search/useJump'
 import { sectionsSummary } from '../model/drillSections'
 import { PhoneFold } from './PhoneFold'
 import { UiThemePicker } from './UiThemePicker'
@@ -83,6 +84,10 @@ export function LibraryView() {
   const [seriesList, setSeriesList] = useState<DrillSeries[]>([])
   /** Series to open when the tab is shown from a card's hint */
   const [seriesFocus, setSeriesFocus] = useState<string | null>(null)
+  useJump(['series'], true, (t) => {
+    setSeriesFocus(t.id)
+    setSeriesMode(true)
+  })
   const [ageGroup, setAgeGroup] = useState<AgeGroup | null>(null)
   const [players, setPlayers] = useState<PlayerRange | null>(null)
   const [favorites, setFavorites] = useState(false)
@@ -283,7 +288,7 @@ export function LibraryView() {
           📚 Reihen
         </button>
       </div>
-      {seriesMode && <SeriesPanel entries={entries ?? []} sessions={sessions} initialOpenId={seriesFocus} onChanged={setSeriesList} onLibraryChanged={() => void reload()} />}
+      {seriesMode && <SeriesPanel key={seriesFocus ?? ''} entries={entries ?? []} sessions={sessions} initialOpenId={seriesFocus} onChanged={setSeriesList} onLibraryChanged={() => void reload()} />}
       {!seriesMode && (
       <>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-700 bg-slate-900 px-4 py-2">

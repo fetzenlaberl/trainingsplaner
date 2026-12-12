@@ -1,3 +1,4 @@
+import { flashElement, useJump } from '../search/useJump'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { downloadBlob } from '../export/download'
 import { PLAYER_COLORS } from '../items/palette'
@@ -65,6 +66,17 @@ export function TeamsView() {
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<'squad' | 'matches' | 'stats' | 'development' | 'load' | 'home'>('squad')
   const phone = useIsPhone()
+  const [jumpMatch, setJumpMatch] = useState<{ id: string; n: number } | null>(null)
+  useJump(['player', 'match'], teams !== null, (t) => {
+    if (t.teamId) setSelectedId(t.teamId)
+    if (t.kind === 'player') {
+      setTab('squad')
+      flashElement(`[data-player-id="${t.id}"]`)
+    } else {
+      setTab('matches')
+      setJumpMatch((j) => ({ id: t.id, n: (j?.n ?? 0) + 1 }))
+    }
+  })
   // On the phone the tabs scroll sideways: keep the chosen one in view.
   useEffect(() => {
     if (phone) document.querySelector('[aria-label="Ansicht der Mannschaft"] [aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -172,7 +184,7 @@ export function TeamsView() {
         />
       </>
     ) : tab === 'matches' ? (
-      <MatchesPanel key={selected.id} team={selected} onTeamChange={update} />
+      <MatchesPanel key={`${selected.id}-${jumpMatch?.n ?? 0}`} team={selected} onTeamChange={update} initialOpenId={jumpMatch?.id ?? null} />
     ) : tab === 'home' ? (
       <HomeProgramPanel key={selected.id} team={selected} />
     ) : tab === 'load' ? (
@@ -491,7 +503,7 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
         {team.players.map((player, index) => {
           const out = currentOrNextAbsence(player.absences, today)
           return (
-          <li key={player.id} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 p-2">
+          <li key={player.id} data-player-id={player.id} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 p-2">
             <input
               className={`${inputClass} w-14 text-center`}
               aria-label="Nummer"

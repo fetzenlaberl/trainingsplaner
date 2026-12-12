@@ -1,3 +1,4 @@
+import { useJump } from '../search/useJump'
 import { MAX_PLACE } from '../sessions/session'
 import { fileNameFromTitle } from '../model/serialize'
 import { useSaveState, type SaveState } from '../hooks/useSaveState'
@@ -118,6 +119,10 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
   const [attendanceFor, setAttendanceFor] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [mode, setMode] = useState<'list' | 'week' | 'season' | 'content'>(initialMode)
+  useJump(['session'], sessions !== null, (t) => {
+    setMode('list')
+    setSelectedId(t.id)
+  })
   /** Week the week view opens at (chosen in the season overview) */
   const [weekStart, setWeekStart] = useState<string | undefined>(undefined)
   const cloudRevision = useCloudRevision()

@@ -64,9 +64,10 @@ function reportError(err: unknown) {
 const changed = (match: Match, change: Partial<Match>): Match => ({ ...match, ...change, updatedAt: Date.now() })
 
 /** Match reports of one team: list, view and edit (saved automatically). */
-export function MatchesPanel({ team, onTeamChange }: { team: Team; onTeamChange?: (change: Partial<Team>) => void }) {
+export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { team: Team; onTeamChange?: (change: Partial<Team>) => void; initialOpenId?: string | null }) {
   const [matches, setMatches] = useState<Match[] | null>(null)
-  const [openId, setOpenId] = useState<string | null>(null)
+  // A search hit opens its match report right away.
+  const [openId, setOpenId] = useState<string | null>(initialOpenId)
   const [editing, setEditing] = useState(false)
   const [messageFor, setMessageFor] = useState<Match | null>(null)
   const [live, setLive] = useState(false)

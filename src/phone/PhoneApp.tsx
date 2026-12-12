@@ -1,5 +1,6 @@
 import { SaveButton } from '../components/SaveButton'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useJumpStore } from '../search/jumpStore'
 import { LibraryView } from '../components/LibraryView'
 import { PitchStage, type DropTarget } from '../components/PitchStage'
 import { SessionsView } from '../components/SessionsView'
@@ -42,6 +43,16 @@ export function PhoneApp() {
   const [tab, setTab] = useState<Tab>('library')
   // Opening a drill (from the library or a session) switches the shared view to "editor".
   const showingDrill = view === 'editor'
+  // A search hit switches to the tab that shows it (the view there opens the hit itself).
+  useEffect(
+    () =>
+      useJumpStore.subscribe((state, before) => {
+        const t = state.target
+        if (!t || t === before.target) return
+        setTab(t.kind === 'session' ? 'sessions' : t.kind === 'journal' ? 'journal' : t.kind === 'series' ? 'library' : 'team')
+      }),
+    [],
+  )
 
   function openTab(next: Tab) {
     usePlaybackStore.getState().stop()
@@ -87,6 +98,17 @@ export function PhoneApp() {
               {t.label}
             </button>
           ))}
+          <button
+            type="button"
+            aria-label="Suchen"
+            onClick={() => useJumpStore.getState().show()}
+            className="flex min-h-14 w-12 flex-col items-center justify-center gap-0.5 text-xs font-semibold text-slate-400"
+          >
+            <span aria-hidden className="text-lg leading-none">
+              🔍
+            </span>
+            Suche
+          </button>
         </nav>
       )}
       <UpdateBanner />

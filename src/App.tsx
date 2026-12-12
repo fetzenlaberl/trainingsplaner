@@ -23,6 +23,8 @@ import { chooseLayout, useIsPhone, useLayoutMode } from './hooks/useIsPhone'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { PhoneApp } from './phone/PhoneApp'
 import { BackupDialog } from './components/BackupDialog'
+import { GlobalSearch } from './components/GlobalSearch'
+import { useJumpStore } from './search/jumpStore'
 import { protectStorage } from './library/backupIO'
 import { useBackupDialog } from './library/backupDialogStore'
 import { LAYOUT_MODES } from './settings/layoutMode'
@@ -55,6 +57,7 @@ export default function App() {
       {phone ? <PhoneApp /> : <DesktopApp />}
       <SharedDrillGate />
       <BackupDialog />
+      <GlobalSearch />
     </>
   )
 }
@@ -123,6 +126,15 @@ function DesktopApp() {
                 ⚽ Feld: {FIELD_TYPE_LABELS[fieldType]}
               </button>
             )}
+            <button
+              type="button"
+              className="min-h-9 rounded-md px-2.5 text-sm text-slate-300 hover:bg-slate-700"
+              title="Suche über alles: Übungen, Einheiten, Spieler, Spielberichte, Journal, Reihen (Strg+K)"
+              aria-label="Suchen"
+              onClick={() => useJumpStore.getState().show()}
+            >
+              🔍 Suchen
+            </button>
             <CloudStatusButton />
             <Dropdown
               label="⋯"
