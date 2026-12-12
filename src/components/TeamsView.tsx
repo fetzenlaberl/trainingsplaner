@@ -46,6 +46,7 @@ import { HomeProgramPanel } from './HomeProgramPanel'
 import { deleteMatch, listMatches } from '../teams/matchDb'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 import { useIsPhone } from '../hooks/useIsPhone'
+import { BackupReminder } from './BackupReminder'
 
 const LOAD_ERROR =
   'Die Mannschaften konnten nicht geladen werden. Möglicherweise erlaubt dieser Browser (z. B. im privaten Modus) keine dauerhafte Speicherung.'
@@ -157,14 +158,19 @@ export function TeamsView() {
 
   const content = selected ? (
     tab === 'squad' ? (
-      <TeamEditor
-        key={selected.id}
-        team={selected}
-        onChange={update}
-        saveState={stateOf(selected.id)}
-        onSave={() => update({})}
-        onDelete={handleDelete}
-      />
+      <>
+        <div className="mb-3">
+          <BackupReminder what="Kader, Spielberichte und Anwesenheit liegen nur auf diesem Gerät – nur eine Sicherungsdatei schützt sie." />
+        </div>
+        <TeamEditor
+          key={selected.id}
+          team={selected}
+          onChange={update}
+          saveState={stateOf(selected.id)}
+          onSave={() => update({})}
+          onDelete={handleDelete}
+        />
+      </>
     ) : tab === 'matches' ? (
       <MatchesPanel key={selected.id} team={selected} onTeamChange={update} />
     ) : tab === 'home' ? (

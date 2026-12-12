@@ -4,12 +4,7 @@ import { UiThemePicker } from './UiThemePicker'
 import { LayoutModePicker } from './LayoutModePicker'
 import { useIsPhone } from '../hooks/useIsPhone'
 import { OverviewBar } from './LibraryOverviewBar'
-import { listMatches, putMatches } from '../teams/matchDb'
-import { listJournal, putJournalEntries } from '../journal/journalDb'
-import { listOwnDesigns, putDesigns } from '../design/designDb'
-import { listNotebooks, listPageTemplates, putNotebooks, putPageTemplates } from '../board/boardDb'
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { downloadBlob } from '../export/download'
+import { useCallback, useEffect, useState } from 'react'
 import { FIELD_TYPE_LABELS } from '../field/dimensions'
 import { LibraryTagEditor } from './LibraryTagEditor'
 import { LibraryNotesEditor, RatingStars } from './LibraryEntryNotes'
@@ -36,9 +31,6 @@ import {
   CATEGORY_LABELS,
   duplicateEntry,
   filterEntries,
-  parseBackup,
-  planImport,
-  serializeBackup,
   withFavorite,
   withNotes,
   withRating,
@@ -48,20 +40,16 @@ import {
 import { applyDesignToEntry, isEditorDirty, openEntryInEditor, unlinkEditor } from '../library/libraryActions'
 import type { Design } from '../design/design'
 import { DesignDialog } from './DesignDialog'
-import { deleteEntry, listEntries, putEntries, putEntry } from '../library/libraryDb'
+import { deleteEntry, listEntries, putEntry } from '../library/libraryDb'
 import { useLibraryLink } from '../library/libraryStore'
 import { AGE_GROUPS, drillInfoLine, PLAYER_RANGES, type AgeGroup, type PlayerRange } from '../model/drillInfo'
-import { CATEGORIES, DrillFileError } from '../model/serialize'
-import { listSessions, putSessions } from '../sessions/sessionDb'
-import { listTeams, putTeams } from '../teams/teamDb'
-import { listDayIntensities, putDayIntensities } from '../sessions/dayDb'
-import { listWeekFoci, putWeekFoci } from '../sessions/weekDb'
-import { listAttendance, putAttendances } from '../teams/attendanceDb'
-import { listHomePrograms, putHomePrograms } from '../teams/homeProgramDb'
-import { listSeries, putSeries } from '../library/seriesDb'
+import { CATEGORIES } from '../model/serialize'
+import { listSessions } from '../sessions/sessionDb'
+import { listSeries } from '../library/seriesDb'
 import { seriesOfEntry, stepLabel, type DrillSeries } from '../library/series'
 import { SeriesPanel } from './SeriesPanel'
-import { backupReminderText, loadLastBackup, saveLastBackup } from '../settings/backupReminder'
+import { BackupReminder } from './BackupReminder'
+import { useBackupDialog } from '../library/backupDialogStore'
 import type { Category, DrillArea } from '../model/types'
 import { useViewStore } from '../store/viewStore'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
@@ -77,10 +65,6 @@ function formatDate(timestamp: number): string {
     month: '2-digit',
     year: 'numeric',
   })
-}
-
-function todayStamp(): string {
-  return new Date().toISOString().slice(0, 10)
 }
 
 /** Overview of all saved drills with search, categories and backup. */
@@ -116,14 +100,12 @@ export function LibraryView() {
   const [tagsFor, setTagsFor] = useState<string | null>(null)
   const linkedId = useLibraryLink((s) => s.libraryId)
   const setView = useViewStore((s) => s.setView)
-  const importInputRef = useRef<HTMLInputElement>(null)
-  const [lastBackup, setLastBackup] = useState(loadLastBackup)
+  const showBackup = useBackupDialog((s) => s.show)
   const [now] = useState(() => Date.now())
   /** "Übersicht drucken": choosing drills instead of opening them */
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
   const togglePicked = (id: string) => setPicked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
-  const reminder = backupReminderText(lastBackup, now)
 
   const reload = useCallback(async () => {
     try {
@@ -205,81 +187,6 @@ export function LibraryView() {
       // The drill stays open in the editor, but is no longer in the library.
       if (entry.id === useLibraryLink.getState().libraryId) unlinkEditor(null)
     })
-  }
-
-  /** Backup of all drills and training sessions. */
-  async function handleExportBackup() {
-    try {
-      const backup = {
-        entries: await listEntries(),
-        sessions: await listSessions(),
-        teams: await listTeams(),
-        days: await listDayIntensities(),
-        matches: await listMatches(),
-        journal: await listJournal(),
-        designs: await listOwnDesigns(),
-        notebooks: await listNotebooks(),
-        pageTemplates: await listPageTemplates(),
-        weeks: await listWeekFoci(),
-        attendance: await listAttendance(),
-        homePrograms: await listHomePrograms(),
-        series: await listSeries(),
-      }
-      const blob = new Blob([serializeBackup(backup)], { type: 'application/json' })
-      downloadBlob(blob, `trainingsplaner-sicherung-${todayStamp()}.json`)
-      const stamp = Date.now()
-      saveLastBackup(stamp)
-      setLastBackup(stamp)
-    } catch (err) {
-      console.error(err)
-      window.alert('Die Sicherung konnte nicht erstellt werden.')
-    }
-  }
-
-  async function handleImportBackup(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    try {
-      const backup = parseBackup(await file.text())
-      const drills = planImport(await listEntries(), backup.entries)
-      const sessions = planImport(await listSessions(), backup.sessions)
-      const teams = planImport(await listTeams(), backup.teams)
-      const matches = planImport(await listMatches(), backup.matches ?? [])
-      const journal = planImport(await listJournal(), backup.journal ?? [])
-      await putEntries(drills.toStore)
-      await putSessions(sessions.toStore)
-      await putTeams(teams.toStore)
-      await putMatches(matches.toStore)
-      await putJournalEntries(journal.toStore)
-      const designs = planImport(await listOwnDesigns(), backup.designs ?? [])
-      await putDesigns(designs.toStore)
-      const notebooks = planImport(await listNotebooks(), backup.notebooks ?? [])
-      await putNotebooks(notebooks.toStore)
-      const templates = planImport(await listPageTemplates(), backup.pageTemplates ?? [])
-      await putPageTemplates(templates.toStore)
-      const weeks = planImport(await listWeekFoci(), backup.weeks ?? [])
-      await putWeekFoci(weeks.toStore)
-      const attendance = planImport(await listAttendance(), backup.attendance ?? [])
-      await putAttendances(attendance.toStore)
-      const homePrograms = planImport(await listHomePrograms(), backup.homePrograms ?? [])
-      await putHomePrograms(homePrograms.toStore)
-      const series = planImport(await listSeries(), backup.series ?? [])
-      await putSeries(series.toStore)
-      // Day intensities simply take the value from the backup.
-      await putDayIntensities(backup.days)
-      const skipped = drills.skipped + sessions.skipped + teams.skipped + matches.skipped + journal.skipped + notebooks.skipped
-      window.alert(
-        `${drills.toStore.length} Übung(en), ${sessions.toStore.length} Einheit(en), ${teams.toStore.length} Mannschaft(en), ${matches.toStore.length} Spielbericht(e), ${journal.toStore.length} Journal-Eintrag/-Einträge und ${notebooks.toStore.length} Heft(e) des Zeichenbretts importiert.` +
-          (skipped > 0 ? ` ${skipped} übersprungen, weil schon eine neuere Fassung vorhanden ist.` : ''),
-      )
-    } catch (err) {
-      console.error(err)
-      window.alert(
-        `Import fehlgeschlagen: ${err instanceof DrillFileError ? err.message : 'Die Datei konnte nicht gelesen werden.'}`,
-      )
-    }
-    await reload()
   }
 
   const tagList = entries ? allTags(entries) : []
@@ -554,19 +461,9 @@ export function LibraryView() {
         </PhoneFold>
         <PhoneFold label="Sicherung">
         <div className="ml-auto flex flex-wrap gap-1.5">
-          <button type="button" className={buttonClass} onClick={() => void handleExportBackup()}>
-            Sicherung exportieren
+          <button type="button" className={buttonClass} onClick={showBackup} title="Datei mit allem speichern oder einlesen (auch Kader, Spielberichte, Journal), auf Wunsch mit Passwort">
+            💾 Datensicherung …
           </button>
-          <button type="button" className={buttonClass} onClick={() => importInputRef.current?.click()}>
-            Sicherung importieren
-          </button>
-          <input
-            ref={importInputRef}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={handleImportBackup}
-          />
         </div>
         {phone && <CloudSyncPanel />}
         </PhoneFold>
@@ -584,16 +481,9 @@ export function LibraryView() {
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        {reminder && entries && entries.length > 0 && (
-          <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-500/60 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-            <span>
-              {reminder} Die Daten liegen nur in diesem Browser – sichere sie regelmäßig als Datei.
-            </span>
-            <button type="button" className={buttonClass} onClick={() => void handleExportBackup()}>
-              Jetzt sichern
-            </button>
-          </div>
-        )}
+        <div className="mb-4">
+          <BackupReminder what="Sichere deine Daten regelmäßig als Datei – sie liegen nur in diesem Browser." />
+        </div>
         {error && <p className="text-sm text-red-300">{error}</p>}
         {!error && entries === null && <p className="text-sm text-slate-400">Wird geladen …</p>}
         {!error && entries?.length === 0 && (

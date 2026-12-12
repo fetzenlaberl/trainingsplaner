@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CollapseButton, CollapsedStrip, MaximizeButton } from './components/CollapseControls'
 import { FieldPanel } from './components/FieldPanel'
 import { Dropdown } from './components/Dropdown'
@@ -22,6 +22,9 @@ import { useFullscreen } from './hooks/useFullscreen'
 import { chooseLayout, useIsPhone, useLayoutMode } from './hooks/useIsPhone'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { PhoneApp } from './phone/PhoneApp'
+import { BackupDialog } from './components/BackupDialog'
+import { protectStorage } from './library/backupIO'
+import { useBackupDialog } from './library/backupDialogStore'
 import { LAYOUT_MODES } from './settings/layoutMode'
 import { SharedDrillGate } from './share/SharedDrillGate'
 import { UpdateBanner, useInstallPrompt } from './pwa/AppBanners'
@@ -43,10 +46,15 @@ const VIEWS: { view: View; label: string }[] = [
 
 export default function App() {
   const phone = useIsPhone()
+  // Ask once that the browser keeps the data even when space runs low (no question shown in most browsers).
+  useEffect(() => {
+    void protectStorage()
+  }, [])
   return (
     <>
       {phone ? <PhoneApp /> : <DesktopApp />}
       <SharedDrillGate />
+      <BackupDialog />
     </>
   )
 }
@@ -70,6 +78,8 @@ function DesktopApp() {
   const fieldType = useDrillStore((s) => s.fieldType)
   const install = useInstallPrompt()
   const cloud = useCloudSync()
+  const lastBackup = useBackupDialog((s) => s.lastBackup)
+  const showBackup = useBackupDialog((s) => s.show)
   const [cloudDialog, setCloudDialog] = useState(false)
 
   return (
@@ -144,6 +154,12 @@ function DesktopApp() {
                         onSelect: () => void syncNow(),
                       },
                     ]),
+                {
+                  label: 'Datensicherung …',
+                  hint: lastBackup ? `Zuletzt ${new Date(lastBackup).toLocaleDateString('de-AT')} – Datei mit allem, auch Kader und Spielberichte` : 'Noch nie gesichert – Datei mit allem, auch Kader und Spielberichte',
+                  section: 'Daten',
+                  onSelect: showBackup,
+                },
                 {
                   label: cloud.status === 'off' ? 'Mit Google Drive verbinden …' : 'Verbindung und Daten …',
                   hint:
