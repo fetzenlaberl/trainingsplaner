@@ -1,0 +1,287 @@
+import { useState } from 'react'
+import { createId } from '../../teams/match'
+import { dayPoints, dayWinners, kickoffText, started, tipPoints, withMatch, withoutDay, withoutMatch, withTip, type TipDay, type TipGame } from '../../tipgame/tipGame'
+import { buttonClass, dangerButtonClass, inputClass, toggleButtonClass } from '../ui'
+import { pointsClass, scoreText } from '../../tipgame/tipFormat'
+import { ScoreInput, TeamBadge, TeamName } from './TipParts'
+
+const clock = () => Date.now()
+
+function nowText(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+/** One match day: matches with kick-off and result, tips per fellow player and the overview. */
+export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; dayId: string | null; onDay: (id: string) => void; onChange: (g: TipGame) => void }) {
+  const [now] = useState(nowText)
+  const [editing, setEditing] = useState(false)
+  const [playerId, setPlayerId] = useState<string | null>(null)
+  const [newHome, setNewHome] = useState('')
+  const [newAway, setNewAway] = useState('')
+  const index = Math.max(0, game.days.findIndex((d) => d.id === dayId))
+  const day: TipDay | undefined = game.days[index]
+  const team = (id: string) => game.teams.find((t) => t.id === id)
+  const player = game.players.find((p) => p.id === playerId) ?? game.players[0]
+
+  function addDay() {
+    const id = createId('td')
+    onChange({ ...game, days: [...game.days, { id, name: `${game.days.length + 1}. Spieltag`, matches: [] }], updatedAt: clock() })
+    onDay(id)
+    setEditing(true)
+  }
+
+  if (!day)
+    return (
+      <div className="flex flex-col items-start gap-2 rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300">
+        <p>Noch keine Spieltage. Lege einen an oder füge unter „Einstellungen“ einen ganzen Spielplan ein.</p>
+        <button type="button" className={buttonClass} onClick={addDay}>
+          + Spieltag
+        </button>
+      </div>
+    )
+
+  const points = dayPoints(game, day)
+  const winners = dayWinners(game, day)
+  const finished = day.matches.filter((m) => m.result).length
+
+  function addMatch() {
+    if (!newHome || !newAway || newHome === newAway) return
+    const last = day!.matches.at(-1)
+    onChange({
+      ...game,
+      days: game.days.map((d) => (d.id !== day!.id ? d : { ...d, matches: [...d.matches, { id: createId('tm'), home: newHome, away: newAway, date: last?.date ?? '', time: last?.time ?? '', result: null }] })),
+      updatedAt: clock(),
+    })
+    setNewHome('')
+    setNewAway('')
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={buttonClass} aria-label="Spieltag davor" disabled={index === 0} onClick={() => onDay(game.days[index - 1].id)}>
+          ‹
+        </button>
+        <select className={`${inputClass} min-w-40`} aria-label="Spieltag" value={day.id} onChange={(e) => onDay(e.target.value)}>
+          {game.days.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
+            </option>
+          ))}
+        </select>
+        <button type="button" className={buttonClass} aria-label="Spieltag danach" disabled={index === game.days.length - 1} onClick={() => onDay(game.days[index + 1].id)}>
+          ›
+        </button>
+        <span className="text-sm text-slate-400">
+          {finished} von {day.matches.length} Ergebnissen
+        </span>
+        <span className="flex-1" />
+        <button type="button" className={toggleButtonClass(editing)} aria-pressed={editing} onClick={() => setEditing(!editing)}>
+          ✎ Spiele bearbeiten
+        </button>
+        <button type="button" className={buttonClass} onClick={addDay}>
+          + Spieltag
+        </button>
+      </div>
+
+      {editing && (
+        <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-700 bg-slate-900 p-3">
+          <label className="flex flex-col gap-1 text-xs text-slate-400">
+            Name des Spieltags
+            <input className={inputClass} value={day.name} maxLength={80} onChange={(e) => onChange({ ...game, days: game.days.map((d) => (d.id === day.id ? { ...d, name: e.target.value } : d)), updatedAt: clock() })} />
+          </label>
+          <span className="flex-1" />
+          <button
+            type="button"
+            className={dangerButtonClass}
+            onClick={() => {
+              if (!window.confirm(`„${day.name}“ mit allen Spielen und Tipps löschen?`)) return
+              onChange(withoutDay(game, day.id, clock()))
+              const next = game.days[index + 1] ?? game.days[index - 1]
+              if (next) onDay(next.id)
+            }}
+          >
+            🗑 Spieltag löschen
+          </button>
+        </div>
+      )}
+
+      <section aria-label="Spiele und Ergebnisse" className="rounded-xl border border-slate-700 bg-slate-900">
+        <h3 className="border-b border-slate-800 px-3 py-2 text-sm font-semibold text-white">Spiele und Ergebnisse</h3>
+        {day.matches.length === 0 && <p className="px-3 py-2 text-sm text-slate-400">Noch keine Spiele – unten eintragen („✎ Spiele bearbeiten“).</p>}
+        <ul className="divide-y divide-slate-800">
+          {day.matches.map((m) => (
+            <li key={m.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <span className="w-full shrink-0 text-xs text-slate-400 tabular-nums sm:w-28">
+                {kickoffText(m) || 'Termin offen'}
+                {started(m, now) && !m.result && <span className="block text-amber-300">läuft / vorbei</span>}
+              </span>
+              <span className="grid min-w-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm text-slate-100">
+                <TeamName team={team(m.home)} align="right" />
+                <ScoreInput label={`Ergebnis ${team(m.home)?.name} gegen ${team(m.away)?.name}`} value={m.result} onChange={(result) => onChange(withMatch(game, day.id, m.id, { result }, clock()))} />
+                <TeamName team={team(m.away)} />
+              </span>
+              {editing && (
+                <span className="flex flex-wrap items-center gap-1">
+                  <input type="date" aria-label="Datum" className={`${inputClass} h-10 w-36`} value={m.date} onChange={(e) => onChange(withMatch(game, day.id, m.id, { date: e.target.value }, clock()))} />
+                  <input type="time" aria-label="Anstoß" className={`${inputClass} h-10 w-24`} value={m.time} onChange={(e) => onChange(withMatch(game, day.id, m.id, { time: e.target.value }, clock()))} />
+                  <button
+                    type="button"
+                    className={dangerButtonClass}
+                    aria-label="Spiel löschen"
+                    onClick={() => {
+                      if (game.tips[m.id] && !window.confirm('Spiel mit seinen Tipps löschen?')) return
+                      onChange(withoutMatch(game, day.id, m.id, clock()))
+                    }}
+                  >
+                    🗑
+                  </button>
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+        {editing && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-800 px-3 py-2">
+            {game.teams.length < 2 ? (
+              <p className="text-sm text-slate-400">Zuerst unter „Einstellungen“ mindestens zwei Mannschaften anlegen.</p>
+            ) : (
+              <>
+                <select className={inputClass} aria-label="Heimmannschaft" value={newHome} onChange={(e) => setNewHome(e.target.value)}>
+                  <option value="">Heim …</option>
+                  {game.teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+                <span className="text-slate-400">–</span>
+                <select className={inputClass} aria-label="Gastmannschaft" value={newAway} onChange={(e) => setNewAway(e.target.value)}>
+                  <option value="">Gast …</option>
+                  {game.teams
+                    .filter((t) => t.id !== newHome)
+                    .map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                </select>
+                <button type="button" className={buttonClass} disabled={!newHome || !newAway || newHome === newAway} onClick={addMatch}>
+                  + Spiel
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section aria-label="Tipps eintragen" className="rounded-xl border border-slate-700 bg-slate-900">
+        <h3 className="border-b border-slate-800 px-3 py-2 text-sm font-semibold text-white">Tipps eintragen</h3>
+        {game.players.length === 0 ? (
+          <p className="px-3 py-2 text-sm text-slate-400">Noch keine Mitspieler – unter „Einstellungen“ eintragen.</p>
+        ) : (
+          <div className="flex flex-col gap-2 p-3">
+            <div role="group" aria-label="Mitspieler" className="flex flex-wrap gap-1">
+              {game.players.map((p) => {
+                const count = day.matches.filter((m) => game.tips[m.id]?.[p.id]).length
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={player?.id === p.id}
+                    onClick={() => setPlayerId(p.id)}
+                    className={`min-h-9 rounded-full px-3 text-sm ${player?.id === p.id ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
+                  >
+                    {p.name}
+                    <span className={`ml-1 text-xs ${count === day.matches.length && count > 0 ? 'text-emerald-300' : 'opacity-60'}`}>
+                      {count}/{day.matches.length}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+            {player && (
+              <ul className="flex flex-col divide-y divide-slate-800">
+                {day.matches.map((m) => {
+                  const tip = game.tips[m.id]?.[player.id]
+                  const late = started(m, now)
+                  const p = tip && m.result ? tipPoints(game.rules, tip, m.result) : null
+                  return (
+                    <li key={m.id} className="flex flex-wrap items-center gap-2 py-1.5 text-sm text-slate-200">
+                      <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                        <TeamBadge team={team(m.home)} size={20} />
+                        <span className="truncate">
+                          {team(m.home)?.name} – {team(m.away)?.name}
+                        </span>
+                        <TeamBadge team={team(m.away)} size={20} />
+                      </span>
+                      {late && !tip && <span className="text-xs text-amber-300" title="Das Spiel hat schon begonnen">nach Anstoß</span>}
+                      <ScoreInput label={`Tipp ${player.name}: ${team(m.home)?.name} gegen ${team(m.away)?.name}`} value={tip} onChange={(s) => onChange(withTip(game, m.id, player.id, s, clock()))} />
+                      <span className={`w-12 rounded px-1 text-center text-xs font-semibold tabular-nums ${p ? pointsClass(p.points, p.exact, p.tendency) : 'text-slate-600'}`}>{p ? `${p.points} P.` : ''}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
+
+      {game.players.length > 0 && day.matches.length > 0 && (
+        <section aria-label="Übersicht des Spieltags" className="rounded-xl border border-slate-700 bg-slate-900 p-3">
+          <h3 className="mb-2 text-sm font-semibold text-white">
+            Übersicht {day.name}
+            {winners.length > 0 && <span className="ml-2 text-xs font-normal text-amber-300">🏅 Spieltagssieg: {winners.map((id) => game.players.find((p) => p.id === id)?.name).join(', ')}</span>}
+          </h3>
+          <div className="overflow-x-auto">
+            <table className="border-separate border-spacing-0 text-sm text-slate-200">
+              <thead>
+                <tr className="text-xs text-slate-400">
+                  <th className="sticky left-0 z-10 bg-slate-900 px-2 pb-1 text-left">Mitspieler</th>
+                  {day.matches.map((m) => (
+                    <th key={m.id} className="px-1 pb-1 font-normal" title={`${team(m.home)?.name} – ${team(m.away)?.name}`}>
+                      <span className="flex flex-col items-center leading-tight">
+                        <span className="whitespace-nowrap">
+                          {team(m.home)?.short}–{team(m.away)?.short}
+                        </span>
+                        <span className="font-semibold text-slate-200 tabular-nums">{scoreText(m.result)}</span>
+                      </span>
+                    </th>
+                  ))}
+                  <th className="px-2 pb-1 text-right">Punkte</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...game.players]
+                  .sort((a, b) => points[b.id] - points[a.id] || a.name.localeCompare(b.name, 'de'))
+                  .map((p) => (
+                    <tr key={p.id}>
+                      <td className="sticky left-0 z-10 border-t border-slate-800 bg-slate-900 px-2 py-1 whitespace-nowrap">
+                        {winners.includes(p.id) && <span className="mr-1">🏅</span>}
+                        {p.name}
+                      </td>
+                      {day.matches.map((m) => {
+                        const tip = game.tips[m.id]?.[p.id]
+                        const r = tip && m.result ? tipPoints(game.rules, tip, m.result) : null
+                        return (
+                          <td key={m.id} className="border-t border-slate-800 px-1 py-1 text-center">
+                            <span className={`inline-block min-w-11 rounded px-1 tabular-nums ${r ? pointsClass(r.points, r.exact, r.tendency) : 'text-slate-400'}`} title={r ? `${r.points} Punkte` : undefined}>
+                              {tip ? scoreText(tip) : '·'}
+                            </span>
+                          </td>
+                        )
+                      })}
+                      <td className="border-t border-slate-800 px-2 py-1 text-right font-bold tabular-nums">{points[p.id]}</td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Grün = genau richtig, hellgrün = richtige Tendenz, grau = daneben. Punkte zählen nur bei Spielen mit Ergebnis.</p>
+        </section>
+      )}
+    </div>
+  )
+}

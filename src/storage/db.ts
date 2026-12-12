@@ -4,13 +4,13 @@ const DB_NAME = 'trainingsplaner'
 // Version 9: change log of the stores that are synced with Google Drive ('changes').
 // Version 10: own page templates of the drawing board. Version 11: week foci of the season planning.
 // Version 12: training attendance (stays on the device). Version 13: home programmes (stay on the device).
-// Version 14: drill series (synced).
-const DB_VERSION = 14
+// Version 14: drill series (synced). Version 15: tip games (stay on the device).
+const DB_VERSION = 15
 
-export type StoreName = 'drills' | 'sessions' | 'teams' | 'days' | 'matches' | 'journal' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'attendance' | 'homePrograms' | 'series'
-const STORES: StoreName[] = ['drills', 'sessions', 'teams', 'days', 'matches', 'journal', 'designs', 'notebooks', 'pageTemplates', 'weeks', 'attendance', 'homePrograms', 'series']
+export type StoreName = 'drills' | 'sessions' | 'teams' | 'days' | 'matches' | 'journal' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'attendance' | 'homePrograms' | 'series' | 'tipGames'
+const STORES: StoreName[] = ['drills', 'sessions', 'teams', 'days', 'matches', 'journal', 'designs', 'notebooks', 'pageTemplates', 'weeks', 'attendance', 'homePrograms', 'series', 'tipGames']
 
-/** Stores synced with Google Drive. Squad, match reports, journal, attendance and home programmes stay on the device only. */
+/** Stores synced with Google Drive. Squad, match reports, journal, attendance, home programmes and tip games stay on the device only. */
 export type SyncedStore = 'drills' | 'sessions' | 'days' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'series'
 export const SYNCED_STORES: SyncedStore[] = ['drills', 'sessions', 'days', 'designs', 'notebooks', 'pageTemplates', 'weeks', 'series']
 export const isSynced = (store: StoreName): store is SyncedStore => (SYNCED_STORES as StoreName[]).includes(store)

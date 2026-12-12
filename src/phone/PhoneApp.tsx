@@ -6,6 +6,7 @@ import { PitchStage, type DropTarget } from '../components/PitchStage'
 import { SessionsView } from '../components/SessionsView'
 import { JournalView } from '../components/JournalView'
 import { TeamsView } from '../components/TeamsView'
+import { TipGameView } from '../components/tipgame/TipGameView'
 import { buttonClass } from '../components/ui'
 import { useFullscreen } from '../hooks/useFullscreen'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
@@ -23,7 +24,7 @@ import { FieldPanel } from '../components/FieldPanel'
 import { useLayoutStore } from '../store/layoutStore'
 import { ShareDialog } from '../share/ShareDialog'
 
-type Tab = 'library' | 'sessions' | 'week' | 'team' | 'journal'
+type Tab = 'library' | 'sessions' | 'week' | 'team' | 'journal' | 'tip'
 
 const TABS: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'library', label: 'Bibliothek', icon: '▦' },
@@ -31,6 +32,7 @@ const TABS: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'week', label: 'Woche', icon: '▤' },
   { tab: 'team', label: 'Team', icon: '👥' },
   { tab: 'journal', label: 'Journal', icon: '✎' },
+  { tab: 'tip', label: 'Tipp', icon: '🎯' },
 ]
 
 /**
@@ -58,7 +60,7 @@ export function PhoneApp() {
     usePlaybackStore.getState().stop()
     useDrillStore.getState().select(null)
     setTab(next)
-    setView(next === 'library' ? 'library' : next === 'journal' ? 'journal' : next === 'team' ? 'teams' : 'sessions')
+    setView(next === 'library' ? 'library' : next === 'journal' ? 'journal' : next === 'team' ? 'teams' : next === 'tip' ? 'tipgame' : 'sessions')
   }
 
   return (
@@ -72,6 +74,8 @@ export function PhoneApp() {
           <JournalView />
         ) : tab === 'team' ? (
           <TeamsView />
+        ) : tab === 'tip' ? (
+          <TipGameView />
         ) : (
           // The week tab is the sessions screen opened in its week mode.
           <SessionsView key={tab} initialMode={tab === 'week' ? 'week' : 'list'} hideModeTabs />

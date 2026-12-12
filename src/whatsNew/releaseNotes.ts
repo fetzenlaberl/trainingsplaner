@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12g',
+    title: 'Neu: Tippspiel',
+    items: [
+      '🎯 Neuer Bereich „Tippspiel“ (auf dem Handy unten „Tipp“): ein eigenes Tippspiel für jede Liga, ein Turnier oder die eigenen Spiele.',
+      'Mannschaften, Spieltage und Mitspieler anlegen – oder den ganzen Spielplan als Text einfügen. Du trägst Tipps und Ergebnisse ein, die App rechnet Punkte, Rangliste und Tabelle.',
+      'Punkte wie im klassischen Tippspiel: richtige Tendenz 3, dazu je 1 für richtige Heim- und Gasttore (einstellbar). Alles bleibt auf deinem Gerät.',
+    ],
+  },
+  {
     id: '2026-12-12f',
     title: 'Notenübersicht der Saison',
     items: [

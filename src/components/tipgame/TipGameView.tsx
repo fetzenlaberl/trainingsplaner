@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState } from 'react'
+import { createId } from '../../teams/match'
+import { createTipGame, currentDay, ranking, type TipGame } from '../../tipgame/tipGame'
+import { deleteTipGame, listTipGames, putTipGames } from '../../tipgame/tipGameDb'
+import { buttonClass, inputClass } from '../ui'
+import { TipDayPanel } from './TipDayPanel'
+import { TipSettings } from './TipSettings'
+import { TipLeagueTable, TipRanking } from './TipTables'
+
+type Tab = 'days' | 'ranking' | 'table' | 'settings'
+const TABS: { key: Tab; name: string }[] = [
+  { key: 'days', name: 'Spieltage' },
+  { key: 'ranking', name: 'Rangliste' },
+  { key: 'table', name: 'Tabelle' },
+  { key: 'settings', name: 'Einstellungen' },
+]
+
+const LAST_KEY = 'trainingsplaner.tipGame'
+
+function seasonGuess(): string {
+  const d = new Date()
+  const y = d.getMonth() >= 6 ? d.getFullYear() : d.getFullYear() - 1
+  return `${y}/${String((y + 1) % 100).padStart(2, '0')}`
+}
+
+/** "🎯 Tippspiel": own competitions, kept by the game master on this device. */
+export function TipGameView() {
+  const [games, setGames] = useState<TipGame[] | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(() => localStorage.getItem(LAST_KEY))
+  const [tab, setTab] = useState<Tab>('days')
+  const [dayId, setDayId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const saveFailed = useRef(false)
+
+  useEffect(() => {
+    let cancelled = false
+    listTipGames().then(
+      (list) => {
+        if (!cancelled) setGames(list.sort((a, b) => b.updatedAt - a.updatedAt))
+      },
+      (err) => {
+        console.error(err)
+        if (!cancelled) {
+          setGames([])
+          setError('Die Tippspiele konnten nicht geladen werden.')
+        }
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const game = games?.find((g) => g.id === selectedId) ?? games?.[0] ?? null
+  const shownDayId = dayId && game?.days.some((d) => d.id === dayId) ? dayId : (game && currentDay(game)?.id) || null
+
+  function select(id: string) {
+    setSelectedId(id)
+    setDayId(null)
+    localStorage.setItem(LAST_KEY, id)
+  }
+
+  function save(next: TipGame) {
+    setGames((list) => (list ?? []).map((g) => (g.id === next.id ? next : g)))
+    putTipGames([next]).then(
+      () => {
+        if (saveFailed.current) setError(null)
+        saveFailed.current = false
+      },
+      (err) => {
+        console.error(err)
+        saveFailed.current = true
+        setError('Speichern hat nicht geklappt – bitte noch einmal ändern oder die Seite neu laden.')
+      },
+    )
+  }
+
+  function handleNew() {
+    const g = { ...createTipGame(createId('tg'), Date.now(), seasonGuess()), name: games?.length ? `Tippspiel ${games.length + 1}` : 'Tippspiel' }
+    setGames((list) => [g, ...(list ?? [])])
+    void putTipGames([g]).catch((err) => {
+      console.error(err)
+      setError('Speichern hat nicht geklappt.')
+    })
+    select(g.id)
+    setTab('settings')
+  }
+
+  function handleDelete(g: TipGame) {
+    setGames((list) => (list ?? []).filter((x) => x.id !== g.id))
+    void deleteTipGame(g.id).catch((err) => console.error(err))
+    setSelectedId(null)
+  }
+
+  if (games === null) return <p className="p-4 text-sm text-slate-400">Wird geladen …</p>
+
+  const leader = game ? ranking(game).find((r) => r.rank === 1 && r.points > 0) : undefined
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      <div className="flex shrink-0 flex-col gap-2 border-b border-slate-700 bg-slate-900 px-3 pt-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-lg" aria-hidden="true">
+            🎯
+          </span>
+          {games.length > 0 && game ? (
+            <select className={`${inputClass} min-w-0 flex-1 sm:max-w-80 sm:flex-none`} aria-label="Tippspiel" value={game.id} onChange={(e) => select(e.target.value)}>
+              {games.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                  {g.season ? ` (${g.season})` : ''}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="flex-1 text-sm text-slate-400">Noch kein Tippspiel</span>
+          )}
+          <button type="button" className={buttonClass} onClick={handleNew}>
+            + Neues Tippspiel
+          </button>
+          {game && (
+            <span className="text-xs text-slate-400">
+              {game.players.length} Mitspieler · {game.days.length} Spieltage
+              {leader && ` · vorne: ${leader.name} (${leader.points})`}
+            </span>
+          )}
+        </div>
+        {game && (
+          <nav aria-label="Bereiche des Tippspiels" className="-mb-px flex gap-1 overflow-x-auto">
+            {TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                aria-current={tab === t.key ? 'page' : undefined}
+                onClick={() => setTab(t.key)}
+                className={`min-h-10 shrink-0 rounded-t-md border-b-2 px-3 text-sm font-medium ${tab === t.key ? 'border-emerald-500 bg-slate-800 text-white' : 'border-transparent text-slate-400 hover:text-white'}`}
+              >
+                {t.name}
+              </button>
+            ))}
+          </nav>
+        )}
+      </div>
+      <main className="min-h-0 flex-1 overflow-y-auto p-3">
+        <div className="mx-auto flex max-w-5xl flex-col gap-3">
+          {error && <p className="rounded-lg bg-red-900/50 px-3 py-2 text-sm text-red-200">{error}</p>}
+          {!game ? (
+            <div className="rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300">
+              <p className="mb-2 font-semibold text-white">Tippspiel für deine Gruppe</p>
+              <p>
+                Lege ein Tippspiel an – für jede Liga, ein Turnier oder die eigenen Spiele. Du trägst Mannschaften, Spieltage und Mitspieler ein, sammelst die Tipps (z. B. aus der WhatsApp-Gruppe) und die Ergebnisse; Rangliste und Tabelle rechnet die App. Alles bleibt auf diesem Gerät.
+              </p>
+            </div>
+          ) : tab === 'days' ? (
+            <TipDayPanel game={game} dayId={shownDayId} onDay={setDayId} onChange={save} />
+          ) : tab === 'ranking' ? (
+            <TipRanking game={game} />
+          ) : tab === 'table' ? (
+            <TipLeagueTable game={game} />
+          ) : (
+            <TipSettings key={game.id} game={game} onChange={save} onDelete={() => handleDelete(game)} />
+          )}
+        </div>
+      </main>
+    </div>
+  )
+}

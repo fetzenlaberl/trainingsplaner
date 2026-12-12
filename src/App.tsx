@@ -16,6 +16,7 @@ import { SessionsView } from './components/SessionsView'
 import { TeamsView } from './components/TeamsView'
 import { JournalView } from './components/JournalView'
 import { BoardView } from './components/board/BoardView'
+import { TipGameView } from './components/tipgame/TipGameView'
 import { Timeline } from './components/Timeline'
 import { buttonClass } from './components/ui'
 import { useFullscreen } from './hooks/useFullscreen'
@@ -46,6 +47,7 @@ const VIEWS: { view: View; label: string }[] = [
   { view: 'teams', label: 'Mannschaft' },
   { view: 'journal', label: 'Journal' },
   { view: 'board', label: 'Zeichenbrett' },
+  { view: 'tipgame', label: 'Tippspiel' },
 ]
 
 export default function App() {
@@ -265,6 +267,8 @@ function DesktopApp() {
             <JournalView />
           ) : view === 'board' ? (
             <BoardView />
+          ) : view === 'tipgame' ? (
+            <TipGameView />
           ) : (
             <TeamsView />
           )}
