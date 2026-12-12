@@ -3,6 +3,7 @@ import { absenceKindInfo, absenceOn, absenceReason } from '../teams/absence'
 import { useEffect, useState } from 'react'
 import { LiveMatch } from './LiveMatch'
 import { RotationPanel } from './RotationPanel'
+import { plannedMinutes } from '../teams/rotation'
 import { OpponentPlayersEditor } from './tagging/OpponentPlayersEditor'
 import {
   createEvent,
@@ -330,7 +331,11 @@ function MatchView({ match, teamName, header }: { match: Match; teamName: string
 
 /** Minutes, goals, assists and cards of everyone who played. */
 function MinutesTable({ match }: { match: Match }) {
-  const played = playedStats(matchPlayerStats(match))
+  const all = matchPlayerStats(match)
+  const planned = match.rotation ? plannedMinutes(match.rotation) : null
+  // With a plan, also the players who were planned but did not play.
+  const benched = new Set(all.filter((s) => !s.appeared).map((s) => s.playerId))
+  const played = playedStats(planned ? all.map((s) => (planned.get(s.playerId) ? { ...s, appeared: true } : s)) : all)
   if (played.length === 0) return null
   const cell = 'px-2 py-1 text-right tabular-nums'
   return (
@@ -344,6 +349,11 @@ function MinutesTable({ match }: { match: Match }) {
             <tr>
               <th className="px-2 py-1 text-left font-normal">Spieler</th>
               <th className={`${cell} font-normal`}>Min.</th>
+              {planned && (
+                <th className={`${cell} font-normal`} title="Laut Wechselplan">
+                  Plan
+                </th>
+              )}
               <th className={`${cell} font-normal`} title="Tore">⚽</th>
               <th className={`${cell} font-normal`} title="Vorlagen">Vorl.</th>
               <th className={`${cell} font-normal`} title="Karten">Karten</th>
@@ -354,9 +364,14 @@ function MinutesTable({ match }: { match: Match }) {
               <tr key={s.playerId} className="border-t border-slate-800">
                 <td className="px-2 py-1">
                   <span className="inline-block w-7 text-right font-semibold text-slate-400 tabular-nums">{s.number}</span> {s.name || 'Spieler'}
-                  {!s.started && <span className="ml-1 text-xs text-slate-400">(eingewechselt)</span>}
+                  {benched.has(s.playerId) ? (
+                    <span className="ml-1 text-xs text-amber-300">(nicht gespielt)</span>
+                  ) : (
+                    !s.started && <span className="ml-1 text-xs text-slate-400">(eingewechselt)</span>
+                  )}
                 </td>
                 <td className={cell}>{s.minutes ?? '?'}</td>
+                {planned && <PlanCell plan={planned.get(s.playerId) ?? 0} played={s.minutes} />}
                 <td className={cell}>{s.goals || ''}</td>
                 <td className={cell}>{s.assists || ''}</td>
                 <td className={cell}>{['🟨'.repeat(s.yellow), '🟧'.repeat(s.yellowRed), '🟥'.repeat(s.red)].join('')}</td>
@@ -365,10 +380,22 @@ function MinutesTable({ match }: { match: Match }) {
           </tbody>
         </table>
       </div>
+      {planned && (
+        <p className="mt-2 text-xs text-slate-400">Plan = Minuten laut Wechselplan; gelb = mindestens 5 Minuten Unterschied.</p>
+      )}
       {played.some((s) => s.minutes === null) && (
         <p className="mt-2 text-xs text-slate-400">? = bei einem Wechsel oder Platzverweis fehlt die Minute.</p>
       )}
     </section>
+  )
+}
+
+function PlanCell({ plan, played }: { plan: number; played: number | null }) {
+  const off = played !== null && Math.abs(played - plan) >= 5
+  return (
+    <td className={`px-2 py-1 text-right tabular-nums ${off ? 'text-amber-300' : 'text-slate-400'}`} title={off && played !== null ? `${played - plan > 0 ? '+' : ''}${played - plan} Min. gegenüber dem Plan` : undefined}>
+      {plan}
+    </td>
   )
 }
 

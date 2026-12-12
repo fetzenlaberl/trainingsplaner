@@ -4,7 +4,7 @@
 import { homeShare, homeShareText, type HomeEntry } from './homeProgram'
 import type { Attendance } from './attendance'
 import { matchOutcome, matchScore, type Match } from './match'
-import { matchPlayerStats } from './matchStats'
+import { matchLength, matchPlayerStats } from './matchStats'
 import type { Team } from './team'
 import { absenceDays } from './absence'
 
@@ -89,6 +89,10 @@ export interface PlayerSeasonRow {
   starts: number
   /** Sum of the known minutes */
   minutes: number
+  /** Minutes of the matches the player was in the line-up for (starter or bench) */
+  possibleMinutes: number
+  /** minutes / possibleMinutes in percent, null without such matches */
+  playPct: number | null
   /** Matches where the minutes were unknown (missing minute at a substitution) */
   unknownMinutes: number
   goals: number
@@ -119,6 +123,8 @@ function emptyRow(playerId: string, name: string, number: string, inSquad: boole
     appearances: 0,
     starts: 0,
     minutes: 0,
+    possibleMinutes: 0,
+    playPct: null,
     unknownMinutes: 0,
     goals: 0,
     assists: 0,
@@ -146,11 +152,17 @@ export function playerSeasonRows(
     rows.set(p.id, row)
   }
   for (const m of matches) {
+    // Playing time share: every match the player was in the line-up for counts in full.
+    for (const p of m.players) {
+      const row = rows.get(p.playerId)
+      if (row) row.possibleMinutes += matchLength(m)
+    }
     for (const s of matchPlayerStats(m)) {
       let row = rows.get(s.playerId)
       if (!row) {
         if (!s.appeared) continue
         row = emptyRow(s.playerId, s.name, s.number, false)
+        row.possibleMinutes = matchLength(m)
         rows.set(s.playerId, row)
       }
       if (!s.appeared) continue
@@ -176,6 +188,7 @@ export function playerSeasonRows(
   }
   for (const row of rows.values()) {
     row.attendancePct = row.trainings ? Math.round((row.present / row.trainings) * 100) : null
+    row.playPct = row.possibleMinutes ? Math.round((row.minutes / row.possibleMinutes) * 100) : null
     const share = homeShare(home, row.playerId)
     row.homeRecorded = share.recorded
     row.homeDone = share.done
@@ -186,7 +199,7 @@ export function playerSeasonRows(
   return [...rows.values()]
 }
 
-export type SortKey = 'number' | 'name' | 'attendancePct' | 'homePct' | 'absenceDays' | 'appearances' | 'starts' | 'minutes' | 'goals' | 'assists' | 'cards'
+export type SortKey = 'number' | 'name' | 'attendancePct' | 'homePct' | 'absenceDays' | 'appearances' | 'starts' | 'minutes' | 'playPct' | 'goals' | 'assists' | 'cards'
 
 export const SORT_COLUMNS: { key: SortKey; name: string; title: string }[] = [
   { key: 'number', name: 'Nr.', title: 'Rückennummer' },
@@ -197,6 +210,7 @@ export const SORT_COLUMNS: { key: SortKey; name: string; title: string }[] = [
   { key: 'appearances', name: 'Einsätze', title: 'Spiele mit Einsatz' },
   { key: 'starts', name: 'Startelf', title: 'davon in der Startelf' },
   { key: 'minutes', name: 'Minuten', title: 'Spielminuten' },
+  { key: 'playPct', name: 'Spielzeit', title: 'Spielzeit: Minuten von den möglichen Minuten der Spiele, in deren Aufstellung (Startelf oder Bank) der Spieler stand' },
   { key: 'goals', name: 'Tore', title: 'Tore' },
   { key: 'assists', name: 'Vorl.', title: 'Vorlagen' },
   { key: 'cards', name: 'Karten', title: 'Gelb / Gelb-Rot / Rot' },
@@ -220,6 +234,8 @@ export function sortRows(rows: PlayerSeasonRow[], key: SortKey, descending: bool
         return r.attendancePct ?? -1
       case 'homePct':
         return r.homePct ?? -1
+      case 'playPct':
+        return r.playPct ?? -1
       case 'cards':
         return cardWeight(r)
       default:
@@ -277,6 +293,7 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
     'Einsätze',
     'Startelf',
     'Minuten',
+    'Spielzeit %',
     'Tore',
     'Vorlagen',
     'Gelb',
@@ -302,6 +319,7 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
       r.appearances,
       r.starts,
       r.minutes,
+      r.playPct ?? '',
       r.goals,
       r.assists,
       r.yellow,

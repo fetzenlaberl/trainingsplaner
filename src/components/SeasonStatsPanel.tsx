@@ -190,6 +190,9 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
                     {r.minutes}
                     {r.unknownMinutes > 0 && <span title="In mindestens einem Spiel fehlt bei einem Wechsel oder Platzverweis die Minute">*</span>}
                   </td>
+                  <td className={num} title={r.possibleMinutes ? `${r.minutes} von ${r.possibleMinutes} möglichen Minuten` : 'In keiner Aufstellung'}>
+                    {r.playPct === null ? '–' : `${r.playPct} %`}
+                  </td>
                   <td className={num}>{r.goals || ''}</td>
                   <td className={num}>{r.assists || ''}</td>
                   <td className={num} title="Gelb / Gelb-Rot / Rot">
@@ -203,7 +206,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
       )}
       <TagSeasonSection team={team} matches={matches} />
       <p className="text-xs text-slate-400">
-        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Heim = Heimprogramm (gemacht, „teilweise“ zählt halb, von allen eingetragenen Wochen). Ausfall = Tage verletzt, krank, Urlaub … laut Kader im Zeitraum bis heute. Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
+        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Heim = Heimprogramm (gemacht, „teilweise“ zählt halb, von allen eingetragenen Wochen). Ausfall = Tage verletzt, krank, Urlaub … laut Kader im Zeitraum bis heute. Spielzeit = Minuten von den möglichen Minuten der Spiele, in deren Aufstellung der Spieler stand. Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
       </p>
     </div>
   )
