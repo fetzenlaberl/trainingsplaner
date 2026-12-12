@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12l',
+    title: 'Spieler im Fokus: Sichtungsberichte',
+    items: [
+      '📝 Sichtung: nach jedem Spiel Datum, Spiel, Minuten, Position, Note und Eindruck festhalten – am Platz auch gleich für einen neuen Spieler.',
+      'Beim Spieler: wie oft und wann zuletzt gesehen, Ø Note und der Verlauf als Linie.',
+    ],
+  },
+  {
     id: '2026-12-12k',
     title: 'Neu: Spieler im Fokus',
     items: [

@@ -44,7 +44,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 37: tip games (`tipGames`: own competitions with teams, match days, fellow players and tips).
 // Version 38: tip games with a finished season (`closed`), prizes (`prizes`) and winners of earlier seasons (`honors`).
 // Version 39: players in focus (`scouts`, scouting of players of other clubs).
-export const BACKUP_VERSION = 39
+// Version 40: observation reports of players in focus (`scouts[].reports`).
+export const BACKUP_VERSION = 40
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

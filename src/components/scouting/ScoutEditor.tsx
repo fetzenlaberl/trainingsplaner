@@ -16,6 +16,7 @@ import {
 } from '../../scouting/scout'
 import { dangerButtonClass, inputClass, toggleButtonClass } from '../ui'
 import { LinesField, MarkBadge, MarkButtons, PositionPicker } from './ScoutParts'
+import { ScoutReports } from './ScoutReports'
 
 const box = 'flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3'
 const field = 'flex flex-col gap-1 text-xs text-slate-400'
@@ -192,6 +193,8 @@ export function ScoutEditor({ player, today, onChange, onDelete }: { player: Sco
           . Nochmal antippen löscht die Note. Der Schnitt zählt nur, was bewertet ist; jeder Bereich zählt gleich.
         </p>
       </Section>
+
+      <ScoutReports player={player} today={today} onChange={onChange} />
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Section title="Stärken und Schwächen">

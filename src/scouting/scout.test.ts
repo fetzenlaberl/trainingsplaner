@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageOf, ageText, areaAverage, bornInput, createScout, filterScouts, linesOf, overallAverage, parseBorn, positionList, scoutFromData, sortScouts, type ScoutPlayer } from './scout'
+import { ageOf, ageText, areaAverage, bornInput, createReport, createScout, dateText, daysBetween, filterScouts, linesOf, overallAverage, parseBorn, positionList, reportSummary, scoutFromData, sortedReports, sortScouts, type ScoutPlayer, type ScoutReport } from './scout'
 
 const p = (id: string, c: Partial<ScoutPlayer> = {}): ScoutPlayer => ({ ...createScout(id, 1), ...c })
 
@@ -57,5 +57,35 @@ describe('players in focus', () => {
     const x = scoutFromData(JSON.parse(JSON.stringify(raw)))!
     expect([x.born, x.height, x.positions, x.ratings, x.traits, x.links, x.status, x.priority, x.foot]).toEqual(['', null, ['ST', 'IV'], { passing: 4 }, ['Ehrgeizig'], ['https://example.org/video'], 'watch', 'B', 'left'])
     expect(scoutFromData({ name: 'x' })).toBeNull()
+  })
+})
+
+describe('observation reports', () => {
+  const r = (id: string, date: string, mark: number, extra: Partial<ScoutReport> = {}): ScoutReport => ({ ...createReport(id, date, null), mark, ...extra })
+
+  it('sums up reports: count, average, areas, last seen, trend', () => {
+    const x = p('a', { reports: [r('1', '2026-10-01', 3, { minutes: 90, areas: { technique: 4 } }), r('2', '2026-11-20', 5, { minutes: 45, areas: { technique: 5, athletics: 3 } }), r('3', '2026-11-01', 0)] })
+    const s = reportSummary(x)
+    expect([s.count, s.average, s.areas, s.last, s.minutes]).toEqual([3, 4, { technique: 4.5, athletics: 3 }, '2026-11-20', 135])
+    expect(s.marks).toEqual([
+      { date: '2026-10-01', mark: 3 },
+      { date: '2026-11-20', mark: 5 },
+    ])
+    expect(sortedReports(x).map((y) => y.id)).toEqual(['2', '3', '1'])
+    expect(daysBetween('2026-11-20', '2026-12-12')).toBe(22)
+    expect(dateText('2026-11-20')).toBe('20.11.2026')
+  })
+
+  it('sorts by last seen and finds words in reports', () => {
+    const list = [p('a', { name: 'A', reports: [r('1', '2026-10-01', 3)] }), p('b', { name: 'B', reports: [r('2', '2026-11-01', 3, { notes: 'Starker Antritt' })] }), p('c', { name: 'C' })]
+    expect(sortScouts(list, 'seen').map((y) => y.id)).toEqual(['b', 'a', 'c'])
+    expect(filterScouts(list, { text: 'antritt', status: 'all', position: '' }).map((y) => y.id)).toEqual(['b'])
+  })
+
+  it('cleans reports when loading', () => {
+    const raw = { ...p('a'), reports: [{ ...r('1', '2026-10-01', 4), minutes: 400, position: 'XX', areas: { technique: 9, tactics: 2 } }, { id: 'bad', date: '1.10.2026' }] }
+    const x = scoutFromData(JSON.parse(JSON.stringify(raw)))!
+    expect(x.reports).toEqual([{ ...r('1', '2026-10-01', 4), minutes: null, position: null, areas: { tactics: 2 } }])
+    expect('reports' in scoutFromData(JSON.parse(JSON.stringify(p('b'))))!).toBe(false)
   })
 })

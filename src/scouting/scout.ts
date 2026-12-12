@@ -152,9 +152,78 @@ export interface ScoutPlayer {
   contact: string
   links: string[]
   notes: string
+  /** Observations, newest first not guaranteed (see `sortedReports`) */
+  reports?: ScoutReport[]
   createdAt: number
   updatedAt: number
 }
+
+/** One observation of the player (Sichtungsbericht). */
+export interface ScoutReport {
+  id: string
+  /** JJJJ-MM-TT */
+  date: string
+  /** Match or occasion, e.g. "SV Nordtal U19 – FC Süd 2:1" or "Training" */
+  match: string
+  /** Minutes seen (null = unknown) */
+  minutes: number | null
+  position: Position | null
+  /** Overall mark of this observation 1–5 (0 = none) */
+  mark: number
+  /** Optional marks per area for this observation */
+  areas: Partial<Record<AreaKey, number>>
+  notes: string
+  /** Who watched (e.g. "Co-Trainer"); empty = me */
+  observer: string
+}
+
+export const MAX_REPORTS = 100
+
+export function createReport(id: string, today: string, position: Position | null): ScoutReport {
+  return { id, date: today, match: '', minutes: null, position, mark: 0, areas: {}, notes: '', observer: '' }
+}
+
+/** Newest first. */
+export const sortedReports = (p: ScoutPlayer): ScoutReport[] => [...(p.reports ?? [])].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+
+export interface ReportSummary {
+  count: number
+  /** Average of the report marks (null = none) */
+  average: number | null
+  /** Average per area over the reports */
+  areas: Partial<Record<AreaKey, number>>
+  last: string | null
+  minutes: number
+  /** Marks in time order (oldest first) for the trend */
+  marks: { date: string; mark: number }[]
+}
+
+const avg = (list: number[]) => (list.length ? Math.round((list.reduce((s, v) => s + v, 0) / list.length) * 10) / 10 : null)
+
+export function reportSummary(p: ScoutPlayer): ReportSummary {
+  const reports = sortedReports(p)
+  const areas: Partial<Record<AreaKey, number>> = {}
+  for (const a of AREAS) {
+    const v = avg(reports.flatMap((r) => (r.areas[a.key] ? [r.areas[a.key]!] : [])))
+    if (v !== null) areas[a.key] = v
+  }
+  return {
+    count: reports.length,
+    average: avg(reports.flatMap((r) => (r.mark ? [r.mark] : []))),
+    areas,
+    last: reports[0]?.date ?? null,
+    minutes: reports.reduce((n, r) => n + (r.minutes ?? 0), 0),
+    marks: reports
+      .filter((r) => r.mark)
+      .reverse()
+      .map((r) => ({ date: r.date, mark: r.mark })),
+  }
+}
+
+/** Days between two dates JJJJ-MM-TT. */
+export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000)
+
+export const dateText = (d: string) => (d.length === 10 ? `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}` : d)
 
 export function createScout(id: string, now: number): ScoutPlayer {
   return {
@@ -244,10 +313,11 @@ export const linesOf = (text: string): string[] =>
     .filter(Boolean)
     .slice(0, MAX_LIST)
 
-export type ScoutSort = 'priority' | 'name' | 'age' | 'level' | 'changed'
+export type ScoutSort = 'priority' | 'name' | 'age' | 'level' | 'seen' | 'changed'
 export const SORTS: { key: ScoutSort; name: string }[] = [
   { key: 'priority', name: 'Priorität' },
   { key: 'level', name: 'Einschätzung' },
+  { key: 'seen', name: 'Zuletzt gesehen' },
   { key: 'age', name: 'Alter' },
   { key: 'name', name: 'Name' },
   { key: 'changed', name: 'Zuletzt geändert' },
@@ -270,6 +340,7 @@ export function sortScouts(list: ScoutPlayer[], sort: ScoutSort): ScoutPlayer[] 
     // youngest first
     age: (a, b) => bornKey(b).localeCompare(bornKey(a)) || byName(a, b),
     level: (a, b) => score(b) - score(a) || byName(a, b),
+    seen: (a, b) => (reportSummary(b).last ?? '').localeCompare(reportSummary(a).last ?? '') || byName(a, b),
     changed: (a, b) => b.updatedAt - a.updatedAt,
   }
   return [...list].sort(cmp[sort])
@@ -287,7 +358,7 @@ export function filterScouts(list: ScoutPlayer[], f: ScoutFilter): ScoutPlayer[]
     if (f.status === 'open' && (p.status === 'signed' || p.status === 'dropped')) return false
     if (f.status !== 'open' && f.status !== 'all' && p.status !== f.status) return false
     if (f.position && !p.positions.includes(f.position)) return false
-    const hay = [p.name, p.club, p.squad, p.league, ...p.strengths, ...p.weaknesses, ...p.traits, p.notes, p.character].join(' ').toLowerCase()
+    const hay = [p.name, p.club, p.squad, p.league, ...p.strengths, ...p.weaknesses, ...p.traits, p.notes, p.character, ...(p.reports ?? []).flatMap((r) => [r.match, r.notes])].join(' ').toLowerCase()
     return words.every((w) => hay.includes(w))
   })
 }
@@ -309,6 +380,27 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
       const m = mark(v)
       if (CRITERION_KEYS.has(k) && m >= 1) ratings[k] = m
     }
+  const reports: ScoutReport[] = []
+  for (const r of Array.isArray(value.reports) ? value.reports : []) {
+    if (!isRecord(r) || typeof r.id !== 'string' || typeof r.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.date) || reports.length >= MAX_REPORTS) continue
+    const areas: Partial<Record<AreaKey, number>> = {}
+    if (isRecord(r.areas))
+      for (const a of AREAS) {
+        const m = mark(r.areas[a.key])
+        if (m >= 1) areas[a.key] = m
+      }
+    reports.push({
+      id: r.id,
+      date: r.date,
+      match: text(r.match, 120),
+      minutes: typeof r.minutes === 'number' && Number.isInteger(r.minutes) && r.minutes >= 0 && r.minutes <= 150 ? r.minutes : null,
+      position: SCOUT_POSITIONS.includes(r.position as Position) ? (r.position as Position) : null,
+      mark: mark(r.mark),
+      areas,
+      notes: text(r.notes, MAX_TEXT),
+      observer: text(r.observer, 60),
+    })
+  }
   const born = typeof value.born === 'string' && /^\d{4}(-\d{2}-\d{2})?$/.test(value.born) ? value.born : ''
   const height = typeof value.height === 'number' && Number.isInteger(value.height) && value.height >= 100 && value.height <= 230 ? value.height : null
   const positions = Array.isArray(value.positions) ? [...new Set(value.positions.filter((p): p is Position => SCOUT_POSITIONS.includes(p as Position)))] : []
@@ -336,6 +428,7 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
     contact: text(value.contact, 500),
     links: list(value.links).filter((l) => /^https?:\/\//i.test(l)),
     notes: text(value.notes, MAX_TEXT),
+    ...(reports.length ? { reports } : {}),
     createdAt: typeof value.createdAt === 'number' ? value.createdAt : 0,
     updatedAt: typeof value.updatedAt === 'number' ? value.updatedAt : 0,
   }

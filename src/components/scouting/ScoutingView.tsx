@@ -4,8 +4,11 @@ import { useIsPhone } from '../../hooks/useIsPhone'
 import type { Position } from '../../teams/team'
 import {
   ageOf,
+  createReport,
   createScout,
+  dateText,
   filterScouts,
+  reportSummary,
   overallAverage,
   positionName,
   SCOUT_POSITIONS,
@@ -19,6 +22,7 @@ import {
 import { deleteScout, listScouts, putScouts } from '../../scouting/scoutDb'
 import { buttonClass, inputClass } from '../ui'
 import { ScoutEditor } from './ScoutEditor'
+import { ReportForm } from './ScoutReports'
 import { MarkBadge } from './ScoutParts'
 
 const SORT_KEY = 'trainingsplaner.scoutSort'
@@ -32,6 +36,7 @@ function ScoutCard({ p, today, active, onOpen }: { p: ScoutPlayer; today: string
   const status = STATUSES.find((s) => s.key === p.status)!
   const age = ageOf(p.born, today)
   const done = p.status === 'signed' || p.status === 'dropped'
+  const seen = reportSummary(p)
   return (
     <button
       type="button"
@@ -65,6 +70,11 @@ function ScoutCard({ p, today, active, onOpen }: { p: ScoutPlayer; today: string
             Niveau {p.level || '–'} · Potenzial {p.potential || '–'}
           </span>
         )}
+        {seen.count > 0 && (
+          <span title="Sichtungen">
+            👁 {seen.count}× · {dateText(seen.last!).slice(0, 6)}
+          </span>
+        )}
       </span>
     </button>
   )
@@ -79,6 +89,11 @@ export function ScoutingView() {
   const [filter, setFilter] = useState<ScoutFilter>({ text: '', status: 'open', position: '' })
   const [sort, setSort] = useState<ScoutSort>(() => (SORTS.some((s) => s.key === localStorage.getItem(SORT_KEY)) ? (localStorage.getItem(SORT_KEY) as ScoutSort) : 'priority'))
   const [today] = useState(todayText)
+  const [quick, setQuick] = useState(false)
+  const [quickFor, setQuickFor] = useState<string>('')
+  const [quickName, setQuickName] = useState('')
+  const [quickClub, setQuickClub] = useState('')
+  const [quickKey, setQuickKey] = useState(0)
   const saveFailed = useRef(false)
 
   useEffect(() => {
@@ -140,10 +155,24 @@ export function ScoutingView() {
 
   const list = (
     <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
-        <input className={`${inputClass} min-w-0 flex-1`} type="search" aria-label="Suchen" placeholder="Name, Verein, Stärke …" value={filter.text} onChange={(e) => setFilter({ ...filter, text: e.target.value })} />
-        <button type="button" className={buttonClass} onClick={add}>
+      <div className="flex flex-wrap gap-2">
+        <input className={`${inputClass} min-w-0 basis-full`} type="search" aria-label="Suchen" placeholder="Name, Verein, Stärke …" value={filter.text} onChange={(e) => setFilter({ ...filter, text: e.target.value })} />
+        <button type="button" className={`${buttonClass} flex-1 justify-center`} onClick={add}>
           + Spieler
+        </button>
+        <button
+          type="button"
+          className={`${buttonClass} flex-1 justify-center`}
+          title="Schnell eine Sichtung festhalten – auch für einen neuen Spieler"
+          onClick={() => {
+            setQuick(true)
+            setQuickFor(openId ?? '')
+            setQuickName('')
+            setQuickClub('')
+            setQuickKey((k) => k + 1)
+          }}
+        >
+          📝 Sichtung
         </button>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -205,6 +234,47 @@ export function ScoutingView() {
     </div>
   )
 
+  const quickPlayer = all.find((p) => p.id === quickFor) ?? null
+  const quickSheet = quick && (
+    <div role="dialog" aria-modal="true" aria-label="Sichtung festhalten" className="fixed inset-0 z-50 overflow-y-auto bg-slate-950 p-3 sm:p-6">
+      <div className="mx-auto flex max-w-2xl flex-col gap-3">
+        <h2 className="text-lg font-semibold text-white">📝 Sichtung festhalten</h2>
+        <label className="flex flex-col gap-1 text-xs text-slate-400">
+          Spieler
+          <select className={inputClass} value={quickFor} onChange={(e) => setQuickFor(e.target.value)}>
+            <option value="">+ Neuer Spieler …</option>
+            {sortScouts(all.filter((p) => p.status !== 'dropped'), 'name').map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name || 'Ohne Namen'}
+                {p.club ? ` (${p.club})` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        {!quickPlayer && (
+          <div className="grid grid-cols-2 gap-2">
+            <input className={inputClass} aria-label="Name des neuen Spielers" placeholder="Name oder Rückennummer" value={quickName} maxLength={80} onChange={(e) => setQuickName(e.target.value)} />
+            <input className={inputClass} aria-label="Verein des neuen Spielers" placeholder="Verein" value={quickClub} maxLength={80} onChange={(e) => setQuickClub(e.target.value)} />
+          </div>
+        )}
+        <ReportForm
+          key={`${quickKey}-${quickPlayer?.id ?? 'new'}`}
+          report={createReport(createId('rep'), today, quickPlayer?.positions[0] ?? null)}
+          player={quickPlayer}
+          saveLabel="✓ Sichtung speichern"
+          onCancel={() => setQuick(false)}
+          onSave={(r) => {
+            const now = Date.now()
+            const base = quickPlayer ?? { ...createScout(createId('scout'), now), name: quickName.trim() || 'Neuer Spieler', club: quickClub.trim(), ...(r.position ? { positions: [r.position] } : {}) }
+            save({ ...base, reports: [...(base.reports ?? []), r], updatedAt: now })
+            setQuick(false)
+            setOpenId(base.id)
+          }}
+        />
+      </div>
+    </div>
+  )
+
   const editor = open && <ScoutEditor key={open.id} player={open} today={today} onChange={save} onDelete={() => remove(open)} />
 
   if (phone)
@@ -220,6 +290,7 @@ export function ScoutingView() {
         ) : (
           list
         )}
+        {quickSheet}
       </div>
     )
 
@@ -229,6 +300,7 @@ export function ScoutingView() {
       <section className="min-w-0 flex-1 overflow-y-auto p-4">
         {editor || <p className="text-sm text-slate-400">{all.length ? 'Wähle links einen Spieler.' : ''}</p>}
       </section>
+      {quickSheet}
     </div>
   )
 }
