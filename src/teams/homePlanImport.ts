@@ -205,7 +205,7 @@ export function planFromPdf(pages: PdfText[][], from: string): PlanRow[] {
 }
 
 /** Text pieces joined to lines (same height), top to bottom. */
-function linesOf(items: PdfText[]): string[] {
+export function linesOf(items: PdfText[]): string[] {
   const sorted = [...items].sort((a, b) => b.y - a.y || a.x - b.x)
   const lines: { y: number; parts: PdfText[] }[] = []
   for (const t of sorted) {

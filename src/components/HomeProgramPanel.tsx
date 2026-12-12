@@ -37,6 +37,7 @@ import { shareOrDownload } from '../export/share'
 import { HOME_FILE_EXTENSION, HomeFileError, homeProgramToFile, parseHomeProgramFile, type ParsedHomeFile } from '../teams/homeProgramFile'
 import { HomeImportDialog } from './HomeImportDialog'
 import { HomeUnitsEditor } from './HomeUnitsEditor'
+import { HomeResultsDialog } from './HomeResultsDialog'
 import { homeProgramMessage } from '../export/messages'
 
 const clock = () => Date.now()
@@ -199,6 +200,7 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
   const periods = programPeriods(program)
   const [period, setPeriod] = useState(() => currentPeriod(program, today))
   const [messageOpen, setMessageOpen] = useState(false)
+  const [resultsOpen, setResultsOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [withList, setWithList] = useState(false)
   const shown = periods.includes(period) ? period : periods[0]
@@ -306,6 +308,18 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
           CSV (Excel)
         </button>
       </div>
+      {resultsOpen && (
+        <HomeResultsDialog
+          program={program}
+          team={team}
+          shown={shown}
+          onClose={() => setResultsOpen(false)}
+          onApply={(next) => {
+            onChange(next)
+            setResultsOpen(false)
+          }}
+        />
+      )}
       {messageOpen && (
         <MessageDialog
           title="Heimprogramm an die Gruppe"
@@ -427,6 +441,9 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
               ))}
               <span className="text-slate-500">· {counts.open} offen</span>
               <span className="flex-1" />
+              <button type="button" className={buttonClass} onClick={() => setResultsOpen(true)} title="Meldungen aus der Gruppe oder eine Tabelle (CSV/PDF) einlesen">
+                📥 Ergebnisse einlesen
+              </button>
               <button type="button" className={buttonClass} onClick={() => onChange(allDone(program, shown, team, clock()))} disabled={counts.open === 0}>
                 Alle übrigen „gemacht“
               </button>
