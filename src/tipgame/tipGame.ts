@@ -56,8 +56,20 @@ export interface TipGame {
   players: TipPlayer[]
   /** Tip per match id and player id */
   tips: Record<string, Record<string, Score>>
+  /** Season finished: the winners go into the Hall of Fame */
+  closed?: true
+  /** What there is to win (free text) */
+  prizes?: string
+  /** Winners of earlier seasons entered by hand */
+  honors?: Honor[]
   createdAt: number
   updatedAt: number
+}
+
+export interface Honor {
+  id: string
+  season: string
+  places: { rank: number; name: string; points: number }[]
 }
 
 export const DEFAULT_RULES: TipRules = { tendency: 3, homeGoals: 1, awayGoals: 1, difference: 0 }
@@ -135,6 +147,17 @@ export function tipGameFromData(value: unknown): TipGame | null {
       }
       if (Object.keys(clean).length) tips[matchId] = clean
     }
+  const honors: Honor[] = []
+  for (const h of Array.isArray(v.honors) ? v.honors : []) {
+    if (!isRecord(h) || typeof h.id !== 'string' || honors.length >= 50) continue
+    const places = (Array.isArray(h.places) ? h.places : []).flatMap((p) =>
+      isRecord(p) && text(p.name, LIMITS.name) && typeof p.rank === 'number' && Number.isInteger(p.rank) && p.rank >= 1 && p.rank <= 99
+        ? [{ rank: p.rank, name: text(p.name, LIMITS.name), points: typeof p.points === 'number' && Number.isInteger(p.points) && p.points >= 0 ? p.points : 0 }]
+        : [],
+    )
+    if (places.length) honors.push({ id: h.id, season: text(h.season, 40), places: places.slice(0, 10) })
+  }
+  const prizes = text(v.prizes, 2000)
   return {
     id: value.id as string,
     name: text(v.name, LIMITS.name) || 'Tippspiel',
@@ -144,6 +167,9 @@ export function tipGameFromData(value: unknown): TipGame | null {
     days,
     players,
     tips,
+    ...(v.closed === true ? { closed: true as const } : {}),
+    ...(prizes ? { prizes } : {}),
+    ...(honors.length ? { honors } : {}),
     createdAt: typeof v.createdAt === 'number' ? v.createdAt : 0,
     updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : 0,
   }
@@ -404,4 +430,14 @@ export function kickoffText(m: Pick<TipMatch, 'date' | 'time'>): string {
   const [y, mo, d] = m.date.split('-').map(Number)
   const day = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(y, mo - 1, d).getDay()]
   return `${day} ${String(d).padStart(2, '0')}.${String(mo).padStart(2, '0')}.${m.time ? ` ${m.time}` : ''}`
+}
+
+/** "1. Gekko 357" / "2. Herta-Pate [345]" lines of an earlier season (entered by hand). */
+export function parseHonorLines(text: string): Honor['places'] {
+  const places: Honor['places'] = []
+  for (const raw of text.split(/\r?\n/)) {
+    const m = /^\s*(\d{1,2})\s*[.)]?\s+(.+?)(?:\s*[[(]?\s*(\d{1,5})\s*(?:p\.?|punkte)?\s*[\])]?)?\s*$/i.exec(raw)
+    if (m && m[2].trim()) places.push({ rank: Number(m[1]), name: m[2].trim().slice(0, 80), points: m[3] ? Number(m[3]) : 0 })
+  }
+  return places.slice(0, 10)
 }

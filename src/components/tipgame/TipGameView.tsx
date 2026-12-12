@@ -6,12 +6,16 @@ import { buttonClass, inputClass } from '../ui'
 import { TipDayPanel } from './TipDayPanel'
 import { TipSettings } from './TipSettings'
 import { TipLeagueTable, TipRanking } from './TipTables'
+import { TipStats } from './TipStats'
+import { TipHallOfFame } from './TipHallOfFame'
 
-type Tab = 'days' | 'ranking' | 'table' | 'settings'
+type Tab = 'days' | 'ranking' | 'table' | 'stats' | 'fame' | 'settings'
 const TABS: { key: Tab; name: string }[] = [
   { key: 'days', name: 'Spieltage' },
   { key: 'ranking', name: 'Rangliste' },
   { key: 'table', name: 'Tabelle' },
+  { key: 'stats', name: 'Statistik' },
+  { key: 'fame', name: 'Hall of Fame' },
   { key: 'settings', name: 'Einstellungen' },
 ]
 
@@ -156,6 +160,10 @@ export function TipGameView() {
             <TipRanking game={game} />
           ) : tab === 'table' ? (
             <TipLeagueTable game={game} />
+          ) : tab === 'stats' ? (
+            <TipStats game={game} />
+          ) : tab === 'fame' ? (
+            <TipHallOfFame games={games} game={game} onChange={save} />
           ) : (
             <TipSettings key={game.id} game={game} onChange={save} onDelete={() => handleDelete(game)} />
           )}

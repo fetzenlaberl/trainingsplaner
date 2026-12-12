@@ -41,7 +41,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 36: home programmes with units (`units`) and performance marks 1–10 (`scores`); performance
 // ratings in matches and attendance (`ratings`), rating criteria at the team (`ratingCriteria`).
 // Version 37: tip games (`tipGames`: own competitions with teams, match days, fellow players and tips).
-export const BACKUP_VERSION = 37
+// Version 38: tip games with a finished season (`closed`), prizes (`prizes`) and winners of earlier seasons (`honors`).
+export const BACKUP_VERSION = 38
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { rankingMessage } from '../../tipgame/tipFormat'
 import { MessageDialog } from '../MessageDialog'
 import { buttonClass } from '../ui'
+import { downloadTipCsv, exportTipPdf } from '../../tipgame/tipExport'
 import { leagueTable, maxMatchPoints, ranking, type TableMode, type TipGame } from '../../tipgame/tipGame'
 import { TeamName } from './TipParts'
 
@@ -17,9 +18,30 @@ export function TipRanking({ game }: { game: TipGame }) {
   if (game.players.length === 0) return <p className="text-sm text-slate-400">Noch keine Mitspieler – unter „Einstellungen“ eintragen.</p>
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex justify-end">
+      {game.prizes?.trim() && (
+        <p className="rounded-xl border border-amber-700/40 bg-amber-900/20 px-3 py-2 text-sm whitespace-pre-line text-amber-100">
+          🎁 {game.prizes.trim()}
+        </p>
+      )}
+      <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className={buttonClass} onClick={() => setMessage(true)} title="Rangliste und letzten Spieltag als Nachricht an die Gruppe">
           💬 Rangliste senden
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          title="Rangliste, Tabelle und alle Spieltage mit den Tipps"
+          onClick={() =>
+            exportTipPdf(game).catch((err) => {
+              console.error(err)
+              window.alert('Das PDF konnte nicht erstellt werden.')
+            })
+          }
+        >
+          PDF
+        </button>
+        <button type="button" className={buttonClass} onClick={() => downloadTipCsv(game)} title="Rangliste und alle Tipps für Excel">
+          CSV (Excel)
         </button>
       </div>
       {message && <MessageDialog title="Rangliste an die Gruppe" initial={rankingMessage(game, lastDay)} onClose={() => setMessage(false)} />}

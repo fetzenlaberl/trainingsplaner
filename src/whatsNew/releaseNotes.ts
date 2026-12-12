@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12i',
+    title: 'Tippspiel: Statistik und Hall of Fame',
+    items: [
+      '📈 Statistik: Punktekurve und Platzverlauf, Direktvergleich zweier Mitspieler, häufigste Tipps, beste Spieltage, Überraschungen und Tabellenverlauf.',
+      '🏆 Hall of Fame: Saison abschließen – die drei Besten bekommen ihre Medaille; frühere Saisons lassen sich von Hand eintragen.',
+      '🎁 Preise über der Rangliste, dazu Rangliste und alle Tipps als PDF und CSV.',
+    ],
+  },
+  {
     id: '2026-12-12h',
     title: 'Tippspiel: Tippschein fürs Handy',
     items: [

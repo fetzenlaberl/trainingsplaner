@@ -62,6 +62,27 @@ export function TipSettings({ game, onChange, onDelete }: { game: TipGame; onCha
         </div>
       </section>
 
+      <section aria-label="Preise und Saisonende" className={box}>
+        <label className="flex flex-col gap-1 text-xs text-slate-400">
+          🎁 Preise (steht über der Rangliste und im PDF)
+          <textarea className={`${inputClass} min-h-16 py-2 text-sm`} maxLength={2000} value={game.prizes ?? ''} placeholder="z. B. 1. Platz: Trikot, 2. Platz: Kinokarten …" onChange={(e) => change({ prizes: e.target.value })} />
+        </label>
+        <label className="flex min-h-10 items-center gap-2 text-sm text-slate-200">
+          <input
+            type="checkbox"
+            className="h-5 w-5 accent-emerald-500"
+            checked={game.closed === true}
+            onChange={(e) => {
+              const next = { ...game, updatedAt: clock() }
+              if (e.target.checked) next.closed = true
+              else delete next.closed
+              onChange(next)
+            }}
+          />
+          Saison abgeschlossen – die drei Besten kommen in die Hall of Fame
+        </label>
+      </section>
+
       <section aria-label="Punkte" className={box}>
         <h3 className="text-sm font-semibold text-white">Punkte je Spiel</h3>
         <div className="grid gap-2 sm:grid-cols-2">
