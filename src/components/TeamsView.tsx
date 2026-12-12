@@ -17,8 +17,12 @@ import {
   type Position,
   type Team,
   type TeamPlayer,
+  setPlayerAbsences,
   setPlayerProfile,
 } from '../teams/team'
+import { absenceBadge, currentOrNextAbsence } from '../teams/absence'
+import { todayIso } from '../store/drillHelpers'
+import { AbsenceDialog } from './AbsenceDialog'
 import { CSV_TEMPLATE, decodeCsv, parsePlayersCsv, type CsvPlayer } from '../teams/teamCsv'
 import { ImportError, readPdfText } from '../import/fileImport'
 import { parseMatchReport, type ReportTeam } from '../teams/matchReport'
@@ -278,6 +282,9 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
   const [readingReport, setReadingReport] = useState(false)
   const [profileId, setProfileId] = useState<string | null>(null)
   const profilePlayer = team.players.find((p) => p.id === profileId) ?? null
+  const [absenceId, setAbsenceId] = useState<string | null>(null)
+  const absencePlayer = team.players.find((p) => p.id === absenceId) ?? null
+  const today = todayIso()
 
   function applyImport(players: CsvPlayer[], mode: ImportMode) {
     onChange({ players: importPlayers(team, players, mode).players })
@@ -461,12 +468,22 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
         />
       )}
 
+      {absencePlayer && (
+        <AbsenceDialog
+          player={absencePlayer}
+          onChange={(absences) => setPlayers(setPlayerAbsences(team.players, absencePlayer.id, absences))}
+          onClose={() => setAbsenceId(null)}
+        />
+      )}
+
       {team.players.length === 0 && (
         <p className="text-sm text-slate-400">Noch keine Spieler. Füge sie mit „+ Spieler“ hinzu.</p>
       )}
 
       <ol className="flex flex-col gap-1.5">
-        {team.players.map((player, index) => (
+        {team.players.map((player, index) => {
+          const out = currentOrNextAbsence(player.absences, today)
+          return (
           <li key={player.id} className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 p-2">
             <input
               className={`${inputClass} w-14 text-center`}
@@ -477,14 +494,14 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
               onChange={(e) => updatePlayer(player.id, { number: e.target.value })}
             />
             <input
-              className={`${inputClass} min-w-32 flex-1`}
+              className={`${inputClass} w-24 min-w-24 flex-1`}
               aria-label="Name"
               placeholder="Name"
               value={player.name}
               onChange={(e) => updatePlayer(player.id, { name: e.target.value })}
             />
             <select
-              className={inputClass}
+              className={`${inputClass} max-w-48`}
               aria-label="Position"
               value={player.position ?? ''}
               onChange={(e) =>
@@ -523,6 +540,19 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
             </button>
             <button
               type="button"
+              className={`${buttonClass} ${out && !out.upcoming ? 'bg-violet-800 text-white hover:bg-violet-700' : out ? 'text-violet-200' : ''}`}
+              title={
+                out
+                  ? `${absenceBadge(out.absence, out.upcoming)}${out.absence.note ? ` – ${out.absence.note}` : ''}`
+                  : 'Ausfälle: verletzt, krank, Urlaub, gesperrt – von/bis'
+              }
+              aria-label="Ausfälle"
+              onClick={() => setAbsenceId(player.id)}
+            >
+              {out ? absenceBadge(out.absence, out.upcoming, true) : '✚'}
+            </button>
+            <button
+              type="button"
               className={buttonClass}
               aria-label="Nach oben"
               disabled={index === 0}
@@ -549,7 +579,8 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
               <TrashIcon />
             </button>
           </li>
-        ))}
+          )
+        })}
       </ol>
       {(team.trash?.length ?? 0) > 0 && (
         <details className="rounded-lg border border-slate-700 bg-slate-900/60 p-2">

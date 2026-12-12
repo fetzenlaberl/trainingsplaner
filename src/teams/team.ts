@@ -1,4 +1,5 @@
 // Squads (teams with players) and their validation for backups.
+import { absencesFromData, type Absence } from './absence'
 import { profileFromData, type PlayerProfile } from './playerProfile'
 import { tagActionSetFromData, withActionSet, type TagActionSet } from './tagActionSet'
 import { CATEGORIES } from '../model/serialize'
@@ -106,6 +107,8 @@ export interface TeamPlayer {
   starter: boolean
   /** Strengths, areas to work on and goals (only when something is written) */
   profile?: PlayerProfile
+  /** Periods the player is out (injured, sick, holiday …); missing = none */
+  absences?: Absence[]
 }
 
 /** Wanted share per drill category in percent (whole numbers 0–100; categories without a value are left out). */
@@ -196,6 +199,15 @@ export function setPlayerProfile(players: TeamPlayer[], id: string, profile: Pla
     if (p.id !== id) return p
     const { profile: _old, ...rest } = p
     return profile ? { ...rest, profile } : rest
+  })
+}
+
+/** Replaces the absences of one player (an empty list removes the field). */
+export function setPlayerAbsences(players: TeamPlayer[], id: string, absences: Absence[]): TeamPlayer[] {
+  return players.map((p) => {
+    if (p.id !== id) return p
+    const { absences: _old, ...rest } = p
+    return absences.length > 0 ? { ...rest, absences } : rest
   })
 }
 
@@ -327,6 +339,7 @@ function playersFromData(list: unknown[]): TeamPlayer[] | null {
       return null
     }
     const profile = profileFromData(p.profile)
+    const absences = absencesFromData(p.absences)
     players.push({
       id: p.id,
       name: p.name,
@@ -334,6 +347,7 @@ function playersFromData(list: unknown[]): TeamPlayer[] | null {
       position: p.position as Position | null,
       starter: p.starter,
       ...(profile ? { profile } : {}),
+      ...(absences ? { absences } : {}),
     })
   }
   return players
