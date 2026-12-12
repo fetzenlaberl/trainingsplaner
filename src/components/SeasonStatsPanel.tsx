@@ -24,7 +24,7 @@ import {
   type SortKey,
   markPairText,
 } from '../teams/seasonStats'
-import { markText } from '../teams/performance'
+import { markColor, markText } from '../teams/performance'
 import { exportSeasonPdf, rangeText } from '../teams/seasonPdf'
 import { downloadBlob } from '../export/download'
 import { fileNameFromTitle } from '../model/serialize'
@@ -191,7 +191,12 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
                         : 'Noch nicht bewertet'
                     }
                   >
-                    {markPairText(r)}
+                    <span style={r.matchMark !== null ? { color: markColor(r.matchMark) } : undefined}>{markPairText(r)}</span>
+                    {r.motmMatches + r.motmTrainings > 0 && (
+                      <span className="ml-1 text-amber-300" title={`Man of the Match: ${r.motmMatches}× im Spiel, ${r.motmTrainings}× im Training`}>
+                        🏆{r.motmMatches + r.motmTrainings}
+                      </span>
+                    )}
                   </td>
                   <td className={`${num} ${r.absenceDays ? 'text-violet-300' : ''}`} title="Ausfalltage laut Kader im Zeitraum bis heute">
                     {r.absenceDays ? `${r.absenceDays} T.` : ''}
@@ -218,7 +223,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
       )}
       <TagSeasonSection team={team} matches={matches} />
       <p className="text-xs text-slate-400">
-        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Heim = Heimprogramm (gemacht, „teilweise“ zählt halb, von allen eingetragenen Wochen). Note = Schnitt der Leistungsnoten 1–10 aus Spielen / Trainings („⭐ Bewertung“). Ausfall = Tage verletzt, krank, Urlaub … laut Kader im Zeitraum bis heute. Spielzeit = Minuten von den möglichen Minuten der Spiele, in deren Aufstellung der Spieler stand. Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
+        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Heim = Heimprogramm (gemacht, „teilweise“ zählt halb, von allen eingetragenen Wochen). Note = Schnitt der Leistungsnoten 0–5 aus Spielen / Trainings („⭐ Bewertung“; 5 sehr gut … 1 Totalversager, 0 = nicht eingesetzt zählt nicht), 🏆 = wie oft Man of the Match. Ausfall = Tage verletzt, krank, Urlaub … laut Kader im Zeitraum bis heute. Spielzeit = Minuten von den möglichen Minuten der Spiele, in deren Aufstellung der Spieler stand. Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
       </p>
     </div>
   )

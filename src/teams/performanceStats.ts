@@ -18,6 +18,8 @@ export interface RatingPoint {
   /** Opponent or session title */
   label: string
   total: number
+  /** Man of the Match in this match or training */
+  motm?: true
 }
 
 /** All ratings of one player, oldest first. */
@@ -30,11 +32,11 @@ export function playerRatingPoints(
   const points: RatingPoint[] = []
   for (const m of matches) {
     const total = ratingTotal(m.ratings, playerId)
-    if (total !== null) points.push({ date: m.date, kind: 'match', label: m.opponent.trim() || 'Spiel', total })
+    if (total !== null) points.push({ date: m.date, kind: 'match', label: m.opponent.trim() || 'Spiel', total, ...(m.ratings?.motm === playerId ? { motm: true } : {}) })
   }
   for (const a of attendances) {
     const total = ratingTotal(a.ratings, playerId)
-    if (total !== null) points.push({ date: a.date, kind: 'training', label: sessionTitles.get(a.id) || 'Training', total })
+    if (total !== null) points.push({ date: a.date, kind: 'training', label: sessionTitles.get(a.id) || 'Training', total, ...(a.ratings?.motm === playerId ? { motm: true } : {}) })
   }
   return points.sort((a, b) => a.date.localeCompare(b.date))
 }

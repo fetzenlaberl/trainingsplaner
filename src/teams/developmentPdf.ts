@@ -82,7 +82,7 @@ export async function developmentPdf(team: Team, player: TeamPlayer, today: stri
   if (row) {
     const season = `${range.from.slice(0, 4)}/${range.to.slice(2, 4)}`
     paragraph(
-      `Saison ${season}: Training ${attendanceText(row)}${row.homeRecorded ? ` · Heimprogramm ${homeText(row)}` : ''} · ${row.appearances} Spiele (${row.starts} in der Startelf) · ${row.minutes} Minuten · ${row.goals} Tore · ${row.assists} Vorlagen${row.matchMarks ? ` · Note Spiele Ø ${markText(row.matchMark)}` : ''}${row.trainingMarks ? ` · Note Training Ø ${markText(row.trainingMark)}` : ''}`,
+      `Saison ${season}: Training ${attendanceText(row)}${row.homeRecorded ? ` · Heimprogramm ${homeText(row)}` : ''} · ${row.appearances} Spiele (${row.starts} in der Startelf) · ${row.minutes} Minuten · ${row.goals} Tore · ${row.assists} Vorlagen${row.matchMarks ? ` · Note Spiele Ø ${markText(row.matchMark)} (0–5)` : ''}${row.trainingMarks ? ` · Note Training Ø ${markText(row.trainingMark)}` : ''}${row.motmMatches + row.motmTrainings ? ` · Man of the Match ${row.motmMatches + row.motmTrainings}x` : ''}`,
       10,
       MARGIN,
       WIDTH,

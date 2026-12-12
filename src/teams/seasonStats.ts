@@ -101,13 +101,16 @@ export interface PlayerSeasonRow {
   yellow: number
   yellowRed: number
   red: number
-  /** Mean performance mark 1–10 of the rated matches / trainings (null = none rated) */
+  /** Mean performance mark 0–5 of the rated matches / trainings (null = none rated; 0 = not played does not count) */
   matchMark: number | null
   matchMarks: number
   trainingMark: number | null
   trainingMarks: number
   /** Mean mark of the home programme, null without marks */
   homeMark: number | null
+  /** Times "Man of the Match" in matches / trainings */
+  motmMatches: number
+  motmTrainings: number
 }
 
 function emptyRow(playerId: string, name: string, number: string, inSquad: boolean): PlayerSeasonRow {
@@ -144,6 +147,8 @@ function emptyRow(playerId: string, name: string, number: string, inSquad: boole
     trainingMark: null,
     trainingMarks: 0,
     homeMark: null,
+    motmMatches: 0,
+    motmTrainings: 0,
   }
 }
 
@@ -212,6 +217,8 @@ export function playerSeasonRows(
   }
   for (const m of matches) for (const id of Object.keys(m.ratings?.players ?? {})) addMark(id, 'm', ratingTotal(m.ratings, id))
   for (const a of attendances) for (const id of Object.keys(a.ratings?.players ?? {})) addMark(id, 't', ratingTotal(a.ratings, id))
+  for (const m of matches) if (m.ratings?.motm && rows.has(m.ratings.motm)) rows.get(m.ratings.motm)!.motmMatches++
+  for (const a of attendances) if (a.ratings?.motm && rows.has(a.ratings.motm)) rows.get(a.ratings.motm)!.motmTrainings++
   for (const row of rows.values()) {
     const sum = sums.get(row.playerId)
     if (sum && row.matchMarks) row.matchMark = Math.round((sum.m / row.matchMarks) * 10) / 10
@@ -236,7 +243,7 @@ export const SORT_COLUMNS: { key: SortKey; name: string; title: string }[] = [
   { key: 'name', name: 'Spieler', title: 'Name' },
   { key: 'attendancePct', name: 'Training', title: 'Trainingsbeteiligung (da / eingetragen)' },
   { key: 'homePct', name: 'Heim', title: 'Heimprogramm (gemacht, teilweise zählt halb / eingetragen)' },
-  { key: 'mark', name: 'Note', title: 'Leistungsnote 1–10: Schnitt der bewerteten Spiele / Trainings' },
+  { key: 'mark', name: 'Note', title: 'Leistungsnote 0–5: Schnitt der bewerteten Spiele / Trainings (0 = nicht eingesetzt zählt nicht); 🏆 = wie oft Man of the Match' },
   { key: 'absenceDays', name: 'Ausfall', title: 'Ausfalltage laut Kader (verletzt, krank, Urlaub …) im Zeitraum bis heute' },
   { key: 'appearances', name: 'Einsätze', title: 'Spiele mit Einsatz' },
   { key: 'starts', name: 'Startelf', title: 'davon in der Startelf' },
@@ -345,6 +352,8 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
     'Note Training Ø',
     'Trainings bewertet',
     'Note Heimprogramm Ø',
+    'Man of the Match Spiele',
+    'Man of the Match Training',
   ]
   const lines = rows.map((r) =>
     [
@@ -376,6 +385,8 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
       decimal(r.trainingMark),
       r.trainingMarks,
       decimal(r.homeMark),
+      r.motmMatches,
+      r.motmTrainings,
     ]
       .map(csvCell)
       .join(';'),

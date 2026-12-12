@@ -1,24 +1,64 @@
-import { markColor, MAX_MARK } from '../teams/performance'
+import { MARK_LEVELS, markColor, NOT_PLAYED } from '../teams/performance'
 import { inputClass } from './ui'
 
-const MARKS = Array.from({ length: MAX_MARK }, (_, i) => MAX_MARK - i)
+/** Dark text on the light colours (yellow, grey), white on the others. */
+const textOn = (n: number) => (n === 3 || n === NOT_PLAYED ? '#0f172a' : '#ffffff')
 
-/** Select with "–" and 10 … 1. */
-export function MarkSelect({ value, label, onChange, wide = false }: { value: number | undefined; label: string; onChange: (n: number | null) => void; wide?: boolean }) {
+/**
+ * Select with "–" and 5 … 1 (with `zero` also "0 nicht eingesetzt"), filled with the colour of
+ * the chosen mark: blue very good, green good, yellow average, orange weak, red total failure,
+ * grey not played.
+ */
+export function MarkSelect({
+  value,
+  label,
+  onChange,
+  wide = false,
+  zero = false,
+}: {
+  value: number | undefined
+  label: string
+  onChange: (n: number | null) => void
+  wide?: boolean
+  zero?: boolean
+}) {
+  const levels = zero ? MARK_LEVELS : MARK_LEVELS.filter((l) => l.mark !== NOT_PLAYED)
   return (
     <select
-      className={`${inputClass} h-9 py-0 text-sm tabular-nums ${wide ? 'w-24' : 'w-16 px-1'}`}
+      className={`${inputClass} h-9 py-0 text-sm font-semibold tabular-nums ${wide ? 'w-40' : 'w-16 px-1'}`}
       aria-label={label}
+      title={value !== undefined ? MARK_LEVELS.find((l) => l.mark === value)?.name : 'noch keine Note'}
       value={value ?? ''}
-      style={value !== undefined ? { borderColor: markColor(value) } : undefined}
+      style={value !== undefined ? { backgroundColor: markColor(value), borderColor: markColor(value), color: textOn(value) } : undefined}
       onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
     >
-      <option value="">{wide ? 'Note –' : '–'}</option>
-      {MARKS.map((n) => (
-        <option key={n} value={n}>
-          {wide ? `Note ${n}` : n}
+      <option value="" style={{ backgroundColor: '#1e293b', color: '#e2e8f0' }}>
+        {wide ? 'Note –' : '–'}
+      </option>
+      {levels.map((l) => (
+        <option key={l.mark} value={l.mark} style={{ backgroundColor: l.color, color: textOn(l.mark) }}>
+          {wide ? `${l.mark} – ${l.name}` : l.mark}
         </option>
       ))}
     </select>
+  )
+}
+
+/** "🏆" toggle for the Man of the Match (one per match or training). */
+export function MotmButton({ active, name, onToggle, disabled = false }: { active: boolean; name: string; onToggle: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      aria-label={`Man of the Match: ${name}`}
+      title={disabled ? 'Nicht eingesetzt – kann nicht Man of the Match sein' : active ? 'Man of the Match – nochmal tippen entfernt' : 'Zum Man of the Match machen'}
+      disabled={disabled}
+      onClick={onToggle}
+      className={`flex h-9 min-w-9 items-center justify-center rounded-md px-1.5 text-base transition-colors disabled:opacity-30 ${
+        active ? 'bg-amber-500 text-slate-900 shadow' : 'text-slate-500 grayscale hover:bg-slate-800 hover:grayscale-0'
+      }`}
+    >
+      🏆
+    </button>
   )
 }

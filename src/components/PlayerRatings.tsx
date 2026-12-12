@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Attendance } from '../teams/attendance'
-import { markColor, markText } from '../teams/performance'
+import { markColor, markText, MAX_MARK } from '../teams/performance'
 import { criteriaAverages, playerRatingPoints, type CriterionAverage, type RatingPoint } from '../teams/performanceStats'
 import { listAttendance } from '../teams/attendanceDb'
 import type { Match } from '../teams/match'
@@ -70,6 +70,7 @@ export function PlayerSeasonLine({ team, playerId, today }: { team: Team; player
     `${row.assists} ${row.assists === 1 ? 'Vorlage' : 'Vorlagen'}`,
     ...(row.matchMarks ? [`Note Spiele Ø ${markText(row.matchMark)} (${row.matchMarks})`] : []),
     ...(row.trainingMarks ? [`Note Training Ø ${markText(row.trainingMark)} (${row.trainingMarks})`] : []),
+    ...(row.motmMatches + row.motmTrainings ? [`🏆 Man of the Match ${row.motmMatches + row.motmTrainings}×`] : []),
   ]
   const points = playerRatingPoints(
     playerId,
@@ -94,15 +95,20 @@ function MarkTrend({ points }: { points: RatingPoint[] }) {
   const shown = points.slice(-20)
   return (
     <div className="flex flex-col gap-1 rounded-lg bg-slate-800/60 px-3 py-2">
-      <span className="text-xs text-slate-400">Leistungsnoten (■ Spiel, □ Training)</span>
-      <div className="flex h-12 items-end gap-1" aria-label="Verlauf der Leistungsnoten">
+      <span className="text-xs text-slate-400">Leistungsnoten 0–5 (■ Spiel, □ Training, 🏆 Man of the Match)</span>
+      <div className="mt-3 flex h-12 items-end gap-1" aria-label="Verlauf der Leistungsnoten">
         {shown.map((p, i) => (
           <span
             key={`${p.date}-${i}`}
-            title={`${p.date.split('-').reverse().join('.')} ${p.kind === 'match' ? 'Spiel' : 'Training'} ${p.label}: ${markText(p.total)}`}
-            className={`w-3 rounded-t-sm ${p.kind === 'training' ? 'opacity-50' : ''}`}
-            style={{ height: `${(p.total / 10) * 100}%`, backgroundColor: markColor(p.total) }}
-          />
+            title={`${p.date.split('-').reverse().join('.')} ${p.kind === 'match' ? 'Spiel' : 'Training'} ${p.label}: ${markText(p.total)}${p.motm ? ' · Man of the Match' : ''}`}
+            className="relative flex h-full w-3 items-end"
+          >
+            <span
+              className={`w-3 rounded-t-sm ${p.kind === 'training' ? 'opacity-50' : ''}`}
+              style={{ height: `${(p.total / MAX_MARK) * 100}%`, backgroundColor: markColor(p.total) }}
+            />
+            {p.motm && <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-[10px] leading-none">🏆</span>}
+          </span>
         ))}
       </div>
     </div>
@@ -114,13 +120,13 @@ function CriteriaAverages({ list }: { list: CriterionAverage[] }) {
   if (list.length === 0) return null
   return (
     <div className="flex flex-col gap-1 rounded-lg bg-slate-800/60 px-3 py-2">
-      <span className="text-xs text-slate-400">Eigenschaften im Schnitt (aus den Bewertungen mit Eigenschaften, 1–10)</span>
+      <span className="text-xs text-slate-400">Eigenschaften im Schnitt (aus den Bewertungen mit Eigenschaften, 1–5)</span>
       <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-1">
         {list.map((c) => (
           <div key={c.name} className="contents">
             <span className="truncate text-sm text-slate-300">{c.name}</span>
             <span className="h-2 rounded-full bg-slate-700">
-              <span className="block h-2 rounded-full" style={{ width: `${c.avg * 10}%`, backgroundColor: markColor(c.avg) }} />
+              <span className="block h-2 rounded-full" style={{ width: `${(c.avg / MAX_MARK) * 100}%`, backgroundColor: markColor(c.avg) }} />
             </span>
             <span className="text-right text-sm font-semibold tabular-nums text-slate-200" title={`${c.count}× bewertet`}>
               {markText(c.avg)}

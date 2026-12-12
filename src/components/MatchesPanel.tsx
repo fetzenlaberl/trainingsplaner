@@ -262,6 +262,11 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
                 {match.live && match.live.phase !== 'ended' && (
                   <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">● LIVE</span>
                 )}
+                {motmName(match) && (
+                  <span className="max-w-32 truncate text-xs text-amber-300" title="Man of the Match">
+                    🏆 {motmName(match)}
+                  </span>
+                )}
                 <span className="text-lg font-bold text-white tabular-nums">{scoreText(match)}</span>
                 <span className={`rounded px-2 py-0.5 text-xs font-bold ${OUTCOME_STYLE[outcome]}`}>{outcome}</span>
               </button>
@@ -292,11 +297,19 @@ function MatchStats({ matches }: { matches: Match[] }) {
 }
 
 /** Clean read-only view of one report. */
+/** Name of the Man of the Match from the match's line-up ("" when none is set). */
+function motmName(match: Match): string {
+  const id = match.ratings?.motm
+  const p = id ? match.players.find((mp) => mp.playerId === id) : undefined
+  return p ? [p.number, p.name.trim()].filter(Boolean).join(' ') || 'Ohne Namen' : ''
+}
+
 function MatchView({ match, teamName, header }: { match: Match; teamName: string; header: React.ReactNode }) {
   const starters = match.players.filter((p) => p.role === 'starter')
   const bench = match.players.filter((p) => p.role === 'bench')
   const half = halfTimeText(match)
   const outcome = matchOutcome(match)
+  const motm = motmName(match)
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
       {header}
@@ -316,6 +329,7 @@ function MatchView({ match, teamName, header }: { match: Match; teamName: string
         {(match.place?.trim() || meetingText(match)) && (
           <p className="mt-1 text-sm text-slate-400">{[match.place?.trim() && `📍 ${match.place.trim()}`, meetingText(match)].filter(Boolean).join(' · ')}</p>
         )}
+        {motm && <p className="mt-2 inline-block rounded-full bg-amber-500/20 px-3 py-1 text-sm font-semibold text-amber-300">🏆 Man of the Match: {motm}</p>}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">

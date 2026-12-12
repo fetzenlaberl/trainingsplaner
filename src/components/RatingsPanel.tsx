@@ -1,15 +1,18 @@
-import { MarkSelect } from './MarkSelect'
+import { MarkSelect, MotmButton } from './MarkSelect'
 import { useState } from 'react'
 import {
   DEFAULT_CRITERIA,
+  isMotm,
   markColor,
   markText,
+  notPlayed,
   MAX_CRITERIA,
   ratingTotal,
   teamAverage,
   weightSum,
   withCriteria,
   withDetailed,
+  withMotm,
   withNote,
   withPart,
   withScore,
@@ -24,8 +27,9 @@ import { downloadBlob } from '../export/download'
 import { fileNameFromTitle } from '../model/serialize'
 
 /**
- * "⭐ Bewertung" for a match or a training: one mark 1–10 per player (performance, not effort) or
- * the detailed mode with weighted criteria of the team; always editable afterwards.
+ * "⭐ Bewertung" for a match or a training: one mark 0–5 per player (performance, not effort; 0 =
+ * not played) or the detailed mode with weighted criteria of the team, plus the "Man of the
+ * Match"; always editable afterwards.
  */
 export function RatingsPanel({
   ratings,
@@ -59,6 +63,7 @@ export function RatingsPanel({
     ratings,
     players.map((p) => p.id),
   )
+  const motm = players.find((p) => isMotm(ratings, p.id))
   const differs = detailed && JSON.stringify(ratings?.criteria ?? []) !== JSON.stringify(team)
 
   return (
@@ -67,8 +72,9 @@ export function RatingsPanel({
         <span className="text-slate-400">{open ? '▾' : '▸'}</span>
         <span className="font-semibold text-white">⭐ Bewertung</span>
         <span className="text-sm text-slate-400">
-          {rated ? `${rated} von ${players.length} bewertet · Ø ${markText(average)}` : 'Leistung 1–10, auch nachträglich'}
+          {rated ? `${rated} von ${players.length} bewertet · Ø ${markText(average)}` : 'Leistung 0–5, auch nachträglich'}
         </span>
+        {motm && <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-300">🏆 {playerLabel(motm) || 'Ohne Namen'}</span>}
       </button>
       {open && (
         <div className="flex flex-col gap-2 border-t border-slate-700 p-3">
@@ -157,13 +163,17 @@ export function RatingsPanel({
                       </th>
                     ))}
                     <th className="px-2 py-1 text-center font-normal">Gesamt</th>
+                    <th className="px-1 py-1 text-center font-normal" title="Nicht eingesetzt (0) / Man of the Match">
+                      0 · 🏆
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {players.map((p) => {
                     const total = ratingTotal(ratings, p.id)
+                    const out = notPlayed(ratings, p.id)
                     return (
-                      <tr key={p.id} className="border-t border-slate-800">
+                      <tr key={p.id} className={`border-t border-slate-800 ${out ? 'opacity-50' : ''}`}>
                         <td className="px-2 py-1 whitespace-nowrap text-slate-200">{playerLabel(p) || 'Ohne Namen'}</td>
                         {criteria.map((c) => (
                           <td key={c.id} className="px-1 py-1 text-center">
@@ -176,6 +186,21 @@ export function RatingsPanel({
                         ))}
                         <td className="px-2 py-1 text-center font-bold tabular-nums" style={total !== null ? { color: markColor(total) } : undefined}>
                           {markText(total)}
+                        </td>
+                        <td className="px-1 py-1">
+                          <span className="flex items-center justify-center gap-0.5">
+                            <button
+                              type="button"
+                              aria-pressed={out}
+                              aria-label={`Nicht eingesetzt: ${playerLabel(p)}`}
+                              title={out ? 'Nicht eingesetzt (0) – nochmal tippen entfernt' : 'Nicht eingesetzt (0)'}
+                              onClick={() => onChange(withScore(ratings, p.id, out ? null : 0))}
+                              className={`h-9 min-w-9 rounded-md text-sm font-bold ${out ? 'bg-slate-400 text-slate-900' : 'text-slate-500 hover:bg-slate-800'}`}
+                            >
+                              0
+                            </button>
+                            <MotmButton active={isMotm(ratings, p.id)} disabled={out} name={playerLabel(p)} onToggle={() => onChange(withMotm(ratings, p.id))} />
+                          </span>
                         </td>
                       </tr>
                     )
@@ -201,7 +226,8 @@ export function RatingsPanel({
                       >
                         ✎
                       </button>
-                      <MarkSelect wide value={r?.score} label={`Note ${playerLabel(p)} (1–10)`} onChange={(n) => onChange(withScore(ratings, p.id, n))} />
+                      <MarkSelect wide zero value={r?.score} label={`Note ${playerLabel(p)} (0–5)`} onChange={(n) => onChange(withScore(ratings, p.id, n))} />
+                      <MotmButton active={isMotm(ratings, p.id)} disabled={notPlayed(ratings, p.id)} name={playerLabel(p)} onToggle={() => onChange(withMotm(ratings, p.id))} />
                     </div>
                     {noteFor === p.id && (
                       <input
@@ -221,8 +247,8 @@ export function RatingsPanel({
             </ul>
           )}
           <p className="text-xs text-slate-500">
-            Note für die Leistung, nicht für die Anstrengung: 10 = überragend, 8 = gut, 6 = befriedigend, 4 = schwach, 1 = sehr schwach.
-            {detailed && ' Gesamt = Punkte gewichtet nach Prozent (fehlende Eigenschaften zählen nicht).'}
+            Note für die Leistung, nicht für die Anstrengung: 5 = sehr gut (blau), 4 = gut (grün), 3 = Durchschnitt (gelb), 2 = schwach (orange), 1 = Totalversager (rot), 0 = nicht eingesetzt (grau, zählt in keinem Schnitt). 🏆 = Man of the Match (einer pro Spiel/Training).
+            {detailed && ' Gesamt = Punkte 1–5 gewichtet nach Prozent (fehlende Eigenschaften zählen nicht).'}
           </p>
         </div>
       )}

@@ -2,22 +2,30 @@
 // criterion (detailed mode) or the mark, the total and the note – as CSV for Excel and as PDF.
 
 import { fileNameFromTitle } from '../model/serialize'
-import { DEFAULT_CRITERIA, markText, ratingTotal, teamAverage, type Ratings } from './performance'
+import { DEFAULT_CRITERIA, markColor, markLevel, markText, notPlayed, ratingTotal, teamAverage, type Ratings } from './performance'
 import { safeCell } from './tagExport'
 import { playerLabel, type TeamPlayer } from './team'
 
-const rated = (r: Ratings | undefined, players: TeamPlayer[]) => players.filter((p) => r?.players[p.id])
+const rated = (r: Ratings | undefined, players: TeamPlayer[]) => players.filter((p) => r?.players[p.id] || r?.motm === p.id)
+
+/** Mark column: the total, "0" for not played, empty without a mark. */
+const totalText = (r: Ratings | undefined, id: string) => {
+  if (notPlayed(r, id)) return '0'
+  const total = ratingTotal(r, id)
+  return total === null ? '' : markText(total)
+}
+
+const hexRgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
 
 /** Semicolon-separated, UTF-8 with BOM; decimals with a comma. */
 export function ratingsCsv(r: Ratings | undefined, players: TeamPlayer[]): string {
   const criteria = r?.detailed ? (r.criteria ?? DEFAULT_CRITERIA) : []
   const line = (cells: (string | number | null)[]) => cells.map(safeCell).join(';')
   const lines = [
-    line(['Nr.', 'Name', ...criteria.map((c) => `${c.name} (${c.weight} %)`), r?.detailed ? 'Gesamt' : 'Note', 'Notiz']),
+    line(['Nr.', 'Name', ...criteria.map((c) => `${c.name} (${c.weight} %)`), r?.detailed ? 'Gesamt' : 'Note', 'Man of the Match', 'Notiz']),
     ...rated(r, players).map((p) => {
-      const pr = r!.players[p.id]
-      const total = ratingTotal(r, p.id)
-      return line([p.number, p.name.trim() || playerLabel(p), ...criteria.map((c) => pr.parts?.[c.id] ?? ''), total === null ? '' : markText(total), pr.note ?? ''])
+      const pr = r!.players[p.id] ?? {}
+      return line([p.number, p.name.trim() || playerLabel(p), ...criteria.map((c) => pr.parts?.[c.id] ?? ''), totalText(r, p.id), r?.motm === p.id ? 'ja' : '', pr.note ?? ''])
     }),
   ]
   return '﻿' + lines.join('\r\n') + '\r\n'
@@ -69,7 +77,7 @@ export async function ratingsPdf(r: Ratings | undefined, players: TeamPlayer[], 
   }
   head()
   list.forEach((p, i) => {
-    const pr = r!.players[p.id]
+    const pr = r!.players[p.id] ?? {}
     const note = pr.note ? (doc.splitTextToSize(pr.note, pageW - margin - noteX) as string[]).slice(0, 2) : []
     const rowH = Math.max(7, 3 + note.length * 3.8)
     if (y + rowH > pageH - margin) {
@@ -83,13 +91,21 @@ export async function ratingsPdf(r: Ratings | undefined, players: TeamPlayer[], 
     }
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9.5)
-    doc.text(`${p.number ? `${p.number}  ` : ''}${p.name.trim() || playerLabel(p)}`, margin + 1, y)
+    doc.text(`${p.number ? `${p.number}  ` : ''}${p.name.trim() || playerLabel(p)}${r?.motm === p.id ? '  (Man of the Match)' : ''}`, margin + 1, y)
     criteria.forEach((c, k) => {
       const v = pr.parts?.[c.id]
       if (v !== undefined) doc.text(String(v), margin + nameW + k * colW + colW / 2, y, { align: 'center' })
     })
     doc.setFont('helvetica', 'bold')
-    doc.text(markText(ratingTotal(r, p.id)), totalX, y, { align: 'center' })
+    const total = notPlayed(r, p.id) ? 0 : ratingTotal(r, p.id)
+    if (total !== null) {
+      doc.setFillColor(...hexRgb(markColor(total)))
+      doc.roundedRect(totalX - 6, y - 3.6, 12, 5, 1, 1, 'F')
+      const light = markLevel(total).mark === 3 || markLevel(total).mark === 0
+      doc.setTextColor(light ? 20 : 255)
+      doc.text(totalText(r, p.id), totalX, y, { align: 'center' })
+      doc.setTextColor(0)
+    }
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8.5)
     note.forEach((t, k) => doc.text(t, noteX, y + k * 3.8))
@@ -104,7 +120,7 @@ export async function ratingsPdf(r: Ratings | undefined, players: TeamPlayer[], 
   doc.setFontSize(7.5)
   doc.setTextColor(110)
   doc.text(
-    criteria.length ? 'Punkte 1–10 je Eigenschaft (10 = überragend); Gesamt = nach Gewichtung gemittelt. Nur für das Trainerteam.' : 'Leistungsnote 1–10 (10 = überragend). Nur für das Trainerteam.',
+    `${criteria.length ? 'Punkte 1–5 je Eigenschaft; Gesamt = nach Gewichtung gemittelt. ' : ''}Note: 5 sehr gut · 4 gut · 3 Durchschnitt · 2 schwach · 1 Totalversager · 0 nicht eingesetzt (zählt nicht im Schnitt). Nur für das Trainerteam.`,
     margin + 1,
     y + 7,
   )

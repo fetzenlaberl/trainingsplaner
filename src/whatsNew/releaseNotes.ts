@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12c',
+    title: 'Bewertung 0–5 und Man of the Match',
+    items: [
+      'Leistungsnoten in Spielberichten und Trainings gehen jetzt von 0 bis 5: 5 sehr gut (blau), 4 gut (grün), 3 Durchschnitt (gelb), 2 schwach (orange), 1 Totalversager (rot), 0 nicht eingesetzt (grau).',
+      'Bisherige Noten 1–10 wurden umgerechnet (halbiert, aufgerundet: 8 → 4, 3 → 2).',
+      '🏆 Man of the Match: neben der Note antippen – einer je Spiel oder Training; zu sehen im Spielbericht, in der Auswertung und im Spielerprofil.',
+    ],
+  },
+  {
     id: '2026-12-12b',
     title: 'Suche, Datensicherung und Aufräumen',
     items: [

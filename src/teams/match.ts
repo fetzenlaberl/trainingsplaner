@@ -81,7 +81,7 @@ export interface Match {
   tagDirection?: TagDirection
   /** Substitution plan for fair playing time (missing = none) */
   rotation?: Rotation
-  /** Performance ratings of the players, mark 1–10 or criteria (missing = none) */
+  /** Performance ratings of the players, mark 0–5 or criteria, Man of the Match (missing = none) */
   ratings?: Ratings
   createdAt: number
   updatedAt: number

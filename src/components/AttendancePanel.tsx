@@ -16,8 +16,8 @@ import { listAttendance, saveAttendance } from '../teams/attendanceDb'
 import { absenceKindInfo, absenceOn, absencePresets, absenceReason } from '../teams/absence'
 import { listTeams, putTeam } from '../teams/teamDb'
 import { RatingsPanel } from './RatingsPanel'
-import { MarkSelect } from './MarkSelect'
-import { withScore, type Ratings } from '../teams/performance'
+import { MarkSelect, MotmButton } from './MarkSelect'
+import { isMotm, notPlayed, withMotm, withScore, type Ratings } from '../teams/performance'
 import type { Team } from '../teams/team'
 import type { TrainingSession } from '../sessions/session'
 import { buttonClass, inputClass } from './ui'
@@ -255,9 +255,18 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
                   {current === 'present' && !attendance.ratings?.detailed && (
                     <MarkSelect
                       wide
-                      label={`Leistungsnote ${p.name} (1–10)`}
+                      zero
+                      label={`Leistungsnote ${p.name} (0–5)`}
                       value={attendance.ratings?.players[p.id]?.score}
                       onChange={(n) => store((a) => withRatings(a, withScore(a.ratings, p.id, n)), false)}
+                    />
+                  )}
+                  {current === 'present' && (
+                    <MotmButton
+                      active={isMotm(attendance.ratings, p.id)}
+                      disabled={notPlayed(attendance.ratings, p.id)}
+                      name={p.name}
+                      onToggle={() => store((a) => withRatings(a, withMotm(a.ratings, p.id)), false)}
                     />
                   )}
                 </li>
@@ -265,7 +274,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
             })}
           </ul>
           <p className="text-xs text-slate-400">
-            {ATTENDANCE_STATUSES.map((s) => `${s.short} ${s.name}`).join(' · ')} – nochmal tippen entfernt den Eintrag.{presetCount > 0 && ' Gestrichelt = vorgemerkt, weil der Spieler laut Kader ausfällt; wird mit dem ersten Eintrag übernommen.'} Anstrengung (Anstr.): 1 = sehr leicht bis 10 = maximal, am besten kurz nach dem Training fragen. Note = Leistung 1–10 (10 = überragend); mit Eigenschaften unten unter „⭐ Bewertung“.
+            {ATTENDANCE_STATUSES.map((s) => `${s.short} ${s.name}`).join(' · ')} – nochmal tippen entfernt den Eintrag.{presetCount > 0 && ' Gestrichelt = vorgemerkt, weil der Spieler laut Kader ausfällt; wird mit dem ersten Eintrag übernommen.'} Anstrengung (Anstr.): 1 = sehr leicht bis 10 = maximal, am besten kurz nach dem Training fragen. Note = Leistung 0–5 (5 sehr gut, 4 gut, 3 Durchschnitt, 2 schwach, 1 Totalversager, 0 nicht eingesetzt); 🏆 = Man of the Match; mit Eigenschaften unten unter „⭐ Bewertung“.
           </p>
         </div>
       )}

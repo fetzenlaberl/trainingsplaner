@@ -31,7 +31,7 @@ export interface Attendance {
   rpe?: Record<string, number>
   /** Actual length of the session in minutes (missing = the planned length) */
   minutes?: number
-  /** Performance ratings of the players, mark 1–10 or criteria (missing = none) */
+  /** Performance ratings of the players, mark 0–5 or criteria, Man of the Match (missing = none) */
   ratings?: Ratings
   updatedAt: number
 }
