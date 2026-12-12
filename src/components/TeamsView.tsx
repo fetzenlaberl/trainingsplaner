@@ -29,7 +29,9 @@ import { CSV_TEMPLATE, decodeCsv, parsePlayersCsv, type CsvPlayer } from '../tea
 import { ImportError, readPdfText } from '../import/fileImport'
 import { parseMatchReport, type ReportTeam } from '../teams/matchReport'
 import { MatchReportDialog } from './MatchReportDialog'
-import { deleteTeam, listTeams, putTeam } from '../teams/teamDb'
+import { deleteTeam, listTeams, putTeam, putTeams } from '../teams/teamDb'
+import { teamSections } from '../teams/teamOrder'
+import { TeamOrderEditor } from './TeamOrderEditor'
 import { useSaveState, type SaveState } from '../hooks/useSaveState'
 import { SaveButton } from './SaveButton'
 import { TrashIcon } from './TrashIcon'
@@ -102,6 +104,17 @@ export function TeamsView() {
 
   const selected = teams?.find((t) => t.id === selectedId) ?? null
   const { stateOf, track } = useSaveState()
+  const [ordering, setOrdering] = useState(false)
+
+  /** Order or groups changed: keep the whole list, save the teams that changed. */
+  function saveOrder(list: Team[]) {
+    const before = new Map((teams ?? []).map((t) => [t.id, t]))
+    const changedTeams = list.filter((t) => before.get(t.id) !== t)
+    setTeams(sortTeams(list))
+    if (changedTeams.length) putTeams(changedTeams).catch(reportSaveError)
+  }
+  const sections = teams ? teamSections(teams) : []
+  const grouped = sections.some((s) => s.group)
 
   function save(team: Team) {
     setTeams((list) => sortTeams([...(list ?? []).filter((t) => t.id !== team.id), team]))
@@ -209,21 +222,41 @@ export function TeamsView() {
                 value={selectedId ?? ''}
                 onChange={(e) => setSelectedId(e.target.value)}
               >
-                {teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {(t.name || 'Ohne Namen') + ` (${t.players.length} Spieler)`}
-                  </option>
-                ))}
+                {sections.map((s) => {
+                  const options = s.teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {(t.name || 'Ohne Namen') + ` (${t.players.length} Spieler)`}
+                    </option>
+                  ))
+                  return grouped ? (
+                    <optgroup key={s.group || '\u0000'} label={s.group || 'Ohne Gruppe'}>
+                      {options}
+                    </optgroup>
+                  ) : (
+                    options
+                  )
+                })}
               </select>
             ) : (
               <span className="flex-1 text-sm text-slate-400">
                 {error ?? (teams === null ? 'Wird geladen …' : 'Noch keine Mannschaft.')}
               </span>
             )}
+            {teams && teams.length > 1 && (
+              <button type="button" className={buttonClass} onClick={() => setOrdering(true)} aria-label="Mannschaften ordnen und gruppieren" title="Reihenfolge und Gruppen (z. B. Ligen)">
+                ↕
+              </button>
+            )}
             <button type="button" className={buttonClass} onClick={handleNew}>
               + Neu
             </button>
           </div>
+          {ordering && teams && (
+            <div role="dialog" aria-modal="true" aria-label="Mannschaften ordnen" className="fixed inset-0 z-50 overflow-y-auto bg-slate-950 p-3">
+              <h2 className="mb-2 text-lg font-semibold text-white">Mannschaften ordnen</h2>
+              <TeamOrderEditor teams={teams} onChange={saveOrder} onDone={() => setOrdering(false)} />
+            </div>
+          )}
           {selected && tabs}
         </div>
         <section className="min-h-0 flex-1 overflow-y-auto p-3">{content}</section>
@@ -233,19 +266,37 @@ export function TeamsView() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden md:flex-row">
-      <aside className="flex max-h-48 shrink-0 flex-col border-b border-slate-700 bg-slate-900 md:max-h-none md:w-64 md:border-r md:border-b-0">
-        <div className="p-3">
-          <button type="button" className={`${buttonClass} w-full justify-center`} onClick={handleNew}>
-            + Neue Mannschaft
+      <aside className={`flex shrink-0 flex-col border-b border-slate-700 bg-slate-900 md:max-h-none md:border-r md:border-b-0 ${ordering ? 'max-h-[60vh] md:w-80' : 'max-h-48 md:w-64'}`}>
+        <div className="flex gap-2 p-3">
+          <button type="button" className={`${buttonClass} flex-1 justify-center`} onClick={handleNew}>
+            {teams && teams.length > 1 ? '+ Mannschaft' : '+ Neue Mannschaft'}
           </button>
+          {teams && teams.length > 1 && (
+            <button type="button" className={buttonClass} aria-pressed={ordering} onClick={() => setOrdering(!ordering)} title="Reihenfolge und Gruppen (z. B. Ligen)">
+              ↕ Ordnen
+            </button>
+          )}
         </div>
+        {ordering && teams ? (
+          <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+            <TeamOrderEditor teams={teams} onChange={saveOrder} onDone={() => setOrdering(false)} />
+          </div>
+        ) : (
         <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {error && <li className="p-2 text-sm text-red-300">{error}</li>}
           {!error && teams === null && <li className="p-2 text-sm text-slate-400">Wird geladen …</li>}
           {teams?.length === 0 && (
             <li className="p-2 text-sm text-slate-400">Noch keine Mannschaft. Leg mit „+ Neue Mannschaft“ los.</li>
           )}
-          {teams?.map((t) => (
+          {sections.flatMap((s) => [
+            ...(grouped
+              ? [
+                  <li key={`g-${s.group}`} className="px-3 pt-3 pb-1 text-xs font-semibold tracking-wide text-slate-400 uppercase">
+                    {s.group || 'Ohne Gruppe'}
+                  </li>,
+                ]
+              : []),
+            ...s.teams.map((t) => (
             <li key={t.id}>
               <button
                 type="button"
@@ -262,8 +313,10 @@ export function TeamsView() {
                 </span>
               </button>
             </li>
-          ))}
+            )),
+          ])}
         </ul>
+        )}
       </aside>
 
       <section className="min-h-0 flex-1 overflow-y-auto p-4">

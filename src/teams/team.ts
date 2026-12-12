@@ -1,5 +1,6 @@
 // Squads (teams with players) and their validation for backups.
 import { absencesFromData, type Absence } from './absence'
+import { cleanGroup, orderedTeams } from './teamOrder'
 import { criteriaFromData, type RatingCriterion } from './performance'
 import { profileFromData, type PlayerProfile } from './playerProfile'
 import { tagActionSetFromData, withActionSet, type TagActionSet } from './tagActionSet'
@@ -144,6 +145,10 @@ export interface Team {
   tagActions?: TagActionSet
   /** Criteria with weights for the detailed performance rating (missing = the default set) */
   ratingCriteria?: RatingCriterion[]
+  /** Group in the team list, e.g. a league (missing = no group; `src/teams/teamOrder.ts`) */
+  group?: string
+  /** Own place in the team list (missing = after the ordered teams, by name) */
+  order?: number
   createdAt: number
   updatedAt: number
 }
@@ -289,8 +294,9 @@ export function nameForStyle(name: string, style: NameStyle): string {
   return style === 'initials' ? nameInitials(name) : name
 }
 
+/** Teams in their own order and grouped (see `teamOrder.ts`); without an own order by name. */
 export function sortTeams(teams: Team[]): Team[] {
-  return [...teams].sort((a, b) => a.name.localeCompare(b.name, 'de'))
+  return orderedTeams(teams)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -324,6 +330,8 @@ export function teamFromData(value: unknown): Team | null {
     ...withTargets(contentTargetsFromData(value.contentTargets)),
     ...withActionSet(tagActionSetFromData(value.tagActions)),
     ...(criteriaFromData(value.ratingCriteria) ? { ratingCriteria: criteriaFromData(value.ratingCriteria)! } : {}),
+    ...(typeof value.group === 'string' && cleanGroup(value.group) ? { group: cleanGroup(value.group) } : {}),
+    ...(typeof value.order === 'number' && Number.isInteger(value.order) && value.order >= 0 && value.order < 100000 ? { order: value.order } : {}),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
   }

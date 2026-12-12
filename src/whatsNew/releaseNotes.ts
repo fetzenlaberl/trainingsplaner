@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12j',
+    title: 'Mannschaften ordnen',
+    items: [
+      '↕ Ordnen: Mannschaften selbst sortieren und in Gruppen teilen, z. B. „Liga ABC“ und „Liga XYZ“ – die Liste zeigt Überschriften je Gruppe.',
+    ],
+  },
+  {
     id: '2026-12-12i',
     title: 'Tippspiel: Statistik und Hall of Fame',
     items: [
