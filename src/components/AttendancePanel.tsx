@@ -16,6 +16,8 @@ import { listAttendance, saveAttendance } from '../teams/attendanceDb'
 import { absenceKindInfo, absenceOn, absencePresets, absenceReason } from '../teams/absence'
 import { listTeams, putTeam } from '../teams/teamDb'
 import { RatingsPanel } from './RatingsPanel'
+import { MarkSelect } from './MarkSelect'
+import { withScore, type Ratings } from '../teams/performance'
 import type { Team } from '../teams/team'
 import type { TrainingSession } from '../sessions/session'
 import { buttonClass, inputClass } from './ui'
@@ -117,6 +119,10 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
     store(() => ({ ...emptyAttendance(session.id, teamId, session.date), updatedAt: nowMs() }), false)
   }
 
+  const withRatings = (a: Attendance, ratings: Ratings | null | undefined): Attendance => {
+    const { ratings: _old, ...rest } = a
+    return { ...rest, ...(ratings ? { ratings } : {}), updatedAt: nowMs() }
+  }
   const presentPlayers = players.filter((p) => attendance.statuses[p.id] === 'present')
   const ratingsPanel = (attendance.ratings || presentPlayers.length > 0) && (
     <RatingsPanel
@@ -125,12 +131,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
       teamCriteria={team.ratingCriteria}
       hint="alle, die da waren"
       sheet={{ title: `Bewertung ${team.name} – ${session.title.trim() || 'Training'}`, subtitle: session.date ? session.date.split('-').reverse().join('.') : '' }}
-      onChange={(ratings) =>
-        store((a) => {
-          const { ratings: _old, ...rest } = a
-          return { ...rest, ...(ratings ? { ratings } : {}), updatedAt: nowMs() }
-        }, false)
-      }
+      onChange={(ratings) => store((a) => withRatings(a, ratings), false)}
       onTeamCriteria={(ratingCriteria) => {
         const next = { ...team, ratingCriteria, updatedAt: nowMs() }
         setTeams((list) => (list ?? []).map((t) => (t.id === next.id ? next : t)))
@@ -245,8 +246,18 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
                   {current === 'present' && (
                     <RpeSelect
                       label={`Anstrengung ${p.name}`}
+                      placeholder="Anstr. –"
                       value={attendance.rpe?.[p.id]}
                       onChange={(v) => store((a) => withRpe(a, withRpeValue(a.rpe, p.id, v)))}
+                    />
+                  )}
+                  {/* Performance mark in the same row (one mark mode; the criteria are in "⭐ Bewertung" below). */}
+                  {current === 'present' && !attendance.ratings?.detailed && (
+                    <MarkSelect
+                      wide
+                      label={`Leistungsnote ${p.name} (1–10)`}
+                      value={attendance.ratings?.players[p.id]?.score}
+                      onChange={(n) => store((a) => withRatings(a, withScore(a.ratings, p.id, n)), false)}
                     />
                   )}
                 </li>
@@ -254,7 +265,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
             })}
           </ul>
           <p className="text-xs text-slate-400">
-            {ATTENDANCE_STATUSES.map((s) => `${s.short} ${s.name}`).join(' · ')} – nochmal tippen entfernt den Eintrag.{presetCount > 0 && ' Gestrichelt = vorgemerkt, weil der Spieler laut Kader ausfällt; wird mit dem ersten Eintrag übernommen.'} Anstrengung: 1 = sehr leicht bis 10 = maximal, am besten kurz nach dem Training fragen.
+            {ATTENDANCE_STATUSES.map((s) => `${s.short} ${s.name}`).join(' · ')} – nochmal tippen entfernt den Eintrag.{presetCount > 0 && ' Gestrichelt = vorgemerkt, weil der Spieler laut Kader ausfällt; wird mit dem ersten Eintrag übernommen.'} Anstrengung (Anstr.): 1 = sehr leicht bis 10 = maximal, am besten kurz nach dem Training fragen. Note = Leistung 1–10 (10 = überragend); mit Eigenschaften unten unter „⭐ Bewertung“.
           </p>
         </div>
       )}

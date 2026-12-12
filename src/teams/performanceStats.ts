@@ -3,7 +3,7 @@
 
 import type { Attendance } from './attendance'
 import type { Match } from './match'
-import { ratingTotal } from './performance'
+import { DEFAULT_CRITERIA, ratingTotal } from './performance'
 import type { Team, TeamPlayer } from './team'
 
 /** Players of a match report to rate (starters and bench), as squad players. */
@@ -52,4 +52,29 @@ export function ratingSummary(points: RatingPoint[]): RatingSummary {
   const m = points.filter((p) => p.kind === 'match').map((p) => p.total)
   const t = points.filter((p) => p.kind === 'training').map((p) => p.total)
   return { matchAvg: mean(m), matchCount: m.length, trainingAvg: mean(t), trainingCount: t.length }
+}
+
+export interface CriterionAverage {
+  name: string
+  avg: number
+  count: number
+}
+
+/**
+ * Mean points per criterion (by name, so renamed teams still add up) of all detailed ratings of
+ * the player – the measured counterpart of the hand-made assessment in the profile.
+ */
+export function criteriaAverages(playerId: string, matches: Pick<Match, 'ratings'>[], attendances: Pick<Attendance, 'ratings'>[]): CriterionAverage[] {
+  const sums = new Map<string, number[]>()
+  for (const r of [...matches.map((m) => m.ratings), ...attendances.map((a) => a.ratings)]) {
+    if (!r?.detailed) continue
+    const parts = r.players[playerId]?.parts
+    if (!parts) continue
+    for (const c of r.criteria ?? DEFAULT_CRITERIA) {
+      const v = parts[c.id]
+      if (v === undefined) continue
+      sums.set(c.name, [...(sums.get(c.name) ?? []), v])
+    }
+  }
+  return [...sums].map(([name, list]) => ({ name, avg: mean(list)!, count: list.length }))
 }
