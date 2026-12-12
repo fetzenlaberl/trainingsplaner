@@ -208,6 +208,9 @@ export function eventText(event: MatchEvent, players: MatchPlayer[]): string {
     case 'goal':
       return `${label}: ${who(event.playerId)}${event.otherId ? ` (Vorlage: ${who(event.otherId)})` : ''}`
     case 'sub':
+      // Rolling substitutions can bring a player on (or off) without a partner.
+      if (!event.playerId && event.otherId) return `${label}: ${who(event.otherId)} kommt rein`
+      if (event.playerId && !event.otherId) return `${label}: ${who(event.playerId)} geht raus`
       return `${label}: ${who(event.otherId)} für ${who(event.playerId)}`
     default:
       return `${label}: ${who(event.playerId)}`

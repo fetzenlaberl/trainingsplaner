@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { periodBounds, plannedMinutes, rotationChanges, rotationFromData, suggestRotation, togglePlayer } from './rotation'
+import { lineupForPlan, periodBounds, plannedMinutes, rotationChanges, rotationFromData, suggestRotation, togglePlayer } from './rotation'
 
 const players = (n: number, starters = 0) => Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}`, starter: i < starters }))
 
@@ -68,5 +68,20 @@ describe('substitution plan', () => {
     expect(
       rotationFromData({ onField: 7, everyMin: 10, keeperId: 'z', periods: [{ start: 0, end: 10, ids: ['a', 'x', 'a'] }] }, ids),
     ).toEqual({ onField: 7, everyMin: 10, keeperId: null, periods: [{ start: 0, end: 10, ids: ['a'] }] })
+  })
+})
+
+describe('line-up for the plan', () => {
+  it('makes the first period the starting line-up and drops players who are out', () => {
+    const players = [
+      { playerId: 'a', role: 'starter' as const },
+      { playerId: 'b', role: 'bench' as const },
+      { playerId: 'c', role: 'starter' as const },
+    ]
+    const plan = { onField: 1, everyMin: 0, keeperId: null, periods: [{ start: 0, end: 30, ids: ['b'] }] }
+    expect(lineupForPlan(players, plan, new Set(['a']))).toEqual([
+      { playerId: 'b', role: 'starter' },
+      { playerId: 'c', role: 'bench' },
+    ])
   })
 })

@@ -1,4 +1,6 @@
 import { useWakeLock } from '../hooks/useWakeLock'
+import { unlockSound } from '../hooks/beep'
+import { LiveRotationCard } from './LiveRotationCard'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TagActionSet } from '../teams/tagActionSet'
 import { eventText, matchPlayerLabel, matchScore, sortedEvents, type Match, type MatchEventKind, type MatchPlayer } from '../teams/match'
@@ -108,6 +110,8 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
   }
 
   function advance() {
+    // Sound for the substitution plan's signal needs a tap first.
+    unlockSound()
     // Half-time and final whistle are asked in a sheet (no browser pop-up during the match).
     if (phase === 'first' || phase === 'second') setAsk({ kind: 'advance' })
     else onChange(nextPhase(match, Date.now()))
@@ -256,6 +260,10 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
             <p className="mt-2 text-sm text-slate-400">Spiel beendet – Ereignisse kannst du weiter nachtragen.</p>
           )}
         </section>
+
+        <div className="px-3">
+          <LiveRotationCard match={match} now={now} onChange={onChange} />
+        </div>
 
         <section aria-label="Ereignis eintragen" className="mx-auto grid max-w-lg grid-cols-2 gap-2 px-3">
           <BigButton className="bg-emerald-700 hover:bg-emerald-600" onClick={() => open('goal')}>

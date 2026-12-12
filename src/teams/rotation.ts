@@ -18,6 +18,8 @@ export interface Rotation {
   /** Keeper who plays the whole match; null = the keeper rotates like everyone */
   keeperId: string | null
   periods: RotationPeriod[]
+  /** Start minutes of changes already done or skipped in the live match (missing = none) */
+  handled?: number[]
 }
 
 export const ON_FIELD_CHOICES = [4, 5, 6, 7, 8, 9, 10, 11]
@@ -148,7 +150,8 @@ export function rotationFromData(value: unknown, playerIds: Set<string>): Rotati
     periods.push({ start: r.start as number, end: r.end as number, ids })
   }
   const keeperId = typeof v.keeperId === 'string' && playerIds.has(v.keeperId) ? v.keeperId : null
-  return { onField: v.onField as number, everyMin: v.everyMin as number, keeperId, periods }
+  const handled = Array.isArray(v.handled) ? [...new Set(v.handled.filter((m): m is number => int(m, 0, 200)))] : []
+  return { onField: v.onField as number, everyMin: v.everyMin as number, keeperId, periods, ...(handled.length ? { handled } : {}) }
 }
 
 /** "10': rein 7 Ben, 9 Cem – raus 4 Dora, 5 Emil" */
@@ -168,4 +171,13 @@ export function periodText(period: Pick<RotationPeriod, 'start' | 'end'>): strin
 /** Periods whose number of players differs from the planned number on the pitch. */
 export function wrongCounts(rotation: Rotation): number[] {
   return rotation.periods.flatMap((p, i) => (p.ids.length !== rotation.onField ? [i] : []))
+}
+
+/**
+ * Line-up that fits the plan: who plays in the first period starts, the other planned players sit
+ * on the bench; `dropIds` (e.g. players who are out) leave the line-up.
+ */
+export function lineupForPlan<P extends { playerId: string; role: 'starter' | 'bench' }>(players: P[], rotation: Rotation, dropIds: Set<string> = new Set()): P[] {
+  const first = new Set(rotation.periods[0]?.ids ?? [])
+  return players.filter((p) => !dropIds.has(p.playerId)).map((p) => ({ ...p, role: first.has(p.playerId) ? 'starter' : 'bench' }))
 }
