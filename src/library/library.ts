@@ -34,7 +34,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 31: own action set of a team for live tagging (`team.tagActions`).
 // Version 32: home programmes with the participation per player (`homePrograms`).
 // Version 33: absences of squad players (`player.absences`: injured, sick, holiday … from/until).
-export const BACKUP_VERSION = 33
+// Version 34: substitution plan of a match for fair playing time (`match.rotation`).
+export const BACKUP_VERSION = 34
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

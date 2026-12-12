@@ -5,6 +5,7 @@
 import { rpeFromData } from './effort'
 import type { Team } from './team'
 import { liveFromData, type LiveClock } from './liveMatch'
+import { rotationFromData, type Rotation } from './rotation'
 import {
   opponentPlayersFromData,
   tagDirectionFromData,
@@ -77,6 +78,8 @@ export interface Match {
   opponentPlayers?: OpponentPlayer[]
   /** Direction of play of the own team in the first half on screen (from phase Z2 on) */
   tagDirection?: TagDirection
+  /** Substitution plan for fair playing time (missing = none) */
+  rotation?: Rotation
   createdAt: number
   updatedAt: number
 }
@@ -299,9 +302,14 @@ export function matchFromData(value: unknown): Match | null {
     ...(typeof value.meetTime === 'string' && /^\d{2}:\d{2}$/.test(value.meetTime) ? { meetTime: value.meetTime } : {}),
     ...(typeof value.meetPlace === 'string' && value.meetPlace.trim() ? { meetPlace: value.meetPlace.slice(0, 120) } : {}),
     ...tagFields(value, players),
+    ...withRotation(rotationFromData(value.rotation, new Set(players.map((p) => p.playerId)))),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
   }
+}
+
+function withRotation(rotation: Rotation | null): Pick<Match, 'rotation'> {
+  return rotation ? { rotation } : {}
 }
 
 /** Tagging fields of a stored match; each is left out when missing or empty. */

@@ -2,6 +2,7 @@ import { fileNameFromTitle } from '../model/serialize'
 import { absenceKindInfo, absenceOn, absenceReason } from '../teams/absence'
 import { useEffect, useState } from 'react'
 import { LiveMatch } from './LiveMatch'
+import { RotationPanel } from './RotationPanel'
 import { OpponentPlayersEditor } from './tagging/OpponentPlayersEditor'
 import {
   createEvent,
@@ -622,6 +623,8 @@ function MatchEditor({
           })}
         </ul>
       </section>
+
+      <RotationPanel match={match} team={team} day={until} onChange={onChange} />
 
       <section className="flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900 p-4">
         <h3 className="font-semibold text-white">Spielverlauf</h3>

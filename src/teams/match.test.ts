@@ -78,6 +78,8 @@ describe('score and events', () => {
 
   it('validates stored reports', () => {
     expect(matchFromData(JSON.parse(JSON.stringify(match)))).toEqual(match)
+    const planned = { ...match, rotation: { onField: 7, everyMin: 0, keeperId: null, periods: [{ start: 0, end: 45, ids: [match.players[0].playerId] }] } }
+    expect(matchFromData(JSON.parse(JSON.stringify(planned)))).toEqual(planned)
     expect(matchFromData({ ...match, venue: 'neutral' })).toBeNull()
     expect(matchFromData({ ...match, goalsFor: -1 })).toBeNull()
     expect(matchFromData({ ...match, events: [{ ...goal, kind: 'corner' }] })).toBeNull()
