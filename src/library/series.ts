@@ -25,7 +25,7 @@ const MAX_DESCRIPTION = 1000
 const MAX_NOTE = 300
 
 let counter = 0
-function newId(prefix: string): string {
+export function newId(prefix: string): string {
   counter += 1
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}-${counter}`
 }

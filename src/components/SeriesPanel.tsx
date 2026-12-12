@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { LibraryEntry } from '../library/library'
 import {
   addStep,
@@ -16,6 +16,12 @@ import { useCloudRevision } from '../cloud/cloudSync'
 import { formatDate, type TrainingSession } from '../sessions/session'
 import { todayIso } from '../store/drillHelpers'
 import { DrillPicker } from './DrillPicker'
+import { SeriesImportDialog } from './SeriesImportDialog'
+import { parseSeriesFile, SERIES_FILE_EXTENSION, SeriesFileError, seriesToFile, type ParsedSeriesFile } from '../library/seriesFile'
+import { seriesPdf } from '../library/seriesPdf'
+import { downloadBlob } from '../export/download'
+import { shareOrDownload } from '../export/share'
+import { fileNameFromTitle } from '../model/serialize'
 import { TrashIcon } from './TrashIcon'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
@@ -32,16 +38,22 @@ export function SeriesPanel({
   sessions = [],
   initialOpenId = null,
   onChanged,
+  onLibraryChanged,
 }: {
   entries: LibraryEntry[]
   /** Sessions, for when each step was last trained */
   sessions?: TrainingSession[]
   initialOpenId?: string | null
   onChanged?: (all: DrillSeries[]) => void
+  /** Drills were added to the library (opening a series file) */
+  onLibraryChanged?: () => void
 }) {
   const [all, setAll] = useState<DrillSeries[] | null>(null)
   const [openId, setOpenId] = useState<string | null>(initialOpenId)
   const [picking, setPicking] = useState(false)
+  const [importing, setImporting] = useState<ParsedSeriesFile | null>(null)
+  const [busy, setBusy] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
   const cloudRevision = useCloudRevision()
 
   useEffect(() => {
@@ -92,9 +104,35 @@ export function SeriesPanel({
     <div className="min-h-0 flex-1 overflow-y-auto p-4">
       <div className="mx-auto flex max-w-5xl flex-col gap-4 md:flex-row md:items-start">
         <aside className={`flex flex-col gap-2 md:w-64 md:shrink-0 ${open ? 'max-md:hidden' : ''}`}>
-          <button type="button" className={`${buttonClass} justify-center`} onClick={handleNew}>
-            + Neue Reihe
-          </button>
+          <div className="flex gap-2">
+            <button type="button" className={`${buttonClass} flex-1 justify-center`} onClick={handleNew}>
+              + Neue Reihe
+            </button>
+            <button type="button" className={buttonClass} onClick={() => fileInput.current?.click()} title="Eine Reihen-Datei (.reihe.json) öffnen">
+              📂 Öffnen
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={(e) => {
+                const chosen = e.target.files?.[0]
+                e.target.value = ''
+                if (!chosen) return
+                chosen.text().then(
+                  (text) => {
+                    try {
+                      setImporting(parseSeriesFile(text))
+                    } catch (err) {
+                      window.alert(err instanceof SeriesFileError ? err.message : 'Die Datei konnte nicht gelesen werden.')
+                    }
+                  },
+                  () => window.alert('Die Datei konnte nicht gelesen werden.'),
+                )
+              }}
+            />
+          </div>
           {sorted.length === 0 && (
             <p className="text-sm text-slate-400">
               Noch keine Reihe. Eine Reihe stellt Übungen in eine feste Reihenfolge – vom Leichten zum Schweren –, die du über mehrere
@@ -222,7 +260,7 @@ export function SeriesPanel({
               })}
             </ol>
             {open.steps.length === 0 && <p className="text-sm text-slate-400">Noch keine Schritte. Füge mit „+ Übung“ die erste Übung hinzu.</p>}
-            <div>
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 className={buttonClass}
@@ -231,12 +269,62 @@ export function SeriesPanel({
               >
                 + Übung
               </button>
+              <span className="flex-1" />
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={busy || open.steps.length === 0}
+                title="Übersicht mit allen Schritten, dann je Schritt eine Seite mit Bild und Beschreibung"
+                onClick={() => {
+                  setBusy(true)
+                  seriesPdf(open, entries)
+                    .then(({ blob, fileName }) => downloadBlob(blob, fileName))
+                    .catch((err) => {
+                      console.error(err)
+                      window.alert('Das PDF konnte nicht erstellt werden.')
+                    })
+                    .finally(() => setBusy(false))
+                }}
+              >
+                {busy ? 'PDF wird erstellt …' : '📄 PDF'}
+              </button>
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={open.steps.length === 0}
+                title="Reihe mit allen Übungen als Datei – für Co-Trainer oder ein anderes Gerät"
+                onClick={() => {
+                  const title = open.title.trim() || 'Übungsreihe'
+                  const file = new File([seriesToFile(open, entries)], `${fileNameFromTitle(title)}${SERIES_FILE_EXTENSION}`, { type: 'application/json' })
+                  shareOrDownload(file, title).catch((err) => {
+                    console.error(err)
+                    window.alert('Die Datei konnte nicht erstellt werden.')
+                  })
+                }}
+              >
+                💾 Als Datei
+              </button>
             </div>
           </section>
         ) : (
           sorted.length > 0 && <p className="hidden text-sm text-slate-400 md:block">Wähle links eine Reihe oder lege eine neue an.</p>
         )}
       </div>
+      {importing && (
+        <SeriesImportDialog
+          file={importing}
+          entries={entries}
+          onClose={() => setImporting(null)}
+          onImported={(series, added) => {
+            const updated = [...(all ?? []), series]
+            setAll(updated)
+            onChanged?.(updated)
+            setOpenId(series.id)
+            setImporting(null)
+            if (added.length) onLibraryChanged?.()
+          }}
+        />
+      )}
       {picking && open && (
         <DrillPicker
           entries={entries}
