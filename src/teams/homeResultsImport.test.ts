@@ -47,7 +47,7 @@ describe('reading results of the home programme', () => {
     const csv = 'Name;A + Kraft · W1;Note;DP1\nBen;x;7;nein\nUnbekannt;x;;\n'
     const read = resultsFromCsv(csv, program, team)
     expect(read.hits).toEqual([
-      { playerId: 'b', period: unitKey('a1'), status: 'done', score: 7, source: 'Ben: A + Kraft · W1' },
+      { playerId: 'b', period: unitKey('a1'), status: 'done', score: 4, source: 'Ben: A + Kraft · W1' },
       { playerId: 'b', period: unitKey('d1'), status: 'missed', score: null, source: 'Ben: DP1' },
     ])
     expect(read.unknown).toEqual(['Unbekannt;x;;'])
@@ -74,6 +74,6 @@ describe('reading results of the home programme', () => {
 
   it('uses the shown period for lines without a day', () => {
     const read = resultsFromChat('Ben: erledigt, Note 9', program, team, unitKey('b1'))
-    expect(read.hits).toEqual([{ playerId: 'b', period: unitKey('b1'), status: 'done', score: 9, source: 'Ben: erledigt, Note 9' }])
+    expect(read.hits).toEqual([{ playerId: 'b', period: unitKey('b1'), status: 'done', score: 5, source: 'Ben: erledigt, Note 9' }])
   })
 })

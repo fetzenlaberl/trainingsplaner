@@ -3,6 +3,7 @@ import { useFocusTrap } from '../hooks/useFocusTrap'
 import { homeStatusInfo, periodLabel, type HomeProgram } from '../teams/homeProgram'
 import { linesOf, pdfTexts } from '../teams/homePlanImport'
 import { applyResults, resultsFromChat, resultsFromCsv, type ResultsRead } from '../teams/homeResultsImport'
+import { markColor } from '../teams/performance'
 import { playerLabel, type Team } from '../teams/team'
 import { buttonClass, inputClass } from './ui'
 
@@ -89,8 +90,8 @@ export function HomeResultsDialog({
           Ergebnisse einlesen
         </h2>
         <p className="text-xs text-slate-400">
-          Meldungen aus der Gruppe einfügen (z. B. „[28.12.26, 19:03] Max Muster: A + Kraft erledigt“ oder „Max: B gemacht, Note 8“) oder eine Tabelle/CSV (Name, dann je Einheit ✓/½/✗ bzw. ja/nein, optional
-          Spalte „Note“). Erkannt werden Spielername, Einheit (über Wörter wie A, B, DP1, Kraft und den Tag) und „nicht“/„teilweise“.
+          Meldungen aus der Gruppe einfügen (z. B. „[28.12.26, 19:03] Max Muster: A + Kraft erledigt“ oder „Max: B gemacht, Note 4“) oder eine Tabelle/CSV (Name, dann je Einheit ✓/½/✗ bzw. ja/nein, optional
+          Spalte „Note“ 0–5; alte Noten 6–10 werden umgerechnet). Erkannt werden Spielername, Einheit (über Wörter wie A, B, DP1, Kraft und den Tag) und „nicht“/„teilweise“.
         </p>
         <textarea
           className={`${inputClass} min-h-32 font-mono text-xs`}
@@ -154,7 +155,11 @@ export function HomeResultsDialog({
                             {status.short}
                           </span>
                         )}
-                        {h.score !== null && <span className="rounded bg-blue-900/60 px-1.5 text-xs text-blue-100">Note {h.score}</span>}
+                        {h.score !== null && (
+                          <span className="rounded px-1.5 text-xs font-semibold" style={{ backgroundColor: markColor(h.score), color: h.score === 3 || h.score === 0 ? '#0f172a' : '#ffffff' }}>
+                            Note {h.score}
+                          </span>
+                        )}
                       </label>
                       <p className="truncate px-10 pb-1 text-xs text-slate-500" title={h.source}>
                         {h.source}

@@ -19,7 +19,7 @@ import {
   withHomeScore,
   withHomeStatus,
   withWeekly,
-  MAX_SCORE,
+  NOT_PLAYED_HOME,
   unitOf,
   type HomeProgram,
   type HomeStatus,
@@ -38,6 +38,9 @@ import { HOME_FILE_EXTENSION, HomeFileError, homeProgramToFile, parseHomeProgram
 import { HomeImportDialog } from './HomeImportDialog'
 import { HomeUnitsEditor } from './HomeUnitsEditor'
 import { HomeResultsDialog } from './HomeResultsDialog'
+import { MarkSelect } from './MarkSelect'
+import { QuickMarkSheet } from './QuickRatingSheet'
+import { markText } from '../teams/performance'
 import { homeProgramMessage } from '../export/messages'
 
 const clock = () => Date.now()
@@ -201,6 +204,7 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
   const [period, setPeriod] = useState(() => currentPeriod(program, today))
   const [messageOpen, setMessageOpen] = useState(false)
   const [resultsOpen, setResultsOpen] = useState(false)
+  const [quickOpen, setQuickOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [withList, setWithList] = useState(false)
   const shown = periods.includes(period) ? period : periods[0]
@@ -210,6 +214,10 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
   const players = playersByNumber(team.players)
   const counts = homeCounts(program, shown, players)
   const allEntries = homeEntries([program])
+  const shownScores = Object.entries(program.scores?.[shown] ?? {}).filter(([id]) => players.some((p) => p.id === id))
+  const quickRated = shownScores.length
+  const marked = shownScores.map(([, n]) => n).filter((n) => n !== NOT_PLAYED_HOME)
+  const quickAverage = marked.length ? Math.round((marked.reduce((a, b) => a + b, 0) / marked.length) * 10) / 10 : null
   const drills = program.drillIds.map((id) => entries.find((e) => e.id === id)).filter((e): e is LibraryEntry => e !== undefined)
   const choosable = entries.filter((e) => !program.drillIds.includes(e.id)).sort((a, b) => a.drill.title.localeCompare(b.drill.title, 'de'))
 
@@ -308,6 +316,22 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
           CSV (Excel)
         </button>
       </div>
+      {quickOpen && (
+        <QuickMarkSheet
+          title="Schnell bewerten"
+          subtitle={`${program.title || 'Heimprogramm'} · ${periodLabel(shown, program)} · ${quickRated} von ${players.length} · Ø ${markText(quickAverage)}`}
+          players={players}
+          scoreOf={(id) => program.scores?.[shown]?.[id]}
+          onScore={(id, n) => onChange(withHomeScore(program, shown, id, n, clock()))}
+          onClose={() => setQuickOpen(false)}
+          zeroName="nicht gemacht"
+          hints={Object.fromEntries(players.flatMap((p) => {
+            const st = HOME_STATUSES.find((s) => s.key === program.results[shown]?.[p.id])
+            return st ? [[p.id, `${st.short} ${st.name}`]] : []
+          }))}
+          legend="5 sehr gut · 4 gut · 3 Durchschnitt · 2 schwach · 1 Totalversager · 0 nicht gemacht (zählt in keinem Schnitt). Nochmal tippen nimmt die Note weg. Alles wird sofort gespeichert."
+        />
+      )}
       {resultsOpen && (
         <HomeResultsDialog
           program={program}
@@ -444,6 +468,9 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
               <button type="button" className={buttonClass} onClick={() => setResultsOpen(true)} title="Meldungen aus der Gruppe oder eine Tabelle (CSV/PDF) einlesen">
                 📥 Ergebnisse einlesen
               </button>
+              <button type="button" className={buttonClass} onClick={() => setQuickOpen(true)} title="Großes Vollbild mit bunten Knöpfen 0–5 je Spieler">
+                ⚡ Schnell bewerten
+              </button>
               <button type="button" className={buttonClass} onClick={() => onChange(allDone(program, shown, team, clock()))} disabled={counts.open === 0}>
                 Alle übrigen „gemacht“
               </button>
@@ -460,7 +487,7 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
                     {(program.weekly || hasUnits) && (
                       <span className="text-xs text-slate-400 tabular-nums" title={hasUnits ? 'Über alle Einheiten dieses Heimprogramms' : 'Über alle Wochen dieses Heimprogramms'}>
                         {homeShareText(share)}
-                        {share.avgScore !== null && ` · Ø ${String(share.avgScore).replace('.', ',')}`}
+                        {share.avgScore !== null && ` · Ø ${markText(share.avgScore)}`}
                       </span>
                     )}
                     <span role="group" aria-label={`Heimprogramm ${playerLabel(p)}`} className="flex gap-1">
@@ -483,25 +510,18 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
                         </button>
                       ))}
                     </span>
-                    <select
-                      className={`${inputClass} h-9 w-24 py-0 text-sm`}
-                      aria-label={`Leistung ${playerLabel(p)} (1–10)`}
-                      title="Leistung 1–10 (10 = sehr gut), vom Trainer vergeben"
-                      value={score ?? ''}
-                      onChange={(e) => onChange(withHomeScore(program, shown, p.id, e.target.value ? Number(e.target.value) : null, clock()))}
-                    >
-                      <option value="">Note –</option>
-                      {Array.from({ length: MAX_SCORE }, (_, i) => MAX_SCORE - i).map((n) => (
-                        <option key={n} value={n}>
-                          Note {n}
-                        </option>
-                      ))}
-                    </select>
+                    <MarkSelect
+                      value={score}
+                      label={`Leistung ${playerLabel(p)} (0–5)`}
+                      zero
+                      zeroName="nicht gemacht"
+                      onChange={(n) => onChange(withHomeScore(program, shown, p.id, n, clock()))}
+                    />
                   </li>
                 )
               })}
             </ul>
-            <p className="text-xs text-slate-500">Antippen setzt, nochmal antippen nimmt es weg. In der „Auswertung“ zählt „teilweise“ halb. Die Note 1–10 bewertet die Leistung (10 = sehr gut), nicht die Anstrengung.</p>
+            <p className="text-xs text-slate-500">Antippen setzt, nochmal antippen nimmt es weg. In der „Auswertung“ zählt „teilweise“ halb. Die Note 0–5 bewertet die Leistung (5 sehr gut … 1 Totalversager, 0 nicht gemacht – zählt in keinem Schnitt), nicht die Anstrengung.</p>
           </>
         )}
       </div>

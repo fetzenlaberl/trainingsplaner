@@ -5,6 +5,8 @@ import { fileNameFromTitle } from '../model/serialize'
 import { checklistRows, homeShareText, shortDay, type HomeProgram, type HomeStatus } from './homeProgram'
 import type { ParticipantTable } from './homeParticipants'
 import { dateText } from './match'
+import { markColor, markText } from './performance'
+import { hexRgb } from './ratingsExport'
 
 const PAGE_W = 210
 const PAGE_H = 297
@@ -243,16 +245,19 @@ export async function participantPdf(program: HomeProgram, table: ParticipantTab
       const score = r.scores[k]
       mark(s, colX(k) - (score !== null ? 2.2 : 0), y - 1.2)
       if (score !== null) {
+        // Coloured chip like the match ratings (0 grey … 5 blue)
+        doc.setFillColor(...hexRgb(markColor(score)))
+        doc.roundedRect(colX(k) + 0.9, y - 3, 3.8, 3.7, 0.6, 0.6, 'F')
         doc.setFont('helvetica', 'bold')
         doc.setFontSize(7.5)
-        doc.setTextColor(30, 64, 175)
+        doc.setTextColor(score === 3 || score === 0 ? 20 : 255)
         doc.text(String(score), colX(k) + 2.8, y, { align: 'center' })
         doc.setTextColor(0)
       }
     })
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9.5)
-    doc.text(homeShareText(r.share) + (r.share.avgScore !== null ? ` · Ø ${String(r.share.avgScore).replace('.', ',')}` : ''), pageW - MARGIN, y, { align: 'right' })
+    doc.text(homeShareText(r.share) + (r.share.avgScore !== null ? ` · Ø ${markText(r.share.avgScore)}` : ''), pageW - MARGIN, y, { align: 'right' })
     y += rowH
   })
   // Counts per week below the table.

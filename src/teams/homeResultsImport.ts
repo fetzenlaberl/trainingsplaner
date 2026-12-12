@@ -4,7 +4,8 @@
 // Every hit is shown in a preview before it is written.
 
 import { mondayOf } from '../sessions/season'
-import { isUnitKey, MAX_SCORE, MIN_SCORE, periodLabel, programPeriods, unitOf, WHOLE_PERIOD, type HomeProgram, type HomeStatus } from './homeProgram'
+import { fromOldMark } from './performance'
+import { HOME_SCORE_SCALE, isUnitKey, MAX_SCORE, MIN_SCORE, periodLabel, programPeriods, unitOf, WHOLE_PERIOD, type HomeProgram, type HomeStatus } from './homeProgram'
 import { parseDay } from './homePlanImport'
 import type { Team, TeamPlayer } from './team'
 
@@ -63,11 +64,13 @@ export function statusFromCell(cell: string): HomeStatus | null {
   return null
 }
 
-function scoreFrom(cell: string): number | null {
+/** A mark 0–5; 6–10 are read as old 1–10 marks and converted (8 → 4). */
+export function scoreFrom(cell: string): number | null {
   const m = /^\s*(\d{1,2})\s*$/.exec(cell)
   if (!m) return null
   const n = +m[1]
-  return n >= MIN_SCORE && n <= MAX_SCORE ? n : null
+  if (n >= MIN_SCORE && n <= MAX_SCORE) return n
+  return n <= 10 ? fromOldMark(n) : null
 }
 
 /** The period a column heading means: its label, a unit's title or day, a Monday/"KW". */
@@ -124,7 +127,7 @@ function csvCells(line: string, sep: string): string[] {
 
 /**
  * A table with one row per player: columns "Nr." and "Name" (or one with both), then a column per
- * unit/week (✓/½/✗, ja/nein …), each optionally followed by a "Note" column with 1–10.
+ * unit/week (✓/½/✗, ja/nein …), each optionally followed by a "Note" column with 0–5 (6–10 = old marks, converted).
  */
 export function resultsFromCsv(text: string, program: HomeProgram, team: Team): ResultsRead {
   const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim())
@@ -283,6 +286,9 @@ export function applyResults(program: HomeProgram, hits: ResultHit[], now: numbe
     if (h.score !== null) scores[h.period] = { ...(scores[h.period] ?? {}), [h.playerId]: h.score }
   }
   const next: HomeProgram = { ...program, results, updatedAt: now }
-  if (Object.keys(scores).length) next.scores = scores
+  if (Object.keys(scores).length) {
+    next.scores = scores
+    next.scoreScale = HOME_SCORE_SCALE
+  }
   return next
 }

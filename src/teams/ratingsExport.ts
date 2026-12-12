@@ -15,7 +15,7 @@ const totalText = (r: Ratings | undefined, id: string) => {
   return total === null ? '' : markText(total)
 }
 
-const hexRgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
+export const hexRgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)) as [number, number, number]
 
 /** Semicolon-separated, UTF-8 with BOM; decimals with a comma. */
 export function ratingsCsv(r: Ratings | undefined, players: TeamPlayer[]): string {

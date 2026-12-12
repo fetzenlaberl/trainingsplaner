@@ -5,7 +5,8 @@
 import { createEntry, type LibraryEntry } from '../library/library'
 import { drillFromData, FILE_VERSION, serializeDrill } from '../model/serialize'
 import type { Drill } from '../model/types'
-import { homeProgramFromData, HOME_STATUSES, type HomeProgram, type HomeStatus } from './homeProgram'
+import { fromOldMark } from './performance'
+import { HOME_SCORE_SCALE, homeProgramFromData, HOME_STATUSES, MAX_SCORE, MIN_SCORE, type HomeProgram, type HomeStatus } from './homeProgram'
 import { playerLabel, type Team } from './team'
 
 export const HOME_FILE_FORMAT = 'trainingsplaner-heimprogramm'
@@ -19,7 +20,7 @@ export interface FilePlayer {
   name: string
   /** Status per period key (Monday of the week, the whole period or a unit) */
   statuses: Record<string, HomeStatus>
-  /** Performance mark 1–10 per period key */
+  /** Performance mark 0–5 per period key (files without `scoreScale: 5`: old 1–10) */
   scores?: Record<string, number>
 }
 
@@ -40,7 +41,7 @@ export function homeProgramToFile(program: HomeProgram, entries: LibraryEntry[],
         const statuses: Record<string, HomeStatus> = {}
         for (const [period, byPlayer] of Object.entries(program.results)) if (byPlayer[p.id]) statuses[period] = byPlayer[p.id]
         const scores: Record<string, number> = {}
-        for (const [period, byPlayer] of Object.entries(program.scores ?? {})) if (byPlayer[p.id]) scores[period] = byPlayer[p.id]
+        for (const [period, byPlayer] of Object.entries(program.scores ?? {})) if (byPlayer[p.id] !== undefined) scores[period] = byPlayer[p.id]
         if (!Object.keys(statuses).length && !Object.keys(scores).length) return []
         return [{ number: p.number, name: p.name.trim() || playerLabel(p), statuses, ...(Object.keys(scores).length ? { scores } : {}) }]
       })
@@ -52,7 +53,7 @@ export function homeProgramToFile(program: HomeProgram, entries: LibraryEntry[],
       drillVersion: FILE_VERSION,
       program: { title: program.title, description: program.description, from: program.from, to: program.to, weekly: program.weekly, ...(program.units?.length ? { units: program.units } : {}) },
       drills,
-      ...(withResults ? { players } : {}),
+      ...(withResults ? { players, scoreScale: HOME_SCORE_SCALE } : {}),
     },
     null,
     2,
@@ -81,12 +82,17 @@ export function parseHomeProgramFile(text: string): ParsedHomeFile {
       return []
     }
   })
+  const oldScale = data.scoreScale !== HOME_SCORE_SCALE
   const players = (Array.isArray(data.players) ? data.players : []).flatMap((p) => {
     if (!isRecord(p) || !isRecord(p.statuses)) return []
     const statuses: Record<string, HomeStatus> = {}
     for (const [period, s] of Object.entries(p.statuses)) if (typeof s === 'string' && STATUS_KEYS.includes(s)) statuses[period] = s as HomeStatus
     const scores: Record<string, number> = {}
-    if (isRecord(p.scores)) for (const [period, n] of Object.entries(p.scores)) if (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 10) scores[period] = n
+    if (isRecord(p.scores))
+      for (const [period, n] of Object.entries(p.scores)) {
+        if (typeof n !== 'number' || !Number.isInteger(n)) continue
+        if (oldScale ? n >= 1 && n <= 10 : n >= MIN_SCORE && n <= MAX_SCORE) scores[period] = oldScale ? fromOldMark(n) : n
+      }
     return [{ number: typeof p.number === 'string' ? p.number : '', name: typeof p.name === 'string' ? p.name : '', statuses, ...(Object.keys(scores).length ? { scores } : {}) }]
   })
   const { title, description, from, to, weekly, units } = program
@@ -166,5 +172,5 @@ export function programFromFile(file: ParsedHomeFile, teamId: string, drillIds: 
     for (const [period, status] of Object.entries(p.statuses)) (results[period] ??= {})[playerId] = status
     for (const [period, n] of Object.entries(p.scores ?? {})) (scores[period] ??= {})[playerId] = n
   })
-  return homeProgramFromData({ ...file.program, id, teamId, drillIds, results, scores, createdAt: now, updatedAt: now })!
+  return homeProgramFromData({ ...file.program, id, teamId, drillIds, results, scores, scoreScale: HOME_SCORE_SCALE, createdAt: now, updatedAt: now })!
 }

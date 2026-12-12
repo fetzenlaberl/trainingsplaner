@@ -5,7 +5,7 @@ import { inputClass } from './ui'
 const textOn = (n: number) => (n === 3 || n === NOT_PLAYED ? '#0f172a' : '#ffffff')
 
 /**
- * Select with "–" and 5 … 1 (with `zero` also "0 nicht eingesetzt"), filled with the colour of
+ * Select with "–" and 5 … 1 (with `zero` also "0 nicht eingesetzt" or `zeroName`), filled with the colour of
  * the chosen mark: blue very good, green good, yellow average, orange weak, red total failure,
  * grey not played.
  */
@@ -15,19 +15,22 @@ export function MarkSelect({
   onChange,
   wide = false,
   zero = false,
+  zeroName = 'nicht eingesetzt',
 }: {
   value: number | undefined
   label: string
   onChange: (n: number | null) => void
   wide?: boolean
   zero?: boolean
+  /** Name of the grey 0 */
+  zeroName?: string
 }) {
   const levels = zero ? MARK_LEVELS : MARK_LEVELS.filter((l) => l.mark !== NOT_PLAYED)
   return (
     <select
       className={`${inputClass} h-9 py-0 text-sm font-semibold tabular-nums ${wide ? 'w-40' : 'w-16 px-1'}`}
       aria-label={label}
-      title={value !== undefined ? MARK_LEVELS.find((l) => l.mark === value)?.name : 'noch keine Note'}
+      title={value === undefined ? 'noch keine Note' : value === NOT_PLAYED ? zeroName : MARK_LEVELS.find((l) => l.mark === value)?.name}
       value={value ?? ''}
       style={value !== undefined ? { backgroundColor: markColor(value), borderColor: markColor(value), color: textOn(value) } : undefined}
       onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
@@ -37,7 +40,7 @@ export function MarkSelect({
       </option>
       {levels.map((l) => (
         <option key={l.mark} value={l.mark} style={{ backgroundColor: l.color, color: textOn(l.mark) }}>
-          {wide ? `${l.mark} – ${l.name}` : l.mark}
+          {wide ? `${l.mark} – ${l.mark === NOT_PLAYED ? zeroName : l.name}` : l.mark}
         </option>
       ))}
     </select>

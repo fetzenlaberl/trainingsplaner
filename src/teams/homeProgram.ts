@@ -1,11 +1,12 @@
 // Home programme ("Heimprogramm"): exercises the players do at home for a while (title, period,
 // description, optional library drills) and per player whether they did it – for the whole period
-// or week by week, or per unit (e.g. "A + Kraft · W1" on a given day) with a performance mark 1–10.
+// or week by week, or per unit (e.g. "A + Kraft · W1" on a given day) with a performance mark 0–5.
 // Personal data like attendance: stays on the device, part of the backup.
 
 import { addDays, isoWeek } from '../sessions/week'
 import { mondayOf } from '../sessions/season'
 import type { Team, TeamPlayer } from './team'
+import { fromOldMark, MAX_MARK, NOT_PLAYED } from './performance'
 
 export type HomeStatus = 'done' | 'partial' | 'missed'
 
@@ -37,8 +38,13 @@ export interface HomeUnit {
 }
 
 export const MAX_UNITS = 80
-export const MIN_SCORE = 1
-export const MAX_SCORE = 10
+/** Marks 0–5 like the match ratings (0 = not done, counts in no average); before: 1–10 */
+export const MIN_SCORE = NOT_PLAYED
+export const MAX_SCORE = MAX_MARK
+/** 0 = not done (no average) */
+export const NOT_PLAYED_HOME = NOT_PLAYED
+/** Marks without `scoreScale: 5` are old 1–10 marks */
+export const HOME_SCORE_SCALE = 5
 const UNIT_PREFIX = 'u:'
 /** Period key of a unit */
 export const unitKey = (id: string) => `${UNIT_PREFIX}${id}`
@@ -60,8 +66,10 @@ export interface HomeProgram {
   results: Record<string, Record<string, HomeStatus>>
   /** Units to record one by one (when there are any, they replace weeks/whole period) */
   units?: HomeUnit[]
-  /** Performance mark 1–10 given by the coach, per period key and squad player id */
+  /** Performance mark 0–5 given by the coach (0 = not done), per period key and squad player id */
   scores?: Record<string, Record<string, number>>
+  /** 5 = marks are on the 0–5 scale (missing: old 1–10 marks, converted on load) */
+  scoreScale?: 5
   createdAt: number
   updatedAt: number
 }
@@ -106,12 +114,14 @@ export function homeProgramFromData(value: unknown): HomeProgram | null {
     }
   }
   const scores: Record<string, Record<string, number>> = {}
+  const oldScale = v.scoreScale !== HOME_SCORE_SCALE
   if (v.scores && typeof v.scores === 'object') {
     for (const [period, byPlayer] of Object.entries(v.scores as Record<string, unknown>)) {
       if (!validPeriod(period) || !byPlayer || typeof byPlayer !== 'object') continue
       const clean: Record<string, number> = {}
       for (const [playerId, score] of Object.entries(byPlayer as Record<string, unknown>)) {
-        if (typeof score === 'number' && Number.isInteger(score) && score >= MIN_SCORE && score <= MAX_SCORE) clean[playerId] = score
+        if (typeof score !== 'number' || !Number.isInteger(score)) continue
+        if (oldScale ? score >= 1 && score <= 10 : score >= MIN_SCORE && score <= MAX_SCORE) clean[playerId] = oldScale ? fromOldMark(score) : score
       }
       if (Object.keys(clean).length > 0) scores[period] = clean
     }
@@ -127,7 +137,7 @@ export function homeProgramFromData(value: unknown): HomeProgram | null {
     drillIds: Array.isArray(v.drillIds) ? v.drillIds.filter((d): d is string => typeof d === 'string') : [],
     results,
     ...(units.length ? { units } : {}),
-    ...(Object.keys(scores).length ? { scores } : {}),
+    ...(Object.keys(scores).length ? { scores, scoreScale: HOME_SCORE_SCALE } : {}),
     createdAt: typeof v.createdAt === 'number' ? v.createdAt : 0,
     updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : 0,
   }
@@ -227,7 +237,7 @@ export function withHomeStatus(p: HomeProgram, period: string, playerId: string,
   return { ...p, results, updatedAt: now }
 }
 
-/** Sets (or with null clears) the performance mark 1–10 of one player in one period. */
+/** Sets (or with null clears) the performance mark 0–5 of one player in one period. */
 export function withHomeScore(p: HomeProgram, period: string, playerId: string, score: number | null, now: number): HomeProgram {
   const byPlayer = { ...(p.scores?.[period] ?? {}) }
   if (score === null) delete byPlayer[playerId]
@@ -235,8 +245,11 @@ export function withHomeScore(p: HomeProgram, period: string, playerId: string, 
   const scores = { ...(p.scores ?? {}) }
   if (Object.keys(byPlayer).length === 0) delete scores[period]
   else scores[period] = byPlayer
-  const next: HomeProgram = { ...p, scores, updatedAt: now }
-  if (Object.keys(scores).length === 0) delete next.scores
+  const next: HomeProgram = { ...p, scores, scoreScale: HOME_SCORE_SCALE, updatedAt: now }
+  if (Object.keys(scores).length === 0) {
+    delete next.scores
+    delete next.scoreScale
+  }
   return next
 }
 
@@ -267,7 +280,7 @@ export interface HomeEntry {
   playerId: string
   date: string
   status: HomeStatus
-  /** Performance mark 1–10, when given */
+  /** Performance mark 0–5, when given (0 = not done) */
   score?: number
 }
 
@@ -307,7 +320,7 @@ export function homeShare(entries: HomeEntry[], playerId: string): HomeShare {
     if (e.playerId !== playerId) continue
     share.recorded++
     share[e.status]++
-    if (e.score !== undefined) {
+    if (e.score !== undefined && e.score !== NOT_PLAYED) {
       sum += e.score
       marks++
     }

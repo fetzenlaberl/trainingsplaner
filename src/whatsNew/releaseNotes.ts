@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12e',
+    title: 'Heimprogramm-Noten 0–5',
+    items: [
+      'Die Leistungsnote im Heimprogramm geht jetzt wie bei Spiel und Training von 0 bis 5, mit denselben Farben (0 = nicht gemacht, zählt in keinem Schnitt).',
+      'Bisherige Noten 1–10 wurden umgerechnet (8 → 4, 3 → 2) – auch in älteren Heimprogramm-Dateien.',
+      '⚡ Schnell bewerten jetzt auch in der Teilnehmerliste des Heimprogramms. Beim Einlesen von Ergebnissen gelten Noten über 5 als alte Noten und werden umgerechnet.',
+    ],
+  },
+  {
     id: '2026-12-12d',
     title: 'Schnell bewerten am Platz',
     items: [
