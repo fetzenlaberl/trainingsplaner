@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ITEM_TEMPLATES, KEEPER_POSES, TEAM_COLORS } from '../items/palette'
+import { ITEM_TEMPLATES, KEEPER_POSES } from '../items/palette'
 import { FIGURE_POSE_ORDER } from '../components/PlayerFigures'
 import { isStanding } from '../perspective/upright'
 import { emptyDrill, parseDrill, serializeDrill } from './serialize'
@@ -33,10 +33,9 @@ describe('player figures', () => {
     expect(() => parseDrill(serializeDrill(drill))).toThrow()
   })
 
-  it('come in fifteen poses in the sidebar, goalkeepers in yellow, and stand upright in 3D', () => {
-    const figures = ITEM_TEMPLATES.filter((t) => t.item.type === 'figure')
-    expect(figures.map((t) => t.item.pose)).toEqual(FIGURE_POSE_ORDER)
-    for (const t of figures) expect(t.item.color === TEAM_COLORS.keeper).toBe(KEEPER_POSES.includes(t.item.pose!))
+  it('are no longer offered in the sidebar, but still stand upright in 3D', () => {
+    expect(ITEM_TEMPLATES.some((t) => t.item.type === 'figure')).toBe(false)
+    expect(KEEPER_POSES).toContain('keeperDive')
     expect(isStanding('figure')).toBe(true)
   })
 

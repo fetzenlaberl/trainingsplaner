@@ -147,23 +147,45 @@ export function ColorPopover({
         </>
       }
     >
-      <div className="grid grid-cols-7 gap-1.5">
-        {colors.map((c) => (
-          <button
-            key={c.value}
-            type="button"
-            title={c.name}
-            aria-label={`${label}: ${c.name}`}
-            aria-pressed={value === c.value}
-            onClick={() => onSelect(c.value)}
-            className={`aspect-square rounded-full border-2 ${
-              value === c.value ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'
-            }`}
-            style={{ background: c.swatch ?? c.value }}
-          />
-        ))}
-        {custom && <CustomColorSwatch label={label} value={value} known={colors.some((c) => c.value === value)} onSelect={onSelect} className="aspect-square" />}
-      </div>
+      <ColorGrid label={label} colors={colors} value={value} onSelect={onSelect} custom={custom} />
     </Popover>
+  )
+}
+
+/** The round swatches of a color choice (inside a popover). */
+export function ColorGrid({
+  label,
+  colors,
+  value,
+  onSelect,
+  custom = false,
+  columns = 'grid-cols-7',
+}: {
+  label: string
+  colors: { value: string; name: string; swatch?: string }[]
+  value: string
+  onSelect: (color: string) => void
+  custom?: boolean
+  /** Tailwind grid columns, e.g. 'grid-cols-10' for smaller swatches */
+  columns?: string
+}) {
+  return (
+    <div className={`grid w-full ${columns} gap-1.5`}>
+      {colors.map((c) => (
+        <button
+          key={c.value}
+          type="button"
+          title={c.name}
+          aria-label={`${label}: ${c.name}`}
+          aria-pressed={value === c.value}
+          onClick={() => onSelect(c.value)}
+          className={`aspect-square rounded-full border-2 ${
+            value === c.value ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'
+          }`}
+          style={{ background: c.swatch ?? c.value }}
+        />
+      ))}
+      {custom && <CustomColorSwatch label={label} value={value} known={colors.some((c) => c.value === value)} onSelect={onSelect} className="aspect-square" />}
+    </div>
   )
 }

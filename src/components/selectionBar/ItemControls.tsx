@@ -41,6 +41,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
   const setItemHighlight = useDrillStore((s) => s.setItemHighlight)
   const setItemFacing = useDrillStore((s) => s.setItemFacing)
   const setItemColor = useDrillStore((s) => s.setItemColor)
+  const view3d = useDrillStore((s) => s.camera.on)
 
   return (
     <>
@@ -85,16 +86,16 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
       {part === 'main' && item.type === 'ball' && (
         <ColorPopover label="Ball" colors={BALL_STYLES} value={item.color} onSelect={(color) => setItemColor(item.id, color)} />
       )}
-      {part === 'main' && COLORABLE_TYPES.includes(item.type) && (
+      {part === 'main' && COLORABLE_TYPES.includes(item.type) && !showsKit(item) && (
         <ColorPopover
-          label={showsKit(item) ? 'Hemd' : 'Farbe'}
+          label="Farbe"
           colors={PLAYER_COLORS}
           value={item.color}
           onSelect={(color) => setItemColor(item.id, color)}
           custom
         />
       )}
-      {part === 'main' && showsKit(item) && <KitControls items={[item]} />}
+      {part === 'main' && showsKit(item) && <KitControls items={[item]} shirt={COLORABLE_TYPES.includes(item.type)} />}
 
       {part === 'more' && canBeMono(item.type) && <MonoButton ids={[item.id]} on={item.mono === true} />}
       {part === 'more' && item.type === 'player' && <ShapePicker value={item.shape} onChange={(shape) => setItemShape(item.id, shape)} />}
@@ -154,18 +155,20 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
           <button
             type="button"
             className={buttonClass}
-            title="Gegen den Uhrzeigersinn drehen"
+            title="Um 15° gegen den Uhrzeigersinn drehen"
+            aria-label="Um 15° gegen den Uhrzeigersinn drehen"
             onClick={() => rotateItem(item.id, item.rotation - ROTATE_STEP)}
           >
-            ⟲ 15°
+            ⟲
           </button>
           <button
             type="button"
             className={buttonClass}
-            title="Im Uhrzeigersinn drehen"
+            title="Um 15° im Uhrzeigersinn drehen"
+            aria-label="Um 15° im Uhrzeigersinn drehen"
             onClick={() => rotateItem(item.id, item.rotation + ROTATE_STEP)}
           >
-            ⟳ 15°
+            ⟳
           </button>
         </>
       )}
@@ -231,7 +234,8 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
         />
       )}
       {part === 'main' && item.type === 'text' && <TextLookControls item={item} />}
-      {part === 'main' && (canTilt(item) || canLabelTilt(item)) && <TiltPopover items={[item]} />}
+      {/* Leaning only shows in 3D: in the bar while the 3D view is on, otherwise under "Mehr". */}
+      {part === (view3d ? 'main' : 'more') && (canTilt(item) || canLabelTilt(item)) && <TiltPopover items={[item]} />}
       {part === 'main' && (item.type === 'image' || item.type === 'crest') && <PictureLookControls item={item} type={item.type} />}
 
       {part === 'more' && (item.type === 'player' || item.type === 'figure') && (
