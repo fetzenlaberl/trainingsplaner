@@ -1,5 +1,6 @@
 // Squads (teams with players) and their validation for backups.
 import { absencesFromData, type Absence } from './absence'
+import { criteriaFromData, type RatingCriterion } from './performance'
 import { profileFromData, type PlayerProfile } from './playerProfile'
 import { tagActionSetFromData, withActionSet, type TagActionSet } from './tagActionSet'
 import { CATEGORIES } from '../model/serialize'
@@ -141,6 +142,8 @@ export interface Team {
   contentTargets?: ContentTargets
   /** Own set of tagging buttons (missing = all actions in catalogue order) */
   tagActions?: TagActionSet
+  /** Criteria with weights for the detailed performance rating (missing = the default set) */
+  ratingCriteria?: RatingCriterion[]
   createdAt: number
   updatedAt: number
 }
@@ -320,6 +323,7 @@ export function teamFromData(value: unknown): Team | null {
     ...(trash.length > 0 ? { trash: trash.slice(0, MAX_TRASH) } : {}),
     ...withTargets(contentTargetsFromData(value.contentTargets)),
     ...withActionSet(tagActionSetFromData(value.tagActions)),
+    ...(criteriaFromData(value.ratingCriteria) ? { ratingCriteria: criteriaFromData(value.ratingCriteria)! } : {}),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
   }

@@ -1,0 +1,267 @@
+import { useState } from 'react'
+import {
+  DEFAULT_CRITERIA,
+  markColor,
+  markText,
+  MAX_CRITERIA,
+  MAX_MARK,
+  ratingTotal,
+  teamAverage,
+  weightSum,
+  withCriteria,
+  withDetailed,
+  withNote,
+  withPart,
+  withScore,
+  type RatingCriterion,
+  type Ratings,
+} from '../teams/performance'
+import { playerLabel, type TeamPlayer } from '../teams/team'
+import { TrashIcon } from './TrashIcon'
+import { buttonClass, dangerButtonClass, inputClass } from './ui'
+
+const MARKS = Array.from({ length: MAX_MARK }, (_, i) => MAX_MARK - i)
+
+/** Select with "–" and 10 … 1. */
+function MarkSelect({ value, label, onChange, wide = false }: { value: number | undefined; label: string; onChange: (n: number | null) => void; wide?: boolean }) {
+  return (
+    <select
+      className={`${inputClass} h-9 py-0 text-sm tabular-nums ${wide ? 'w-24' : 'w-16 px-1'}`}
+      aria-label={label}
+      value={value ?? ''}
+      style={value !== undefined ? { borderColor: markColor(value) } : undefined}
+      onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
+    >
+      <option value="">{wide ? 'Note –' : '–'}</option>
+      {MARKS.map((n) => (
+        <option key={n} value={n}>
+          {wide ? `Note ${n}` : n}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+/**
+ * "⭐ Bewertung" for a match or a training: one mark 1–10 per player (performance, not effort) or
+ * the detailed mode with weighted criteria of the team; always editable afterwards.
+ */
+export function RatingsPanel({
+  ratings,
+  players,
+  teamCriteria,
+  onChange,
+  onTeamCriteria,
+  hint,
+}: {
+  ratings: Ratings | undefined
+  players: TeamPlayer[]
+  /** Criteria of the team (missing = the default set) */
+  teamCriteria: RatingCriterion[] | undefined
+  onChange: (r: Ratings | null) => void
+  /** Stores changed criteria at the team */
+  onTeamCriteria: (criteria: RatingCriterion[]) => void
+  /** Who is listed, e.g. "Spieler im Kader des Spiels" */
+  hint: string
+}) {
+  const [open, setOpen] = useState(() => ratings !== undefined)
+  const [editing, setEditing] = useState(false)
+  const [noteFor, setNoteFor] = useState<string | null>(null)
+  const team = teamCriteria ?? DEFAULT_CRITERIA
+  const detailed = ratings?.detailed === true
+  const criteria = detailed ? (ratings?.criteria ?? team) : team
+  const rated = players.filter((p) => ratingTotal(ratings, p.id) !== null).length
+  const average = teamAverage(
+    ratings,
+    players.map((p) => p.id),
+  )
+  const differs = detailed && JSON.stringify(ratings?.criteria ?? []) !== JSON.stringify(team)
+
+  return (
+    <section className="rounded-xl border border-slate-700 bg-slate-900/60" aria-label="Bewertung">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full flex-wrap items-center gap-2 px-3 py-2 text-left">
+        <span className="text-slate-400">{open ? '▾' : '▸'}</span>
+        <span className="font-semibold text-white">⭐ Bewertung</span>
+        <span className="text-sm text-slate-400">
+          {rated ? `${rated} von ${players.length} bewertet · Ø ${markText(average)}` : 'Leistung 1–10, auch nachträglich'}
+        </span>
+      </button>
+      {open && (
+        <div className="flex flex-col gap-2 border-t border-slate-700 p-3">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span role="group" aria-label="Art der Bewertung" className="flex overflow-hidden rounded-md border border-slate-600">
+              {[
+                [false, 'Eine Note'],
+                [true, 'Eigenschaften'],
+              ].map(([value, label]) => (
+                <button
+                  key={String(value)}
+                  type="button"
+                  aria-pressed={detailed === value}
+                  onClick={() => onChange(withDetailed(ratings, value as boolean, team))}
+                  className={`min-h-9 px-3 ${detailed === value ? 'bg-emerald-700 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
+                >
+                  {label as string}
+                </button>
+              ))}
+            </span>
+            {detailed && (
+              <button type="button" className={buttonClass} aria-expanded={editing} onClick={() => setEditing(!editing)} title="Eigenschaften und Gewichtung der Mannschaft">
+                ⚙ Eigenschaften
+              </button>
+            )}
+            {differs && (
+              <button
+                type="button"
+                className={buttonClass}
+                title="Die aktuellen Eigenschaften der Mannschaft für dieses Spiel/Training verwenden"
+                onClick={() => ratings && onChange(withCriteria(ratings, team))}
+              >
+                ↻ Eigenschaften der Mannschaft übernehmen
+              </button>
+            )}
+            <span className="text-xs text-slate-400">{hint}</span>
+          </div>
+          {detailed && editing && (
+            <CriteriaEditor
+              criteria={team}
+              onChange={(next) => {
+                onTeamCriteria(next)
+                if (ratings) onChange(withCriteria(ratings, next))
+              }}
+            />
+          )}
+          {players.length === 0 ? (
+            <p className="text-sm text-slate-400">Noch keine Spieler – zuerst die Spieler eintragen.</p>
+          ) : detailed ? (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-max text-sm">
+                <thead>
+                  <tr className="text-left text-xs text-slate-400">
+                    <th className="px-2 py-1 font-normal">Spieler</th>
+                    {criteria.map((c) => (
+                      <th key={c.id} className="px-1 py-1 text-center font-normal" title={`${c.name} – Gewichtung ${c.weight} %`}>
+                        <span className="block max-w-20 truncate">{c.name}</span>
+                        <span className="text-[10px] text-slate-500">{c.weight} %</span>
+                      </th>
+                    ))}
+                    <th className="px-2 py-1 text-center font-normal">Gesamt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {players.map((p) => {
+                    const total = ratingTotal(ratings, p.id)
+                    return (
+                      <tr key={p.id} className="border-t border-slate-800">
+                        <td className="px-2 py-1 whitespace-nowrap text-slate-200">{playerLabel(p) || 'Ohne Namen'}</td>
+                        {criteria.map((c) => (
+                          <td key={c.id} className="px-1 py-1 text-center">
+                            <MarkSelect
+                              value={ratings?.players[p.id]?.parts?.[c.id]}
+                              label={`${c.name} ${playerLabel(p)}`}
+                              onChange={(n) => onChange(withPart(ratings, p.id, c.id, n))}
+                            />
+                          </td>
+                        ))}
+                        <td className="px-2 py-1 text-center font-bold tabular-nums" style={total !== null ? { color: markColor(total) } : undefined}>
+                          {markText(total)}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <ul className="flex flex-col divide-y divide-slate-800 rounded-lg border border-slate-700">
+              {players.map((p) => {
+                const r = ratings?.players[p.id]
+                return (
+                  <li key={p.id} className="flex flex-col gap-1 px-3 py-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="min-w-32 flex-1 text-sm text-slate-200">{playerLabel(p) || 'Ohne Namen'}</span>
+                      {r?.note && noteFor !== p.id && <span className="max-w-48 truncate text-xs text-slate-400" title={r.note}>📝 {r.note}</span>}
+                      <button
+                        type="button"
+                        className="flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-white"
+                        aria-label={`Notiz ${playerLabel(p)}`}
+                        title="Kurze Notiz"
+                        onClick={() => setNoteFor(noteFor === p.id ? null : p.id)}
+                      >
+                        ✎
+                      </button>
+                      <MarkSelect wide value={r?.score} label={`Note ${playerLabel(p)} (1–10)`} onChange={(n) => onChange(withScore(ratings, p.id, n))} />
+                    </div>
+                    {noteFor === p.id && (
+                      <input
+                        className={`${inputClass} text-sm`}
+                        aria-label={`Notiz zu ${playerLabel(p)}`}
+                        placeholder="z. B. stark im Zweikampf, Passspiel unsauber"
+                        maxLength={300}
+                        // eslint-disable-next-line jsx-a11y/no-autofocus
+                        autoFocus
+                        value={r?.note ?? ''}
+                        onChange={(e) => onChange(withNote(ratings, p.id, e.target.value))}
+                      />
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <p className="text-xs text-slate-500">
+            Note für die Leistung, nicht für die Anstrengung: 10 = überragend, 8 = gut, 6 = befriedigend, 4 = schwach, 1 = sehr schwach.
+            {detailed && ' Gesamt = Punkte gewichtet nach Prozent (fehlende Eigenschaften zählen nicht).'}
+          </p>
+        </div>
+      )}
+    </section>
+  )
+}
+
+let counter = 0
+const newCriterionId = () => `c${Date.now().toString(36)}${++counter}`
+
+/** Names and weights of the team's criteria; the weights should add up to 100 %. */
+function CriteriaEditor({ criteria, onChange }: { criteria: RatingCriterion[]; onChange: (c: RatingCriterion[]) => void }) {
+  const sum = weightSum(criteria)
+  const set = (id: string, change: Partial<RatingCriterion>) => onChange(criteria.map((c) => (c.id === id ? { ...c, ...change } : c)))
+  return (
+    <div className="flex flex-col gap-1.5 rounded-lg border border-slate-700 bg-slate-800/40 p-2">
+      <p className="text-xs text-slate-400">Gelten für alle Spiele und Trainings dieser Mannschaft (bereits bewertete behalten ihre, bis du „übernehmen“ tippst).</p>
+      {criteria.map((c) => (
+        <div key={c.id} className="flex items-center gap-2">
+          <input className={`${inputClass} min-w-0 flex-1 text-sm`} aria-label="Name der Eigenschaft" maxLength={40} value={c.name} onChange={(e) => set(c.id, { name: e.target.value })} />
+          <input
+            type="number"
+            min={0}
+            max={100}
+            className={`${inputClass} w-20 text-sm`}
+            aria-label={`Gewichtung ${c.name} in Prozent`}
+            value={c.weight}
+            onChange={(e) => set(c.id, { weight: Math.min(100, Math.max(0, Math.round(Number(e.target.value) || 0))) })}
+          />
+          <span className="text-sm text-slate-400">%</span>
+          <button type="button" className={dangerButtonClass} aria-label={`${c.name} entfernen`} disabled={criteria.length <= 1} onClick={() => onChange(criteria.filter((x) => x.id !== c.id))}>
+            <TrashIcon />
+          </button>
+        </div>
+      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={criteria.length >= MAX_CRITERIA}
+          onClick={() => onChange([...criteria, { id: newCriterionId(), name: 'Neue Eigenschaft', weight: 0 }])}
+        >
+          + Eigenschaft
+        </button>
+        <button type="button" className={buttonClass} onClick={() => onChange(DEFAULT_CRITERIA)}>
+          Standard
+        </button>
+        <span className={`text-sm font-semibold ${sum === 100 ? 'text-emerald-400' : 'text-amber-300'}`}>Gesamtwert = {sum} %</span>
+        {sum !== 100 && <span className="text-xs text-amber-300">sollte 100 % sein (gerechnet wird trotzdem anteilig)</span>}
+      </div>
+    </div>
+  )
+}

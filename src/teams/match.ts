@@ -3,6 +3,7 @@
 // the squad changes later. Opponent players only when scouting (number and optional name).
 
 import { rpeFromData } from './effort'
+import { ratingsFromData, type Ratings } from './performance'
 import type { Team } from './team'
 import { liveFromData, type LiveClock } from './liveMatch'
 import { rotationFromData, type Rotation } from './rotation'
@@ -80,6 +81,8 @@ export interface Match {
   tagDirection?: TagDirection
   /** Substitution plan for fair playing time (missing = none) */
   rotation?: Rotation
+  /** Performance ratings of the players, mark 1–10 or criteria (missing = none) */
+  ratings?: Ratings
   createdAt: number
   updatedAt: number
 }
@@ -306,6 +309,7 @@ export function matchFromData(value: unknown): Match | null {
     ...(typeof value.meetPlace === 'string' && value.meetPlace.trim() ? { meetPlace: value.meetPlace.slice(0, 120) } : {}),
     ...tagFields(value, players),
     ...withRotation(rotationFromData(value.rotation, new Set(players.map((p) => p.playerId)))),
+    ...(ratingsFromData(value.ratings) ? { ratings: ratingsFromData(value.ratings)! } : {}),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
   }

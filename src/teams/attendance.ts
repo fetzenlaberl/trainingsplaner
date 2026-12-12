@@ -2,6 +2,7 @@
 // the device (like squads and match reports) and is never synced; it is part of the backup.
 
 import type { Team, TeamPlayer } from './team'
+import { ratingsFromData, type Ratings } from './performance'
 import { MAX_SESSION_MINUTES, MIN_SESSION_MINUTES, minutesFromData, rpeFromData } from './effort'
 import type { TrainingSession } from '../sessions/session'
 
@@ -30,6 +31,8 @@ export interface Attendance {
   rpe?: Record<string, number>
   /** Actual length of the session in minutes (missing = the planned length) */
   minutes?: number
+  /** Performance ratings of the players, mark 1–10 or criteria (missing = none) */
+  ratings?: Ratings
   updatedAt: number
 }
 
@@ -111,5 +114,6 @@ export function attendanceFromData(value: unknown): Attendance | null {
   const date = typeof v.date === 'string' && /^(\d{4}-\d{2}-\d{2})?$/.test(v.date) ? v.date : ''
   const rpe = rpeFromData(v.rpe)
   const minutes = minutesFromData(v.minutes)
-  return { id: v.id, teamId: v.teamId, date, statuses, ...(rpe ? { rpe } : {}), ...(minutes ? { minutes } : {}), updatedAt: v.updatedAt }
+  const ratings = ratingsFromData(v.ratings)
+  return { id: v.id, teamId: v.teamId, date, statuses, ...(rpe ? { rpe } : {}), ...(minutes ? { minutes } : {}), ...(ratings ? { ratings } : {}), updatedAt: v.updatedAt }
 }

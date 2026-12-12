@@ -3,6 +3,8 @@ import { absenceKindInfo, absenceOn, absenceReason } from '../teams/absence'
 import { useEffect, useState } from 'react'
 import { LiveMatch } from './LiveMatch'
 import { RotationPanel } from './RotationPanel'
+import { RatingsPanel } from './RatingsPanel'
+import { matchRatedPlayers } from '../teams/performanceStats'
 import { plannedMinutes } from '../teams/rotation'
 import { OpponentPlayersEditor } from './tagging/OpponentPlayersEditor'
 import {
@@ -143,6 +145,7 @@ export function MatchesPanel({ team, onTeamChange }: { team: Team; onTeamChange?
         match={open}
         team={team}
         onChange={(change) => save(changed(open, change))}
+        onTeamChange={onTeamChange}
         header={
           <div className="sticky -top-4 z-10 flex flex-wrap gap-2 bg-slate-900 py-2">
             {back}
@@ -432,11 +435,13 @@ function MatchEditor({
   match,
   team,
   onChange,
+  onTeamChange,
   header,
 }: {
   match: Match
   team: Team
   onChange: (change: Partial<Match>) => void
+  onTeamChange?: (change: Partial<Team>) => void
   header: React.ReactNode
 }) {
   // Everyone of the squad, plus report players who have left the squad since.
@@ -652,6 +657,15 @@ function MatchEditor({
       </section>
 
       <RotationPanel match={match} team={team} day={until} onChange={onChange} />
+
+      <RatingsPanel
+        ratings={match.ratings}
+        players={matchRatedPlayers(match, team)}
+        teamCriteria={team.ratingCriteria}
+        hint="Spieler aus Startelf und Bank"
+        onChange={(ratings) => onChange({ ratings: ratings ?? undefined })}
+        onTeamCriteria={(ratingCriteria) => onTeamChange?.({ ratingCriteria })}
+      />
 
       <section className="flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900 p-4">
         <h3 className="font-semibold text-white">Spielverlauf</h3>

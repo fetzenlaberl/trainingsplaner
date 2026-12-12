@@ -14,7 +14,8 @@ import {
 } from '../teams/attendance'
 import { listAttendance, saveAttendance } from '../teams/attendanceDb'
 import { absenceKindInfo, absenceOn, absencePresets, absenceReason } from '../teams/absence'
-import { listTeams } from '../teams/teamDb'
+import { listTeams, putTeam } from '../teams/teamDb'
+import { RatingsPanel } from './RatingsPanel'
 import type { Team } from '../teams/team'
 import type { TrainingSession } from '../sessions/session'
 import { buttonClass, inputClass } from './ui'
@@ -116,7 +117,29 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
     store(() => ({ ...emptyAttendance(session.id, teamId, session.date), updatedAt: nowMs() }), false)
   }
 
+  const presentPlayers = players.filter((p) => attendance.statuses[p.id] === 'present')
+  const ratingsPanel = (attendance.ratings || presentPlayers.length > 0) && (
+    <RatingsPanel
+      ratings={attendance.ratings}
+      players={presentPlayers}
+      teamCriteria={team.ratingCriteria}
+      hint="alle, die da waren"
+      onChange={(ratings) =>
+        store((a) => {
+          const { ratings: _old, ...rest } = a
+          return { ...rest, ...(ratings ? { ratings } : {}), updatedAt: nowMs() }
+        }, false)
+      }
+      onTeamCriteria={(ratingCriteria) => {
+        const next = { ...team, ratingCriteria, updatedAt: nowMs() }
+        setTeams((list) => (list ?? []).map((t) => (t.id === next.id ? next : t)))
+        putTeam(next).catch(reportError)
+      }}
+    />
+  )
+
   return (
+    <>
     <section ref={sectionRef} className="scroll-mt-16 sm:scroll-mt-32 rounded-xl border border-slate-700 bg-slate-900/60">
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 px-3 py-2 text-left">
         <span className="text-slate-400">{open ? '▾' : '▸'}</span>
@@ -235,5 +258,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
         </div>
       )}
     </section>
+    {ratingsPanel}
+    </>
   )
 }
