@@ -1163,6 +1163,15 @@ describe('text look', () => {
     expect('tilt' in store().scenes[0].items.find((i) => i.id === id)!).toBe(false)
   })
 
+  it('leans signs and names in 3D only where it fits', () => {
+    const player = store().addItem({ type: 'player', label: '7', color: '#dc2626', size: 1, name: 'Ben' }, 20, 20)
+    const cone = store().addItem({ type: 'cone', label: '', color: '#f97316', size: 1 }, 30, 20)
+    store().setItemsTilt([player, cone], 30, true, 'labelTilt')
+    store().setItemsTilt([cone], 30)
+    const [p, c] = [player, cone].map((id) => store().scenes[0].items.find((i) => i.id === id)!)
+    expect([p.labelTilt, c.labelTilt, c.tilt]).toEqual([30, undefined, undefined])
+  })
+
   it('switches texts, text boxes, crests and pictures to black and white in every scene', () => {
     const text = store().addItem({ type: 'text', color: '#dc2626', label: 'Rot' }, 30, 30)
     const cone = store().addItem({ type: 'cone', color: '#f97316', label: '' }, 40, 30)

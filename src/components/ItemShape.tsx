@@ -1,3 +1,4 @@
+import { LabelLeanContext } from './labelLeanContext'
 import { fontStack, konvaFontStyle } from '../items/fonts'
 import { TEXT_SIZE, textWrapWidth } from '../items/textExtent'
 import { useContext, useMemo } from 'react'
@@ -594,7 +595,9 @@ function ShirtKit({ kit, color, outline, flat, rim }: { kit: Kit; color: string;
 
 /** Number or letter on a player; on an outline-only symbol it gets a dark edge so it stays readable on any pitch. */
 function PlayerLabel({ label, color, box, outlined = false }: { label: string; color: string; box: number; outlined?: boolean }) {
+  const lean = useContext(LabelLeanContext)
   return (
+    <Group scaleY={lean} listening={false}>
     <MeterText
       text={label}
       width={box}
@@ -608,6 +611,7 @@ function PlayerLabel({ label, color, box, outlined = false }: { label: string; c
       fill={color}
       {...(outlined ? { stroke: 'rgba(15,23,42,0.75)', strokeWidth: 0.1, fillAfterStrokeEnabled: true } : {})}
     />
+    </Group>
   )
 }
 
@@ -626,12 +630,14 @@ function HighlightRing({ strength, color = GLOW_COLOR }: { strength: number; col
 /** Name tag below a player, for line-ups. Not rotated, so it always reads straight. */
 function NameTag({ name }: { name: string }) {
   const upright = -useContext(ViewRotationContext)
+  // Leaning back in 3D: squeezed towards the feet, like lying on the grass in front of the player.
+  const lean = useContext(LabelLeanContext)
   // Rough text width: average character is about half the font size wide.
   const width = Math.max(2, name.length * NAME_FONT_SIZE * 0.55 + 0.8)
   const height = NAME_FONT_SIZE + 0.4
   const top = 1.55
   return (
-    <Group listening={false} rotation={upright}>
+    <Group listening={false} rotation={upright} scaleY={lean}>
       <Rect
         x={-width / 2}
         y={top}

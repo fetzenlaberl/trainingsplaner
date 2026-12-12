@@ -4,6 +4,7 @@ import type { PitchColor } from '../field/pitchStyle'
 import type { Item } from '../model/types'
 import { isStanding, labelCircle, leanFactor, projectedRotation, projectedTailTip, type FieldProjector } from '../perspective/upright'
 import { canTilt } from '../items/tilt'
+import { LabelLeanContext } from './labelLeanContext'
 import { ImagesContext } from './imagesContext'
 import { ItemShape } from './ItemShape'
 import { PitchColorContext } from './pitchColorContext'
@@ -53,6 +54,7 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
                   opacity={item.opacity ?? 1}
                 />
               ) : null}
+              <LabelLeanContext.Provider value={item.labelTilt ? leanFactor(project, item.x, item.y, item.labelTilt) : 1}>
               <Group
                 // The real height in the same scale as the standing players.
                 x={at.x}
@@ -103,6 +105,7 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
                   glow={item.glow ?? (item.highlight ? 1 : 0)}
                 />
               </Group>
+              </LabelLeanContext.Provider>
               </Group>
             ))}
           </Group>

@@ -11,7 +11,7 @@ import { KitControls } from './KitControls'
 import { AllScenesButton } from './AllScenesButton'
 import { LockButton } from './LockButton'
 import { TiltPopover } from './TiltPopover'
-import { canTilt } from '../../items/tilt'
+import { canLabelTilt, canTilt } from '../../items/tilt'
 import { MonoButton } from './MonoButton'
 import { canBeMono } from '../../items/mono'
 import { LineTypeSelect } from './LineTypeSelect'
@@ -58,7 +58,7 @@ export function MultiControls() {
   const setLook = useDrillStore((s) => s.setItemsLook)
   const ids = (list: Item[]) => list.map((i) => i.id)
   const monoItems = items.filter((i) => canBeMono(i.type))
-  const tiltItems = items.filter(canTilt)
+  const tiltItems = items.filter((i) => canTilt(i) || canLabelTilt(i))
 
   return (
     <div role="group" aria-label="Mehrere bearbeiten" className="flex flex-wrap items-center gap-1.5">

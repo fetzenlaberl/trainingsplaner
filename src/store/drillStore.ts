@@ -320,7 +320,7 @@ export interface DrillState extends DrillContent {
   /** Pictures and crests on the grass (under everything, flat in 3D) or in front, in every scene */
   setPictureFlat: (ids: string[], flat: boolean) => void
   /** Lean in 3D (0 = upright, 90 = flat), the same in every scene; `record` false while a slider moves */
-  setItemsTilt: (ids: string[], tilt: number, record?: boolean) => void
+  setItemsTilt: (ids: string[], tilt: number, record?: boolean, which?: 'tilt' | 'labelTilt') => void
   /** Black and white for texts, text boxes, crests and pictures (all scenes) */
   setItemsMono: (ids: string[], mono: boolean) => void
   /** Size of one item while a slider moves (no undo step; the slider records one around it). */

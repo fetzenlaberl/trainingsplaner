@@ -167,6 +167,8 @@ export interface Item {
   textBandAlpha?: number
   /** Lean backwards in the 3D view, 5–90 degrees (90 = lying flat; texts, text boxes, crests and – since part 3 – standing objects; missing = upright). Was `textTilt` up to version 58. */
   tilt?: number
+  /** Lean of the name tag and the number in the 3D view, 5–90 degrees (players, figures, coach, referees; missing = upright) */
+  labelTilt?: number
   /** Text painted flat on the grass: under zones, lines and objects, tilts with the pitch in 3D (only type 'text') */
   textFlat?: true
   /** Shown in black and white: colors become greys (only text, text box, crest and picture; missing = in color) */

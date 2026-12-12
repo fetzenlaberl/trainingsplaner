@@ -138,7 +138,7 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 56: moving players look where they run (`faceRun`).
 // Version 57: fixed parts of the description (`sections`: organisation, procedure, coaching, easier, harder).
 // Version 58: text alignment, line height, band and lean in 3D (`textAlign`, `textLineHeight`, `textBand`, `textBandAlpha`, `textTilt`) and black and white for texts, text boxes, crests and pictures (`mono`).
-// Version 59: lean in 3D for texts, text boxes, crests and objects (`tilt`, was `textTilt` for texts only).
+// Version 59: lean in 3D for texts, text boxes, crests and objects (`tilt`, was `textTilt` for texts only) and for names and numbers (`labelTilt`).
 export const FILE_VERSION = 59
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
@@ -600,6 +600,7 @@ function parseItem(value: unknown): Item {
     ...(isNumber(value.textBandAlpha) ? { textBandAlpha: clampBandAlpha(value.textBandAlpha) } : {}),
     // Lean in 3D (version 59 `tilt`; version 58 had `textTilt` for texts).
     ...((t) => (isNumber(t) && clampTilt(t) > 0 ? { tilt: clampTilt(t) } : {}))(value.tilt ?? value.textTilt),
+    ...(isNumber(value.labelTilt) && clampTilt(value.labelTilt) > 0 ? { labelTilt: clampTilt(value.labelTilt) } : {}),
     // Black and white (version 58).
     ...(value.mono === true && canBeMono(String(value.type)) ? { mono: true as const } : {}),
     // Picture or crest on the grass (version 51).

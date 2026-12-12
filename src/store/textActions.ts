@@ -3,7 +3,7 @@ import type { TextFamily } from '../items/fonts'
 import type { Item, TextAlign } from '../model/types'
 import { clampBandAlpha, clampLineHeight, clampTilt } from '../items/textLook'
 import { canBeMono } from '../items/mono'
-import { canTilt } from '../items/tilt'
+import { canLabelTilt, canTilt } from '../items/tilt'
 import { editAllScenes, recorded, type SetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
 
@@ -91,17 +91,17 @@ function withLook(item: Item, look: TextLook): Item {
 /** Text look ("Aa Schrift"): the same in every scene. */
 export function textActions(set: SetDrill): Pick<DrillState, 'setTextLook' | 'setItemSizeLive' | 'setPictureFlat' | 'setItemsMono' | 'setItemsTilt'> {
   return {
-    setItemsTilt: (ids, tilt, record = true) =>
+    setItemsTilt: (ids, tilt, record = true, which = 'tilt') =>
       set((s) => ({
         ...(record ? recorded(s) : {}),
         // Same lean in every scene; only items that can lean.
         scenes: editAllScenes(s, (scene) => ({
           items: scene.items.map((item) => {
-            if (!ids.includes(item.id) || !canTilt(item)) return item
+            if (!ids.includes(item.id) || !(which === 'tilt' ? canTilt(item) : canLabelTilt(item))) return item
             const next: Item = { ...item }
             const v = clampTilt(tilt)
-            if (v === 0) delete next.tilt
-            else next.tilt = v
+            if (v === 0) delete next[which]
+            else next[which] = v
             return next
           }),
         })),

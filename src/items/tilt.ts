@@ -13,6 +13,14 @@ export function canTilt(item: Pick<Item, 'type'> & { textFlat?: boolean; flat?: 
   return TILT_TYPES.includes(item.type) && isStanding(item)
 }
 
+/** Types with a name tag or number that can lean on their own. */
+export const LABEL_TILT_TYPES: readonly ItemType[] = ['player', 'figure', 'coach', 'referee', 'assistant', 'refereeFigure', 'assistantFigure']
+
+/** Name and number of this item can lean in 3D. */
+export function canLabelTilt(item: Pick<Item, 'type'>): boolean {
+  return LABEL_TILT_TYPES.includes(item.type)
+}
+
 /** Quick choices of the "⟋ Neigen" panel. */
 export const TILT_PRESETS: { value: number; name: string }[] = [
   { value: 0, name: 'Aufrecht' },
