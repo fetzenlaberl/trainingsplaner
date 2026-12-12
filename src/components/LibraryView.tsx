@@ -1,3 +1,4 @@
+import { useWhatsNew } from '../whatsNew/whatsNewStore'
 import { useJump } from '../search/useJump'
 import { sectionsSummary } from '../model/drillSections'
 import { PhoneFold } from './PhoneFold'
@@ -480,6 +481,9 @@ export function LibraryView() {
                 <span className="text-xs text-slate-400">Ansicht</span>
                 <LayoutModePicker />
               </div>
+              <button type="button" className={`${buttonClass} self-start`} onClick={() => useWhatsNew.getState().showAll()}>
+                ✨ Was ist neu?
+              </button>
             </div>
           </PhoneFold>
         )}

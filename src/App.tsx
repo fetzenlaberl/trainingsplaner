@@ -24,6 +24,8 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { PhoneApp } from './phone/PhoneApp'
 import { BackupDialog } from './components/BackupDialog'
 import { GlobalSearch } from './components/GlobalSearch'
+import { WhatsNewDialog } from './components/WhatsNewDialog'
+import { useWhatsNew } from './whatsNew/whatsNewStore'
 import { useJumpStore } from './search/jumpStore'
 import { protectStorage } from './library/backupIO'
 import { useBackupDialog } from './library/backupDialogStore'
@@ -58,6 +60,7 @@ export default function App() {
       <SharedDrillGate />
       <BackupDialog />
       <GlobalSearch />
+      <WhatsNewDialog />
     </>
   )
 }
@@ -201,6 +204,12 @@ function DesktopApp() {
                   checked: selectionLook === value,
                   onSelect: () => setSelectionLook(value),
                 })),
+                {
+                  label: 'Was ist neu?',
+                  hint: 'Die Neuerungen der letzten Updates',
+                  section: 'Info',
+                  onSelect: () => useWhatsNew.getState().showAll(),
+                },
               ]}
             />
             {editor && <CollapseButton bar="header" label="Menü" />}

@@ -1,0 +1,47 @@
+// "Was ist neu?": short notes per release, newest first. Add a new block at the top for every
+// published update (id = date, plus a letter for a second release on the same day).
+
+export interface ReleaseNote {
+  /** Sortable id, e.g. "2026-12-12b" */
+  id: string
+  title: string
+  items: string[]
+}
+
+export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    id: '2026-12-12b',
+    title: 'Suche, Datensicherung und Aufräumen',
+    items: [
+      '🔍 Suche über alles: Übungen, Einheiten, Spieler, Spielberichte, Journal und Reihen in einem Feld (Kopfzeile, Strg+K, am Handy unten „Suche“).',
+      '💾 Datensicherung: alles in einer Datei, auf Wunsch mit Passwort verschlüsselt; Erinnerung nach 7 Tagen, Speicher vor dem Aufräumen des Browsers geschützt.',
+      'Anwesenheit: Anstrengung und Leistungsnote stehen in einer Zeile je Spieler.',
+      'Spielerprofil: „Eigenschaften im Schnitt“ aus den Bewertungen; die Einschätzung von Hand ist eingeklappt.',
+      'Vorlagen: Suchfeld und „Zuletzt benutzt“ ganz oben.',
+      'Auswahl-Leiste schlanker: „👕 Trikot“ für Hemd, Hose und Stutzen; „Neigen“ nur in der 3D-Ansicht.',
+    ],
+  },
+  {
+    id: '2026-12-12a',
+    title: 'Leistung, Heimprogramm und 3D',
+    items: [
+      'Leistungsnoten 1–10 (oder gewichtete Eigenschaften) je Spiel und Training, in Auswertung, Profil und Entwicklungsbogen.',
+      'Spielanalyse nachtragen ohne Spieluhr.',
+      'Heimprogramm mit Einheiten und Noten; Plan und Ergebnisse aus CSV, PDF oder Gruppen-Chat einlesen.',
+      'Übungsreihen, Wechselplan mit fairer Spielzeit, Ausfälle im Kader.',
+      'Journal schreibt direkt formatiert, ohne sichtbare Zeichen.',
+      'In 3D lassen sich Texte, Namen, Nummern und Objekte nach hinten neigen oder hinlegen.',
+    ],
+  },
+]
+
+export const LATEST_NOTE_ID = RELEASE_NOTES[0].id
+
+/**
+ * Notes newer than the last one seen. Without a mark: nothing on a real first start, only the
+ * newest note for someone who used the app before the window existed (`usedBefore`).
+ */
+export function unseenNotes(lastSeen: string | null, notes: ReleaseNote[] = RELEASE_NOTES, usedBefore = false): ReleaseNote[] {
+  if (lastSeen === null) return usedBefore ? notes.slice(0, 1) : []
+  return notes.filter((n) => n.id > lastSeen)
+}
