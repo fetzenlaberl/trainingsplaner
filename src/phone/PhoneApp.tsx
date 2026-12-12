@@ -7,6 +7,7 @@ import { SessionsView } from '../components/SessionsView'
 import { JournalView } from '../components/JournalView'
 import { TeamsView } from '../components/TeamsView'
 import { TipGameView } from '../components/tipgame/TipGameView'
+import { ScoutingView } from '../components/scouting/ScoutingView'
 import { buttonClass } from '../components/ui'
 import { useFullscreen } from '../hooks/useFullscreen'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
@@ -24,7 +25,7 @@ import { FieldPanel } from '../components/FieldPanel'
 import { useLayoutStore } from '../store/layoutStore'
 import { ShareDialog } from '../share/ShareDialog'
 
-type Tab = 'library' | 'sessions' | 'week' | 'team' | 'journal' | 'tip'
+type Tab = 'library' | 'sessions' | 'week' | 'team' | 'journal' | 'tip' | 'focus'
 
 const TABS: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'library', label: 'Bibliothek', icon: '▦' },
@@ -33,6 +34,7 @@ const TABS: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'team', label: 'Team', icon: '👥' },
   { tab: 'journal', label: 'Journal', icon: '✎' },
   { tab: 'tip', label: 'Tipp', icon: '🎯' },
+  { tab: 'focus', label: 'Fokus', icon: '🔭' },
 ]
 
 /**
@@ -60,7 +62,7 @@ export function PhoneApp() {
     usePlaybackStore.getState().stop()
     useDrillStore.getState().select(null)
     setTab(next)
-    setView(next === 'library' ? 'library' : next === 'journal' ? 'journal' : next === 'team' ? 'teams' : next === 'tip' ? 'tipgame' : 'sessions')
+    setView(next === 'library' ? 'library' : next === 'journal' ? 'journal' : next === 'team' ? 'teams' : next === 'tip' ? 'tipgame' : next === 'focus' ? 'scouting' : 'sessions')
   }
 
   return (
@@ -76,6 +78,8 @@ export function PhoneApp() {
           <TeamsView />
         ) : tab === 'tip' ? (
           <TipGameView />
+        ) : tab === 'focus' ? (
+          <ScoutingView />
         ) : (
           // The week tab is the sessions screen opened in its week mode.
           <SessionsView key={tab} initialMode={tab === 'week' ? 'week' : 'list'} hideModeTabs />
@@ -92,21 +96,21 @@ export function PhoneApp() {
               type="button"
               aria-current={t.tab === tab ? 'page' : undefined}
               onClick={() => openTab(t.tab)}
-              className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${
+              className={`flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold tracking-tight ${
                 t.tab === tab ? 'text-emerald-400' : 'text-slate-400'
               }`}
             >
               <span aria-hidden className="text-lg leading-none">
                 {t.icon}
               </span>
-              {t.label}
+              <span className="max-w-full truncate">{t.label}</span>
             </button>
           ))}
           <button
             type="button"
             aria-label="Suchen"
             onClick={() => useJumpStore.getState().show()}
-            className="flex min-h-14 w-12 flex-col items-center justify-center gap-0.5 text-xs font-semibold text-slate-400"
+            className="flex min-h-14 w-11 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold tracking-tight text-slate-400"
           >
             <span aria-hidden className="text-lg leading-none">
               🔍

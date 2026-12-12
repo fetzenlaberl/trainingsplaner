@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-12k',
+    title: 'Neu: Spieler im Fokus',
+    items: [
+      '🔭 Neuer Bereich „Im Fokus“: interessante Spieler anderer Vereine sammeln – mit Alter, Größe, Verein, Positionen, starkem Fuß und Körperbau.',
+      'Einschätzung in Technik, Taktik, Athletik und Persönlichkeit (1–5), Niveau und Potenzial, Stärken, Schwächen und Charakter.',
+      'Status von „Beobachten“ bis „Zugesagt“ und Priorität A/B/C. Alles bleibt nur auf diesem Gerät.',
+    ],
+  },
+  {
     id: '2026-12-12j',
     title: 'Mannschaften ordnen',
     items: [

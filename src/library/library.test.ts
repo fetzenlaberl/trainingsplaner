@@ -25,6 +25,7 @@ import {
 } from './library'
 import { createSession, freeBlock } from '../sessions/session'
 import { createTipGame } from '../tipgame/tipGame'
+import { createScout } from '../scouting/scout'
 
 function drill(title: string, category: Category | null = null, description = ''): Drill {
   return { ...emptyDrill(), title, category, description }
@@ -112,7 +113,7 @@ describe('backup', () => {
   ]
 
   it('round-trips the library', () => {
-    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [] }))).toEqual({ entries, sessions: [], teams: [], days: [], matches: [], journal: [], designs: [], notebooks: [], pageTemplates: [], weeks: [], attendance: [], homePrograms: [], series: [], tipGames: [] })
+    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [] }))).toEqual({ entries, sessions: [], teams: [], days: [], matches: [], journal: [], designs: [], notebooks: [], pageTemplates: [], weeks: [], attendance: [], homePrograms: [], series: [], tipGames: [], scouts: [] })
   })
 
   it('round-trips notebooks of the drawing board and rejects broken ones', () => {
@@ -121,6 +122,8 @@ describe('backup', () => {
     expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [], notebooks: [nb] })).notebooks).toEqual([nb])
     const tg = { ...createTipGame('tg1', 5, '2026/27'), players: [{ id: 'p', name: 'Pia' }] }
     expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [], tipGames: [tg] })).tipGames).toEqual([tg])
+    const sc = { ...createScout('sc1', 5), name: 'Anton', positions: ['ST' as const], ratings: { passing: 4 } }
+    expect(parseBackup(serializeBackup({ entries, sessions: [], teams: [], days: [], scouts: [sc] })).scouts).toEqual([sc])
     const data = JSON.parse(serializeBackup({ entries, sessions: [], teams: [], days: [] }))
     data.notebooks = [{ id: 'x' }]
     expect(() => parseBackup(JSON.stringify(data))).toThrow()

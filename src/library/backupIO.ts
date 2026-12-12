@@ -16,10 +16,11 @@ import { parseBackup, planImport, serializeBackup, type Backup } from './library
 import { listEntries, putEntries } from './libraryDb'
 import { listSeries, putSeries } from './seriesDb'
 import { listTipGames, putTipGames } from '../tipgame/tipGameDb'
+import { listScouts, putScouts } from '../scouting/scoutDb'
 
 /** Everything stored in this browser, as one backup. */
 export async function collectBackup(): Promise<Backup> {
-  const [entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames] = await Promise.all([
+  const [entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts] = await Promise.all([
     listEntries(),
     listSessions(),
     listTeams(),
@@ -34,8 +35,9 @@ export async function collectBackup(): Promise<Backup> {
     listHomePrograms(),
     listSeries(),
     listTipGames(),
+    listScouts(),
   ])
-  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames }
+  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts }
 }
 
 export async function backupText(): Promise<string> {
@@ -51,9 +53,10 @@ export interface DeviceOnlyCounts {
   attendance: number
   homePrograms: number
   tipGames: number
+  scouts: number
 }
 
-export function deviceOnlyCounts(b: Pick<Backup, 'teams' | 'matches' | 'journal' | 'attendance' | 'homePrograms' | 'tipGames'>): DeviceOnlyCounts {
+export function deviceOnlyCounts(b: Pick<Backup, 'teams' | 'matches' | 'journal' | 'attendance' | 'homePrograms' | 'tipGames' | 'scouts'>): DeviceOnlyCounts {
   return {
     teams: b.teams.length,
     players: b.teams.reduce((n, t) => n + t.players.length, 0),
@@ -62,6 +65,7 @@ export function deviceOnlyCounts(b: Pick<Backup, 'teams' | 'matches' | 'journal'
     attendance: b.attendance?.length ?? 0,
     homePrograms: b.homePrograms?.length ?? 0,
     tipGames: b.tipGames?.length ?? 0,
+    scouts: b.scouts?.length ?? 0,
   }
 }
 
@@ -73,6 +77,7 @@ export function deviceOnlyText(c: DeviceOnlyCounts): string {
     c.homePrograms ? `${c.homePrograms} Heimprogramm${c.homePrograms === 1 ? '' : 'e'}` : '',
     c.journal ? `${c.journal} Journal-Eintr${c.journal === 1 ? 'ag' : 'äge'}` : '',
     c.tipGames ? `${c.tipGames} Tippspiel${c.tipGames === 1 ? '' : 'e'}` : '',
+    c.scouts ? `${c.scouts} Spieler im Fokus` : '',
   ].filter(Boolean)
   return parts.length ? parts.join(', ') : 'nichts'
 }
@@ -80,7 +85,7 @@ export function deviceOnlyText(c: DeviceOnlyCounts): string {
 /** Newest change of the backup's entries (ms), to tell whether something changed after the last backup. */
 export function newestChange(b: Backup): number {
   let newest = 0
-  const lists: { updatedAt?: number }[][] = [b.entries, b.sessions, b.teams, b.matches ?? [], b.journal ?? [], b.notebooks ?? [], b.attendance ?? [], b.homePrograms ?? [], b.series ?? [], b.tipGames ?? []]
+  const lists: { updatedAt?: number }[][] = [b.entries, b.sessions, b.teams, b.matches ?? [], b.journal ?? [], b.notebooks ?? [], b.attendance ?? [], b.homePrograms ?? [], b.series ?? [], b.tipGames ?? [], b.scouts ?? []]
   for (const list of lists) for (const e of list) if (typeof e.updatedAt === 'number' && e.updatedAt > newest) newest = e.updatedAt
   return newest
 }
@@ -107,6 +112,7 @@ export async function restoreBackup(text: string): Promise<RestoreResult> {
   const homePrograms = planImport(await listHomePrograms(), backup.homePrograms ?? [])
   const series = planImport(await listSeries(), backup.series ?? [])
   const tipGames = planImport(await listTipGames(), backup.tipGames ?? [])
+  const scouts = planImport(await listScouts(), backup.scouts ?? [])
   await putEntries(drills.toStore)
   await putSessions(sessions.toStore)
   await putTeams(teams.toStore)
@@ -120,14 +126,15 @@ export async function restoreBackup(text: string): Promise<RestoreResult> {
   await putHomePrograms(homePrograms.toStore)
   await putSeries(series.toStore)
   await putTipGames(tipGames.toStore)
+  await putScouts(scouts.toStore)
   // Day intensities simply take the value from the backup.
   await putDayIntensities(backup.days)
-  const all = [drills, sessions, teams, matches, journal, designs, notebooks, templates, weeks, attendance, homePrograms, series, tipGames]
+  const all = [drills, sessions, teams, matches, journal, designs, notebooks, templates, weeks, attendance, homePrograms, series, tipGames, scouts]
   const stored = all.reduce((n, p) => n + p.toStore.length, 0)
   const skipped = all.reduce((n, p) => n + p.skipped, 0)
   const summary =
     `${drills.toStore.length} Übung(en), ${sessions.toStore.length} Einheit(en), ${teams.toStore.length} Mannschaft(en), ${matches.toStore.length} Spielbericht(e), ` +
-    `${attendance.toStore.length} Anwesenheitsliste(n), ${homePrograms.toStore.length} Heimprogramm(e), ${tipGames.toStore.length} Tippspiel(e), ${journal.toStore.length} Journal-Eintrag/-Einträge und ${notebooks.toStore.length} Heft(e) eingelesen.` +
+    `${attendance.toStore.length} Anwesenheitsliste(n), ${homePrograms.toStore.length} Heimprogramm(e), ${tipGames.toStore.length} Tippspiel(e), ${scouts.toStore.length} Spieler im Fokus, ${journal.toStore.length} Journal-Eintrag/-Einträge und ${notebooks.toStore.length} Heft(e) eingelesen.` +
     (skipped > 0 ? ` ${skipped} übersprungen, weil hier schon dieselbe oder eine neuere Fassung ist.` : '')
   return { stored, skipped, summary }
 }
