@@ -1,7 +1,9 @@
 import { downloadBlob } from '../export/download'
 import { fileNameFromTitle } from '../model/serialize'
 import { dateTimeText, entryTitle, type JournalEntry } from './journal'
-import { parseJournalText, type Span } from './journalFormat'
+import { parseJournalText, type MarkColor, type Span } from './journalFormat'
+
+const MARK_RGB: Record<MarkColor, [number, number, number]> = { y: [253, 224, 71], g: [134, 239, 172], r: [252, 165, 165], b: [147, 197, 253] }
 
 const MARGIN = 18
 const PAGE_HEIGHT = 297
@@ -61,8 +63,17 @@ export async function exportJournalPdf(entries: JournalEntry[], fileTitle: strin
       let lx = MARGIN + indent
       for (const w of line) {
         doc.setFont('helvetica', fontStyle(w))
+        const ww = doc.getTextWidth(w.text)
+        if (w.mark) {
+          doc.setFillColor(...MARK_RGB[w.mark])
+          doc.rect(lx, y - size * 0.3528 * 0.85, ww, size * 0.3528 * 1.15, 'F')
+        }
         doc.text(w.text, lx, y)
-        lx += doc.getTextWidth(w.text)
+        if (w.underline && !/^\s+$/.test(w.text)) {
+          doc.setLineWidth(0.25)
+          doc.line(lx, y + 0.7, lx + ww, y + 0.7)
+        }
+        lx += ww
       }
       y += lineHeight
     })
@@ -93,6 +104,19 @@ export async function exportJournalPdf(entries: JournalEntry[], fileTitle: strin
             doc.line(MARGIN + 2, top - 0.6, MARGIN + 3.6, top - 2.9)
           }
         })
+      } else if (b.kind === 'quote') {
+        // Hint box: light background and a bar on the left over all its lines.
+        const top = y
+        spansLine(b.spans, 11, 5)
+        doc.setFillColor(16, 185, 129)
+        doc.rect(MARGIN, top - 3.9, 1.2, y - top, 'F')
+      } else if (b.kind === 'rule') {
+        y += 1
+        doc.setDrawColor(160)
+        doc.setLineWidth(0.3)
+        doc.line(MARGIN, y - 2, MARGIN + width, y - 2)
+        doc.setDrawColor(0)
+        y += 3
       } else spansLine(b.spans, 11, 0)
     }
   }

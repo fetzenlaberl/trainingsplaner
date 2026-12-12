@@ -25,8 +25,7 @@ import { deleteJournalEntry, listJournal, putJournalEntries, putJournalEntry } f
 import { exportJournalPdf } from '../journal/journalPdf'
 import { fileNameFromTitle } from '../model/serialize'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
-import { JournalFormatBar, JournalFormatted } from './JournalFormat'
-import { hasFormatting } from '../journal/journalFormat'
+import { JournalEditor } from './JournalEditor'
 
 /** Saving waits this long after the last key press. */
 const SAVE_DELAY_MS = 600
@@ -47,7 +46,8 @@ export function JournalView() {
   const [saveState, setSaveState] = useState<'saved' | 'dirty' | 'failed'>('saved')
   const [importing, setImporting] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const textRef = useRef<HTMLTextAreaElement>(null)
+  /** Reading view of the open entry (larger text, nothing to edit except ticks) */
+  const [reading, setReading] = useState(false)
   /** Changed entries not yet written, by id */
   const pending = useRef(new Map<string, JournalEntry>())
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -358,29 +358,64 @@ export function JournalView() {
                 {saveState === 'failed' ? ' · Speichern fehlgeschlagen' : status && ` · ${status}`}
               </span>
               <span className="flex-1" />
-              <button type="button" className={buttonClass} onClick={() => exportText([selected], entryTitle(selected))}>
-                Als Text
-              </button>
-              <button type="button" className={buttonClass} onClick={() => void exportJournalPdf([selected], entryTitle(selected))}>
-                PDF
-              </button>
               <button
                 type="button"
-                className={buttonClass}
-                title="Text in die Zwischenablage kopieren"
+                className={`${buttonClass} ${reading ? 'bg-emerald-700 text-white' : ''}`}
+                aria-pressed={reading}
+                title={reading ? 'Zurück zum Schreiben' : 'Lesen: größere Schrift, nur Häkchen lassen sich setzen'}
                 onClick={() => {
-                  navigator.clipboard?.writeText(entryToText(selected)).then(
-                    () => setStatus('Kopiert'),
-                    () => setStatus('Kopieren nicht möglich'),
-                  )
+                  flush()
+                  setReading(!reading)
                 }}
               >
-                Kopieren
+                {reading ? '✏️ Schreiben' : '📖 Lesen'}
               </button>
-              <button type="button" className={dangerButtonClass} onClick={() => void moveToTrash(selected)}>
-                Löschen
-              </button>
+              <details className="relative">
+                <summary className={`${buttonClass} flex cursor-pointer list-none items-center`} title="Als Text, PDF, Kopieren, Löschen">
+                  ⋯
+                </summary>
+                <div className="absolute right-0 z-20 mt-1 flex w-44 flex-col gap-1 rounded-lg border border-slate-700 bg-slate-900 p-1.5 shadow-xl">
+                  <button type="button" className={buttonClass} onClick={() => exportText([selected], entryTitle(selected))}>
+                    Als Text
+                  </button>
+                  <button type="button" className={buttonClass} onClick={() => void exportJournalPdf([selected], entryTitle(selected))}>
+                    PDF
+                  </button>
+                  <button
+                    type="button"
+                    className={buttonClass}
+                    title="Text in die Zwischenablage kopieren"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(entryToText(selected)).then(
+                        () => setStatus('Kopiert'),
+                        () => setStatus('Kopieren nicht möglich'),
+                      )
+                    }}
+                  >
+                    Kopieren
+                  </button>
+                  <button type="button" className={dangerButtonClass} onClick={() => void moveToTrash(selected)}>
+                    Löschen
+                  </button>
+                </div>
+              </details>
             </div>
+            {reading ? (
+              <article className="mx-auto flex min-h-0 w-full max-w-2xl flex-1 flex-col gap-2 overflow-y-auto">
+                {selected.title.trim() && <h1 className="text-2xl font-bold text-slate-50">{selected.title.trim()}</h1>}
+                {selected.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {selected.tags.map((t) => (
+                      <span key={t} className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs text-slate-300">
+                        {t}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <JournalEditor key={`${selected.id}-read`} readOnly text={selected.text} onChange={(text) => change(selected, { text })} className="flex-1" />
+              </article>
+            ) : (
+            <>
             <input
               className={`${inputClass} text-base font-semibold`}
               placeholder="Titel (optional)"
@@ -401,26 +436,21 @@ export function JournalView() {
                 </button>
               ))}
             </div>
-            <JournalFormatBar textareaRef={textRef} text={selected.text} onChange={(text) => change(selected, { text })} />
-            <textarea
-              ref={textRef}
+            <JournalEditor
+              key={selected.id}
               // A new entry starts in the text field.
               autoFocus={selected.text === '' && selected.title === ''}
-              className="min-h-56 flex-1 resize-none rounded-md border border-slate-600 bg-slate-800 p-3 text-base leading-relaxed text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
-              placeholder="Gedanken und Ideen …"
-              aria-label="Text"
-              maxLength={MAX_JOURNAL_TEXT}
-              value={selected.text}
-              onChange={(e) => change(selected, { text: e.target.value })}
+              text={selected.text}
+              onChange={(text) => change(selected, { text })}
               onBlur={flush}
+              className="flex-1"
             />
-            {hasFormatting(selected.text) && (
-              <>
-                <p className="text-xs font-semibold tracking-wide text-slate-400 uppercase">Ansicht</p>
-                <JournalFormatted text={selected.text} onChange={(text) => change(selected, { text })} />
-              </>
+            <p className="text-xs text-slate-500">
+              Wird automatisch gespeichert, nur auf diesem Gerät (kommt mit in die Sicherung der Bibliothek). Abkürzungen am Zeilenanfang: „- “ Liste, „1. “ Nummern, „[] “ Häkchen, „# “ Überschrift, „&gt; “ Hinweis.
+              {selected.text.length >= MAX_JOURNAL_TEXT && ' Der Eintrag ist voll – bitte einen neuen anfangen.'}
+            </p>
+            </>
             )}
-            <p className="text-xs text-slate-500">Wird automatisch gespeichert, nur auf diesem Gerät (kommt mit in die Sicherung der Bibliothek).</p>
           </>
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center text-sm text-slate-400">

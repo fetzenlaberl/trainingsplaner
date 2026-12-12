@@ -57,3 +57,113 @@ body {
 :root[data-ui='light'] :is(.text-white, .hover\:text-white:hover):is(:not([class*='bg-']), [class*='bg-slate-']) {
   color: var(--color-slate-100);
 }
+
+/*
+ * Journal page (src/components/JournalEditor.tsx): one <div data-k="…"> per line. Lists, ticks and
+ * numbers are drawn here, so the text itself stays free of marks while writing.
+ */
+.journal-page {
+  outline: none;
+  counter-reset: jn;
+  overflow-wrap: anywhere;
+}
+.journal-page > div {
+  min-height: 1.65em;
+}
+.journal-page > :not([data-k='number']) {
+  counter-reset: jn;
+}
+.journal-page [data-k='h1'] {
+  margin-top: 0.35em;
+  font-size: 1.4em;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-slate-50);
+}
+.journal-page [data-k='h2'] {
+  margin-top: 0.3em;
+  font-size: 1.15em;
+  font-weight: 700;
+  color: var(--color-slate-100);
+}
+.journal-page :is([data-k='bullet'], [data-k='number'], [data-k='check']) {
+  position: relative;
+  padding-left: 1.75em;
+}
+.journal-page [data-k='bullet']::before {
+  content: '•';
+  position: absolute;
+  left: 0.5em;
+  color: var(--color-emerald-400);
+  font-weight: 700;
+}
+.journal-page [data-k='number'] {
+  counter-increment: jn;
+}
+.journal-page [data-k='number']::before {
+  content: counter(jn) '.';
+  position: absolute;
+  left: 0;
+  width: 1.35em;
+  text-align: right;
+  color: var(--color-emerald-400);
+  font-variant-numeric: tabular-nums;
+}
+.journal-page [data-k='check']::before {
+  content: '';
+  position: absolute;
+  left: 0.1em;
+  top: 0.28em;
+  box-sizing: border-box;
+  width: 1.1em;
+  height: 1.1em;
+  border: 2px solid var(--color-slate-500);
+  border-radius: 0.25em;
+  cursor: pointer;
+}
+.journal-page [data-k='check'][data-c='1'] {
+  color: var(--color-slate-500);
+  text-decoration: line-through;
+}
+.journal-page [data-k='check'][data-c='1']::before {
+  content: '✓';
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-color: var(--color-emerald-500);
+  background: var(--color-emerald-500);
+  color: #fff;
+  font-size: 0.85em;
+  font-weight: 700;
+  width: 1.3em;
+  height: 1.3em;
+  top: 0.4em;
+}
+.journal-page [data-k='quote'] {
+  border-left: 4px solid #fbbf24;
+  background: color-mix(in srgb, #fbbf24 13%, transparent);
+  padding: 0.2em 0.75em;
+  border-radius: 0 0.375em 0.375em 0;
+}
+.journal-page [data-k='quote'] + [data-k='quote'] {
+  margin-top: -0.2em;
+  border-top-right-radius: 0;
+}
+.journal-page [data-k='rule'] {
+  display: flex;
+  align-items: center;
+  user-select: none;
+}
+.journal-page [data-k='rule'] hr {
+  flex: 1;
+  border: 0;
+  border-top: 2px solid var(--color-slate-600);
+}
+.journal-page u {
+  text-underline-offset: 3px;
+}
+.journal-page span[style*='background'] {
+  color: #0f172a;
+  border-radius: 0.15em;
+  padding: 0 0.05em;
+}

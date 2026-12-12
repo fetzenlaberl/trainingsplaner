@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyFormat, hasFormatting, parseInline, parseJournalText, plainText, toggleCheck } from './journalFormat'
+import { hasFormatting, linesToText, parseInline, parseJournalText, plainText, spansToText, textToLines, toggleCheck } from './journalFormat'
 
 describe('journal formatting', () => {
   it('reads bold and italic inside a line', () => {
@@ -36,22 +36,37 @@ describe('journal formatting', () => {
     expect(toggleCheck('Text', 0)).toBe('Text')
   })
 
-  it('wraps the selection in bold or italic and takes it off again', () => {
-    const t = 'Gutes Training heute'
-    const bold = applyFormat(t, 6, 14, 'bold')
-    expect(bold).toEqual({ text: 'Gutes **Training** heute', start: 8, end: 16 })
-    expect(applyFormat(bold.text, bold.start, bold.end, 'bold')).toEqual({ text: t, start: 6, end: 14 })
-    expect(applyFormat('', 0, 0, 'italic')).toEqual({ text: '*kursiv*', start: 1, end: 7 })
+  it('reads underline, highlight, hint boxes and dividers', () => {
+    expect(parseInline('a ++unter++ ==gelb== =={g}**grün**==')).toEqual([
+      { text: 'a ', bold: false, italic: false },
+      { text: 'unter', bold: false, italic: false, underline: true },
+      { text: ' ', bold: false, italic: false },
+      { text: 'gelb', bold: false, italic: false, mark: 'y' },
+      { text: ' ', bold: false, italic: false },
+      { text: 'grün', bold: true, italic: false, mark: 'g' },
+    ])
+    expect(parseJournalText('> Hinweis\n---\nx').map((b) => b.kind)).toEqual(['quote', 'rule', 'paragraph'])
+    expect(plainText('> Achtung ==hier==\n---')).toBe('› Achtung hier\n———')
+    expect(hasFormatting('nur ++unter++')).toBe(true)
   })
 
-  it('turns the selected lines into a list and back', () => {
-    const t = 'Einleitung\nPassen\nSchießen'
-    const list = applyFormat(t, 12, 20, 'bullet')
-    expect(list.text).toBe('Einleitung\n- Passen\n- Schießen')
-    expect(applyFormat(list.text, list.start, list.end, 'bullet').text).toBe(t)
-    expect(applyFormat(t, 12, 20, 'number').text).toBe('Einleitung\n1. Passen\n2. Schießen')
-    expect(applyFormat(t, 12, 20, 'check').text).toBe('Einleitung\n- [ ] Passen\n- [ ] Schießen')
-    expect(applyFormat('- Passen', 0, 0, 'check').text).toBe('- [ ] Passen')
-    expect(applyFormat(t, 0, 0, 'heading').text).toBe('# Einleitung\nPassen\nSchießen')
+  it('writes spans back with nested marks, spaces outside', () => {
+    const roundTrip = (t: string) => spansToText(parseInline(t))
+    for (const t of ['Das ist **wichtig** und *neu*.', '**fett *beides***', '==**x** y==', '=={r}++a++== b', '*a***b**', 'a ++b *c*++']) expect(roundTrip(t)).toBe(t)
+    expect(spansToText([{ text: 'fett ', bold: true, italic: false }, { text: 'normal', bold: false, italic: false }])).toBe('**fett** normal')
+    expect(spansToText([{ text: 'a', bold: true, italic: false }, { text: 'b', bold: true, italic: true }])).toBe('**a*b***')
+    expect(parseInline(spansToText([{ text: 'a', bold: true, italic: false }, { text: 'b', bold: true, italic: true }]))).toEqual([
+      { text: 'a', bold: true, italic: false },
+      { text: 'b', bold: true, italic: true },
+    ])
+  })
+
+  it('turns text into editor lines and back', () => {
+    const t = '# Plan\n## Woche\n- Passen\n1. Aufwärmen\n2. Spiel\n- [x] **Bälle**\n\n> Hinweis\n---\nText'
+    const lines = textToLines(t)
+    expect(lines.map((l) => l.kind)).toEqual(['h1', 'h2', 'bullet', 'number', 'number', 'check', 'paragraph', 'quote', 'rule', 'paragraph'])
+    expect(linesToText(lines)).toBe(t)
+    // Numbers are counted again after editing.
+    expect(linesToText([{ kind: 'number', spans: [] }, { kind: 'number', spans: [{ text: 'b', bold: false, italic: false }] }, { kind: 'paragraph', spans: [] }, { kind: 'number', spans: [] }])).toBe('1. \n2. b\n\n1. ')
   })
 })
