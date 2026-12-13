@@ -170,6 +170,8 @@ export function propertyActions(set: SetDrill, _get: GetDrill): Pick<DrillState,
       const colors: Partial<Zone> = {}
       if (clamped.color !== undefined) colors.color = clamped.color
       if (clamped.fillColor !== undefined) colors.fillColor = clamped.fillColor
+      // A spotlight zone stays one in every scene.
+      if (clamped.spot !== undefined) colors.spot = clamped.spot
       return {
         ...recorded(s),
         scenes: s.scenes.map((scene, i) => ({

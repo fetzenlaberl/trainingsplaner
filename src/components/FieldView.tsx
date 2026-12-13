@@ -1,4 +1,5 @@
 import { isOnGrass } from '../perspective/upright'
+import { ItemSpots } from './ItemSpots'
 import type { ReactNode } from 'react'
 import { ImagesContext } from './imagesContext'
 import { Circle, Group, Line as KonvaLine } from 'react-konva'
@@ -20,6 +21,8 @@ interface FieldViewProps {
   fieldType: FieldType
   pitch: PitchStyle
   items: (Item & { opacity?: number; glow?: number })[]
+  /** Items whose spotlights are drawn (missing = `items`); in 3D also the standing ones */
+  spots?: (Item & { opacity?: number })[]
   lines: Line[]
   zones: (Zone & { opacity?: number })[]
   viewport: ViewRect
@@ -45,6 +48,7 @@ export function FieldView({
   fieldType,
   pitch,
   items,
+  spots,
   lines,
   zones,
   viewport,
@@ -78,6 +82,7 @@ export function FieldView({
           <Pitch fieldType={fieldType} pitch={pitch} viewport={viewport} scale={scale} />
           {/* Texts painted on the grass lie under zones, lines and objects. */}
           <FieldItems items={items.filter(isOnGrass)} viewport={viewport} scale={scale} interactive={interactive} />
+          <ItemSpots items={spots ?? items} />
           <FieldZones zones={zones} viewport={viewport} scale={scale} interactive={interactive} />
           {ghosts && (ghosts.items.length > 0 || ghosts.lines.length > 0) && (
             <Group listening={false}>

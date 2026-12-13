@@ -207,6 +207,8 @@ export interface DrillState extends DrillContent {
   /** Same without an undo step (while dragging a handle; the caller pushes the history). */
   setTextBoxStyleLive: (id: string, change: Partial<TextBoxStyle>) => void
   setItemHighlight: (id: string, highlight: boolean) => void
+  /** Spotlight on the grass under the items, in every scene */
+  setItemsSpot: (ids: string[], spot: boolean) => void
   /** Border color of players and markers in every scene (null = usual border), one undo step. */
   setItemsRim: (ids: string[], rim: string | null) => void
   /** Color of the highlight glow in every scene (null = yellow); also switches the highlight on. */

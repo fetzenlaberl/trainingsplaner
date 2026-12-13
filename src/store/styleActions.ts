@@ -1,3 +1,4 @@
+import { SPOT_TYPES } from '../items/spotlight'
 import { applyLookToAllScenes } from '../animation/allScenes'
 import { changeTextBoxStyle } from '../items/textBoxStyle'
 import { rememberStyle } from '../items/rememberedStyle'
@@ -7,7 +8,7 @@ import { MIN_ALPHA, currentScene, contentOf, recorded, editAllScenes, updateItem
 import type { DrillState } from './drillStore'
 
 /** Size, color, kit, highlight, opacity and fixing: everything that applies in every scene. */
-export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'resizeItems' | 'setItemsColor' | 'setItemsKit' | 'setElementsColor' | 'setLocked' | 'applyToAllScenes' | 'setAlphaLive' | 'setItemSize' | 'setItemColor' | 'setTextBoxStyle' | 'setTextBoxStyleLive' | 'setItemHighlight' | 'setAllItemSizes' | 'setItemsRim' | 'setItemsGlowColor'> {
+export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'resizeItems' | 'setItemsColor' | 'setItemsKit' | 'setElementsColor' | 'setLocked' | 'applyToAllScenes' | 'setAlphaLive' | 'setItemSize' | 'setItemColor' | 'setTextBoxStyle' | 'setTextBoxStyleLive' | 'setItemHighlight' | 'setAllItemSizes' | 'setItemsRim' | 'setItemsSpot' | 'setItemsGlowColor'> {
   return {
   resizeItems: (ids, step) =>
     set((s) => {
@@ -158,6 +159,20 @@ export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 're
       ...recorded(s),
       // Highlighted in every scene, so the player keeps the glow through the whole animation.
       scenes: editAllScenes(s, (scene) => ({ items: updateItem(scene.items, id, { highlight }) })),
+    })),
+  setItemsSpot: (ids, spot) =>
+    set((s) => ({
+      ...recorded(s),
+      // In every scene, so the spotlight follows the player through the animation.
+      scenes: editAllScenes(s, (scene) => ({
+        items: scene.items.map((item) => {
+          if (!ids.includes(item.id) || !SPOT_TYPES.includes(item.type)) return item
+          const next = { ...item }
+          if (spot) next.spot = true
+          else delete next.spot
+          return next
+        }),
+      })),
     })),
   setItemsRim: (ids, rim) =>
     set((s) => ({

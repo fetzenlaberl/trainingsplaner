@@ -75,6 +75,21 @@ export function HighlightButton({ on, onChange }: { on: boolean; onChange: (on: 
   )
 }
 
+/** Dark soft spotlight on the grass under the player (phase AB2). */
+export function SpotButton({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      title="Dunkler, weicher Kreis auf dem Rasen unter dem Spieler – zieht den Blick auf ihn, auch in 3D"
+      onClick={() => onChange(!on)}
+      className={toggleButtonClass(on)}
+    >
+      ◉ Spotlight
+    </button>
+  )
+}
+
 export function FacingButton({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   return (
     <button

@@ -4,6 +4,7 @@ import type Konva from 'konva'
 import { traceRounded } from '../items/zoneDrawing'
 import type { Point } from '../model/types'
 import { MeterText } from './MeterText'
+import { spotStops, withAlpha } from '../items/spotlight'
 import { displayColor } from '../field/pitchStyle'
 import { MINIGOAL } from '../items/equipment'
 import { ELLIPSE_TENSION, zoneCorners, zoneCornerRadius, zoneExtent, zoneGoalPositions, zonePattern } from '../items/zones'
@@ -18,7 +19,7 @@ type ZoneShapeProps = Pick<
   Zone,
   'shape' | 'width' | 'height' | 'corners' | 'color' | 'fillColor' | 'fillOpacity' | 'dashed' | 'label' | 'goals'
 > &
-  Partial<Pick<Zone, 'pattern' | 'weight' | 'rounded'>> & {
+  Partial<Pick<Zone, 'pattern' | 'weight' | 'rounded' | 'spot'>> & {
   /** Pixels per meter, keeps the outline visible at small sizes */
   scale: number
 }
@@ -36,6 +37,7 @@ export function ZoneShape({
   pattern: chosenPattern,
   weight,
   rounded,
+  spot,
   label,
   goals,
   scale,
@@ -63,15 +65,31 @@ export function ZoneShape({
   const smooth = shape === 'ellipse' ? ELLIPSE_TENSION : 0
   const outlineCorners = zoneCorners({ shape, width, height, corners })
   const outlinePoints = flatten(outlineCorners)
+  // A spotlight: soft circle without a hard edge, the label bigger inside.
+  const soft = spot === true && shape === 'ellipse' && !corners
   const fontSize = Math.min(
-    2,
+    soft ? 3 : 2,
     (upright === 0 ? extent.height : extent.width) / 3,
     labelWidth / Math.max(label.length * 0.6, 1),
   )
 
   return (
     <>
-      {radius > 0 && (corners || shape !== 'rect') ? (
+      {soft ? (
+        <Shape
+          scaleX={width / 2}
+          scaleY={height / 2}
+          sceneFunc={(ctx) => {
+            // Unit circle, stretched to the zone by the scale
+            const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+            for (const [at, a] of spotStops(Math.max(fillOpacity, 0.05))) g.addColorStop(at, withAlpha(fill, a))
+            ctx.beginPath()
+            ctx.arc(0, 0, 1, 0, Math.PI * 2)
+            ctx.setAttr('fillStyle', g)
+            ctx.fill()
+          }}
+        />
+      ) : radius > 0 && (corners || shape !== 'rect') ? (
         <>
           {/* Free corners, triangle, rhombus …: straight edges with rounded corners */}
           <Shape sceneFunc={(ctx, node) => roundedPath(ctx, node, outlineCorners, radius)} fill={fill} opacity={fillOpacity} />
