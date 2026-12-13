@@ -25,4 +25,6 @@ const { fixtures, sources } = await loadFixtures(from, to, fetchJson, {
 const feed: FixtureFeed = { version: 1, fetchedAt: new Date(now).toISOString(), from: new Date(from).toISOString(), to: new Date(to).toISOString(), sources, fixtures }
 mkdirSync('public/spiele', { recursive: true })
 writeFileSync('public/spiele/woche.json', JSON.stringify(feed))
-console.log(`${fixtures.length} Spiele`, sources)
+const count = (key: string) => fixtures.filter((f) => f.comp === key).length
+console.log(`${fixtures.length} Spiele von ${feed.from} bis ${feed.to}`)
+for (const [key, source] of Object.entries(sources)) console.log(`  ${key}: ${count(key)} (${source})`)
