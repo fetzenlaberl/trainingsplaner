@@ -4,6 +4,7 @@ import type { Item, Line, Scene, Zone } from '../model/types'
 import { zoneCorners } from '../items/zones'
 import { ATTACH_DISTANCE } from './scenes'
 import { ballHeightAt, hasBallHeight } from '../lines/ballHeight'
+import { typeInProgress } from './typeIn'
 import { faceWeight, headingBetween, lineWindows, shouldFace, windowProgress, type MotionOptions } from './stepTiming'
 
 /** An item as shown in an animation frame; opacity < 1 while fading in or out. */
@@ -13,6 +14,8 @@ export interface FrameItem extends Item {
   glow: number
   /** Height above the ground in meters (a ball flying along a lofted pass or shot); missing = on the ground */
   lift?: number
+  /** Typing progress of the text, 0..1 (phase AB4); missing = whole text */
+  typed?: number
 }
 
 const glowOf = (item: Item) => (item.highlight ? 1 : 0)
@@ -129,13 +132,25 @@ export function interpolateScenes(from: Scene, to: Scene, t: number, options: Mo
       size: item.size + (target.size - item.size) * t,
       glow: glowOf(item) + (glowOf(target) - glowOf(item)) * t,
       opacity: 1,
+      // A typed-in text that changes shows the new text and types it.
+      ...(item.typeIn && target.label !== item.label ? { label: target.label, typed: typeInProgress(t) } : {}),
     }
   })
   const existing = new Set(from.items.map((item) => item.id))
   for (const item of to.items) {
-    if (!existing.has(item.id)) result.push({ ...item, opacity: t, glow: glowOf(item) })
+    if (existing.has(item.id)) continue
+    // A typed-in text shows its box at once and types the text.
+    if (item.typeIn) result.push({ ...item, opacity: Math.min(1, t * 5), glow: glowOf(item), typed: typeInProgress(t) })
+    else result.push({ ...item, opacity: t, glow: glowOf(item) })
   }
   return result
+}
+
+/** In the first scene, typed-in texts that are already there type at the start of the animation. */
+function typeFirstScene(items: FrameItem[], first: Scene, progress: number): FrameItem[] {
+  const there = new Set(first.items.filter((i) => i.typeIn).map((i) => i.id))
+  if (there.size === 0) return items
+  return items.map((item) => (there.has(item.id) && item.typed === undefined ? { ...item, typed: typeInProgress(progress) } : item))
 }
 
 /** Corners move evenly when at least one scene has free corners of the same shape. */
@@ -177,10 +192,9 @@ export function frameAt(scenes: Scene[], time: number, options: MotionOptions = 
   const { index, progress } = locateTime(scenes, time)
   const from = scenes[index]
   const to = scenes[index + 1]
+  const items = to ? interpolateScenes(from, to, progress, options) : from.items.map((i) => ({ ...i, opacity: 1, glow: glowOf(i) }))
   return {
-    items: to
-      ? interpolateScenes(from, to, progress, options)
-      : from.items.map((i) => ({ ...i, opacity: 1, glow: glowOf(i) })),
+    items: index === 0 ? typeFirstScene(items, from, progress) : items,
     lines: from.lines,
     zones: to ? interpolateZones(from.zones, to.zones, progress) : from.zones.map((z) => ({ ...z, opacity: 1 })),
     sceneIndex: index,

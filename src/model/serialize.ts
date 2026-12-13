@@ -57,6 +57,7 @@ import { drillInfoFromData, EMPTY_DRILL_INFO } from './drillInfo'
 import { defaultPattern, LINE_ENDS, LINE_PATTERNS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
 import { clampBandAlpha, clampLineHeight, clampTilt } from '../items/textLook'
 import { canBeMono } from '../items/mono'
+import { canTypeIn } from '../animation/typeIn'
 import type {
   TextAlign,
   Camera,
@@ -147,7 +148,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 63: player, coach, referee and marker discs lying on the grass (`flat`).
 // Version 64: spotlights under items and as soft circle zones (`spot`).
 // Version 65: coaching label (text box shape 'label') and text boxes lying on the grass (`flat`).
-export const FILE_VERSION = 65
+// Version 66: texts and text boxes typed in during the animation (`typeIn`).
+export const FILE_VERSION = 66
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -616,6 +618,7 @@ function parseItem(value: unknown): Item {
     ...(isNumber(value.labelTilt) && clampTilt(value.labelTilt) > 0 ? { labelTilt: clampTilt(value.labelTilt) } : {}),
     // Black and white (version 58).
     ...(value.mono === true && canBeMono(String(value.type)) ? { mono: true as const } : {}),
+    ...(value.typeIn === true && canTypeIn(value.type as ItemType) ? { typeIn: true as const } : {}),
     // Picture or crest on the grass (version 51).
     ...(value.flat === true && (value.type === 'image' || value.type === 'crest' || LYING_TYPES.includes(value.type as ItemType)) ? { flat: true as const } : {}),
   }

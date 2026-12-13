@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13o',
+    title: 'Texte eintippen in der Animation',
+    items: [
+      '⌨ Text oder Textfeld auswählen → „Mehr“ → „⌨ Eintippen“: in der Animation erscheint der Text Buchstabe für Buchstabe.',
+      '🎬 Das passiert, wenn der Text in einer Szene neu dazukommt, wenn er sich zur nächsten Szene ändert, und in der ersten Szene gleich zu Beginn. Auch im Video.',
+      '🏷 Ideal mit dem Coaching-Etikett: erst die Überschrift, dann die Unterzeile.',
+    ],
+  },
+  {
     id: '2026-12-13n',
     title: 'Schönere Bälle',
     items: [

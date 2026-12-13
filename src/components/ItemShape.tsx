@@ -48,6 +48,8 @@ import { dashStyle } from '../lines/styles'
 import { traceTextBoxBody } from '../items/textBoxGeometry'
 import { textBoxLayout, type TextBoxLayout } from './textBoxLayout'
 import { BallShape } from './BallShape'
+import { TypeReveal } from './TypeReveal'
+import { blockRows } from '../animation/typeIn'
 
 const PLAYER_RADIUS = 1
 const TRIANGLE_RADIUS = 1.3
@@ -83,10 +85,12 @@ type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' |
   name?: string
   /** Highlight ring strength 0..1 */
   glow?: number
+  /** Typing progress of the text in the animation, 0..1 (phase AB4); missing = whole text */
+  typed?: number
 }
 
 /** Draws an item centered at (0, 0) in meter units. */
-export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing, textAlign, textLineHeight, textBand, textBandAlpha, mono }: ShapeProps) {
+export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing, textAlign, textLineHeight, textBand, textBandAlpha, mono, typed }: ShapeProps) {
   // Black and white: every color of the item as a grey of the same brightness.
   if (mono) {
     color = toGray(color)
@@ -108,7 +112,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
         </Group>
       )
     case 'textbox':
-      return <TextBox text={label} background={color} rotation={rotation + upright} style={box} />
+      return <TextBox text={label} background={color} rotation={rotation + upright} style={box} typed={typed} />
     case 'ball':
       return <BallShape color={color} radius={BALL_RADIUS} />
     case 'cone':
@@ -350,8 +354,14 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
       }
       const glowFill = glowColor ?? GLOW_COLOR
       const bandPad = TEXT_SIZE * 0.22
+      const rows = layout.lines.map((w, i) => ({
+        x: align === 'left' ? -blockWidth / 2 : align === 'right' ? blockWidth / 2 - w : -w / 2,
+        y: -layout.height / 2 + i * layout.step,
+        w,
+        h: layout.step,
+      }))
       return (
-        <Group>
+        <TypeReveal rows={rows} progress={typed} step={TEXT_SIZE * 0.5} rotation={rotation + upright}>
           {/* Band: one rounded box behind every line, like a marker pen */}
           {textBand ? (
             <Group rotation={rotation + upright} opacity={textBandAlpha ?? DEFAULT_BAND_ALPHA} listening={false}>
@@ -395,7 +405,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
             shadowBlur={onWhite || textGlow || textBand ? 0 : 0.3}
             shadowOpacity={0.6}
           />
-        </Group>
+        </TypeReveal>
       )
     }
   }
@@ -654,13 +664,13 @@ function NameTag({ name }: { name: string }) {
  * Colored box with wrapped text for instructions or coaching points, centered at (0, 0):
  * rectangle, rounded, oval or cloud, optionally with a speech tail or thought bubbles.
  */
-function TextBox({ text, background, rotation, style }: { text: string; background: string; rotation: number; style?: TextBoxStyle }) {
+function TextBox({ text, background, rotation, style, typed }: { text: string; background: string; rotation: number; style?: TextBoxStyle; typed?: number }) {
   const layout = useMemo(() => textBoxLayout(text, style), [text, style])
-  if (layout.label) return <CoachingLabel layout={layout} background={background} rotation={rotation} style={style} />
-  return <PlainTextBox layout={layout} text={text} background={background} rotation={rotation} style={style} />
+  if (layout.label) return <CoachingLabel layout={layout} background={background} rotation={rotation} style={style} typed={typed} />
+  return <PlainTextBox layout={layout} text={text} background={background} rotation={rotation} style={style} typed={typed} />
 }
 
-function PlainTextBox({ layout, text, background, rotation, style }: { layout: TextBoxLayout; text: string; background: string; rotation: number; style?: TextBoxStyle }) {
+function PlainTextBox({ layout, text, background, rotation, style, typed }: { layout: TextBoxLayout; text: string; background: string; rotation: number; style?: TextBoxStyle; typed?: number }) {
   const pitchColor = useContext(PitchColorContext)
   const { width, height, fontSize, padding, fontStyle, fontFamily, fontFactor: f, body, tail } = layout
   const round = body.shape === 'oval' || body.shape === 'cloud'
@@ -694,22 +704,28 @@ function PlainTextBox({ layout, text, background, rotation, style }: { layout: T
       {tail &&
         thought &&
         tail.bubbles.map((b, i) => <Circle key={i} x={b.x} y={b.y} radius={b.r} fill={fill} {...outline} />)}
-      <MeterText
-        text={text}
-        x={-width / 2}
-        y={-height / 2}
-        width={width}
-        height={height}
-        verticalAlign="middle"
-        padding={padding}
-        fontSize={fontSize}
-        fontStyle={fontStyle}
-        fontFamily={fontFamily}
-        lineHeight={1.25}
-        wrap="word"
-        align={round ? 'center' : 'left'}
-        fill={textColor}
-      />
+      <TypeReveal
+        progress={typed}
+        step={fontSize * 0.5}
+        rows={blockRows(-width / 2 + padding, -layout.textHeight / 2 + padding, width - 2 * padding, layout.textHeight - 2 * padding, Math.round((layout.textHeight - 2 * padding) / (fontSize * 1.25)))}
+      >
+        <MeterText
+          text={text}
+          x={-width / 2}
+          y={-height / 2}
+          width={width}
+          height={height}
+          verticalAlign="middle"
+          padding={padding}
+          fontSize={fontSize}
+          fontStyle={fontStyle}
+          fontFamily={fontFamily}
+          lineHeight={1.25}
+          wrap="word"
+          align={round ? 'center' : 'left'}
+          fill={textColor}
+        />
+      </TypeReveal>
     </Group>
   )
 }
@@ -718,7 +734,7 @@ function PlainTextBox({ layout, text, background, rotation, style }: { layout: T
  * Coaching label (phase AB3): box with a colored bar on the left, a headline in capitals and a
  * smaller subline; the tail becomes a thin pointer with a ring at its tip (e.g. at a player).
  */
-function CoachingLabel({ layout, background, rotation, style }: { layout: TextBoxLayout; background: string; rotation: number; style?: TextBoxStyle }) {
+function CoachingLabel({ layout, background, rotation, style, typed }: { layout: TextBoxLayout; background: string; rotation: number; style?: TextBoxStyle; typed?: number }) {
   const pitchColor = useContext(PitchColorContext)
   const { width, height, padding, fontFamily, fontFactor: f, body, tail } = layout
   const label = layout.label!
@@ -777,41 +793,52 @@ function CoachingLabel({ layout, background, rotation, style }: { layout: TextBo
         fill={accent}
         listening={false}
       />
-      <MeterText
-        text={label.head.text}
-        x={left + label.bar}
-        y={top + label.head.y}
-        width={width - label.bar}
-        height={label.head.height}
-        padding={padding}
-        fontSize={label.head.fontSize}
-        fontStyle={label.head.fontStyle}
-        fontFamily={fontFamily}
-        lineHeight={1.25}
-        wrap="word"
-        fill={textColor}
-      />
-      {label.sub && (
+      <TypeReveal progress={typed} step={label.head.fontSize * 0.5} rows={labelRows(left + label.bar, top, width - label.bar, padding, label)}>
         <MeterText
-          text={label.sub.text}
+          text={label.head.text}
           x={left + label.bar}
-          y={top + label.sub.y}
+          y={top + label.head.y}
           width={width - label.bar}
-          height={label.sub.height}
+          height={label.head.height}
           padding={padding}
-          fontSize={label.sub.fontSize}
-          fontStyle={label.sub.fontStyle}
+          fontSize={label.head.fontSize}
+          fontStyle={label.head.fontStyle}
           fontFamily={fontFamily}
           lineHeight={1.25}
           wrap="word"
           fill={textColor}
-          opacity={0.8}
         />
-      )}
+        {label.sub && (
+          <MeterText
+            text={label.sub.text}
+            x={left + label.bar}
+            y={top + label.sub.y}
+            width={width - label.bar}
+            height={label.sub.height}
+            padding={padding}
+            fontSize={label.sub.fontSize}
+            fontStyle={label.sub.fontStyle}
+            fontFamily={fontFamily}
+            lineHeight={1.25}
+            wrap="word"
+            fill={textColor}
+            opacity={0.8}
+          />
+        )}
+      </TypeReveal>
     </Group>
   )
 }
 
+
+/** Rows of the headline and subline of a coaching label, for typing them in. */
+function labelRows(x: number, top: number, width: number, padding: number, label: NonNullable<TextBoxLayout['label']>) {
+  const part = (p: { y: number; height: number; fontSize: number }) => {
+    const h = p.height - 2 * padding
+    return blockRows(x + padding, top + p.y + padding, width - 2 * padding, h, Math.round(h / (p.fontSize * 1.25)))
+  }
+  return [...part(label.head), ...(label.sub ? part(label.sub) : [])]
+}
 
 /** Coordination grid on the ground: count × count squares with marker discs at the corners. */
 function AgilityGrid({ color, count, rotation }: { color: string; count: number; rotation: number }) {

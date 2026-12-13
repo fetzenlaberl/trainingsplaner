@@ -4,6 +4,7 @@ import type { TextFamily } from '../items/fonts'
 import type { Item, TextAlign } from '../model/types'
 import { clampBandAlpha, clampLineHeight, clampTilt } from '../items/textLook'
 import { canBeMono } from '../items/mono'
+import { canTypeIn } from '../animation/typeIn'
 import { canLabelTilt, canTilt } from '../items/tilt'
 import { editAllScenes, recorded, type SetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
@@ -90,7 +91,7 @@ function withLook(item: Item, look: TextLook): Item {
 }
 
 /** Text look ("Aa Schrift"): the same in every scene. */
-export function textActions(set: SetDrill): Pick<DrillState, 'setTextLook' | 'setItemSizeLive' | 'setPictureFlat' | 'setItemsMono' | 'setItemsTilt'> {
+export function textActions(set: SetDrill): Pick<DrillState, 'setTextLook' | 'setItemSizeLive' | 'setPictureFlat' | 'setItemsMono' | 'setItemsTypeIn' | 'setItemsTilt'> {
   return {
     setItemsTilt: (ids, tilt, record = true, which = 'tilt') =>
       set((s) => ({
@@ -103,6 +104,19 @@ export function textActions(set: SetDrill): Pick<DrillState, 'setTextLook' | 'se
             const v = clampTilt(tilt)
             if (v === 0) delete next[which]
             else next[which] = v
+            return next
+          }),
+        })),
+      })),
+    setItemsTypeIn: (ids, on) =>
+      set((s) => ({
+        ...recorded(s),
+        scenes: editAllScenes(s, (scene) => ({
+          items: scene.items.map((item) => {
+            if (!ids.includes(item.id) || !canTypeIn(item.type)) return item
+            const next: Item = { ...item }
+            if (on) next.typeIn = true
+            else delete next.typeIn
             return next
           }),
         })),

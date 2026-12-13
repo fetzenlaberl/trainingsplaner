@@ -175,6 +175,8 @@ export interface Item {
   textFlat?: true
   /** Shown in black and white: colors become greys (only text, text box, crest and picture; missing = in color) */
   mono?: true
+  /** Text appears letter by letter in the animation (only 'text' and 'textbox'; phase AB4, version 66) */
+  typeIn?: true
   /** Picture or crest painted flat on the grass: under zones, lines and objects, lies flat in 3D (only 'image' and 'crest'); player/coach/referee/marker discs and text boxes lie flat in 3D but stay above lines (versions 63, 65) */
   flat?: true
 }

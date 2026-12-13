@@ -18,7 +18,7 @@ const OWN_ROTATION = new Set(['text', 'textbox', 'crest'])
 const NO_ROTATION = new Set(['goalFront', 'minigoalFront'])
 
 interface UprightItemsProps {
-  items: (Item & { opacity?: number; glow?: number; lift?: number })[]
+  items: (Item & { opacity?: number; glow?: number; lift?: number; typed?: number })[]
   project: FieldProjector
   pitchColor: PitchColor
   /** Orientation of the flat field, which the freely dragged tails of speech bubbles refer to */
@@ -132,6 +132,7 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
                   mono={item.mono}
                   name={item.name}
                   glow={item.glow ?? (item.highlight ? 1 : 0)}
+                  typed={item.typed}
                 />
               </Group>
               </LabelLeanContext.Provider>
