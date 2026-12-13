@@ -6,9 +6,10 @@ import { equalCameras, normalizeCamera } from '../perspective/camera'
 import type { Item, Line, Scene, Zone } from '../model/types'
 import { MIN_SCENE_DURATION_MS, MAX_SCENE_DURATION_MS, currentScene, recorded, editScene, selection, type SetDrill, type GetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
+import { SHOWCASE_CAMERA, showcaseLook } from '../model/showcase'
 
 /** Scenes: choosing, adding, deleting, duration, caption, content and the camera (also per scene). */
-export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'replaceSceneContent' | 'replaceSceneContentShared' | 'selectScene' | 'addScene' | 'addScenesFromSteps' | 'fitSceneDurations' | 'deleteScene' | 'setSceneCaptionLive' | 'setSceneDuration' | 'setCamera' | 'setSceneOwnCamera'> {
+export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'replaceSceneContent' | 'replaceSceneContentShared' | 'selectScene' | 'addScene' | 'addScenesFromSteps' | 'fitSceneDurations' | 'deleteScene' | 'setSceneCaptionLive' | 'setSceneDuration' | 'setCamera' | 'setSceneOwnCamera' | 'applyShowcase'> {
   return {
   replaceSceneContent: ({ items, lines, zones }) =>
     set((s) => ({ ...recorded(s), scenes: editScene(s, () => ({ items, lines, zones })), ...selection([]) })),
@@ -99,6 +100,11 @@ export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'r
       if (equalCameras(camera, before)) return {}
       // Fine-tuning is no undo step, also for the own camera of a scene.
       return own ? { scenes: editScene(s, () => ({ camera })) } : { camera }
+    }),
+  applyShowcase: () =>
+    set((s) => {
+      const look = showcaseLook(s.pitch, s.scenes)
+      return { ...recorded(s), ...look, camera: normalizeCamera({ ...s.camera, ...SHOWCASE_CAMERA }) }
     }),
   setSceneOwnCamera: (own) =>
     set((s) => {
