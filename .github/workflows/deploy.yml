@@ -1,9 +1,14 @@
 # Builds the app on every push to main and publishes it on GitHub Pages.
+# Every three hours it is published again with fresh fixtures for the tip game
+# (spiele/woche.json, see scripts/fetch-fixtures.ts). Pull requests are only built and tested.
 name: Deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 */3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -12,7 +17,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
   cancel-in-progress: true
 
 jobs:
@@ -26,14 +31,23 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Fixtures for "🌍 Spiele der Woche"; if every source fails the app asks the sources itself.
+      - name: Fetch fixtures for the tip game
+        run: node scripts/fetch-fixtures.ts
+        continue-on-error: true
+        env:
+          FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
+          NO_ESPN: ${{ vars.NO_ESPN }}
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with:
           path: dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:

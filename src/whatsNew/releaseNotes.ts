@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13',
+    title: 'Tippspiel: Spiele der Woche',
+    items: [
+      '🌍 „Spiele der Woche“ bei den Spieltagen: alle Spiele von Dienstag bis Dienstag aus Topligen, Champions League, Europa League, Conference League, Nations League und EM-Quali.',
+      '☑️ Bis zu 10 Spiele anhaken – sie kommen als neuer Spieltag (oder in einen vorhandenen) ins Tippspiel, Mannschaften werden angelegt.',
+      '🔄 Die Ergebnisse holt die App danach von selbst.',
+    ],
+  },
+  {
     id: '2026-12-12r',
     title: 'Neu: Schocken',
     items: [

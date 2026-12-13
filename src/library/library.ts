@@ -50,7 +50,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 41: leagues of the tip game (`tipLeagues`), teams with league/country, matches with competition, league-specific tip games.
 // Version 42: tip game joker and special tips (`jokerOn`, `jokers`, `bonus`), players in focus with planned observations and photo.
 // Version 43: Schocken (`schocken`: evening, cash book, past evenings).
-export const BACKUP_VERSION = 43
+// Version 44: tip game matches imported from "Spiele der Woche" keep their source id (`ext`).
+export const BACKUP_VERSION = 44
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

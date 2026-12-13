@@ -41,6 +41,8 @@ export interface TipMatch {
   result: Score | null
   /** Competition, e.g. "Bundesliga", "Champions League", "Länderspiel" (missing = none / the game's league) */
   competition?: string
+  /** Imported from "🌍 Spiele der Woche": source id (e.g. "espn:401915511") to fetch the result later */
+  ext?: string
 }
 
 export interface TipDay {
@@ -152,7 +154,8 @@ export function tipGameFromData(value: unknown): TipGame | null {
       if (typeof m.home !== 'string' || typeof m.away !== 'string' || !teamIds.has(m.home) || !teamIds.has(m.away) || m.home === m.away) continue
       matchIds.add(m.id)
       const competition = text(m.competition, MAX_COMPETITION).trim()
-      matches.push({ id: m.id, home: m.home, away: m.away, date: isDate(m.date) ? m.date : '', time: isTime(m.time) ? m.time : '', result: scoreFromData(m.result), ...(competition ? { competition } : {}) })
+      const ext = text(m.ext, 120)
+      matches.push({ id: m.id, home: m.home, away: m.away, date: isDate(m.date) ? m.date : '', time: isTime(m.time) ? m.time : '', result: scoreFromData(m.result), ...(competition ? { competition } : {}), ...(ext ? { ext } : {}) })
     }
     days.push({ id: d.id, name: text(d.name, LIMITS.name) || `${days.length + 1}. Spieltag`, matches })
   }

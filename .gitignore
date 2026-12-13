@@ -25,3 +25,4 @@ dist-ssr
 
 # Reference material (third-party video/screenshots, club files) - never publish
 vorlagen/
+public/spiele/
