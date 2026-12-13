@@ -20,6 +20,7 @@ import {
   type GridLabelStyle,
   type GridType,
   type Mowing,
+  type PitchColor,
 } from '../field/pitchStyle'
 import { useDrillStore } from '../store/drillStore'
 import { clampFootnoteTilt, FOOTNOTE_POSITIONS, FOOTNOTE_SIZES, footnoteText, MAX_FOOTNOTE_TILT, MIN_FOOTNOTE_OPACITY, useFootnoteStore, type FootnotePosition, type FootnoteSize } from '../settings/footnote'
@@ -163,11 +164,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
                   aria-pressed={active}
                   onClick={() => setPitchColor(c)}
                   className={`aspect-square rounded-md border-2 ${active ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
-                  style={{
-                    background: PITCH_COLORS[c].stripe
-                      ? `repeating-linear-gradient(90deg, ${PITCH_COLORS[c].base} 0 5px, ${PITCH_COLORS[c].stripe} 5px 10px)`
-                      : PITCH_COLORS[c].base,
-                  }}
+                  style={{ background: swatchBackground(c) }}
                 />
               )
             })}
@@ -487,3 +484,11 @@ function FootnoteSection({ open, onToggle }: { open: boolean; onToggle: () => vo
   )
 }
 
+/** Small preview of a pitch design: its colors and how it is mown (across, along, check, plain). */
+function swatchBackground(c: PitchColor): string {
+  const { base, stripe, pattern } = PITCH_COLORS[c]
+  if (!stripe) return base
+  if (pattern === 'check') return `repeating-conic-gradient(${base} 0 25%, ${stripe} 0 50%) 0 0 / 10px 10px`
+  const angle = pattern === 'alongStripes' ? 0 : 90
+  return `repeating-linear-gradient(${angle}deg, ${base} 0 5px, ${stripe} 5px 10px)`
+}

@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13h',
+    title: 'Stadion-Rasen in mehr Varianten',
+    items: [
+      '🟩 Neue Grüntöne: Stadion-Rasen hell, dunkel, smaragd und oliv.',
+      '↕ Stadion-Rasen mit Längsstreifen, als Karo und ohne Streifen.',
+      '💡 Jeder Grünton lässt sich unter „Mähmuster“ auch mit jedem anderen Muster kombinieren.',
+    ],
+  },
+  {
     id: '2026-12-13g',
     title: 'Neues Feld-Design: Stadion-Rasen',
     items: [
