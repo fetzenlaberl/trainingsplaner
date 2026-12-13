@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13d',
+    title: 'Tippspiel: Löschen und Rückgängig',
+    items: [
+      '↶ Oben im Tippspiel „Rückgängig“ und „Wiederholen“ (auch Strg+Z): nimmt jede Änderung zurück – auch gelöschte Spiele, Spieltage, Importe und ganze Tippspiele.',
+      '🗑 Jedes Spiel hat in der Liste jetzt seinen eigenen Löschen-Knopf.',
+    ],
+  },
+  {
     id: '2026-12-13c',
     title: 'Tippspiel: NÖFV-Spiele der Woche',
     items: [

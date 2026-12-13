@@ -19,7 +19,7 @@ function nowText(): string {
 }
 
 /** One match day: matches with kick-off and result, tips per fellow player and the overview. */
-export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; dayId: string | null; onDay: (id: string) => void; onChange: (g: TipGame) => void }) {
+export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; dayId: string | null; onDay: (id: string) => void; onChange: (g: TipGame, separate?: boolean) => void }) {
   const [now] = useState(nowText)
   const [editing, setEditing] = useState(false)
   const [playerId, setPlayerId] = useState<string | null>(null)
@@ -51,7 +51,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
       // pasted amateur lists answer from the device, the others online
       const online = waiting.some((m) => !m.ext!.startsWith(AMATEUR_PREFIX)) ? (await fetchFixtures(range.from, range.to)).fixtures : []
       const res = applyFixtureResults(gameRef.current, [...online, ...amateurFixtures(loadAmateur())], Date.now())
-      if (res.count) onChange(res.game)
+      if (res.count) onChange(res.game, true)
       if (res.count || !auto) setNotice(res.count ? `${res.count} Ergebnis${res.count === 1 ? '' : 'se'} ${auto ? 'automatisch ' : ''}übernommen.` : 'Noch keine neuen Ergebnisse.')
     } catch (err) {
       console.error(err)
@@ -84,7 +84,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
         game={game}
         intoDay={intoDay}
         onApply={(g, summary) => {
-          onChange(g)
+          onChange(g, true)
           setNotice(summary)
           setImporting(false)
           if (!day && g.days[0]) onDay(g.days[0].id)
@@ -100,7 +100,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
       amateur={dialog === 'amateur'}
       onClose={() => setDialog(null)}
       onApply={(next, summary, id) => {
-        onChange(next)
+        onChange(next, true)
         setNotice(summary)
         setDialog(null)
         onDay(id)
@@ -197,8 +197,8 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
             type="button"
             className={dangerButtonClass}
             onClick={() => {
-              if (!window.confirm(`„${day.name}“ mit allen Spielen und Tipps löschen?`)) return
-              onChange(withoutDay(game, day.id, clock()))
+              if (!window.confirm(`„${day.name}“ mit allen Spielen und Tipps löschen? (Oben „↶ Rückgängig“ holt ihn zurück.)`)) return
+              onChange(withoutDay(game, day.id, clock()), true)
               const next = game.days[index + 1] ?? game.days[index - 1]
               if (next) onDay(next.id)
             }}
@@ -253,19 +253,20 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
                     value={m.competition ?? ''}
                     onChange={(e) => onChange(withMatch(game, day.id, m.id, { competition: e.target.value.trim() && e.target.value !== game.league ? e.target.value : undefined }, clock()))}
                   />
-                  <button
-                    type="button"
-                    className={dangerButtonClass}
-                    aria-label="Spiel löschen"
-                    onClick={() => {
-                      if (game.tips[m.id] && !window.confirm('Spiel mit seinen Tipps löschen?')) return
-                      onChange(withoutMatch(game, day.id, m.id, clock()))
-                    }}
-                  >
-                    🗑
-                  </button>
                 </span>
               )}
+              <button
+                type="button"
+                className="h-10 w-10 shrink-0 rounded-lg text-slate-500 hover:bg-red-800 hover:text-white"
+                aria-label={`Spiel ${team(m.home)?.name} gegen ${team(m.away)?.name} löschen`}
+                title="Spiel löschen (↶ Rückgängig oben holt es zurück)"
+                onClick={() => {
+                  onChange(withoutMatch(game, day.id, m.id, clock()), true)
+                  setNotice(`${team(m.home)?.name} – ${team(m.away)?.name} gelöscht${game.tips[m.id] ? ' (mit Tipps)' : ''}. Oben „↶ Rückgängig“ holt es zurück.`)
+                }}
+              >
+                🗑
+              </button>
             </li>
           ))}
         </ul>
@@ -451,7 +452,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
           day={day}
           onClose={() => setDialog(null)}
           onApply={(next, summary) => {
-            onChange(next)
+            onChange(next, true)
             setNotice(summary)
             setDialog(null)
           }}
@@ -465,7 +466,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
           day={day}
           onClose={() => setDialog(null)}
           onApply={(next, summary) => {
-            onChange(next)
+            onChange(next, true)
             setNotice(summary)
             setDialog(null)
           }}
