@@ -320,6 +320,8 @@ export interface DrillState extends DrillContent {
   setCamera: (change: Partial<Camera>) => void
   /** Gives the current scene its own camera (starting from what it shows now) or lets it follow the base camera again; one undo step. */
   setSceneOwnCamera: (own: boolean) => void
+  /** Showcase look with one tap (phase AB5): stadium grass, discs and texts on the grass, spotlights, 3D camera; one undo step */
+  applyShowcase: () => void
   /** Text look (glow, outline, weight, glow color) in every scene; record = false for live slider moves (no undo step). */
   setTextLook: (ids: string[], look: TextLook, record?: boolean) => void
   /** Pictures and crests on the grass (under everything, flat in 3D) or in front, in every scene */

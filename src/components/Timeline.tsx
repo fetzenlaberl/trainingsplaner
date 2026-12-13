@@ -124,6 +124,17 @@ export function Timeline() {
         >
           3D-Ansicht
         </button>
+        <button
+          type="button"
+          title="Showcase-Stil mit einem Tipp: Stadion-Rasen, Spieler als Scheiben und Texte auf dem Rasen, Spotlight unter hervorgehobenen Spielern, Coaching-Etiketten eintippen, 3D-Ansicht von der Tribüne. Rückgängig mit ↶."
+          onClick={() => {
+            useDrillStore.getState().select(null)
+            useDrillStore.getState().applyShowcase()
+          }}
+          className={buttonClass}
+        >
+          ✨ Showcase
+        </button>
         <GhostButton />
         <FollowButton />
         <CameraPresets />

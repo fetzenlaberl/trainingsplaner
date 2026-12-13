@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-14',
+    title: 'Showcase-Stil mit einem Tipp',
+    items: [
+      '✨ Neu in der Zeitleiste: „✨ Showcase“. Ein Tipp macht aus der Übung eine Präsentation: Stadion-Rasen, Spieler als Scheiben, Texte auf dem Rasen und 3D-Ansicht von der Tribüne.',
+      '◉ Hervorgehobene Spieler bekommen ein Spotlight, Coaching-Etiketten tippen sich in der Animation ein.',
+      '↶ Gefällt es nicht, nimmt „Rückgängig“ Rasen und Objekte wieder zurück.',
+    ],
+  },
+  {
     id: '2026-12-13o',
     title: 'Texte eintippen in der Animation',
     items: [
