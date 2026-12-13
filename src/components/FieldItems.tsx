@@ -2,7 +2,12 @@ import { usePictureExtent } from './PictureShapes'
 import { textExtent } from '../items/textExtent'
 import { dropOnTrash } from './trashDrop'
 import { useContext, useRef } from 'react'
-import { Circle, Ellipse, Group, Line, Rect } from 'react-konva'
+import { Circle, Ellipse, Group, Line, Rect, Shape } from 'react-konva'
+import { isLyingDisc } from '../perspective/upright'
+import { shadeColor } from '../items/colors'
+
+/** Radius of the soft halo under a disc lying on the grass (meters at size 1) */
+const DISC_HALO = 1.45
 import type { Rect as ViewRect } from '../field/dimensions'
 import { clampToRect } from '../field/layout'
 import { ITEM_EXTENT, ROTATABLE_TYPES } from '../items/palette'
@@ -140,6 +145,23 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
                 listening={false}
               />
             )}
+            {isLyingDisc(item) && (
+              // Disc on the grass: soft dark halo, so it sits in the turf like a marking
+              <Shape
+                listening={false}
+                opacity={item.alpha ?? 1}
+                sceneFunc={(ctx) => {
+                  const r = DISC_HALO * item.size
+                  const g = ctx.createRadialGradient(0, 0, r * 0.55, 0, 0, r)
+                  g.addColorStop(0, 'rgba(0,0,0,0.38)')
+                  g.addColorStop(1, 'rgba(0,0,0,0)')
+                  ctx.beginPath()
+                  ctx.arc(0, 0, r, 0, Math.PI * 2)
+                  ctx.setAttr('fillStyle', g)
+                  ctx.fill()
+                }}
+              />
+            )}
             {item.lift ? (
               // Shadow on the ground (the line) below a ball in the air
               <Ellipse radiusX={0.75 * item.size} radiusY={0.45 * item.size} fill="rgba(0,0,0,0.45)" listening={false} />
@@ -163,7 +185,7 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
                 view={item.view}
                 symbol={item.symbol}
                 kit={item.kit}
-                rim={item.rim}
+                rim={item.rim ?? (isLyingDisc(item) && item.symbol === undefined ? shadeColor(item.color, 0.55) : undefined)}
                 glowColor={item.glowColor}
                 textGlow={item.textGlow}
                 textOutline={item.textOutline}

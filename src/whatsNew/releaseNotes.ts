@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13k',
+    title: 'Spieler als Scheibe auf dem Rasen',
+    items: [
+      '▱ Spieler, Trainer, Schiedsrichter und Marken lassen sich flach auf den Rasen legen: Spieler auswählen und „▯ Aufrecht“ antippen.',
+      '🎥 In der 3D-Ansicht liegen Scheibe, Nummer und Name dann perspektivisch im Rasen, mit hellem Rand in Teamfarbe.',
+      '👥 Geht auch für mehrere ausgewählte Spieler auf einmal.',
+    ],
+  },
+  {
     id: '2026-12-13j',
     title: 'Schatten in der 3D-Ansicht',
     items: [

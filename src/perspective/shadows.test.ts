@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hazeStops, liftShadow, shadowShape } from './shadows'
+import { canLieOnGrass, isLyingDisc, isStanding } from './upright'
 
 describe('ground shadows in 3D', () => {
   it('gives players, balls and goals a shadow, but not signs or items with their own', () => {
@@ -24,5 +25,16 @@ describe('ground shadows in 3D', () => {
     expect(stops[0]).toBe(0)
     expect(stops[1]).toBe('rgba(199,214,219,0)')
     expect(stops.at(-1)).toBe('rgba(199,214,219,0.2)')
+  })
+})
+
+describe('player discs on the grass', () => {
+  it('lies flat in 3D only for discs that were put on the grass', () => {
+    expect(isStanding({ type: 'player' })).toBe(true)
+    expect(isStanding({ type: 'player', flat: true })).toBe(false)
+    expect(isLyingDisc({ type: 'marker', flat: true })).toBe(true)
+    expect(isLyingDisc({ type: 'cone', flat: true })).toBe(false)
+    expect(canLieOnGrass('coach')).toBe(true)
+    expect(canLieOnGrass('figure')).toBe(false)
   })
 })

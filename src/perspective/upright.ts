@@ -44,10 +44,23 @@ export function isOnGrass(item: { type: ItemType; textFlat?: boolean; flat?: boo
   return (item.type === 'text' && item.textFlat === true) || ((item.type === 'image' || item.type === 'crest') && item.flat === true)
 }
 
-/** Stands upright in the 3D view; texts, pictures and crests on the grass lie flat. */
+/** Players and markers that can lie as a disc on the grass (phase AB1, `flat`). */
+export const DISC_TYPES: readonly ItemType[] = ['player', 'coach', 'referee', 'assistant', 'marker']
+
+/** Items that can lie on the grass or stand upright in 3D. */
+export function canLieOnGrass(type: ItemType): boolean {
+  return type === 'text' || type === 'image' || type === 'crest' || DISC_TYPES.includes(type)
+}
+
+/** A player disc lying on the grass: drawn above lines like other items, but flat in 3D. */
+export function isLyingDisc(item: { type: ItemType; flat?: boolean }): boolean {
+  return item.flat === true && DISC_TYPES.includes(item.type)
+}
+
+/** Stands upright in the 3D view; texts, pictures, crests and discs on the grass lie flat. */
 export function isStanding(item: ItemType | { type: ItemType; textFlat?: boolean; flat?: boolean }): boolean {
   if (typeof item === 'string') return STANDING_TYPES.includes(item)
-  return STANDING_TYPES.includes(item.type) && !isOnGrass(item)
+  return STANDING_TYPES.includes(item.type) && !isOnGrass(item) && !isLyingDisc(item)
 }
 
 /** Screen spot of a field point and the pixels per meter there. */

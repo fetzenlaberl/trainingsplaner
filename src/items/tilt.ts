@@ -3,7 +3,7 @@
 // (`leanFactor` in src/perspective/upright.ts); the flat 2D view does not change.
 
 import type { Item, ItemType } from '../model/types'
-import { isStanding, STANDING_TYPES } from '../perspective/upright'
+import { isLyingDisc, isStanding, STANDING_TYPES } from '../perspective/upright'
 
 /** Round things look the same from every side, so they do not lean. */
 const ROUND: readonly ItemType[] = ['ball', 'medicineBall']
@@ -20,8 +20,9 @@ export function canTilt(item: Pick<Item, 'type'> & { textFlat?: boolean; flat?: 
 export const LABEL_TILT_TYPES: readonly ItemType[] = ['player', 'figure', 'coach', 'referee', 'assistant', 'refereeFigure', 'assistantFigure']
 
 /** Name and number of this item can lean in 3D. */
-export function canLabelTilt(item: Pick<Item, 'type'>): boolean {
-  return LABEL_TILT_TYPES.includes(item.type)
+export function canLabelTilt(item: Pick<Item, 'type'> & { flat?: boolean }): boolean {
+  // A disc lying on the grass has its number lying with it.
+  return LABEL_TILT_TYPES.includes(item.type) && !isLyingDisc({ type: item.type, flat: item.flat })
 }
 
 /** Quick choices of the "⟋ Neigen" panel. */

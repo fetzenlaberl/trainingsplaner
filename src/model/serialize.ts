@@ -1,6 +1,7 @@
 import { FAMILY_VALUES, type TextFamily } from '../items/fonts'
 import { unifyLocked } from './lockedScenes'
 import { parseSurround } from '../field/surround'
+import { DISC_TYPES } from '../perspective/upright'
 import { parseSections } from './drillSections'
 import { parseTextBoxStyle } from '../items/textBoxStyle'
 import { FIELD_TYPES, MAX_AREA, MIN_AREA, type FieldArea, type FieldType } from '../field/dimensions'
@@ -142,7 +143,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 59: lean in 3D for texts, text boxes, crests and objects (`tilt`, was `textTilt` for texts only) and for names and numbers (`labelTilt`).
 // Version 60/61: stadium grass designs.
 // Version 62: surroundings of the pitch (`pitch.surround`: running track or boards with text and crest).
-export const FILE_VERSION = 62
+// Version 63: player, coach, referee and marker discs lying on the grass (`flat`).
+export const FILE_VERSION = 63
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -610,7 +612,7 @@ function parseItem(value: unknown): Item {
     // Black and white (version 58).
     ...(value.mono === true && canBeMono(String(value.type)) ? { mono: true as const } : {}),
     // Picture or crest on the grass (version 51).
-    ...(value.flat === true && (value.type === 'image' || value.type === 'crest') ? { flat: true as const } : {}),
+    ...(value.flat === true && (value.type === 'image' || value.type === 'crest' || DISC_TYPES.includes(value.type as ItemType)) ? { flat: true as const } : {}),
   }
 }
 
