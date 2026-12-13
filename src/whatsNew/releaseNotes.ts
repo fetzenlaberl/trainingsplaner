@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13m',
+    title: 'Coaching-Etikett',
+    items: [
+      '🏷 Neu in der Seitenleiste: „Coaching-Etikett“. Erste Zeile wird zur fetten Überschrift, darunter eine kleinere Zeile, links ein Farbbalken.',
+      '📍 Die Spitze des Zeigers lässt sich auf einen Spieler ziehen; sie endet in einem kleinen Ring.',
+      '🎥 Das Etikett liegt in 3D auf dem Rasen; mit „▱ Auf dem Rasen“ lässt es sich auch aufrecht stellen.',
+    ],
+  },
+  {
     id: '2026-12-13l',
     title: 'Spotlight für Spieler und Bereiche',
     items: [

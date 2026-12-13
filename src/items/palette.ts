@@ -2,7 +2,7 @@ import { NEON_COLORS } from '../lines/styles'
 import type { FigurePose, Item, ItemType, PlayerShape } from '../model/types'
 
 export type NewItem = Pick<Item, 'type' | 'color'> &
-  Partial<Pick<Item, 'label' | 'rotation' | 'size' | 'shape' | 'name' | 'highlight' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit'>>
+  Partial<Pick<Item, 'label' | 'rotation' | 'size' | 'shape' | 'name' | 'highlight' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'flat'>>
 
 export const PLAYER_SHAPES: PlayerShape[] = ['circle', 'triangle', 'cross', 'shirt']
 
@@ -242,6 +242,12 @@ export const ITEM_TEMPLATES: ItemTemplate[] = [
     key: 'bubble',
     name: 'Sprechblase (Coaching)',
     item: { type: 'textbox', color: '#ffffff', label: 'Kopf hoch!', box: { shape: 'oval', width: 'narrow', bold: true, border: '#111827', tail: 'sw' } },
+  },
+  // Coaching label (phase AB3): headline + subline, pointer at a player, lying on the grass.
+  {
+    key: 'coach-label',
+    name: 'Coaching-Etikett',
+    item: { type: 'textbox', color: '#0f172a', label: 'Pressing auslösen\nRücken zum Tor = Signal', box: { shape: 'label', width: 'narrow', tail: 'sw' }, flat: true },
   },
   // Empty crest: the picture is chosen right after dropping it (picture id in the label).
   { key: 'crest', name: 'Wappen', item: { type: 'crest', color: '#ffffff', label: '' } },

@@ -1,3 +1,4 @@
+import { LYING_TYPES } from '../perspective/upright'
 import { polygonZoneGeometry } from '../items/zoneDrawing'
 import { defaultPattern } from '../lines/styles'
 import { hasBallHeight } from '../lines/ballHeight'
@@ -112,7 +113,7 @@ export function elementActions(set: SetDrill, get: GetDrill): Pick<DrillState, '
         // New texts, crests and pictures lie on the grass: in 3D they run with the perspective
         // ("▯ Aufrecht" stands them up).
         ...(item.type === 'text' ? { textFlat: true as const } : {}),
-        ...(item.type === 'crest' || item.type === 'image' ? { flat: true as const } : {}),
+        ...(item.type === 'crest' || item.type === 'image' || (item.flat && LYING_TYPES.includes(item.type)) ? { flat: true as const } : {}),
       }
       // Later items of the same call see the earlier ones when numbering.
       items.push(newItem)

@@ -18,7 +18,7 @@ export function textBoxBody(shape: TextBoxShape, width: number, height: number, 
   if (shape === 'oval' || shape === 'cloud') {
     return { shape, rx: width * 0.62, ry: height * 0.72 + 0.3 * fontFactor, corner: 0, bump: 0.9 * fontFactor }
   }
-  return { shape, rx: width / 2, ry: height / 2, corner: shape === 'rounded' ? Math.min(0.4 * fontFactor, height / 3) : 0, bump: 0 }
+  return { shape, rx: width / 2, ry: height / 2, corner: shape === 'rounded' ? Math.min(0.4 * fontFactor, height / 3) : shape === 'label' ? Math.min(0.18 * fontFactor, height / 4) : 0, bump: 0 }
 }
 
 interface PathContext {

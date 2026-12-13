@@ -175,7 +175,7 @@ export interface Item {
   textFlat?: true
   /** Shown in black and white: colors become greys (only text, text box, crest and picture; missing = in color) */
   mono?: true
-  /** Picture or crest painted flat on the grass: under zones, lines and objects, lies flat in 3D (only 'image' and 'crest') */
+  /** Picture or crest painted flat on the grass: under zones, lines and objects, lies flat in 3D (only 'image' and 'crest'); player/coach/referee/marker discs and text boxes lie flat in 3D but stay above lines (versions 63, 65) */
   flat?: true
 }
 

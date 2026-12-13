@@ -1,4 +1,4 @@
-import { DISC_TYPES } from '../perspective/upright'
+import { LYING_TYPES } from '../perspective/upright'
 import { clampItemSize } from '../items/palette'
 import type { TextFamily } from '../items/fonts'
 import type { Item, TextAlign } from '../model/types'
@@ -127,7 +127,7 @@ export function textActions(set: SetDrill): Pick<DrillState, 'setTextLook' | 'se
         // Same layer in every scene.
         scenes: editAllScenes(s, (scene) => ({
           items: scene.items.map((item) => {
-            if (!ids.includes(item.id) || (item.type !== 'image' && item.type !== 'crest' && !DISC_TYPES.includes(item.type))) return item
+            if (!ids.includes(item.id) || (item.type !== 'image' && item.type !== 'crest' && !LYING_TYPES.includes(item.type))) return item
             const next: Item = { ...item }
             if (flat) next.flat = true
             else delete next.flat
