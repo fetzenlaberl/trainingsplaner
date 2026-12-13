@@ -8,6 +8,7 @@ import { ScoreInput, TeamBadge, TeamName } from './TipParts'
 import { TipScheduleImport } from './TipScheduleImport'
 import { TipFixturesDialog } from './TipFixturesDialog'
 import { applyFixtureResults, fetchFixtures, resultRange, waitingForResult } from '../../tipgame/fixtures'
+import { AMATEUR_PREFIX, amateurFixtures, loadAmateur } from '../../tipgame/amateurFixtures'
 
 const clock = () => Date.now()
 
@@ -24,7 +25,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
   const [playerId, setPlayerId] = useState<string | null>(null)
   const [newHome, setNewHome] = useState('')
   const [newAway, setNewAway] = useState('')
-  const [dialog, setDialog] = useState<'send' | 'replies' | 'results' | 'fixtures' | null>(null)
+  const [dialog, setDialog] = useState<'send' | 'replies' | 'results' | 'fixtures' | 'amateur' | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [newCompetition, setNewCompetition] = useState('')
@@ -47,8 +48,9 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
     }
     setFetching(true)
     try {
-      const { fixtures } = await fetchFixtures(range.from, range.to)
-      const res = applyFixtureResults(gameRef.current, fixtures, Date.now())
+      // pasted amateur lists answer from the device, the others online
+      const online = waiting.some((m) => !m.ext!.startsWith(AMATEUR_PREFIX)) ? (await fetchFixtures(range.from, range.to)).fixtures : []
+      const res = applyFixtureResults(gameRef.current, [...online, ...amateurFixtures(loadAmateur())], Date.now())
       if (res.count) onChange(res.game)
       if (res.count || !auto) setNotice(res.count ? `${res.count} Ergebnis${res.count === 1 ? '' : 'se'} ${auto ? 'automatisch ' : ''}übernommen.` : 'Noch keine neuen Ergebnisse.')
     } catch (err) {
@@ -91,10 +93,11 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
     </section>
   )
 
-  const fixturesDialog = dialog === 'fixtures' && (
+  const fixturesDialog = (dialog === 'fixtures' || dialog === 'amateur') && (
     <TipFixturesDialog
       game={game}
       day={day}
+      amateur={dialog === 'amateur'}
       onClose={() => setDialog(null)}
       onApply={(next, summary, id) => {
         onChange(next)
@@ -116,6 +119,9 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
             </button>
             <button type="button" className={buttonClass} onClick={() => setDialog('fixtures')} title="Spiele von Champions League, Europa League, Topligen … dieser Woche übernehmen">
               🌍 Profi-Spiele der Woche
+            </button>
+            <button type="button" className={buttonClass} onClick={() => setDialog('amateur')} title="Spiele der NÖFV-Ligen aus eingefügten Spielplänen übernehmen">
+              ⚽ NÖFV-Spiele der Woche
             </button>
           </div>
         </div>
@@ -170,6 +176,9 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
         </button>
         <button type="button" className={buttonClass} onClick={() => setDialog('fixtures')} title="Spiele von Champions League, Europa League, Topligen … dieser Woche übernehmen">
           🌍 Profi-Spiele der Woche
+        </button>
+        <button type="button" className={buttonClass} onClick={() => setDialog('amateur')} title="Spiele der NÖFV-Ligen aus eingefügten Spielplänen übernehmen">
+          ⚽ NÖFV-Spiele der Woche
         </button>
         <button type="button" className={buttonClass} onClick={addDay}>
           + Spieltag
