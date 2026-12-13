@@ -34,7 +34,7 @@ const ROTATION_SNAP_TOLERANCE = 4
 
 interface FieldItemsProps {
   /** Items to draw; opacity is used while fading in or out during the animation */
-  items: (Item & { opacity?: number; glow?: number; lift?: number })[]
+  items: (Item & { opacity?: number; glow?: number; lift?: number; typed?: number })[]
   viewport: ViewRect
   /** Pixels per meter */
   scale: number
@@ -201,6 +201,7 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
                 mono={item.mono}
                 name={item.name}
                 glow={item.glow ?? (item.highlight ? 1 : 0)}
+                typed={item.typed}
               />
             </Group>
           </Group>

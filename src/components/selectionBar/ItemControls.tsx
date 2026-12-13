@@ -19,6 +19,8 @@ import { useDrillStore } from '../../store/drillStore'
 import { useToolStore } from '../../store/toolStore'
 import { LabelInput } from '../controls'
 import { MonoButton } from './MonoButton'
+import { TypeInButton } from './TypeInButton'
+import { canTypeIn } from '../../animation/typeIn'
 import { canBeMono } from '../../items/mono'
 import { ColorPopover } from '../Popover'
 import { buttonClass, inputClass } from '../ui'
@@ -100,6 +102,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
       )}
       {part === 'main' && showsKit(item) && <KitControls items={[item]} shirt={COLORABLE_TYPES.includes(item.type)} />}
 
+      {part === 'more' && canTypeIn(item.type) && <TypeInButton ids={[item.id]} on={item.typeIn === true} />}
       {part === 'more' && canBeMono(item.type) && <MonoButton ids={[item.id]} on={item.mono === true} />}
       {part === 'more' && item.type === 'player' && <ShapePicker value={item.shape} onChange={(shape) => setItemShape(item.id, shape)} />}
 

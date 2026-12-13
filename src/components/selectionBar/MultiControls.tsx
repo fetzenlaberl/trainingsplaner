@@ -15,6 +15,8 @@ import { GrassButton } from './GrassButton'
 import { canLieOnGrass } from '../../perspective/upright'
 import { canLabelTilt, canTilt } from '../../items/tilt'
 import { MonoButton } from './MonoButton'
+import { TypeInButton } from './TypeInButton'
+import { canTypeIn } from '../../animation/typeIn'
 import { canBeMono } from '../../items/mono'
 import { LineTypeSelect } from './LineTypeSelect'
 import { StepLookPopover } from './StepLookPopover'
@@ -61,6 +63,7 @@ export function MultiControls() {
   const setLook = useDrillStore((s) => s.setItemsLook)
   const ids = (list: Item[]) => list.map((i) => i.id)
   const monoItems = items.filter((i) => canBeMono(i.type))
+  const typeItems = items.filter((i) => canTypeIn(i.type))
   const tiltItems = items.filter((i) => canTilt(i) || canLabelTilt(i))
   const grassItems = items.filter((i) => canLieOnGrass(i.type))
   const spotItems = items.filter((i) => SPOT_TYPES.includes(i.type))
@@ -106,6 +109,7 @@ export function MultiControls() {
       {items.some(showsKit) && <KitControls items={items.filter(showsKit)} />}
       {grassItems.length > 1 && <GrassButton items={grassItems} />}
       {tiltItems.length > 0 && view3d && <TiltPopover items={tiltItems} />}
+      {typeItems.length > 0 && <TypeInButton ids={ids(typeItems)} on={typeItems.every((i) => i.typeIn === true)} />}
       {monoItems.length > 0 && <MonoButton ids={ids(monoItems)} on={monoItems.every((i) => i.mono === true)} />}
       <button type="button" className={buttonClass} title="Duplizieren (Strg+D)" onClick={() => insertCopies(elements)}>
         Duplizieren

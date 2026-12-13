@@ -18,6 +18,8 @@ export interface TextBoxLayout {
   fontFactor: number
   body: TextBoxBody
   tail: TextBoxTail | null
+  /** Height of the wrapped text itself (with padding), centered in the box */
+  textHeight: number
   /** Coaching label: headline and subline, placed from the top of the text area (shape 'label') */
   label?: LabelLayout
 }
@@ -89,14 +91,15 @@ export function textBoxLayout(text: string, style: TextBoxStyle | undefined): Te
   if (style?.shape === 'label') return labelLayout(text, style, fontFactor, fontSize, padding, fontFamily)
   const heightAt = (w: number) => measureHeight(text, w, padding, fontSize, fontStyle, fontFamily)
   const width = bubbleWidth(style, heightAt)
-  const height = Math.max(heightAt(width), style?.h ?? 0)
+  const textHeight = heightAt(width)
+  const height = Math.max(textHeight, style?.h ?? 0)
   const body = textBoxBody(style?.shape ?? 'rounded', width, height, fontFactor)
   const tail = !style?.tail
     ? null
     : style.tailTip
       ? textBoxTailTo(body, style.tailTip, fontFactor)
       : textBoxTail(body, style.tail, fontFactor)
-  return { width, height, fontSize, padding, fontStyle, fontFamily, fontFactor, body, tail }
+  return { width, height, fontSize, padding, fontStyle, fontFamily, fontFactor, body, tail, textHeight }
 }
 
 /** Coaching label: bold headline in capitals, smaller subline, a colored bar on the left. */
@@ -133,6 +136,7 @@ function labelLayout(text: string, style: TextBoxStyle, fontFactor: number, font
     fontFactor,
     body,
     tail,
+    textHeight: parts.total,
     label: {
       bar,
       head: { text: head, fontSize: headSize, fontStyle: headStyle, y: top, height: parts.headH },

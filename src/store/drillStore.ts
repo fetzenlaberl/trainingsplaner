@@ -328,6 +328,8 @@ export interface DrillState extends DrillContent {
   setItemsTilt: (ids: string[], tilt: number, record?: boolean, which?: 'tilt' | 'labelTilt') => void
   /** Black and white for texts, text boxes, crests and pictures (all scenes) */
   setItemsMono: (ids: string[], mono: boolean) => void
+  /** Texts and text boxes typed in letter by letter in the animation (all scenes) */
+  setItemsTypeIn: (ids: string[], on: boolean) => void
   /** Size of one item while a slider moves (no undo step; the slider records one around it). */
   setItemSizeLive: (id: string, size: number) => void
   /** Adds a guide line and returns its id (no undo step, marks the drill as changed). */
