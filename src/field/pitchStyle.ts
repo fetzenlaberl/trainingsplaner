@@ -1,3 +1,4 @@
+import type { PitchSurround } from './surround'
 import type { FieldArea } from './dimensions'
 import type { Orientation } from './orientation'
 
@@ -250,6 +251,8 @@ export interface PitchStyle {
   backgroundOpacity?: number
   /** Own size of the empty field in meters (missing = as big as the big pitch) */
   area?: FieldArea
+  /** Running track or boards with own text and crest around the pitch (missing = none) */
+  surround?: PitchSurround
 }
 
 /** Zone labels chosen by the user: kind, place in the zone and size */

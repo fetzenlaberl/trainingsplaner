@@ -938,6 +938,19 @@ describe('helpers', () => {
     expect(store().pitch.backgroundOpacity).toBeUndefined()
   })
 
+  it('sets track or boards around the pitch and keeps their crest when saving', () => {
+    const c = store().addImage('data:image/png;base64,CCC')
+    store().setPitchSurround({ kind: 'boards', text: 'SC Mautern', crest: c })
+    expect(store().pitch.surround).toEqual({ kind: 'boards', text: 'SC Mautern', crest: c })
+    expect(Object.keys(currentDrill(store()).images ?? {})).toEqual([c])
+    store().setPitchSurround({ kind: 'track', text: 'x' })
+    expect(store().pitch.surround).toEqual({ kind: 'track' })
+    store().undo()
+    expect(store().pitch.surround?.kind).toBe('boards')
+    store().setPitchSurround(null)
+    expect(store().pitch.surround).toBeUndefined()
+  })
+
   it('normalizeAngle keeps angles in [0, 360)', () => {
     expect(normalizeAngle(360)).toBe(0)
     expect(normalizeAngle(-90)).toBe(270)

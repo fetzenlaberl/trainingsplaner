@@ -3,6 +3,7 @@ import type { DrillSections, SectionKey } from '../model/drillSections'
 import { create } from 'zustand'
 import type { FieldArea, FieldType } from '../field/dimensions'
 import type { Orientation } from '../field/orientation'
+import type { PitchSurround } from '../field/surround'
 import type { LinePattern, LineWeight } from '../lines/styles'
 import type { CustomGrid, GridType, PitchColor, PitchStyle } from '../field/pitchStyle'
 import type { NewItem } from '../items/palette'
@@ -125,6 +126,8 @@ export interface DrillState extends DrillContent {
   addImage: (src: string) => string
   /** Background picture (id, or undefined to remove) and its opacity, as one undo step. */
   setPitchBackground: (change: { background?: string; backgroundOpacity?: number }) => void
+  /** Running track or boards around the pitch; null = none */
+  setPitchSurround: (surround: PitchSurround | null) => void
   /** Thickness, color and corners of the pitch markings, as one undo step. */
   /** Lines, mowing and lighting of the pitch (undefined = default), as one undo step. */
   setPitchLines: (

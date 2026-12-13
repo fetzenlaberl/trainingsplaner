@@ -122,6 +122,7 @@ export function usedImages(
 ): Record<string, string> | undefined {
   const ids = new Set<string>()
   if (pitch.background) ids.add(pitch.background)
+  if (pitch.surround?.crest) ids.add(pitch.surround.crest)
   for (const scene of scenes) for (const item of scene.items) if ((item.type === 'image' || item.type === 'crest') && item.label) ids.add(item.label)
   const used = Object.fromEntries(Object.entries(images).filter(([id]) => ids.has(id)))
   return Object.keys(used).length > 0 ? used : undefined
