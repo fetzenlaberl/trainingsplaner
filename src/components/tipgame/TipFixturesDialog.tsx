@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createId } from '../../teams/match'
 import { APP_TZ, COMPETITIONS, tipWeek, zonedParts, type Fixture } from '../../tipgame/fixtureSources'
-import { addFixtures, fetchFixtures, groupFixtures, localKickoff, matchOfFixture, MAX_PICK, MIN_PICK, type FixtureLoad } from '../../tipgame/fixtures'
+import { addFixtures, fetchFixtures, fixtureDays, groupFixtures, localKickoff, matchOfFixture, MAX_PICK, MIN_PICK, type FixtureLoad } from '../../tipgame/fixtures'
 import { kickoffText, type TipDay, type TipGame } from '../../tipgame/tipGame'
 import { buttonClass, inputClass, toggleButtonClass } from '../ui'
 import { Shell } from './TipDialogs'
@@ -31,7 +31,7 @@ function startOffset(now: number): number {
 }
 
 /**
- * "🌍 Spiele der Woche": all matches of the big competitions from Tuesday 04:00 to Tuesday 04:00,
+ * "🌍 Profi-Spiele der Woche": all matches of the big competitions from Tuesday 04:00 to Tuesday 04:00,
  * grouped by competition; tick 3 to 10 of them and they go into a match day of the tip game.
  */
 export function TipFixturesDialog({ game, day, onApply, onClose }: { game: TipGame; day: TipDay | undefined; onApply: (g: TipGame, summary: string, dayId: string) => void; onClose: () => void }) {
@@ -44,6 +44,8 @@ export function TipFixturesDialog({ game, day, onApply, onClose }: { game: TipGa
   const error = loaded?.offset === offset && loaded.error
   const [comps, setComps] = useState<string[]>(loadComps)
   const [chosen, setChosen] = useState<string[]>([])
+  /** Only the matches of this day (Vienna date), null = all days */
+  const [onlyDay, setOnlyDay] = useState<string | null>(null)
   const weekName = `Tipprunde ${dayText(week.from)}–${dayText(week.to - 86400000)}`
   const [target, setTarget] = useState<string>(day && day.matches.length === 0 ? day.id : 'new')
   const [customName, setCustomName] = useState<string | null>(null)
@@ -66,9 +68,13 @@ export function TipFixturesDialog({ game, day, onApply, onClose }: { game: TipGa
     setOffset(next)
     setChosen([])
     setCustomName(null)
+    setOnlyDay(null)
   }
 
-  const groups = groupFixtures((load?.fixtures ?? []).filter((f) => f.status !== 'postponed'))
+  const playable = (load?.fixtures ?? []).filter((f) => f.status !== 'postponed')
+  const days = fixtureDays(playable.filter((f) => comps.includes(f.comp)))
+  const day0 = days.some((d) => d.date === onlyDay) ? onlyDay : null
+  const groups = groupFixtures(day0 ? playable.filter((f) => localKickoff(f).date === day0) : playable)
   const shown = groups.filter((g) => comps.includes(g.key))
   const byId = new Map((load?.fixtures ?? []).map((f) => [f.id, f]))
   const targetDay = target === 'new' ? undefined : game.days.find((d) => d.id === target)
@@ -94,7 +100,7 @@ export function TipFixturesDialog({ game, day, onApply, onClose }: { game: TipGa
 
   const sourceNames = [...new Set(Object.values(load?.sources ?? {}))]
   return (
-    <Shell title="🌍 Spiele der Woche" onClose={onClose} wide>
+    <Shell title="🌍 Profi-Spiele der Woche" onClose={onClose} wide>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={buttonClass} aria-label="Woche davor" onClick={() => goWeek(offset - 1)} disabled={offset <= -4}>
           ‹
@@ -115,9 +121,23 @@ export function TipFixturesDialog({ game, day, onApply, onClose }: { game: TipGa
         ))}
       </div>
 
+      {days.length > 0 && (
+        <div className="flex flex-wrap gap-1" aria-label="Tage">
+          <button type="button" className={`${toggleButtonClass(day0 === null)} h-8 px-2 text-xs`} aria-pressed={day0 === null} onClick={() => setOnlyDay(null)}>
+            Alle Tage
+          </button>
+          {days.map((d) => (
+            <button key={d.date} type="button" className={`${toggleButtonClass(day0 === d.date)} h-8 px-2 text-xs`} aria-pressed={day0 === d.date} onClick={() => setOnlyDay(day0 === d.date ? null : d.date)}>
+              {d.label}
+              <span className="ml-1 text-slate-400">{d.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
       {!load && !error && <p className="text-sm text-slate-400">Spiele werden geladen …</p>}
       {error && <p className="text-sm text-red-300">Die Spiele konnten nicht geladen werden. Bist du online?</p>}
-      {load && shown.length === 0 && <p className="text-sm text-slate-400">In dieser Woche keine Spiele in den gewählten Wettbewerben.</p>}
+      {load && shown.length === 0 && <p className="text-sm text-slate-400">{day0 ? 'An diesem Tag' : 'In dieser Woche'} keine Spiele in den gewählten Wettbewerben.</p>}
 
       <div className="flex flex-col gap-3">
         {shown.map((g) => (

@@ -10,6 +10,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13b',
+    title: 'Profi-Spiele der Woche: nach Tagen',
+    items: ['📅 Im Fenster „🌍 Profi-Spiele der Woche“ (früher „Spiele der Woche“) zeigt ein Tipp auf einen Tag, z. B. „Sa 19.12.“, nur dessen Spiele.'],
+  },
+  {
     id: '2026-12-13',
     title: 'Tippspiel: Spiele der Woche',
     items: [
