@@ -109,6 +109,10 @@ export function elementActions(set: SetDrill, get: GetDrill): Pick<DrillState, '
         ...(item.view ? { view: item.view } : {}),
         ...(item.symbol ? { symbol: item.symbol } : {}),
         ...(item.kit ? { kit: { ...item.kit } } : {}),
+        // New texts, crests and pictures lie on the grass: in 3D they run with the perspective
+        // ("▯ Aufrecht" stands them up).
+        ...(item.type === 'text' ? { textFlat: true as const } : {}),
+        ...(item.type === 'crest' || item.type === 'image' ? { flat: true as const } : {}),
       }
       // Later items of the same call see the earlier ones when numbering.
       items.push(newItem)

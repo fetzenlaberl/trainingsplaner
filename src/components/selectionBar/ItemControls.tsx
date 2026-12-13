@@ -29,6 +29,7 @@ import { TextBoxControls, TextBoxFrame } from './TextBoxControls'
 import { TextLookControls } from './TextLookControls'
 import { PictureLookControls } from './PictureLookControls'
 import { TiltPopover } from './TiltPopover'
+import { GrassButton } from './GrassButton'
 import { canLabelTilt, canTilt } from '../../items/tilt'
 
 export function ItemControls({ item, part }: { item: Item; part: Part }) {
@@ -233,6 +234,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
           onChange={(label) => setItemLabel(item.id, label)}
         />
       )}
+      {part === 'main' && (item.type === 'text' || item.type === 'image' || item.type === 'crest') && <GrassButton item={item} />}
       {part === 'main' && item.type === 'text' && <TextLookControls item={item} />}
       {/* Leaning only shows in 3D: in the bar while the 3D view is on, otherwise under "Mehr". */}
       {part === (view3d ? 'main' : 'more') && (canTilt(item) || canLabelTilt(item)) && <TiltPopover items={[item]} />}
