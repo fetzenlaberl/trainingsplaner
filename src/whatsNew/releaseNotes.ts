@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13n',
+    title: 'Schönere Bälle',
+    items: [
+      '⚽ Bälle haben jetzt ein echtes Fußball-Muster mit Fünf- und Sechsecken, Schattierung und Glanzlicht.',
+      '🔍 Sie bleiben in jeder Zoomstufe, in 3D, im Bild und im Video scharf. Das gilt auch für den gelben, orangen und pinken Ball und den Trainingsball.',
+    ],
+  },
+  {
     id: '2026-12-13m',
     title: 'Coaching-Etikett',
     items: [

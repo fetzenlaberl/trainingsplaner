@@ -2,7 +2,7 @@ import { LabelLeanContext } from './labelLeanContext'
 import { fontStack, konvaFontStyle } from '../items/fonts'
 import { TEXT_SIZE, textWrapWidth } from '../items/textExtent'
 import { useContext, useMemo } from 'react'
-import { Circle, Ellipse, Group, Line, Rect, RegularPolygon, Shape, Wedge } from 'react-konva'
+import { Circle, Ellipse, Group, Line, Rect, RegularPolygon, Shape } from 'react-konva'
 import { MeterText } from './MeterText'
 import { measureText } from './textLayout'
 import { grayBox, toGray } from '../items/mono'
@@ -13,7 +13,7 @@ import { figureMirrored, OfficialFlag, PlayerFigureShape } from './PlayerFigures
 import { CrestItem, PictureItem } from './PictureShapes'
 import { displayColor, ON_WHITE_PITCH_COLOR } from '../field/pitchStyle'
 import { contrastTextColor, outlineTextColor } from '../items/colors'
-import { AGILITY_SQUARE, TRAINING_BALL } from '../items/palette'
+import { AGILITY_SQUARE } from '../items/palette'
 import { MINIGOAL } from '../items/equipment'
 import {
   DiscShape,
@@ -47,6 +47,7 @@ import { LABEL_ACCENT, textBoxStroke, type TextBoxStyle } from '../items/textBox
 import { dashStyle } from '../lines/styles'
 import { traceTextBoxBody } from '../items/textBoxGeometry'
 import { textBoxLayout, type TextBoxLayout } from './textBoxLayout'
+import { BallShape } from './BallShape'
 
 const PLAYER_RADIUS = 1
 const TRIANGLE_RADIUS = 1.3
@@ -109,25 +110,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
     case 'textbox':
       return <TextBox text={label} background={color} rotation={rotation + upright} style={box} />
     case 'ball':
-      if (color === TRAINING_BALL) return <TrainingBall />
-      return (
-        <Group>
-          <Circle radius={BALL_RADIUS} fill={color} stroke="#111827" strokeWidth={0.08} />
-          <RegularPolygon sides={5} radius={0.2} fill="#111827" />
-          {[0, 72, 144, 216, 288].map((angle) => {
-            const rad = ((angle - 90) * Math.PI) / 180
-            return (
-              <Circle
-                key={angle}
-                x={Math.cos(rad) * 0.4}
-                y={Math.sin(rad) * 0.4}
-                radius={0.08}
-                fill="#111827"
-              />
-            )
-          })}
-        </Group>
-      )
+      return <BallShape color={color} radius={BALL_RADIUS} />
     case 'cone':
       return (
         // Usual cone with edge and opening, fully colored, or only the colored outline.
@@ -829,20 +812,6 @@ function CoachingLabel({ layout, background, rotation, style }: { layout: TextBo
   )
 }
 
-/** White ball with three colored segments. */
-function TrainingBall() {
-  const segments = ['#2563eb', '#facc15', '#dc2626']
-  return (
-    <Group>
-      <Circle radius={BALL_RADIUS} fill="#ffffff" />
-      {segments.map((fill, i) => (
-        <Wedge key={fill} radius={BALL_RADIUS} angle={60} rotation={i * 120 - 90} fill={fill} />
-      ))}
-      <Circle radius={BALL_RADIUS * 0.28} fill="#ffffff" />
-      <Circle radius={BALL_RADIUS} stroke="#111827" strokeWidth={0.08} />
-    </Group>
-  )
-}
 
 /** Coordination grid on the ground: count × count squares with marker discs at the corners. */
 function AgilityGrid({ color, count, rotation }: { color: string; count: number; rotation: number }) {
