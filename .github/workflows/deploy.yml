@@ -31,6 +31,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: TEMP probe ESPN
+        continue-on-error: true
+        run: |
+          for q in "dates=20261210" "dates=20261208-20261214" "dates=20261208-20261214&limit=200" "dates=20261208-20261214&limit=100" "limit=200"; do
+            echo "== $q"; curl -s -A "Mozilla/5.0" "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.europa/scoreboard?$q" | head -c 160; echo
+          done
+          echo "== no UA"; curl -s "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.europa/scoreboard?dates=20261208-20261214&limit=200" | head -c 160; echo
       # Fixtures for "🌍 Spiele der Woche"; if every source fails the app asks the sources itself.
       - name: Fetch fixtures for the tip game
         run: node scripts/fetch-fixtures.ts
