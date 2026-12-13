@@ -23,7 +23,7 @@ function deadlineText(day: TipDay): string {
   return first ? kickoffText(first) : ''
 }
 
-function Shell({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+export function Shell({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   const onCloseRef = useRef(onClose)

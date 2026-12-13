@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createId } from '../../teams/match'
 import { competitionOf, competitions, dayPoints, dayWinners, jokerOf, kickoffText, matchPoints, MAX_COMPETITION, started, withJoker, withMatch, withoutDay, withoutMatch, withTip, type TipDay, type TipGame } from '../../tipgame/tipGame'
 import { buttonClass, dangerButtonClass, inputClass, toggleButtonClass } from '../ui'
@@ -6,6 +6,8 @@ import { TipRepliesDialog, TipResultsDialog, TipSendDialog } from './TipDialogs'
 import { pointsClass, scoreText } from '../../tipgame/tipFormat'
 import { ScoreInput, TeamBadge, TeamName } from './TipParts'
 import { TipScheduleImport } from './TipScheduleImport'
+import { TipFixturesDialog } from './TipFixturesDialog'
+import { applyFixtureResults, fetchFixtures, resultRange, waitingForResult } from '../../tipgame/fixtures'
 
 const clock = () => Date.now()
 
@@ -22,7 +24,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
   const [playerId, setPlayerId] = useState<string | null>(null)
   const [newHome, setNewHome] = useState('')
   const [newAway, setNewAway] = useState('')
-  const [dialog, setDialog] = useState<'send' | 'replies' | 'results' | null>(null)
+  const [dialog, setDialog] = useState<'send' | 'replies' | 'results' | 'fixtures' | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [newCompetition, setNewCompetition] = useState('')
@@ -30,6 +32,41 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
   const day: TipDay | undefined = game.days[index]
   const team = (id: string) => game.teams.find((t) => t.id === id)
   const player = game.players.find((p) => p.id === playerId) ?? game.players[0]
+  const [fetching, setFetching] = useState(false)
+  const gameRef = useRef(game)
+  gameRef.current = game
+  const autoTried = useRef(new Set<string>())
+
+  /** Results of imported matches that have kicked off, from the same sources as the import. */
+  async function fetchResults(auto: boolean) {
+    const waiting = waitingForResult(gameRef.current, Date.now(), day?.id)
+    const range = resultRange(waiting)
+    if (!range) {
+      if (!auto) setNotice('Kein importiertes Spiel wartet auf ein Ergebnis.')
+      return
+    }
+    setFetching(true)
+    try {
+      const { fixtures } = await fetchFixtures(range.from, range.to)
+      const res = applyFixtureResults(gameRef.current, fixtures, Date.now())
+      if (res.count) onChange(res.game)
+      if (res.count || !auto) setNotice(res.count ? `${res.count} Ergebnis${res.count === 1 ? '' : 'se'} ${auto ? 'automatisch ' : ''}übernommen.` : 'Noch keine neuen Ergebnisse.')
+    } catch (err) {
+      console.error(err)
+      if (!auto) setNotice('Ergebnisse konnten nicht geholt werden. Bist du online?')
+    } finally {
+      setFetching(false)
+    }
+  }
+
+  // once per match day and visit: fetch missing results by itself
+  useEffect(() => {
+    if (!day || autoTried.current.has(day.id) || !navigator.onLine) return
+    if (!waitingForResult(game, Date.now(), day.id).length) return
+    autoTried.current.add(day.id)
+    void fetchResults(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day?.id])
 
   function addDay() {
     const id = createId('td')
@@ -54,16 +91,36 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
     </section>
   )
 
+  const fixturesDialog = dialog === 'fixtures' && (
+    <TipFixturesDialog
+      game={game}
+      day={day}
+      onClose={() => setDialog(null)}
+      onApply={(next, summary, id) => {
+        onChange(next)
+        setNotice(summary)
+        setDialog(null)
+        onDay(id)
+      }}
+    />
+  )
+
   if (!day)
     return (
       <div className="flex flex-col gap-3">
         <div className="flex flex-col items-start gap-2 rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300">
           <p>Noch keine Spieltage. Lege einen an, importiere unten einen vorbereiteten Spieltag (CSV/PDF) oder füge unter „Einstellungen“ einen ganzen Spielplan ein.</p>
-          <button type="button" className={buttonClass} onClick={addDay}>
-            + Spieltag
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={buttonClass} onClick={addDay}>
+              + Spieltag
+            </button>
+            <button type="button" className={buttonClass} onClick={() => setDialog('fixtures')} title="Spiele von Champions League, Europa League, Topligen … dieser Woche übernehmen">
+              🌍 Spiele der Woche
+            </button>
+          </div>
         </div>
         {importBox('')}
+        {fixturesDialog}
       </div>
     )
   const competitionList = competitions(game).filter(Boolean)
@@ -111,6 +168,9 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
         <button type="button" className={toggleButtonClass(importing)} aria-pressed={importing} onClick={() => setImporting(!importing)} title="Vorbereiteten Spieltag oder Spielplan aus CSV/PDF übernehmen">
           📄 Import
         </button>
+        <button type="button" className={buttonClass} onClick={() => setDialog('fixtures')} title="Spiele von Champions League, Europa League, Topligen … dieser Woche übernehmen">
+          🌍 Spiele der Woche
+        </button>
         <button type="button" className={buttonClass} onClick={addDay}>
           + Spieltag
         </button>
@@ -150,6 +210,11 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
           <button type="button" className={buttonClass} disabled={day.matches.length === 0} onClick={() => setDialog('results')} title="Ergebnisse aus Webseite, PDF/CSV oder Chat übernehmen">
             📥 Ergebnisse einlesen
           </button>
+          {day.matches.some((m) => m.ext) && (
+            <button type="button" className={buttonClass} disabled={fetching} onClick={() => void fetchResults(false)} title="Ergebnisse der übernommenen Spiele aus dem Internet holen">
+              {fetching ? '🔄 …' : '🔄 Ergebnisse holen'}
+            </button>
+          )}
         </div>
         {day.matches.length === 0 && <p className="px-3 py-2 text-sm text-slate-400">Noch keine Spiele – unten eintragen („✎ Spiele bearbeiten“).</p>}
         <ul className="divide-y divide-slate-800">
@@ -383,6 +448,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
           }}
         />
       )}
+      {fixturesDialog}
       {dialog === 'send' && <TipSendDialog game={game} day={day} onClose={() => setDialog(null)} />}
       {dialog === 'replies' && (
         <TipRepliesDialog
