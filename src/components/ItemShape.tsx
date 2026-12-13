@@ -43,10 +43,10 @@ import {
 import { PitchColorContext } from './pitchColorContext'
 import { ViewRotationContext } from './viewRotationContext'
 import type { Item, Kit } from '../model/types'
-import { textBoxStroke, type TextBoxStyle } from '../items/textBoxStyle'
+import { LABEL_ACCENT, textBoxStroke, type TextBoxStyle } from '../items/textBoxStyle'
 import { dashStyle } from '../lines/styles'
 import { traceTextBoxBody } from '../items/textBoxGeometry'
-import { textBoxLayout } from './textBoxLayout'
+import { textBoxLayout, type TextBoxLayout } from './textBoxLayout'
 
 const PLAYER_RADIUS = 1
 const TRIANGLE_RADIUS = 1.3
@@ -672,8 +672,14 @@ function NameTag({ name }: { name: string }) {
  * rectangle, rounded, oval or cloud, optionally with a speech tail or thought bubbles.
  */
 function TextBox({ text, background, rotation, style }: { text: string; background: string; rotation: number; style?: TextBoxStyle }) {
+  const layout = useMemo(() => textBoxLayout(text, style), [text, style])
+  if (layout.label) return <CoachingLabel layout={layout} background={background} rotation={rotation} style={style} />
+  return <PlainTextBox layout={layout} text={text} background={background} rotation={rotation} style={style} />
+}
+
+function PlainTextBox({ layout, text, background, rotation, style }: { layout: TextBoxLayout; text: string; background: string; rotation: number; style?: TextBoxStyle }) {
   const pitchColor = useContext(PitchColorContext)
-  const { width, height, fontSize, padding, fontStyle, fontFamily, fontFactor: f, body, tail } = useMemo(() => textBoxLayout(text, style), [text, style])
+  const { width, height, fontSize, padding, fontStyle, fontFamily, fontFactor: f, body, tail } = layout
   const round = body.shape === 'oval' || body.shape === 'cloud'
   const border = textBoxStroke(style, f)
   const stroke = border ? displayColor(border.color, pitchColor) : undefined
@@ -721,6 +727,104 @@ function TextBox({ text, background, rotation, style }: { text: string; backgrou
         align={round ? 'center' : 'left'}
         fill={textColor}
       />
+    </Group>
+  )
+}
+
+/**
+ * Coaching label (phase AB3): box with a colored bar on the left, a headline in capitals and a
+ * smaller subline; the tail becomes a thin pointer with a ring at its tip (e.g. at a player).
+ */
+function CoachingLabel({ layout, background, rotation, style }: { layout: TextBoxLayout; background: string; rotation: number; style?: TextBoxStyle }) {
+  const pitchColor = useContext(PitchColorContext)
+  const { width, height, padding, fontFamily, fontFactor: f, body, tail } = layout
+  const label = layout.label!
+  const border = textBoxStroke(style, f)
+  const stroke = border ? displayColor(border.color, pitchColor) : undefined
+  const strokeWidth = border?.width ?? 0
+  const { dash, lineCap } = dashStyle(style?.borderPattern ?? 'solid', strokeWidth)
+  const fill = style?.noFill ? 'transparent' : background
+  const accent = displayColor(style?.border ?? LABEL_ACCENT, pitchColor)
+  const textColor = style?.textColor ?? (style?.noFill ? (pitchColor === 'white' ? ON_WHITE_PITCH_COLOR : '#ffffff') : contrastTextColor(background))
+  const left = -width / 2
+  const top = -height / 2
+  // The pointer starts in the middle of the tail's base, inside the box.
+  const base = tail ? { x: (tail.points[0] + tail.points[4]) / 2, y: (tail.points[1] + tail.points[5]) / 2 } : null
+  return (
+    <Group rotation={rotation}>
+      {tail && base && (
+        <>
+          <Line points={[base.x, base.y, tail.tip.x, tail.tip.y]} stroke="rgba(15,23,42,0.55)" strokeWidth={0.26 * f} lineCap="round" />
+          <Line points={[base.x, base.y, tail.tip.x, tail.tip.y]} stroke={accent} strokeWidth={0.14 * f} lineCap="round" />
+          <Circle x={tail.tip.x} y={tail.tip.y} radius={0.42 * f} stroke={accent} strokeWidth={0.14 * f} />
+          <Circle x={tail.tip.x} y={tail.tip.y} radius={0.16 * f} fill={accent} />
+        </>
+      )}
+      <Shape
+        sceneFunc={(ctx, node) => {
+          ctx.beginPath()
+          traceTextBoxBody(ctx, body)
+          ctx.closePath()
+          ctx.fillStrokeShape(node)
+        }}
+        fill={fill}
+        stroke={stroke}
+        strokeWidth={strokeWidth}
+        dash={dash}
+        lineCap={lineCap}
+        strokeEnabled={border !== null}
+        shadowColor="#000000"
+        shadowOpacity={style?.noFill ? 0 : 0.35}
+        shadowBlur={0.6}
+        shadowOffsetY={0.15}
+      />
+      {/* Colored bar along the left edge, inside the rounded corners */}
+      <Shape
+        sceneFunc={(ctx, node) => {
+          ctx.save()
+          ctx.beginPath()
+          traceTextBoxBody(ctx, body)
+          ctx.closePath()
+          ctx.clip()
+          ctx.beginPath()
+          ctx.rect(left, top, label.bar, height)
+          ctx.fillShape(node)
+          ctx.restore()
+        }}
+        fill={accent}
+        listening={false}
+      />
+      <MeterText
+        text={label.head.text}
+        x={left + label.bar}
+        y={top + label.head.y}
+        width={width - label.bar}
+        height={label.head.height}
+        padding={padding}
+        fontSize={label.head.fontSize}
+        fontStyle={label.head.fontStyle}
+        fontFamily={fontFamily}
+        lineHeight={1.25}
+        wrap="word"
+        fill={textColor}
+      />
+      {label.sub && (
+        <MeterText
+          text={label.sub.text}
+          x={left + label.bar}
+          y={top + label.sub.y}
+          width={width - label.bar}
+          height={label.sub.height}
+          padding={padding}
+          fontSize={label.sub.fontSize}
+          fontStyle={label.sub.fontStyle}
+          fontFamily={fontFamily}
+          lineHeight={1.25}
+          wrap="word"
+          fill={textColor}
+          opacity={0.8}
+        />
+      )}
     </Group>
   )
 }

@@ -5,7 +5,8 @@ import { FAMILY_VALUES, type TextFamily } from './fonts'
 import { isHexColor } from '../field/pitchStyle'
 import { LINE_PATTERNS, LINE_WEIGHTS, weightFactor, type LinePattern, type LineWeight } from '../lines/styles'
 
-export type TextBoxShape = 'rect' | 'rounded' | 'oval' | 'cloud'
+/** 'label' = coaching label: headline (first line) and subline with a colored bar and a pointer (phase AB3) */
+export type TextBoxShape = 'rect' | 'rounded' | 'oval' | 'cloud' | 'label'
 export type TextBoxFont = 'small' | 'medium' | 'large' | 'xlarge'
 export type TextBoxWidth = 'narrow' | 'normal' | 'wide' | 'xwide'
 /** Direction the tail points to, as on the box: n = up, se = down right … */
@@ -56,6 +57,7 @@ export const TEXTBOX_SHAPES: { value: TextBoxShape; label: string }[] = [
   { value: 'rounded', label: 'Abgerundet' },
   { value: 'oval', label: 'Oval' },
   { value: 'cloud', label: 'Wolke' },
+  { value: 'label', label: 'Coaching-Etikett' },
 ]
 
 export const TEXTBOX_FONTS: { value: TextBoxFont; label: string; factor: number }[] = [
@@ -112,12 +114,17 @@ export const BORDER_COLORS: { value: string; name: string }[] = [
 
 /** Faint border of a box without own border color */
 const FAINT_BORDER = 'rgba(15,23,42,0.3)'
+/** Bar and pointer color of a coaching label without own border color */
+export const LABEL_ACCENT = '#a3e635'
+
 /** Border of a box without fill and without own border color (stays visible on the pitch) */
 const FRAME_ONLY_BORDER = '#ffffff'
 
 /** Color and width (meters) of the border, or null for none. `fontFactor` thickens it for large fonts. */
 export function textBoxStroke(style: TextBoxStyle | undefined, fontFactor: number): { color: string; width: number } | null {
   if (style?.borderWeight === 'none') return null
+  // A coaching label shows its color in the bar; the frame stays faint unless a thickness is chosen.
+  if (style?.shape === 'label' && !style.borderWeight && !style.noFill) return { color: FAINT_BORDER, width: 0.08 }
   const color = style?.border ?? (style?.noFill ? FRAME_ONLY_BORDER : FAINT_BORDER)
   const scale = Math.max(1, fontFactor * 0.8)
   if (style?.borderWeight) return { color, width: 0.16 * scale * weightFactor(style.borderWeight) }
@@ -168,6 +175,12 @@ export function bubbleWidth(style: TextBoxStyle | undefined, heightAt: (width: n
   }
   // An oval needs the room for its first and last lines; a box would only get empty space.
   return isRoundShape(style?.shape) ? width : best.width
+}
+
+/** Headline and subline of a coaching label: first line in capitals, the rest below. */
+export function splitLabelText(text: string): { head: string; sub: string } {
+  const [first = '', ...rest] = text.split('\n')
+  return { head: first.trim().toLocaleUpperCase('de-AT'), sub: rest.join('\n').trim() }
 }
 
 /** Applies a change; values equal to the default are left out, an empty style becomes undefined. */

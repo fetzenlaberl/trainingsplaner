@@ -1,7 +1,7 @@
 import { FAMILY_VALUES, type TextFamily } from '../items/fonts'
 import { unifyLocked } from './lockedScenes'
 import { parseSurround } from '../field/surround'
-import { DISC_TYPES } from '../perspective/upright'
+import { LYING_TYPES } from '../perspective/upright'
 import { SPOT_TYPES } from '../items/spotlight'
 import { parseSections } from './drillSections'
 import { parseTextBoxStyle } from '../items/textBoxStyle'
@@ -146,7 +146,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 62: surroundings of the pitch (`pitch.surround`: running track or boards with text and crest).
 // Version 63: player, coach, referee and marker discs lying on the grass (`flat`).
 // Version 64: spotlights under items and as soft circle zones (`spot`).
-export const FILE_VERSION = 64
+// Version 65: coaching label (text box shape 'label') and text boxes lying on the grass (`flat`).
+export const FILE_VERSION = 65
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -616,7 +617,7 @@ function parseItem(value: unknown): Item {
     // Black and white (version 58).
     ...(value.mono === true && canBeMono(String(value.type)) ? { mono: true as const } : {}),
     // Picture or crest on the grass (version 51).
-    ...(value.flat === true && (value.type === 'image' || value.type === 'crest' || DISC_TYPES.includes(value.type as ItemType)) ? { flat: true as const } : {}),
+    ...(value.flat === true && (value.type === 'image' || value.type === 'crest' || LYING_TYPES.includes(value.type as ItemType)) ? { flat: true as const } : {}),
   }
 }
 
