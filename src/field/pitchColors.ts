@@ -14,6 +14,8 @@ interface ColorScheme {
   texture?: SurfaceTexture
   /** Soft floodlight: lighter in the middle, darker at the edges */
   lighting?: boolean
+  /** 3D view with depth: haze and slight blur towards the back, darker corners (WebGL only) */
+  depth?: boolean
   line: string
   grid: string
   goalFill: string
@@ -48,12 +50,24 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     grid: 'rgba(255,255,255,0.6)',
     goalFill: 'rgba(255,255,255,0.25)',
   },
+  grassPro: {
+    label: 'Stadion-Rasen',
+    base: '#2a7430',
+    stripe: '#35873b',
+    texture: 'grassPro',
+    lighting: true,
+    depth: true,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
   grassStadium: {
     label: 'Stadion (Flutlicht)',
     base: '#28702e',
     stripe: '#318037',
     texture: 'grass',
     lighting: true,
+    depth: true,
     line: '#ffffff',
     grid: 'rgba(255,255,255,0.6)',
     goalFill: 'rgba(255,255,255,0.25)',
@@ -250,6 +264,7 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
 
 export const PITCH_COLOR_ORDER: PitchColor[] = [
   'grass',
+  'grassPro',
   'grassFine',
   'grassCheck',
   'grassStadium',
@@ -308,6 +323,11 @@ export function resolveMowing(style: PitchStyle): { kind: 'across' | 'along' | '
     case 'none':
       return { kind: 'none', count: 0 }
   }
+}
+
+/** The design shows depth in the 3D view (haze, blur and darker corners). */
+export function hasDepth(style: PitchStyle): boolean {
+  return PITCH_COLORS[style.color].depth === true
 }
 
 export function resolveLighting(style: PitchStyle): Lighting {

@@ -38,6 +38,7 @@ import { TrashBin } from './TrashBin'
 import { FieldQuickButtons } from './FieldQuickButtons'
 import { groundItems, UprightItems } from './UprightItems'
 import { GroundGl } from './GroundGl'
+import { hasDepth } from '../field/pitchStyle'
 import { makeProjector } from '../perspective/upright'
 import { ZoomControls } from './ZoomControls'
 import { RulerOverlay } from './RulerOverlay'
@@ -746,6 +747,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
           dist={cameraDist}
           fitArea={fitArea}
           playing={animating}
+          depth={hasDepth(pitch)}
           onAvailable={setGlGround}
         />
       )}

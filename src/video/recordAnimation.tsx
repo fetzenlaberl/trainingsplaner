@@ -14,7 +14,7 @@ import { makeProjector } from '../perspective/upright'
 import { getViewport, type FieldType } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
 import { drawWarped } from '../perspective/warpCanvas'
-import type { PitchStyle } from '../field/pitchStyle'
+import { hasDepth, type PitchStyle } from '../field/pitchStyle'
 import type { Camera, Scene, TitleCard } from '../model/types'
 import { cameraAt, sceneCamera, viewOf } from '../perspective/camera'
 import {
@@ -169,7 +169,7 @@ export async function recordAnimation({
       // Flat: centered in the frame (the frame may be higher when other scenes show more in 3D).
       ctx.drawImage(layer.getNativeCanvasElement(), (output.width - width) / 2, (output.height - height) / 2, width, height)
     } else {
-      drawWarped(ctx, layer.getNativeCanvasElement(), tilt, output.width, output.height, turn, dist)
+      drawWarped(ctx, layer.getNativeCanvasElement(), tilt, output.width, output.height, turn, dist, { depth: hasDepth(pitch) })
       const upright = (uprightStage as Konva.Stage | null)?.getLayers()[0]
       if (upright) {
         upright.draw()

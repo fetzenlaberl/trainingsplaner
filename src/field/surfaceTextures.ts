@@ -4,12 +4,12 @@
 
 import { grassTextureTile, TEXTURE_TILE_METERS, TEXTURE_TILE_PX } from './grassTexture'
 
-export type SurfaceTexture = 'grass' | 'wood' | 'asphalt' | 'concrete' | 'clay'
+export type SurfaceTexture = 'grass' | 'grassPro' | 'wood' | 'asphalt' | 'concrete' | 'clay'
 
 const TILE_PX = 128
 
 /** Meters covered by one tile of each texture. */
-const TILE_METERS: Record<Exclude<SurfaceTexture, 'grass'>, number> = {
+const TILE_METERS: Record<Exclude<SurfaceTexture, 'grass' | 'grassPro'>, number> = {
   // 8 planks of 1 m across the tile, each 4 m long
   wood: 8,
   asphalt: 4,
@@ -39,10 +39,11 @@ function specks(
   size: [number, number],
   light: (r: number) => string,
   dark: (r: number) => string,
+  tile = TILE_PX,
 ): void {
   for (let i = 0; i < count; i++) {
-    const x = rand() * TILE_PX
-    const y = rand() * TILE_PX
+    const x = rand() * tile
+    const y = rand() * tile
     const s = size[0] + rand() * (size[1] - size[0])
     ctx.fillStyle = rand() > 0.5 ? light(rand()) : dark(rand())
     ctx.fillRect(x, y, s, s)
@@ -136,11 +137,104 @@ function drawClay(ctx: CanvasRenderingContext2D, rand: () => number): void {
   }
 }
 
+/** Stadium grass: a larger tile (12 m) so the pattern does not visibly repeat. */
+const PRO_TILE_PX = 512
+const PRO_TILE_METERS = 12
+
+/**
+ * Seamless value noise: random values on a coarse grid that wraps around, smoothly blended.
+ * Several layers give soft patches of lighter and darker grass like a real pitch.
+ */
+function periodicNoise(rand: () => number, cells: number): (x: number, y: number) => number {
+  const grid = Array.from({ length: cells * cells }, () => rand())
+  const at = (cx: number, cy: number) => grid[(((cy % cells) + cells) % cells) * cells + (((cx % cells) + cells) % cells)]
+  const smooth = (t: number) => t * t * (3 - 2 * t)
+  return (x, y) => {
+    const gx = x * cells
+    const gy = y * cells
+    const x0 = Math.floor(gx)
+    const y0 = Math.floor(gy)
+    const tx = smooth(gx - x0)
+    const ty = smooth(gy - y0)
+    const top = at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx
+    const bottom = at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx
+    return top * (1 - ty) + bottom * ty
+  }
+}
+
+function drawGrassPro(ctx: CanvasRenderingContext2D, rand: () => number): void {
+  const size = PRO_TILE_PX
+  // 1. Soft patches: three noise layers, drawn as light/dark veil over the base color.
+  const layers = [periodicNoise(rand, 3), periodicNoise(rand, 7), periodicNoise(rand, 19)]
+  const image = ctx.createImageData(size, size)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size
+      const v = y / size
+      const n = layers[0](u, v) * 0.5 + layers[1](u, v) * 0.32 + layers[2](u, v) * 0.18 - 0.5
+      const i = (y * size + x) * 4
+      const light = n > 0
+      image.data[i] = light ? 235 : 0
+      image.data[i + 1] = light ? 255 : 18
+      image.data[i + 2] = light ? 200 : 0
+      image.data[i + 3] = Math.min(255, Math.abs(n) * 120)
+    }
+  }
+  ctx.putImageData(image, 0, 0)
+  // 2. Blades: many short strokes, mostly in one direction (mown), light and dark, two sizes.
+  const blade = (count: number, length: [number, number], width: number, alpha: [number, number]) => {
+    for (let i = 0; i < count; i++) {
+      const x = rand() * size
+      const y = rand() * size
+      const len = length[0] + rand() * (length[1] - length[0])
+      const angle = -Math.PI / 2 + (rand() - 0.5) * 0.9
+      const a = alpha[0] + rand() * (alpha[1] - alpha[0])
+      const r = rand()
+      ctx.strokeStyle = r > 0.55 ? `rgba(230,255,200,${a.toFixed(3)})` : r > 0.1 ? `rgba(0,25,0,${a.toFixed(3)})` : `rgba(120,110,40,${(a * 0.8).toFixed(3)})`
+      ctx.lineWidth = width
+      // Drawn up to three times (shifted by the tile size) so strokes over an edge continue on the other side.
+      for (const dx of [0, x + len > size ? -size : 0]) {
+        for (const dy of [0, y - len < 0 ? size : 0]) {
+          ctx.beginPath()
+          ctx.moveTo(x + dx, y + dy)
+          ctx.lineTo(x + dx + Math.cos(angle) * len, y + dy + Math.sin(angle) * len)
+          ctx.stroke()
+        }
+      }
+    }
+  }
+  blade(9000, [2, 5], 0.9, [0.05, 0.13])
+  blade(2600, [5, 9], 1.3, [0.04, 0.09])
+  // 3. Fine specks of soil and light, very faint.
+  specks(
+    ctx,
+    rand,
+    2500,
+    [0.6, 1.4],
+    (r) => `rgba(255,255,220,${(0.03 + r * 0.05).toFixed(3)})`,
+    (r) => `rgba(10,20,0,${(0.05 + r * 0.07).toFixed(3)})`,
+    size,
+  )
+}
+
 /** The texture tile and how many meters it covers, or null outside the browser (e.g. in tests). */
 export function surfaceTexture(kind: SurfaceTexture): { image: HTMLCanvasElement; meters: number; px: number } | null {
   if (kind === 'grass') {
     const image = grassTextureTile()
     return image ? { image, meters: TEXTURE_TILE_METERS, px: TEXTURE_TILE_PX } : null
+  }
+  if (kind === 'grassPro') {
+    const cachedPro = tiles.get(kind)
+    if (cachedPro) return { image: cachedPro, meters: PRO_TILE_METERS, px: PRO_TILE_PX }
+    if (typeof document === 'undefined') return null
+    const canvas = document.createElement('canvas')
+    canvas.width = PRO_TILE_PX
+    canvas.height = PRO_TILE_PX
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    drawGrassPro(ctx, random(7505))
+    tiles.set(kind, canvas)
+    return { image: canvas, meters: PRO_TILE_METERS, px: PRO_TILE_PX }
   }
   const meters = TILE_METERS[kind]
   const cached = tiles.get(kind)

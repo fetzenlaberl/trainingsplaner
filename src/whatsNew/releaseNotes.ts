@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13g',
+    title: 'Neues Feld-Design: Stadion-Rasen',
+    items: [
+      '🏟 „Stadion-Rasen“ unter ⚽ Feld → Farbe: echter Rasen mit Halmen, weichen hellen und dunklen Flecken, Mähstreifen und Flutlicht.',
+      '🎥 In der 3D-Ansicht mit Tiefe: nach hinten leicht dunstig und weicher, die Bildecken etwas dunkler wie bei einer Kamera. Auch im Bild, PDF und Video. „Stadion (Flutlicht)“ bekommt die Tiefe ebenfalls.',
+    ],
+  },
+  {
     id: '2026-12-13f',
     title: 'Schrift und Wappen liegen auf dem Rasen',
     items: [
