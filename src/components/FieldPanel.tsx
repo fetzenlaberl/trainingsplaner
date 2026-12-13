@@ -26,14 +26,16 @@ import { useDrillStore } from '../store/drillStore'
 import { clampFootnoteTilt, FOOTNOTE_POSITIONS, FOOTNOTE_SIZES, footnoteText, MAX_FOOTNOTE_TILT, MIN_FOOTNOTE_OPACITY, useFootnoteStore, type FootnotePosition, type FootnoteSize } from '../settings/footnote'
 import { useLayoutStore } from '../store/layoutStore'
 import { CustomGridDialog } from './CustomGridDialog'
+import { SurroundControls } from './SurroundControls'
+import { SURROUND_OPTIONS } from '../field/surround'
 import { AreaInputs } from './EmptyFieldControls'
 import { GradientDialog } from './GradientDialog'
 import { LightingDialog } from './LightingDialog'
 import { buttonClass } from './ui'
 
 const SECTIONS_KEY = 'trainingsplaner.fieldPanelSections'
-type SectionKey = 'type' | 'look' | 'lines' | 'grid' | 'extras' | 'footnote' | 'titleCard'
-const DEFAULT_OPEN: Record<SectionKey, boolean> = { type: true, look: true, lines: false, grid: false, extras: false, footnote: false, titleCard: false }
+type SectionKey = 'type' | 'look' | 'surround' | 'lines' | 'grid' | 'extras' | 'footnote' | 'titleCard'
+const DEFAULT_OPEN: Record<SectionKey, boolean> = { type: true, look: true, surround: false, lines: false, grid: false, extras: false, footnote: false, titleCard: false }
 
 function loadOpen(): Record<SectionKey, boolean> {
   try {
@@ -209,6 +211,15 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
               </button>
             </div>
           )}
+        </Section>
+
+        <Section
+          title="Umgebung"
+          summary={SURROUND_OPTIONS.find((o) => o.value === (pitch.surround?.kind ?? null))?.label}
+          open={open.surround}
+          onToggle={() => toggle('surround')}
+        >
+          <SurroundControls />
         </Section>
 
         <Section

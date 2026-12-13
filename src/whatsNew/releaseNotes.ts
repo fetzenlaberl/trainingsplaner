@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13i',
+    title: 'Umgebung ums Feld: Laufbahn und Bande',
+    items: [
+      '🏟 Neu im Feld-Fenster unter „Umgebung“: Laufbahn oder Bande rund ums Feld.',
+      '✍ Auf die Bande kommen dein Text (z. B. der Vereinsname) und dein Wappen.',
+      '🎥 Alles liegt flach auf dem Boden und geht in der 3D-Ansicht, im Bild und im Video mit.',
+    ],
+  },
+  {
     id: '2026-12-13h',
     title: 'Stadion-Rasen in mehr Varianten',
     items: [

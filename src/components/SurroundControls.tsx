@@ -1,0 +1,84 @@
+import { useRef, useState, type ChangeEvent } from 'react'
+import { MAX_SURROUND_TEXT, SURROUND_OPTIONS } from '../field/surround'
+import { importPictureFile, ImportError } from '../import/fileImport'
+import { useDrillStore } from '../store/drillStore'
+
+const chip = (active: boolean) =>
+  `min-h-9 rounded-md px-2.5 text-xs font-medium ${
+    active ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+  }`
+
+/** Field window, section "Umgebung": none, running track, or boards with own text and crest. */
+export function SurroundControls() {
+  const surround = useDrillStore((s) => s.pitch.surround)
+  const images = useDrillStore((s) => s.images)
+  const setSurround = useDrillStore((s) => s.setPitchSurround)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<string | null>(null)
+  const crestSrc = surround?.crest ? images[surround.crest] : undefined
+
+  async function handleFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !surround) return
+    setError(null)
+    try {
+      const picture = await importPictureFile(file)
+      const store = useDrillStore.getState()
+      const before = store.snapshot()
+      const id = store.addImage(picture.src)
+      store.setPitchSurround({ ...surround, kind: 'boards', crest: id })
+      store.pushHistory(before)
+    } catch (err) {
+      console.error(err)
+      setError(err instanceof ImportError ? err.message : 'Das Bild konnte nicht geöffnet werden.')
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap gap-1">
+        {SURROUND_OPTIONS.map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            className={chip((surround?.kind ?? null) === o.value)}
+            onClick={() => setSurround(o.value ? { ...surround, kind: o.value } : null)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {surround?.kind === 'boards' && (
+        <>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs font-medium text-slate-400">Text auf der Bande</span>
+            <input
+              type="text"
+              className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-800 px-2 text-sm text-slate-200"
+              maxLength={MAX_SURROUND_TEXT}
+              placeholder="z. B. Vereinsname"
+              value={surround.text ?? ''}
+              onChange={(e) => setSurround({ ...surround, text: e.target.value })}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 text-xs font-medium text-slate-400">Wappen</span>
+            {crestSrc && <img src={crestSrc} alt="" className="h-8 w-8 rounded bg-slate-700 object-contain" />}
+            <button type="button" className={chip(false)} onClick={() => fileRef.current?.click()}>
+              {crestSrc ? 'Ändern …' : 'Bild wählen …'}
+            </button>
+            {crestSrc && (
+              <button type="button" className={chip(false)} onClick={() => setSurround({ ...surround, crest: undefined })}>
+                Entfernen
+              </button>
+            )}
+            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+          </div>
+          {error && <p className="text-xs text-rose-400">{error}</p>}
+        </>
+      )}
+      <p className="text-xs text-slate-500">Liegt flach im Rand ums Feld und geht in der 3D-Ansicht mit.</p>
+    </div>
+  )
+}

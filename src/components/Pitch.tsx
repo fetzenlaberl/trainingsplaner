@@ -2,6 +2,7 @@ import { useContext } from 'react'
 import { Circle, Group, Line, Rect } from 'react-konva'
 import { MeterText } from './MeterText'
 import { PitchBackground } from './PictureShapes'
+import { PitchSurround } from './PitchSurround'
 import { fieldSize, PITCH, type FieldType, type Rect as ViewRect } from '../field/dimensions'
 import { BOARDS, getFieldBoards, getFieldGoals, getFieldMarkings, type Goal, type Marking } from '../field/markings'
 import { surfaceTexture } from '../field/surfaceTextures'
@@ -145,6 +146,7 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
       {lighting !== 'none' && (
         <LightOverlay viewport={viewport} upright={upright} lighting={lighting} source={pitch.lightSource} kind={pitch.lightKind} />
       )}
+      {pitch.surround && <PitchSurround surround={pitch.surround} viewport={viewport} size={size} upright={upright} />}
 
       {/* Colored grid zones lie under the pitch markings */}
       {gridFills(pitch.grid).map((f, i) => {

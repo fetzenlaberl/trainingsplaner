@@ -1,5 +1,6 @@
 import { FAMILY_VALUES, type TextFamily } from '../items/fonts'
 import { unifyLocked } from './lockedScenes'
+import { parseSurround } from '../field/surround'
 import { parseSections } from './drillSections'
 import { parseTextBoxStyle } from '../items/textBoxStyle'
 import { FIELD_TYPES, MAX_AREA, MIN_AREA, type FieldArea, type FieldType } from '../field/dimensions'
@@ -139,7 +140,9 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 57: fixed parts of the description (`sections`: organisation, procedure, coaching, easier, harder).
 // Version 58: text alignment, line height, band and lean in 3D (`textAlign`, `textLineHeight`, `textBand`, `textBandAlpha`, `textTilt`) and black and white for texts, text boxes, crests and pictures (`mono`).
 // Version 59: lean in 3D for texts, text boxes, crests and objects (`tilt`, was `textTilt` for texts only) and for names and numbers (`labelTilt`).
-export const FILE_VERSION = 61
+// Version 60/61: stadium grass designs.
+// Version 62: surroundings of the pitch (`pitch.surround`: running track or boards with text and crest).
+export const FILE_VERSION = 62
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -407,6 +410,7 @@ export function parsePitchStyle(value: unknown): PitchStyle {
     throw corrupt()
   }
   const customGrid = value.customGrid === undefined ? undefined : parseCustomGrid(value.customGrid)
+  const surround = parseSurround(value.surround)
   // Background picture: version 19.
   if (
     !(value.background === undefined || typeof value.background === 'string') ||
@@ -466,6 +470,8 @@ export function parsePitchStyle(value: unknown): PitchStyle {
       : {}),
     ...(typeof value.background === 'string' ? { background: value.background } : {}),
     ...(isNumber(value.backgroundOpacity) ? { backgroundOpacity: value.backgroundOpacity } : {}),
+    // Surroundings: version 62; unknown values are left out.
+    ...(surround ? { surround } : {}),
   }
 }
 

@@ -1,3 +1,4 @@
+import { MAX_SURROUND_TEXT, type PitchSurround } from '../field/surround'
 import { MAX_AREA, MIN_AREA } from '../field/dimensions'
 import type { PitchStyle } from '../field/pitchStyle'
 import { emptyDrill } from '../model/serialize'
@@ -7,7 +8,7 @@ import { createId, turnTailTip, recorded, type SetDrill, type GetDrill } from '.
 import type { DrillState } from './drillStore'
 
 /** Title, description, info and the look of the field (pitch style, background, orientation, design). */
-export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setSection' | 'replaceSections' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchLines' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote' | 'setStepTiming' | 'setFaceRun' | 'setTitleCard'> {
+export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setSection' | 'replaceSections' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchSurround' | 'setPitchLines' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote' | 'setStepTiming' | 'setFaceRun' | 'setTitleCard'> {
   return {
   setTitle: (title) => set({ title }),
   setDescription: (description) => set({ description }),
@@ -58,6 +59,18 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
         delete pitch.backgroundOpacity
       }
       if (pitch.backgroundOpacity === undefined || pitch.backgroundOpacity >= 1) delete pitch.backgroundOpacity
+      return { ...recorded(s), pitch }
+    }),
+  setPitchSurround: (surround) =>
+    set((s) => {
+      const pitch = { ...s.pitch }
+      if (surround) {
+        const next: PitchSurround = { kind: surround.kind }
+        const text = surround.text?.slice(0, MAX_SURROUND_TEXT)
+        if (surround.kind === 'boards' && text && text.trim() !== '') next.text = text
+        if (surround.kind === 'boards' && surround.crest) next.crest = surround.crest
+        pitch.surround = next
+      } else delete pitch.surround
       return { ...recorded(s), pitch }
     }),
   setPitchLines: (change) =>
