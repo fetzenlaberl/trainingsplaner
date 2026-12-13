@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13f',
+    title: 'Schrift und Wappen liegen auf dem Rasen',
+    items: [
+      '▱ Neue Texte, Wappen und Bilder liegen jetzt auf dem Rasen und gehen in der 3D-Ansicht mit der Perspektive mit.',
+      '▯ Ein Tipp auf „Auf dem Rasen“ in der Leiste stellt sie aufrecht, ein Tipp auf „Aufrecht“ legt sie wieder hin – auch für ältere Texte und Wappen.',
+      '📏 Maßangaben neuer Felder (z. B. „40 m“) liegen ebenfalls auf dem Rasen.',
+    ],
+  },
+  {
     id: '2026-12-13e',
     title: '3D-Ansicht in neuer Schärfe',
     items: [

@@ -153,13 +153,13 @@ function addSizeLabelParts(b: Builder, area: FieldArea, side: 'bottom' | 'left',
   if (side === 'bottom') {
     const y = area.width + offset
     const mid = area.length / 2
-    addItem(b, 'text', mid, y, { label: text, size: textSize, rotation: textRotation })
+    addItem(b, 'text', mid, y, { label: text, size: textSize, rotation: textRotation, textFlat: true })
     addLine(b, 'pass', [{ x: mid - gap, y }, { x: 0.3, y }], { weight: 'extraThin' })
     addLine(b, 'pass', [{ x: mid + gap, y }, { x: area.length - 0.3, y }], { weight: 'extraThin' })
   } else {
     const x = -offset
     const mid = area.width / 2
-    addItem(b, 'text', x, mid, { label: text, size: textSize, rotation: textRotation })
+    addItem(b, 'text', x, mid, { label: text, size: textSize, rotation: textRotation, textFlat: true })
     addLine(b, 'pass', [{ x, y: mid - gap }, { x, y: 0.3 }], { weight: 'extraThin' })
     addLine(b, 'pass', [{ x, y: mid + gap }, { x, y: area.width - 0.3 }], { weight: 'extraThin' })
   }

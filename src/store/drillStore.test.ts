@@ -1149,6 +1149,16 @@ describe('text look', () => {
     expect(['textFamily' in plain, 'textCaps' in plain, 'textSpacing' in plain, 'textFlat' in plain, 'alpha' in plain]).toEqual([false, false, false, false, false])
   })
 
+  it('puts new texts, crests and pictures on the grass', () => {
+    const text = store().addItem({ type: 'text', color: '#ffffff', label: 'Hier' }, 30, 30)
+    const crest = store().addItem({ type: 'crest', color: '#ffffff', label: '' }, 40, 30)
+    const other = store().addItem({ type: 'cone', color: '#f97316' }, 50, 30)
+    const items = store().scenes[0].items
+    expect(items.find((i) => i.id === text)!.textFlat).toBe(true)
+    expect(items.find((i) => i.id === crest)!.flat).toBe(true)
+    expect(items.find((i) => i.id === other)).not.toHaveProperty('flat')
+  })
+
   it('sets alignment, line height and a band behind the lines', () => {
     const id = store().addItem({ type: 'text', color: '#ffffff', label: 'Erst passen\ndann laufen' }, 30, 30)
     store().setTextLook([id], { textAlign: 'left', textLineHeight: 1.43, textBand: '#111827', textBandAlpha: 0.05 })
@@ -1157,6 +1167,9 @@ describe('text look', () => {
     store().setTextLook([id], { textAlign: null, textLineHeight: 1, textBand: null, textBandAlpha: null })
     const plain = store().scenes[0].items.find((i) => i.id === id)!
     expect(['textAlign' in plain, 'textLineHeight' in plain, 'textBand' in plain, 'textBandAlpha' in plain]).toEqual([false, false, false, false])
+    // New texts lie on the grass; leaning is for upright ones.
+    expect(plain.textFlat).toBe(true)
+    store().setTextLook([id], { textFlat: false })
     store().setItemsTilt([id], 47)
     expect(store().scenes[0].items.find((i) => i.id === id)!.tilt).toBe(45)
     store().setItemsTilt([id], 0)
