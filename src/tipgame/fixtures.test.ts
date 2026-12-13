@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { feedFromData, parseEspn, parseFootballData, parseOpenfootball, tipWeek, zonedToUtc, type Fixture } from './fixtureSources'
-import { addFixtures, applyFixtureResults, groupFixtures, localKickoff, waitingForResult } from './fixtures'
+import { addFixtures, applyFixtureResults, fixtureDays, groupFixtures, localKickoff, waitingForResult } from './fixtures'
 import { createTipGame } from './tipGame'
 
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -80,6 +80,16 @@ describe('into the tip game', () => {
     fx('espn:2', 'BL1', '2026-12-19T14:30:00Z', 'Bayern', 'Dortmund'),
     fx('espn:3', 'EL', '2026-12-17T17:45:00Z', 'Rapid', 'Roma', { status: 'finished', result: { home: 1, away: 1 } }),
   ]
+
+  it('lists the match days in Vienna time', () => {
+    const late = fx('espn:4', 'PL', '2026-12-19T23:30:00Z', 'A', 'B')
+    expect(fixtureDays([...fixtures, late])).toEqual([
+      { date: '2026-12-15', label: 'Di 15.12.', count: 1 },
+      { date: '2026-12-17', label: 'Do 17.12.', count: 1 },
+      { date: '2026-12-19', label: 'Sa 19.12.', count: 1 },
+      { date: '2026-12-20', label: 'So 20.12.', count: 1 },
+    ])
+  })
 
   it('groups by competition, international first', () => {
     expect(groupFixtures(fixtures).map((g) => g.key)).toEqual(['CL', 'EL', 'BL1'])

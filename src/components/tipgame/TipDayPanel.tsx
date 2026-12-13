@@ -115,7 +115,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
               + Spieltag
             </button>
             <button type="button" className={buttonClass} onClick={() => setDialog('fixtures')} title="Spiele von Champions League, Europa League, Topligen … dieser Woche übernehmen">
-              🌍 Spiele der Woche
+              🌍 Profi-Spiele der Woche
             </button>
           </div>
         </div>
@@ -169,7 +169,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
           📄 Import
         </button>
         <button type="button" className={buttonClass} onClick={() => setDialog('fixtures')} title="Spiele von Champions League, Europa League, Topligen … dieser Woche übernehmen">
-          🌍 Spiele der Woche
+          🌍 Profi-Spiele der Woche
         </button>
         <button type="button" className={buttonClass} onClick={addDay}>
           + Spieltag

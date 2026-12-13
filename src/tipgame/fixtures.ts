@@ -64,6 +64,20 @@ export function groupFixtures(fixtures: Fixture[]): { key: string; name: string;
     .map((key) => ({ key, name: competitionName(key), fixtures: fixtures.filter((f) => f.comp === key).sort((a, b) => a.kickoff.localeCompare(b.kickoff)) }))
 }
 
+/** Match days of these fixtures (Vienna date), in order, with their number of matches: "Sa 19.12." */
+export function fixtureDays(fixtures: Fixture[]): { date: string; label: string; count: number }[] {
+  const counts = new Map<string, number>()
+  for (const f of fixtures) {
+    const { date } = localKickoff(f)
+    counts.set(date, (counts.get(date) ?? 0) + 1)
+  }
+  return [...counts.keys()].sort().map((date) => {
+    const [y, m, d] = date.split('-').map(Number)
+    const weekday = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()]
+    return { date, label: `${weekday} ${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.`, count: counts.get(date)! }
+  })
+}
+
 const fold = (s: string) =>
   s
     .toLocaleLowerCase('de')
