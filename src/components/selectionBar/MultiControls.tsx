@@ -11,6 +11,8 @@ import { KitControls } from './KitControls'
 import { AllScenesButton } from './AllScenesButton'
 import { LockButton } from './LockButton'
 import { TiltPopover } from './TiltPopover'
+import { GrassButton } from './GrassButton'
+import { canLieOnGrass } from '../../perspective/upright'
 import { canLabelTilt, canTilt } from '../../items/tilt'
 import { MonoButton } from './MonoButton'
 import { canBeMono } from '../../items/mono'
@@ -59,6 +61,7 @@ export function MultiControls() {
   const ids = (list: Item[]) => list.map((i) => i.id)
   const monoItems = items.filter((i) => canBeMono(i.type))
   const tiltItems = items.filter((i) => canTilt(i) || canLabelTilt(i))
+  const grassItems = items.filter((i) => canLieOnGrass(i.type))
   const view3d = useDrillStore((s) => s.camera.on)
 
   return (
@@ -99,6 +102,7 @@ export function MultiControls() {
       {typeLines.length > 0 && <LineTypeSelect lines={typeLines} />}
       {numberedLines.length > 0 && <StepLookPopover lines={numberedLines} />}
       {items.some(showsKit) && <KitControls items={items.filter(showsKit)} />}
+      {grassItems.length > 1 && <GrassButton items={grassItems} />}
       {tiltItems.length > 0 && view3d && <TiltPopover items={tiltItems} />}
       {monoItems.length > 0 && <MonoButton ids={ids(monoItems)} on={monoItems.every((i) => i.mono === true)} />}
       <button type="button" className={buttonClass} title="Duplizieren (Strg+D)" onClick={() => insertCopies(elements)}>

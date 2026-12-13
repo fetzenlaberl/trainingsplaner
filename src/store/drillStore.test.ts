@@ -9,7 +9,7 @@ import {
   TEAM_COLORS,
 } from '../items/palette'
 import { MAX_ZONE_SIZE, MIN_ZONE_SIZE, ZONE_TEMPLATES } from '../items/zones'
-import { emptyDrill } from '../model/serialize'
+import { emptyDrill, parseDrill, serializeDrill } from '../model/serialize'
 import type { Drill } from '../model/types'
 import {
   COPY_OFFSET,
@@ -1160,6 +1160,19 @@ describe('text look', () => {
     store().setTextLook([id], { textFamily: null, textCaps: false, textSpacing: null, textFlat: false, alpha: null })
     const plain = store().scenes[0].items.find((i) => i.id === id)!
     expect(['textFamily' in plain, 'textCaps' in plain, 'textSpacing' in plain, 'textFlat' in plain, 'alpha' in plain]).toEqual([false, false, false, false, false])
+  })
+
+  it('lays players as discs on the grass and stands them up again', () => {
+    const p = store().addItem({ type: 'player', color: '#dc2626', label: '9' }, 30, 30)
+    const c = store().addItem({ type: 'cone', color: '#f97316' }, 40, 30)
+    store().setPictureFlat([p, c], true)
+    const items = currentScene(store()).items
+    expect(items.find((i) => i.id === p)?.flat).toBe(true)
+    expect(items.find((i) => i.id === c)?.flat).toBeUndefined()
+    const saved = parseDrill(serializeDrill(currentDrill(store())))
+    expect(saved.scenes[0].items.find((i) => i.id === p)?.flat).toBe(true)
+    store().setPictureFlat([p], false)
+    expect(currentScene(store()).items.find((i) => i.id === p)?.flat).toBeUndefined()
   })
 
   it('puts new texts, crests and pictures on the grass', () => {

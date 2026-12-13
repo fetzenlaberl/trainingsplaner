@@ -394,8 +394,11 @@ describe('serializeDrill / parseDrill', () => {
     expect(pic).toMatchObject({ size: 4.5, flat: true })
     const crest = parseDrill(tamper((d) => Object.assign(d.scenes[0].items[0], { type: 'crest', label: '', size: 30, flat: true }))).scenes[0].items[0]
     expect(crest).toMatchObject({ size: 12, flat: true })
-    const player = parseDrill(tamper((d) => Object.assign(d.scenes[0].items[0], { flat: true }))).scenes[0].items[0]
-    if (player.type !== 'image' && player.type !== 'crest') expect('flat' in player).toBe(false)
+    // Cones cannot lie on the grass; player discs can since version 63.
+    const cone = parseDrill(tamper((d) => Object.assign(d.scenes[0].items[0], { type: 'cone', flat: true }))).scenes[0].items[0]
+    expect('flat' in cone).toBe(false)
+    const player = parseDrill(tamper((d) => Object.assign(d.scenes[0].items[0], { type: 'player', flat: true }))).scenes[0].items[0]
+    expect(player).toMatchObject({ type: 'player', flat: true })
   })
 
   it('round-trips arc lines (version 50) and drops the flag without exactly three points', () => {
