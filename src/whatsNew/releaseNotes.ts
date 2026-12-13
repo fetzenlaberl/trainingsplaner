@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13e',
+    title: '3D-Ansicht in neuer Schärfe',
+    items: [
+      '🎥 Die 3D-Ansicht wird jetzt von der Grafikkarte gezeichnet: Linien, Rasen-Schriftzüge und Markierungen bleiben bis zum hinteren Tor scharf und laufen genau mit der Perspektive.',
+      '🔍 Vorne wird das Feld in höherer Auflösung gezeichnet, nichts wirkt mehr verwaschen. Gilt auch für Bild, PDF und Video.',
+    ],
+  },
+  {
     id: '2026-12-13d',
     title: 'Tippspiel: Löschen und Rückgängig',
     items: [

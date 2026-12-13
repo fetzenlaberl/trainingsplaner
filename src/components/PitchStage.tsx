@@ -37,6 +37,7 @@ import { TextBoxDialog } from './TextBoxDialog'
 import { TrashBin } from './TrashBin'
 import { FieldQuickButtons } from './FieldQuickButtons'
 import { groundItems, UprightItems } from './UprightItems'
+import { GroundGl } from './GroundGl'
 import { makeProjector } from '../perspective/upright'
 import { ZoomControls } from './ZoomControls'
 import { RulerOverlay } from './RulerOverlay'
@@ -273,6 +274,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const zoomByButton = (factor: number) =>
     setView(zoomAround(view, zoomCtx, factor, size.width / 2, size.height / 2))
   const animating = time !== null
+  // 3D ground drawn by the graphics card; false = WebGL 2 missing, the CSS 3D view is shown instead.
+  const [glGround, setGlGround] = useState(true)
   const caption = useDrillStore((s) => captionAt(s.scenes, s.sceneIndex, time))
   const sceneNumber = useDrillStore((s) => sceneNumberAt(s.scenes, s.sceneIndex, time))
   // The 3D view is for watching and presenting only; editing happens in the flat view.
@@ -615,7 +618,14 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
       style={{ cursor: zoomAreaMode ? 'zoom-in' : drawing ? 'crosshair' : undefined }}
     >
       {size.width > 0 && size.height > 0 && layout.scale > 0 && (
-        <div className="h-full w-full" style={perspectiveStyle(size.width, size.height, perspective, turn, cameraDist, fitArea)}>
+        <div
+          className="h-full w-full"
+          style={{
+            ...perspectiveStyle(size.width, size.height, perspective, turn, cameraDist, fitArea),
+            // With the WebGL ground the stage only draws the flat picture for it.
+            visibility: perspective !== null && glGround ? 'hidden' : undefined,
+          }}
+        >
           <Stage
             ref={stageRef}
             width={size.width}
@@ -725,6 +735,19 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
             </Layer>
           </Stage>
         </div>
+      )}
+      {perspective !== null && size.width > 0 && size.height > 0 && layout.scale > 0 && (
+        <GroundGl
+          stageRef={stageRef}
+          width={size.width}
+          height={size.height}
+          tilt={perspective}
+          turn={turn}
+          dist={cameraDist}
+          fitArea={fitArea}
+          playing={animating}
+          onAvailable={setGlGround}
+        />
       )}
       {perspective !== null && size.width > 0 && size.height > 0 && layout.scale > 0 && (
         // Standing items on top of the tilted field: untilted, smaller towards the back.
