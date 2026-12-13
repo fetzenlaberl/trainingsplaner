@@ -5,6 +5,7 @@ import { withLeagueTeams } from '../../tipgame/tipLeague'
 import { listTipLeagues } from '../../tipgame/tipLeagueDb'
 import { useTipLeagues } from './useTipLeagues'
 import { deleteTipGame, listTipGames, putTipGames } from '../../tipgame/tipGameDb'
+import { pushStep, restore, type UndoStep } from '../../tipgame/tipUndo'
 import { buttonClass, inputClass } from '../ui'
 import { TipBonus } from './TipBonus'
 import { TipDayPanel } from './TipDayPanel'
@@ -43,6 +44,10 @@ export function TipGameView() {
   const [newLeague, setNewLeague] = useState('')
   const [leagues, setLeagues] = useTipLeagues()
   const saveFailed = useRef(false)
+  const [undo, setUndo] = useState<UndoStep[]>([])
+  const [redo, setRedo] = useState<UndoStep[]>([])
+  const [info, setInfo] = useState<string | null>(null)
+
 
   useEffect(() => {
     let cancelled = false
@@ -72,8 +77,7 @@ export function TipGameView() {
     localStorage.setItem(LAST_KEY, id)
   }
 
-  function save(next: TipGame) {
-    setGames((list) => (list ?? []).map((g) => (g.id === next.id ? next : g)))
+  function store(next: TipGame) {
     putTipGames([next]).then(
       () => {
         if (saveFailed.current) setError(null)
@@ -86,6 +90,66 @@ export function TipGameView() {
       },
     )
   }
+
+  function remember(id: string, before: TipGame | null, after: TipGame | null, separate = false) {
+    setUndo((u) => pushStep(u, { id, before, after, at: Date.now() }, separate || !before || !after))
+    setRedo([])
+    setInfo(null)
+  }
+
+  /** Puts a stored state back (undo or redo) and saves it. */
+  function put(id: string, state: TipGame | null) {
+    setGames((list) => restore(list ?? [], id, state))
+    if (state) store(state)
+    else void deleteTipGame(id).catch((err) => console.error(err))
+    if (state) setSelectedId(id)
+  }
+
+  function undoLast() {
+    const step = undo.at(-1)
+    if (!step) return
+    setUndo(undo.slice(0, -1))
+    setRedo([...redo, step])
+    put(step.id, step.before)
+    setInfo(step.before === null ? 'Neues Tippspiel zurückgenommen.' : step.after === null ? 'Tippspiel wiederhergestellt.' : 'Letzte Änderung zurückgenommen.')
+  }
+
+  function redoLast() {
+    const step = redo.at(-1)
+    if (!step) return
+    setRedo(redo.slice(0, -1))
+    setUndo([...undo, step])
+    put(step.id, step.after)
+    setInfo('Änderung wiederholt.')
+  }
+
+  // Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z (or Ctrl+Y), not while typing in a field
+  const keys = useRef({ undoLast, redoLast })
+  useEffect(() => {
+    keys.current = { undoLast, redoLast }
+  })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (!(e.ctrlKey || e.metaKey) || (t && (t.isContentEditable || /^(input|textarea|select)$/i.test(t.tagName)))) return
+      const k = e.key.toLowerCase()
+      if (k === 'z' && !e.shiftKey) keys.current.undoLast()
+      else if ((k === 'z' && e.shiftKey) || k === 'y') keys.current.redoLast()
+      else return
+      e.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  /** `separate`: an own undo step even right after another change (deleting, importing). */
+  function save(next: TipGame, separate = false) {
+    remember(next.id, games?.find((g) => g.id === next.id) ?? null, next, separate)
+    setGames((list) => (list ?? []).map((g) => (g.id === next.id ? next : g)))
+    store(next)
+  }
+
+
 
   /** New tip game; with a league name a league-specific one (teams from the catalogue when it has that league). */
   async function handleNew(leagueName = '') {
@@ -100,6 +164,7 @@ export function TipGameView() {
     }
     setCreating(false)
     setNewLeague('')
+    remember(g.id, null, g)
     setGames((list) => [g, ...(list ?? [])])
     void putTipGames([g]).catch((err) => {
       console.error(err)
@@ -110,6 +175,7 @@ export function TipGameView() {
   }
 
   function handleDelete(g: TipGame) {
+    remember(g.id, g, null)
     setGames((list) => (list ?? []).filter((x) => x.id !== g.id))
     void deleteTipGame(g.id).catch((err) => console.error(err))
     setSelectedId(null)
@@ -143,6 +209,13 @@ export function TipGameView() {
             }}>
             + Neues Tippspiel
           </button>
+          <button type="button" className={buttonClass} disabled={!undo.length} onClick={undoLast} title="Letzte Änderung zurücknehmen (Strg+Z)" aria-label="Rückgängig">
+            ↶<span className="hidden sm:inline"> Rückgängig</span>
+          </button>
+          <button type="button" className={buttonClass} disabled={!redo.length} onClick={redoLast} title="Zurückgenommene Änderung wiederholen (Strg+Umschalt+Z)" aria-label="Wiederholen">
+            ↷<span className="hidden sm:inline"> Wiederholen</span>
+          </button>
+          {info && <span className="text-xs text-emerald-300">{info}</span>}
           {game && (
             <span className="w-full text-xs text-slate-400 sm:w-auto">
               {game.players.length} Mitspieler · {game.days.length} Spieltage
