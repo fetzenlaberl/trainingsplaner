@@ -5,4 +5,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: node probe.mjs https://www.noefv.at/ https://www.oefb.at/bewerbe/
+      - run: node probe.mjs "https://www.noefv.at/noefv/Bewerb/231756?11teamsports-1-Landesliga" "https://www.oefb.at/foes/Datenservice/NOEFV-2Klasse-2KlasseWeinviertel/Spielplan"

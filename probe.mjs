@@ -11,7 +11,7 @@ for (const u of process.argv.slice(2)) {
       const d = JSON.parse(m[2])
       const first = d[0]
       console.log('PRELOAD', m[1], Array.isArray(d) ? d.length : '', first && typeof first === 'object' ? Object.keys(first).slice(0, 40).join(',') : String(first).slice(0, 80))
-      console.log('   ', JSON.stringify(first).slice(0, 600))
+      console.log('   ', JSON.stringify(first).slice(0, 1500))
     } catch (e) { console.log('PRELOAD-ERR', m[1], m[2].slice(0, 200)) }
   }
 }
