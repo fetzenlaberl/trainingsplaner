@@ -139,7 +139,7 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 57: fixed parts of the description (`sections`: organisation, procedure, coaching, easier, harder).
 // Version 58: text alignment, line height, band and lean in 3D (`textAlign`, `textLineHeight`, `textBand`, `textBandAlpha`, `textTilt`) and black and white for texts, text boxes, crests and pictures (`mono`).
 // Version 59: lean in 3D for texts, text boxes, crests and objects (`tilt`, was `textTilt` for texts only) and for names and numbers (`labelTilt`).
-export const FILE_VERSION = 59
+export const FILE_VERSION = 60
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',

@@ -1,4 +1,4 @@
-import { groundView, sharedGroundRenderer } from './glWarp'
+import { groundView, sharedGroundRenderer, type GroundEffects } from './glWarp'
 import { affineFromTriangles, cameraDistance, fitProjected, projectPoint, warpedSize, type Point2 } from './perspective'
 
 /** Grid cells per side; more cells = more exact perspective, fewer = faster. */
@@ -30,12 +30,13 @@ export function drawWarped(
   outHeight: number,
   turnDeg = 0,
   dist = cameraDistance(source.width, source.height),
+  effects?: GroundEffects,
 ): void {
   const w = source.width
   const h = source.height
   // Graphics card first: perspective-correct and smoothed towards the back.
   const gl = sharedGroundRenderer()
-  if (gl && gl.draw(source as TexImageSource & { width: number; height: number }, groundView(w, h, tiltDeg, outWidth, outHeight, turnDeg, dist))) {
+  if (gl && gl.draw(source as TexImageSource & { width: number; height: number }, groundView(w, h, tiltDeg, outWidth, outHeight, turnDeg, dist), null, effects)) {
     ctx.drawImage(gl.canvas, 0, 0, outWidth, outHeight)
     return
   }
@@ -99,6 +100,7 @@ export function warpCanvas(
   background: string | null,
   turnDeg = 0,
   dist = cameraDistance(source.width, source.height),
+  effects?: GroundEffects,
 ): HTMLCanvasElement {
   const { width, height } = warpedSize(source.width, source.height, tiltDeg, turnDeg, dist)
   const out = document.createElement('canvas')
@@ -110,6 +112,6 @@ export function warpCanvas(
     ctx.fillStyle = background
     ctx.fillRect(0, 0, width, height)
   }
-  drawWarped(ctx, source, tiltDeg, width, height, turnDeg, dist)
+  drawWarped(ctx, source, tiltDeg, width, height, turnDeg, dist, effects)
   return out
 }

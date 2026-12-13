@@ -6,6 +6,7 @@ export * from './pitchGrid'
 
 export type PitchColor =
   | 'grass'
+  | 'grassPro'
   | 'grassFine'
   | 'grassCheck'
   | 'grassStadium'

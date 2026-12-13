@@ -9,7 +9,7 @@ import { makeProjector } from '../perspective/upright'
 import { warpCanvas } from '../perspective/warpCanvas'
 import { getViewport, type FieldType } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
-import type { PitchStyle } from '../field/pitchStyle'
+import { hasDepth, type PitchStyle } from '../field/pitchStyle'
 import type { Scene } from '../model/types'
 import { ghostsFor, type Ghosts } from '../animation/ghosts'
 import { currentScene, useDrillStore } from '../store/drillStore'
@@ -108,7 +108,7 @@ export async function renderScenePerspective(
   const flat = await renderSceneToCanvas(fieldType, pitch, scene, pxPerMeter, images, true)
   // The flat picture shows exactly the visible field area, so the drill's own distance refers to it.
   const dist = cameraDistance(flat.width, flat.height, distance ?? DISTANCE_FACTOR)
-  const out = warpCanvas(flat, tilt, background, turn, dist)
+  const out = warpCanvas(flat, tilt, background, turn, dist, { depth: hasDepth(pitch) })
   const viewport = getViewport(fieldType, pitch.area)
   const project = makeProjector(
     { viewport, orientation: pitch.orientation, scale: pxPerMeter, offsetX: 0, offsetY: 0, width: flat.width, height: flat.height },

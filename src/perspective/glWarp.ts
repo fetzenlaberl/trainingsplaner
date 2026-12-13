@@ -110,10 +110,31 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 vUv;
 uniform sampler2D uTex;
+uniform float uDepth;
+uniform vec2 uNearFar;
+uniform vec2 uSize;
 out vec4 outColor;
 void main() {
-  outColor = texture(uTex, vUv);
+  // 0 at the near edge of the picture, 1 at the far edge (screen depth of this pixel).
+  float w = 1.0 / gl_FragCoord.w;
+  float t = clamp((w - uNearFar.x) / max(1e-5, uNearFar.y - uNearFar.x), 0.0, 1.0);
+  // Depth: slightly blurred towards the back (coarser texture level) ...
+  vec4 c = texture(uTex, vUv, uDepth * t * t * 1.4);
+  // ... with a light haze ...
+  vec3 haze = vec3(0.78, 0.84, 0.86) * c.a;
+  c.rgb = mix(c.rgb, haze, uDepth * 0.2 * t * t);
+  // ... and darker corners of the view, like a camera lens.
+  vec2 p = gl_FragCoord.xy / uSize - 0.5;
+  float v = smoothstep(0.32, 0.8, length(p * vec2(1.0, 1.25)));
+  c.rgb *= 1.0 - uDepth * 0.3 * v;
+  outColor = c;
 }`
+
+/** Extra looks of the 3D ground (only with WebGL). */
+export interface GroundEffects {
+  /** Haze and blur towards the back, darker corners */
+  depth: boolean
+}
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader | null {
   const shader = gl.createShader(type)
@@ -136,6 +157,9 @@ export class GroundRenderer {
   private buffer: WebGLBuffer
   private aPos: number
   private aUv: number
+  private uDepth: WebGLUniformLocation | null
+  private uNearFar: WebGLUniformLocation | null
+  private uSize: WebGLUniformLocation | null
   private anisotropy: { ext: EXT_texture_filter_anisotropic; max: number } | null
   /** Largest texture side the card takes */
   readonly maxTextureSize: number
@@ -172,6 +196,9 @@ export class GroundRenderer {
     this.program = program
     this.aPos = gl.getAttribLocation(program, 'aPos')
     this.aUv = gl.getAttribLocation(program, 'aUv')
+    this.uDepth = gl.getUniformLocation(program, 'uDepth')
+    this.uNearFar = gl.getUniformLocation(program, 'uNearFar')
+    this.uSize = gl.getUniformLocation(program, 'uSize')
     const buffer = gl.createBuffer()
     const texture = gl.createTexture()
     if (!buffer || !texture) throw new Error('WebGL buffer')
@@ -191,7 +218,12 @@ export class GroundRenderer {
    * Draws `source` tilted as described by `view` into the renderer's canvas (resized to the
    * output size). Returns false if nothing could be drawn.
    */
-  draw(source: TexImageSource & { width: number; height: number }, view: GroundView, background: string | null = null): boolean {
+  draw(
+    source: TexImageSource & { width: number; height: number },
+    view: GroundView,
+    background: string | null = null,
+    effects: GroundEffects = { depth: false },
+  ): boolean {
     const gl = this.gl
     if (gl.isContextLost() || source.width <= 0 || source.height <= 0) return false
     if (source.width > this.maxTextureSize || source.height > this.maxTextureSize) return false
@@ -230,7 +262,16 @@ export class GroundRenderer {
       [view.width, view.height, 1, 1],
     ]
     const data: number[] = []
-    for (const [x, y, u, t] of corners) data.push(...clipPosition(x, y, v), u, t)
+    const depths: number[] = []
+    for (const [x, y, u, t] of corners) {
+      const clip = clipPosition(x, y, v)
+      depths.push(clip[3])
+      data.push(...clip, u, t)
+    }
+    gl.uniform1i(gl.getUniformLocation(this.program, 'uTex'), 0)
+    gl.uniform1f(this.uDepth, effects.depth ? 1 : 0)
+    gl.uniform2f(this.uNearFar, Math.min(...depths), Math.max(...depths))
+    gl.uniform2f(this.uSize, outW, outH)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer)
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.DYNAMIC_DRAW)
     gl.enableVertexAttribArray(this.aPos)
