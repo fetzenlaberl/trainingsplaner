@@ -13,7 +13,7 @@ const to = Math.floor((now + 22 * DAY) / DAY) * DAY
 
 async function fetchJson(url: string, headers: Record<string, string> = {}): Promise<unknown> {
   const res = await fetch(url, { headers: { 'User-Agent': 'trainingsplaner-fixtures', ...headers }, signal: AbortSignal.timeout(20000) })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${url.replace(/\?.*/, '')} ${(await res.text()).slice(0, 200)}`)
   return res.json()
 }
 

@@ -265,7 +265,19 @@ export async function loadFixtures(from: number, to: number, fetchJson: FetchJso
       if (c.footballData && options.footballDataToken)
         tries.push(['football-data.org', async () => parseFootballData(await fetchJson(`https://api.football-data.org/v4/competitions/${c.footballData}/matches?dateFrom=${ymd(from, '-')}&dateTo=${ymd(to, '-')}`, { 'X-Auth-Token': options.footballDataToken! }), c.key)])
       if (c.espn && !options.noEspn)
-        tries.push(['ESPN', async () => parseEspn(await fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${c.espn}/scoreboard?dates=${ymd(from)}-${ymd(to)}&limit=400`), c.key)])
+        tries.push([
+          'ESPN',
+          async () => {
+            // the scoreboard takes at most a few days per call: ask week by week
+            const parts: Fixture[][] = []
+            for (let start = from; start < to; start += 7 * 86400000) {
+              const end = Math.min(to, start + 7 * 86400000) - 1
+              parts.push(parseEspn(await fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${c.espn}/scoreboard?dates=${ymd(start)}-${ymd(end)}&limit=200`), c.key))
+            }
+            const seen = new Set<string>()
+            return parts.flat().filter((f) => !seen.has(f.id) && !!seen.add(f.id))
+          },
+        ])
       if (c.openfootball)
         tries.push([
           'openfootball',
