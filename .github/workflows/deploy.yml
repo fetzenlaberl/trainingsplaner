@@ -31,13 +31,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: TEMP probe ESPN
-        continue-on-error: true
-        run: |
-          B=https://site.api.espn.com/apis/site/v2/sports/soccer
-          for q in "uefa.europa/scoreboard?dates=20261210-20261211" "uefa.europa/scoreboard?dates=202612" "uefa.europa/scoreboard?dates=20261201-20261231" "ger.1/scoreboard?dates=20261212-20261213" "all/scoreboard?dates=20261210" "uefa.europa/scoreboard?dates=20261208-20261214&groups=0"; do
-            echo "== $q"; curl -s --compressed "$B/$q" | python3 -c "import sys,json;d=json.load(sys.stdin);print(len(d.get('events',[])), d.get('message'), [e['date'] for e in d.get('events',[])][:3])" 2>&1 | tail -1
-          done
       # Fixtures for "🌍 Spiele der Woche"; if every source fails the app asks the sources itself.
       - name: Fetch fixtures for the tip game
         run: node scripts/fetch-fixtures.ts

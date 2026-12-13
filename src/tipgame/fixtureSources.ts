@@ -268,11 +268,20 @@ export async function loadFixtures(from: number, to: number, fetchJson: FetchJso
         tries.push([
           'ESPN',
           async () => {
-            // the scoreboard takes at most a few days per call: ask week by week
+            // the scoreboard takes a single day or a whole month (YYYYMM), not a range of days
+            const months = new Set<string>()
+            for (let t = from; t < to; t += 86400000) months.add(ymd(t).slice(0, 6))
+            months.add(ymd(to - 1).slice(0, 6))
             const parts: Fixture[][] = []
-            for (let start = from; start < to; start += 7 * 86400000) {
-              const end = Math.min(to, start + 7 * 86400000) - 1
-              parts.push(parseEspn(await fetchJson(`https://site.api.espn.com/apis/site/v2/sports/soccer/${c.espn}/scoreboard?dates=${ymd(start)}-${ymd(end)}&limit=200`), c.key))
+            for (const month of months) {
+              const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${c.espn}/scoreboard?dates=${month}`
+              let json: unknown
+              try {
+                json = await fetchJson(`${url}&limit=500`)
+              } catch {
+                json = await fetchJson(url)
+              }
+              parts.push(parseEspn(json, c.key))
             }
             const seen = new Set<string>()
             return parts.flat().filter((f) => !seen.has(f.id) && !!seen.add(f.id))
