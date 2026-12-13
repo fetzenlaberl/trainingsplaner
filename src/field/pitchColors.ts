@@ -9,7 +9,7 @@ interface ColorScheme {
   /** Mowing stripes, or null for a plain surface */
   stripe: string | null
   /** How the stripes are mown (default: wide stripes) */
-  pattern?: 'stripes' | 'fineStripes' | 'check'
+  pattern?: 'stripes' | 'fineStripes' | 'alongStripes' | 'check'
   /** Texture drawn on top (grass blades, planks, grain …) */
   texture?: SurfaceTexture
   /** Soft floodlight: lighter in the middle, darker at the edges */
@@ -54,6 +54,85 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     label: 'Stadion-Rasen',
     base: '#2a7430',
     stripe: '#35873b',
+    texture: 'grassPro',
+    lighting: true,
+    depth: true,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassProAlong: {
+    label: 'Stadion-Rasen Längsstreifen',
+    base: '#2a7430',
+    stripe: '#35873b',
+    pattern: 'alongStripes',
+    texture: 'grassPro',
+    lighting: true,
+    depth: true,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassProCheck: {
+    label: 'Stadion-Rasen Karo',
+    base: '#2a7430',
+    stripe: '#35873b',
+    pattern: 'check',
+    texture: 'grassPro',
+    lighting: true,
+    depth: true,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassProPlain: {
+    label: 'Stadion-Rasen ohne Streifen',
+    base: '#2d7a33',
+    stripe: null,
+    texture: 'grassPro',
+    lighting: true,
+    depth: true,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassProLight: {
+    label: 'Stadion-Rasen hell',
+    base: '#3a8c3b',
+    stripe: '#469c46',
+    texture: 'grassPro',
+    lighting: true,
+    depth: true,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassProDark: {
+    label: 'Stadion-Rasen dunkel',
+    base: '#1e5c25',
+    stripe: '#266b2d',
+    texture: 'grassPro',
+    lighting: true,
+    depth: true,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassProEmerald: {
+    label: 'Stadion-Rasen smaragd',
+    base: '#1b6b44',
+    stripe: '#237b4f',
+    texture: 'grassPro',
+    lighting: true,
+    depth: true,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassProOlive: {
+    label: 'Stadion-Rasen oliv',
+    base: '#4b6f2b',
+    stripe: '#567c32',
     texture: 'grassPro',
     lighting: true,
     depth: true,
@@ -265,6 +344,13 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
 export const PITCH_COLOR_ORDER: PitchColor[] = [
   'grass',
   'grassPro',
+  'grassProAlong',
+  'grassProCheck',
+  'grassProPlain',
+  'grassProLight',
+  'grassProDark',
+  'grassProEmerald',
+  'grassProOlive',
   'grassFine',
   'grassCheck',
   'grassStadium',
@@ -302,7 +388,9 @@ export function resolveMowing(style: PitchStyle): { kind: 'across' | 'along' | '
       ? 'none'
       : scheme.pattern === 'fineStripes'
         ? 'acrossNarrow'
-        : scheme.pattern === 'check'
+        : scheme.pattern === 'alongStripes'
+          ? 'along'
+          : scheme.pattern === 'check'
           ? 'check'
           : 'across')
   switch (mowing) {
