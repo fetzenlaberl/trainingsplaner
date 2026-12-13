@@ -2,7 +2,7 @@ import type Konva from 'konva'
 import type { KonvaEventObject } from 'konva/lib/Node'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { Layer, Stage, Transformer } from 'react-konva'
-import { getViewport } from '../field/dimensions'
+import { fieldSize, getViewport } from '../field/dimensions'
 import { clampToRect, fitViewport, isInsideRect, pixelsToMeters } from '../field/layout'
 import { fromView, viewRect, viewRotation } from '../field/orientation'
 import { cameraDistance, type FitArea, fitProjected } from '../perspective/perspective'
@@ -761,6 +761,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
                 pitchColor={pitch.color}
                 orientation={pitch.orientation}
                 images={images}
+                field={fieldSize(fieldType, pitch.area)}
                 project={makeProjector(
                   {
                     viewport,

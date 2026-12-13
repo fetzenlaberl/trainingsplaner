@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13j',
+    title: 'Schatten in der 3D-Ansicht',
+    items: [
+      '🌑 Spieler, Bälle, Hütchen, Marker und Tore werfen in 3D einen weichen Schatten auf den Rasen.',
+      '⚽ Ein hoher Ball lässt einen kleineren, helleren Schatten am Boden.',
+      '🌫 Beim Stadion-Rasen wirken Spieler weiter hinten dezent blasser, wie im Stadion-Dunst.',
+    ],
+  },
+  {
     id: '2026-12-13i',
     title: 'Umgebung ums Feld: Laufbahn und Bande',
     items: [

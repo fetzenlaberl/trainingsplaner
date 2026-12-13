@@ -1,6 +1,7 @@
-import { Ellipse, Group } from 'react-konva'
+import { Group, Rect, Shape } from 'react-konva'
 import { viewRotation, type Orientation } from '../field/orientation'
-import type { PitchColor } from '../field/pitchStyle'
+import { PITCH_COLORS, type PitchColor } from '../field/pitchStyle'
+import { hazeStops, liftShadow, SHADOW_ALPHA, shadowShape } from '../perspective/shadows'
 import type { Item } from '../model/types'
 import { isStanding, labelCircle, leanFactor, projectedRotation, projectedTailTip, type FieldProjector } from '../perspective/upright'
 import { canTilt } from '../items/tilt'
@@ -23,37 +24,65 @@ interface UprightItemsProps {
   /** Orientation of the flat field, which the freely dragged tails of speech bubbles refer to */
   orientation: Orientation
   images?: Record<string, string>
+  /** Size of the field (meters): with depth designs, items at its back edge look a little paler */
+  field?: { length: number; width: number }
 }
 
 /**
  * Standing items of the perspective view, drawn untilted in screen pixels at the projected
  * spot of each item, back to front so near items cover far ones.
  */
-export function UprightItems({ items, project, pitchColor, orientation, images = NO_IMAGES }: UprightItemsProps) {
+export function UprightItems({ items, project, pitchColor, orientation, images = NO_IMAGES, field }: UprightItemsProps) {
   const placed = items
     .filter((item) => isStanding(item))
     .map((item) => ({ item, at: project(item.x, item.y) }))
     .sort((a, b) => a.at.y - b.at.y)
   // Tails of bubbles must not cover these numbers.
   const labels = items.map((item) => labelCircle(project, item)).filter((c) => c !== null)
+  // Screen height of the front and back edge of the field, for the haze over far items
+  let haze: { near: number; far: number } | null = null
+  if (field && PITCH_COLORS[pitchColor]?.depth) {
+    const ys = [project(0, 0), project(field.length, 0), project(0, field.width), project(field.length, field.width)].map((p) => p.y)
+    const near = Math.max(...ys)
+    const far = Math.min(...ys)
+    if (near - far > 1) haze = { near, far }
+  }
   return (
     <ImagesContext.Provider value={images}>
       <PitchColorContext.Provider value={pitchColor}>
         <ViewRotationContext.Provider value={0}>
           <Group listening={false}>
+            {/* Soft shadows on the ground, all under the standing items */}
+            {placed.map(({ item, at }) => {
+              const shape = shadowShape(item)
+              if (!shape) return null
+              // A ball in the air leaves its shadow on the ground, smaller and lighter.
+              const lifted = liftShadow(item.lift ?? 0)
+              const alpha = SHADOW_ALPHA * lifted.alpha
+              const rx = shape.rx * lifted.size
+              return (
+                <Group key={`shadow-${item.id}`} x={at.x} y={at.y} scaleX={at.scale * item.size} scaleY={at.scale * item.size}>
+                  <Shape
+                    x={shape.cx}
+                    y={shape.cy}
+                    scaleY={shape.ry / shape.rx}
+                    opacity={(item.opacity ?? 1) * (item.alpha ?? 1)}
+                    sceneFunc={(ctx) => {
+                      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx)
+                      g.addColorStop(0, `rgba(0,0,0,${alpha})`)
+                      g.addColorStop(0.6, `rgba(0,0,0,${alpha * 0.75})`)
+                      g.addColorStop(1, 'rgba(0,0,0,0)')
+                      ctx.beginPath()
+                      ctx.arc(0, 0, rx, 0, Math.PI * 2)
+                      ctx.setAttr('fillStyle', g)
+                      ctx.fill()
+                    }}
+                  />
+                </Group>
+              )
+            })}
             {placed.map(({ item, at }) => (
               <Group key={item.id}>
-              {item.lift ? (
-                // Shadow on the ground below a ball in the air
-                <Ellipse
-                  x={at.x}
-                  y={at.y}
-                  radiusX={0.9 * at.scale * item.size}
-                  radiusY={0.35 * at.scale * item.size}
-                  fill="rgba(0,0,0,0.5)"
-                  opacity={item.opacity ?? 1}
-                />
-              ) : null}
               <LabelLeanContext.Provider value={item.labelTilt ? leanFactor(project, item.x, item.y, item.labelTilt) : 1}>
               <Group
                 // The real height in the same scale as the standing players.
@@ -108,6 +137,20 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
               </LabelLeanContext.Provider>
               </Group>
             ))}
+            {haze && (
+              // Far items look a little paler, like the ground behind them. Only tints what is
+              // already drawn on this layer (the items and their shadows), not the field below.
+              <Rect
+                x={-1e5}
+                y={-1e5}
+                width={2e5}
+                height={2e5}
+                globalCompositeOperation="source-atop"
+                fillLinearGradientStartPoint={{ x: 0, y: haze.near + 1e5 }}
+                fillLinearGradientEndPoint={{ x: 0, y: haze.far + 1e5 }}
+                fillLinearGradientColorStops={hazeStops()}
+              />
+            )}
           </Group>
         </ViewRotationContext.Provider>
       </PitchColorContext.Provider>

@@ -11,7 +11,7 @@ import { FieldView } from '../components/FieldView'
 import { groundItems, UprightItems } from '../components/UprightItems'
 import { cameraDistance, DISTANCE_FACTOR } from '../perspective/perspective'
 import { makeProjector } from '../perspective/upright'
-import { getViewport, type FieldType } from '../field/dimensions'
+import { fieldSize, getViewport, type FieldType } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
 import { drawWarped } from '../perspective/warpCanvas'
 import { hasDepth, type PitchStyle } from '../field/pitchStyle'
@@ -153,7 +153,7 @@ export async function recordAnimation({
             }}
           >
             <Layer>
-              <UprightItems items={frame.items} project={project} pitchColor={pitch.color} orientation={pitch.orientation} images={images} />
+              <UprightItems items={frame.items} project={project} pitchColor={pitch.color} orientation={pitch.orientation} images={images} field={fieldSize(fieldType, pitch.area)} />
             </Layer>
           </Stage>
         )}
