@@ -7,7 +7,7 @@ import { groundItems, UprightItems } from '../components/UprightItems'
 import { cameraDistance, DISTANCE_FACTOR } from '../perspective/perspective'
 import { makeProjector } from '../perspective/upright'
 import { warpCanvas } from '../perspective/warpCanvas'
-import { getViewport, type FieldType } from '../field/dimensions'
+import { fieldSize, getViewport, type FieldType } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
 import { hasDepth, type PitchStyle } from '../field/pitchStyle'
 import type { Scene } from '../model/types'
@@ -119,7 +119,7 @@ export async function renderScenePerspective(
     dist,
   )
   const overlay = await renderOffscreen(out.width, out.height, (
-    <UprightItems items={scene.items} project={project} pitchColor={pitch.color} orientation={pitch.orientation} images={images} />
+    <UprightItems items={scene.items} project={project} pitchColor={pitch.color} orientation={pitch.orientation} images={images} field={fieldSize(fieldType, pitch.area)} />
   ))
   out.getContext('2d')?.drawImage(overlay, 0, 0)
   return out
