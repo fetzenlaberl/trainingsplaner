@@ -19,7 +19,8 @@ import { canBeMono } from '../../items/mono'
 import { LineTypeSelect } from './LineTypeSelect'
 import { StepLookPopover } from './StepLookPopover'
 import { canChangeType } from '../../lines/lineType'
-import { FacingButton, GlowColorPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SymbolPicker } from './LookPickers'
+import { FacingButton, GlowColorPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SpotButton, SymbolPicker } from './LookPickers'
+import { SPOT_TYPES } from '../../items/spotlight'
 import { OrderButtons } from './OrderButtons'
 import { ArrangePopover } from './ArrangePopover'
 import { RepeatPopover } from './RepeatPopover'
@@ -62,6 +63,7 @@ export function MultiControls() {
   const monoItems = items.filter((i) => canBeMono(i.type))
   const tiltItems = items.filter((i) => canTilt(i) || canLabelTilt(i))
   const grassItems = items.filter((i) => canLieOnGrass(i.type))
+  const spotItems = items.filter((i) => SPOT_TYPES.includes(i.type))
   const view3d = useDrillStore((s) => s.camera.on)
 
   return (
@@ -119,7 +121,7 @@ export function MultiControls() {
       <ArrangePopover />
       <RepeatPopover />
       <Popover label="Mehr" title="Weitere Einstellungen" align="right" width="w-96">
-        {(symbols.length > 0 || people.length > 0 || rims.length > 0) && (
+        {(symbols.length > 0 || people.length > 0 || rims.length > 0 || spotItems.length > 0) && (
           <PopoverSection title="Aussehen">
             <div className="flex flex-wrap items-center gap-1.5">
               {players.length > 0 && <ShapePicker value={common(players, (i) => i.shape)} onChange={(shape) => setLook(ids(players), { shape })} />}
@@ -128,6 +130,9 @@ export function MultiControls() {
               )}
               {rims.length > 0 && <RimPicker value={common(rims, (i) => i.rim ?? '')} onChange={(rim) => useDrillStore.getState().setItemsRim(ids(rims), rim)} />}
               {figures.length > 0 && <PosePicker value={common(figures, (i) => i.pose ?? 'stand')} onChange={(pose) => setLook(ids(figures), { pose })} />}
+              {spotItems.length > 0 && (
+                <SpotButton on={spotItems.every((i) => i.spot)} onChange={(on) => useDrillStore.getState().setItemsSpot(ids(spotItems), on)} />
+              )}
               {people.length > 0 && (
                 <HighlightButton on={people.every((i) => i.highlight)} onChange={(highlight) => setLook(ids(people), { highlight })} />
               )}

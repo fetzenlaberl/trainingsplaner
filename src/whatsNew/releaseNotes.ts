@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-13l',
+    title: 'Spotlight für Spieler und Bereiche',
+    items: [
+      '◉ Spieler auswählen → „Mehr“ → „◉ Spotlight“: ein dunkler, weicher Kreis auf dem Rasen lenkt den Blick auf ihn.',
+      '🎯 Kreis-Zonen werden mit „◉ Spotlight“ zum weichen Lichtkreis mit großer Beschriftung, z. B. „Pressing-Falle“.',
+      '🎥 Beides liegt auf dem Rasen und geht in 3D, im Bild und im Video mit.',
+    ],
+  },
+  {
     id: '2026-12-13k',
     title: 'Spieler als Scheibe auf dem Rasen',
     items: [

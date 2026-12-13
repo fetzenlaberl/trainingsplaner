@@ -132,6 +132,7 @@ export async function recordAnimation({
               fieldType={fieldType}
               pitch={pitch}
               items={project ? groundItems(frame.items) : frame.items}
+              spots={frame.items}
               lines={frame.lines}
               zones={frame.zones}
               viewport={viewport}

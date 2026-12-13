@@ -644,6 +644,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
                 fieldType={fieldType}
                 pitch={pitch}
                 items={perspective !== null ? groundItems(items) : items}
+                spots={items}
                 lines={lines}
                 zones={zones}
                 viewport={viewport}

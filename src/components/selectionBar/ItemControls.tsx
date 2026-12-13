@@ -23,7 +23,8 @@ import { canBeMono } from '../../items/mono'
 import { ColorPopover } from '../Popover'
 import { buttonClass, inputClass } from '../ui'
 import { KitControls } from './KitControls'
-import { FacingButton, GlowColorPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SymbolPicker } from './LookPickers'
+import { FacingButton, GlowColorPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SpotButton, SymbolPicker } from './LookPickers'
+import { SPOT_TYPES } from '../../items/spotlight'
 import { GOAL_VIEWS, NO_FILL_OPTION, POLE_LEANS, ROTATE_STEP, SHORT_NAME_TYPES, SYMBOL_TYPES, type Part } from './options'
 import { TextBoxControls, TextBoxFrame } from './TextBoxControls'
 import { TextLookControls } from './TextLookControls'
@@ -241,6 +242,9 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
       {part === (view3d ? 'main' : 'more') && (canTilt(item) || canLabelTilt(item)) && <TiltPopover items={[item]} />}
       {part === 'main' && (item.type === 'image' || item.type === 'crest') && <PictureLookControls item={item} type={item.type} />}
 
+      {part === 'more' && SPOT_TYPES.includes(item.type) && (
+        <SpotButton on={item.spot === true} onChange={(on) => useDrillStore.getState().setItemsSpot([item.id], on)} />
+      )}
       {part === 'more' && (item.type === 'player' || item.type === 'figure') && (
         <>
           <LabelInput

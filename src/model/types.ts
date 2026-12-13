@@ -121,6 +121,8 @@ export interface Item {
   name: string
   /** Glowing ring to highlight a player */
   highlight: boolean
+  /** Dark soft spotlight on the grass under the item (phase AB2; missing = none) */
+  spot?: boolean
   /** false: player without facing arrow (missing = with arrow) */
   facing?: boolean
   /** Pose of a player figure (only type 'figure'; missing = standing) */
@@ -270,6 +272,8 @@ export interface Zone {
   rounded?: boolean
   /** Fixed: cannot be selected or moved on the pitch (missing = free) */
   locked?: boolean
+  /** Drawn as a soft spotlight without a hard edge, label inside (circles only; phase AB2) */
+  spot?: boolean
   /** Own opacity of the whole zone (outline, fill, label), 0.1–1 (missing = 1) */
   alpha?: number
   label: string

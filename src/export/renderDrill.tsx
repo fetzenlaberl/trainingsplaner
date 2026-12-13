@@ -67,6 +67,7 @@ export async function renderSceneToCanvas(
               fieldType={fieldType}
               pitch={pitch}
               items={groundOnly ? groundItems(items) : items}
+              spots={items}
               lines={lines}
               zones={zones}
               viewport={viewport}

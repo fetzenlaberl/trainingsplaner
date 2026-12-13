@@ -1,3 +1,4 @@
+import { SPOT_ZONE_FILL, SPOT_ZONE_MIN_OPACITY } from '../../items/spotlight'
 import { useRef } from 'react'
 import {
   canRoundZone,
@@ -80,6 +81,24 @@ export function ZoneControls({ zone, part }: { zone: Zone; part: Part }) {
         <ColorPopover label="Füllung" colors={ZONE_COLORS} value={zone.fillColor} onSelect={(fillColor) => updateZone(zone.id, { fillColor })} />
         <ColorPopover label="Rand" colors={ZONE_COLORS} value={zone.color} onSelect={(color) => updateZone(zone.id, { color })} />
         <LabelInput value={zone.label} placeholder="z. B. Zone A" onChange={(label) => setZoneLive(zone.id, { label })} />
+        {zone.shape === 'ellipse' && !zone.corners && (
+          <button
+            type="button"
+            aria-pressed={zone.spot === true}
+            title="Als weicher Lichtkreis ohne harten Rand zeigen, die Beschriftung groß darin – z. B. „Pressing-Falle“"
+            onClick={() =>
+              updateZone(
+                zone.id,
+                zone.spot
+                  ? { spot: false }
+                  : { spot: true, ...(zone.fillOpacity < SPOT_ZONE_MIN_OPACITY ? { fillColor: SPOT_ZONE_FILL, fillOpacity: SPOT_ZONE_MIN_OPACITY } : {}) },
+              )
+            }
+            className={toggleButtonClass(zone.spot === true)}
+          >
+            ◉ Spotlight
+          </button>
+        )}
       </>
     )
   }
