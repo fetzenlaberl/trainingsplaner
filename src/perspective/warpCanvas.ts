@@ -1,3 +1,4 @@
+import { groundView, sharedGroundRenderer } from './glWarp'
 import { affineFromTriangles, cameraDistance, fitProjected, projectPoint, warpedSize, type Point2 } from './perspective'
 
 /** Grid cells per side; more cells = more exact perspective, fewer = faster. */
@@ -18,7 +19,7 @@ function expand(points: [Point2, Point2, Point2], amount: number): Point2[] {
 
 /**
  * Draws \`source\` tilted in perspective, fitted into the output area (outWidth × outHeight).
- * A canvas can only draw affine (parallel-preserving) images, so the image is split into
+ * Uses WebGL 2 when available (see glWarp.ts). Otherwise: a canvas can only draw affine (parallel-preserving) images, so the image is split into
  * small triangles that are each drawn with their own affine transform.
  */
 export function drawWarped(
@@ -32,6 +33,12 @@ export function drawWarped(
 ): void {
   const w = source.width
   const h = source.height
+  // Graphics card first: perspective-correct and smoothed towards the back.
+  const gl = sharedGroundRenderer()
+  if (gl && gl.draw(source as TexImageSource & { width: number; height: number }, groundView(w, h, tiltDeg, outWidth, outHeight, turnDeg, dist))) {
+    ctx.drawImage(gl.canvas, 0, 0, outWidth, outHeight)
+    return
+  }
   const fit = fitProjected(w, h, tiltDeg, outWidth, outHeight, turnDeg, dist)
   const toOutput = (x: number, y: number): Point2 => {
     const p = projectPoint(x, y, w, h, tiltDeg, turnDeg, dist)
