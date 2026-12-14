@@ -24,6 +24,8 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
   const [status, setStatus] = useState<OnlineStatus>({ busy: false, at: null, error: null, last: null })
   const online = game?.online && onlineConfig() ? game.online : null
   const published = useRef(new Map<string, string>())
+  // newest fetch time per online game; only saved with the game when something new came
+  const sinceOf = useRef(new Map<string, string>())
   const latest = useRef(game)
   const pulledRef = useRef(onPulled)
   useEffect(() => {
@@ -37,12 +39,15 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
     setStatus((s) => ({ ...s, busy: true }))
     try {
       // a few seconds overlap: changes saved while the last fetch ran are not missed
-      const since = g.online.since ? new Date(Date.parse(g.online.since) - 5000).toISOString() : null
+      const known = [g.online.since, sinceOf.current.get(g.online.id)].filter((s): s is string => !!s).sort().at(-1)
+      const since = known ? new Date(Date.parse(known) - 5000).toISOString() : null
       const answer = await rpc<OwnerPull>('tip_owner_pull', { p_game: g.online.id, p_key: g.online.key, p_since: since })
       const now = latest.current
       if (!now || now.id !== g.id || !now.online) return
       const { game: next, summary } = applyPull(now, answer, Date.now())
-      pulledRef.current(next)
+      if (typeof answer.now === 'string') sinceOf.current.set(g.online.id, answer.now)
+      // save only when something is new (every save also travels through the Google Drive sync)
+      if (next.updatedAt !== now.updatedAt) pulledRef.current(next)
       setStatus({ busy: false, at: Date.now(), error: null, last: summary.newPlayers.length || summary.tips ? summary : null })
     } catch (err) {
       setStatus((s) => ({ ...s, busy: false, error: err instanceof OnlineError ? err.message : 'Abgleich hat nicht geklappt.' }))

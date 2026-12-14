@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useCloudRevision } from '../../cloud/cloudSync'
 import { createId } from '../../teams/match'
 import { createTipGame, currentDay, MAX_COMPETITION, ranking, type TipGame } from '../../tipgame/tipGame'
 import { withLeagueTeams } from '../../tipgame/tipLeague'
@@ -53,6 +54,7 @@ export function TipGameView() {
   const [redo, setRedo] = useState<UndoStep[]>([])
   const [info, setInfo] = useState<string | null>(null)
   const [onlineOpen, setOnlineOpen] = useState(false)
+  const cloudRevision = useCloudRevision()
 
   useEffect(() => {
     let cancelled = false
@@ -71,7 +73,8 @@ export function TipGameView() {
     return () => {
       cancelled = true
     }
-  }, [])
+    // reload when the Google Drive sync brought tip games from another device
+  }, [cloudRevision])
 
   const game = games?.find((g) => g.id === selectedId) ?? games?.[0] ?? null
   const shownDayId = dayId && game?.days.some((d) => d.id === dayId) ? dayId : (game && currentDay(game)?.id) || null
