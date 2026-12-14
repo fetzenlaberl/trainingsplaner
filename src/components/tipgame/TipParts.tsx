@@ -73,3 +73,15 @@ export function ScoreInput({ value, onChange, label, disabled = false }: { value
     </span>
   )
 }
+
+/** Name of a competition as a small label, in its chosen color (settings → "Farben der Wettbewerbe"). */
+export function CompetitionChip({ name, color, className = '' }: { name: string; color?: string; className?: string }) {
+  return (
+    <span
+      className={`w-fit max-w-full truncate rounded px-1 text-[11px] ${color ? 'font-semibold' : 'bg-slate-800 text-slate-300'} ${className}`}
+      style={color ? { background: color, color: textOn(color) } : undefined}
+    >
+      {name}
+    </span>
+  )
+}

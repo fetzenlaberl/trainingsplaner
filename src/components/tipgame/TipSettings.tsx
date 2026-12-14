@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { createId } from '../../teams/match'
-import { findTeam, maxMatchPoints, MAX_COMPETITION, MAX_POINTS_RULE, shortName, TEAM_COLORS, teamInUse, withoutPlayer, type TipGame, type TipRules, type TipTeam } from '../../tipgame/tipGame'
+import { competitions, findTeam, maxMatchPoints, MAX_COMPETITION, MAX_POINTS_RULE, shortName, TEAM_COLORS, teamInUse, withCompetitionColor, withoutPlayer, type TipGame, type TipRules, type TipTeam } from '../../tipgame/tipGame'
 import { buttonClass, dangerButtonClass, inputClass } from '../ui'
-import { TeamBadge } from './TipParts'
+import { CompetitionChip, TeamBadge } from './TipParts'
 import { TipLeagues } from './TipLeagues'
 import { TipScheduleImport } from './TipScheduleImport'
 import { useTipLeagues } from './useTipLeagues'
@@ -113,6 +113,47 @@ export function TipSettings({ game, onChange, onDelete }: { game: TipGame; onCha
           🃏 Joker – jeder Mitspieler darf je Spieltag ein Spiel doppelt zählen lassen (auch im Tippschein)
         </label>
       </section>
+
+      {competitions(game).some(Boolean) && (
+        <section aria-label="Farben der Wettbewerbe" className={box}>
+          <h3 className="text-sm font-semibold text-white">Farben der Wettbewerbe</h3>
+          <p className="text-xs text-slate-500">Die Spiele jedes Wettbewerbs bekommen einen farbigen Streifen und ihr Etikett diese Farbe – auch bei den Mitspielern online.</p>
+          <ul className="flex flex-col gap-2">
+            {competitions(game).map((c) => {
+              const current = game.colors?.[c]
+              return (
+                <li key={c || '-'} className="flex flex-wrap items-center gap-2">
+                  <span className="w-40 min-w-0">{c ? <CompetitionChip name={c} color={current} /> : <span className="text-sm text-slate-400">Ohne Wettbewerb</span>}</span>
+                  <span className="flex flex-wrap gap-1" role="radiogroup" aria-label={`Farbe für ${c || 'Spiele ohne Wettbewerb'}`}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={!current}
+                      aria-label="Keine Farbe"
+                      className={`h-8 w-8 rounded-full border-2 bg-slate-800 text-xs text-slate-400 ${!current ? 'border-white' : 'border-slate-600'}`}
+                      onClick={() => onChange(withCompetitionColor(game, c, null, clock()))}
+                    >
+                      –
+                    </button>
+                    {TEAM_COLORS.map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        role="radio"
+                        aria-checked={current === color}
+                        aria-label={`Farbe ${color}`}
+                        className={`h-8 w-8 rounded-full border-2 ${current === color ? 'border-white' : 'border-transparent'}`}
+                        style={{ background: color }}
+                        onClick={() => onChange(withCompetitionColor(game, c, color, clock()))}
+                      />
+                    ))}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
 
       <section aria-label="Punkte" className={box}>
         <h3 className="text-sm font-semibold text-white">Punkte je Spiel</h3>

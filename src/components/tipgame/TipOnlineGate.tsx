@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
 import { cleanCode, codeFromHash, loadJoined, memberGame, saveJoined, withJoined, type JoinedGame, type MemberState } from '../../tipgame/online'
 import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
-import { currentDay, jokerOf, kickoffText, matchPoints, maxMatchPoints, started, type Score, type TipGame } from '../../tipgame/tipGame'
+import { competitionColor, competitionOf, currentDay, jokerOf, kickoffText, matchPoints, maxMatchPoints, started, type Score, type TipGame } from '../../tipgame/tipGame'
 import { inputClass } from '../ui'
-import { ScoreInput, TeamBadge } from './TipParts'
+import { CompetitionChip, ScoreInput, TeamBadge } from './TipParts'
 import { OPEN_EVENT } from './tipRound'
 
 
@@ -407,10 +407,10 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
               const home = team(m.home)
               const away = team(m.away)
               return (
-                <li key={m.id} className="rounded-xl border border-slate-800 bg-slate-900 p-2">
+                <li key={m.id} className="rounded-xl border border-l-4 border-slate-800 bg-slate-900 p-2" style={competitionColor(game, m) ? { borderLeftColor: competitionColor(game, m) } : undefined}>
                   <p className="mb-1 flex flex-wrap gap-x-2 text-xs text-slate-400">
                     <span>{kickoffText(m) || 'Termin offen'}</span>
-                    {m.competition && <span>{m.competition}</span>}
+                    {m.competition && <CompetitionChip name={competitionOf(game, m)} color={competitionColor(game, m)} />}
                     {locked && !m.result && <span className="text-amber-300">läuft – Tipp gesperrt</span>}
                     {m.result && (
                       <span className="text-slate-200">

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { createId } from '../../teams/match'
-import { competitionOf, competitions, dayPoints, dayWinners, jokerOf, kickoffText, matchPoints, MAX_COMPETITION, started, withJoker, withMatch, withoutDay, withoutMatch, withTip, type TipDay, type TipGame } from '../../tipgame/tipGame'
+import { competitionColor, competitionOf, competitions, dayPoints, dayWinners, jokerOf, kickoffText, matchPoints, MAX_COMPETITION, started, withJoker, withMatch, withoutDay, withoutMatch, withTip, type TipDay, type TipGame } from '../../tipgame/tipGame'
 import { buttonClass, dangerButtonClass, inputClass, toggleButtonClass } from '../ui'
 import { TipRepliesDialog, TipResultsDialog, TipSendDialog } from './TipDialogs'
 import { pointsClass, scoreText } from '../../tipgame/tipFormat'
-import { ScoreInput, TeamBadge, TeamName } from './TipParts'
+import { CompetitionChip, ScoreInput, TeamBadge, TeamName } from './TipParts'
 import { TipScheduleImport } from './TipScheduleImport'
 import { TipFixturesDialog } from './TipFixturesDialog'
 import { applyFixtureResults, fetchFixtures, resultRange, waitingForResult } from '../../tipgame/fixtures'
@@ -228,11 +228,11 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
         {day.matches.length === 0 && <p className="px-3 py-2 text-sm text-slate-400">Noch keine Spiele – unten eintragen („✎ Spiele bearbeiten“).</p>}
         <ul className="divide-y divide-slate-800">
           {day.matches.map((m) => (
-            <li key={m.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+            <li key={m.id} className="flex flex-wrap items-center gap-2 border-l-4 px-3 py-2" style={{ borderLeftColor: competitionColor(game, m) ?? 'transparent' }}>
               <span className="w-full shrink-0 text-xs text-slate-400 tabular-nums sm:w-28">
                 {kickoffText(m) || 'Termin offen'}
                 {started(m, now) && !m.result && <span className="block text-amber-300">läuft / vorbei</span>}
-                {showCompetition && competitionOf(game, m) && <span className="mt-0.5 block w-fit max-w-full truncate rounded bg-slate-800 px-1 text-[11px] text-slate-300">{competitionOf(game, m)}</span>}
+                {showCompetition && competitionOf(game, m) && <CompetitionChip name={competitionOf(game, m)} color={competitionColor(game, m)} className="mt-0.5 block" />}
               </span>
               <span className="grid min-w-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm text-slate-100">
                 <TeamName team={team(m.home)} align="right" />

@@ -10,6 +10,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-14g',
+    title: 'Tippspiel: Farben je Liga',
+    items: ['🎨 In den Einstellungen des Tippspiels bekommt jeder Wettbewerb eine eigene Farbe – z. B. Bundesliga rot, Champions League gelb. Die Spiele zeigen sie als Streifen und Etikett, auch bei den Mitspielern online.'],
+  },
+  {
     id: '2026-12-14f',
     title: 'Tippspiel-Einladung mit Logo',
     items: ['🖼 Neue Einladungen zeigen in WhatsApp das Fetzenlaberl-Logo. Der Link hat dafür ein kleines „?v2“ bekommen, damit WhatsApp nicht das alte Bild zeigt.'],

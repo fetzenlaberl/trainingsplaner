@@ -82,6 +82,8 @@ export interface TipGame {
   bonus?: BonusQuestion[]
   /** Put online for fellow players (see online.ts) */
   online?: TipOnline
+  /** Color per competition (name as in competitionOf, '' = matches without one), e.g. { "Bundesliga": "#dc2626" } */
+  colors?: Record<string, string>
   createdAt: number
   updatedAt: number
 }
@@ -221,6 +223,10 @@ export function tipGameFromData(value: unknown): TipGame | null {
   const bonus = bonusFromData(v.bonus, playerIds)
   const gameLeague = text(v.league, MAX_COMPETITION).trim()
   const online = tipOnlineFromData(v.online)
+  const colors: Record<string, string> = {}
+  if (isRecord(v.colors))
+    for (const [name, color] of Object.entries(v.colors))
+      if (name.length <= MAX_COMPETITION && typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) && Object.keys(colors).length < MAX_COLORS) colors[name] = color.toLowerCase()
   return {
     id: value.id as string,
     name: text(v.name, LIMITS.name) || 'Tippspiel',
@@ -238,6 +244,7 @@ export function tipGameFromData(value: unknown): TipGame | null {
     ...(Object.keys(jokers).length ? { jokers } : {}),
     ...(bonus.length ? { bonus } : {}),
     ...(online ? { online } : {}),
+    ...(Object.keys(colors).length ? { colors } : {}),
     createdAt: typeof v.createdAt === 'number' ? v.createdAt : 0,
     updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : 0,
   }
@@ -486,6 +493,23 @@ export interface TableRow {
 /** League table from the results (3 points a win, 1 a draw); all, home or away matches. */
 /** Competition of a match: its own, else the game's league, else '' (none). */
 export const competitionOf = (game: Pick<TipGame, 'league'>, m: Pick<TipMatch, 'competition'>) => m.competition || game.league || ''
+
+/** Most competition colors kept per tip game */
+export const MAX_COLORS = 40
+
+/** Color of a match's competition chosen in the settings, undefined = none. */
+export const competitionColor = (game: Pick<TipGame, 'league' | 'colors'>, m: Pick<TipMatch, 'competition'>): string | undefined => game.colors?.[competitionOf(game, m)]
+
+/** Sets (or with null removes) the color of a competition. */
+export function withCompetitionColor<T extends TipGame>(game: T, competition: string, color: string | null, now: number): T {
+  const colors = { ...game.colors }
+  if (color) colors[competition] = color
+  else delete colors[competition]
+  const next = { ...game, updatedAt: now }
+  if (Object.keys(colors).length) next.colors = colors
+  else delete next.colors
+  return next
+}
 
 /** All competitions of the game in order of first appearance ('' = matches without one). */
 export function competitions(game: TipGame): string[] {

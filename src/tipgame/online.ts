@@ -48,6 +48,7 @@ export function publicGameData(game: TipGame) {
     players: game.players,
     ...(game.league ? { league: game.league } : {}),
     ...(game.jokerOn ? { jokerOn: true } : {}),
+    ...(game.colors ? { colors: game.colors } : {}),
   }
 }
 
