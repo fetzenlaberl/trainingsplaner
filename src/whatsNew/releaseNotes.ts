@@ -10,6 +10,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-14d',
+    title: 'Schönere Tippspiel-Einladung',
+    items: ['⚽ Der Einladungslink zeigt in WhatsApp jetzt „🎯 Tippspiel“ mit einem Fußball statt der Trainingsplaner-Beschreibung, und die Einladung ist kürzer.'],
+  },
+  {
     id: '2026-12-14c',
     title: 'Tippspiele auf allen Geräten',
     items: [

@@ -13,6 +13,10 @@ Das Online-Tippspiel braucht einen kleinen, kostenlosen Online-Speicher bei [Sup
 
 Die URL und der Publishable key sind öffentlich gedacht. Niemand kann die Tabellen direkt lesen oder schreiben (Row Level Security ohne Regeln); die App ruft nur die Funktionen aus `tippspiel.sql` auf, und die prüfen den Spielleiter-Schlüssel bzw. die Anmeldung des Mitspielers.
 
+## Einladungslink
+
+Der Link lautet `<App>/tipp/#CODE`. Die Seite `public/tipp/index.html` hat eigene Vorschau-Angaben (Titel „🎯 Tippspiel“, kurzer Text, Fußball-Bild `tippspiel.png`) und öffnet sofort die App. Den Link selbst zeigt WhatsApp immer als Text an – ersetzen lässt er sich nicht, nur kurz halten. WhatsApp merkt sich Vorschauen eine Weile; eine geänderte Vorschau erscheint erst bei neu geteilten Links.
+
 ## Wach halten
 
 Kostenlose Supabase-Projekte schlafen nach 7 Tagen ohne Zugriff ein. Der Veröffentlichungs-Ablauf (alle 3 Stunden) ruft deshalb `tip_ping` auf. Ist das Projekt doch einmal eingeschlafen, im Supabase-Dashboard „Restore project“ drücken.

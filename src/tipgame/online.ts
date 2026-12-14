@@ -16,9 +16,13 @@ export function cleanCode(text: string): string | null {
   return CODE_RE.test(code) ? code : null
 }
 
-/** Short link for the group: "<app>#tipprunde=K7M2QX" */
+/**
+ * Short link for the group: "<app>tipp/#K7M2QX". That page has its own preview in WhatsApp
+ * (title "Tippspiel", a ball) and opens the app with "#tipprunde=K7M2QX".
+ */
 export function joinLink(code: string, base: string): string {
-  return `${base.replace(/#.*$/, '')}#${HASH_KEY}=${code}`
+  const app = base.replace(/[#?].*$/, '').replace(/[^/]*$/, '')
+  return `${app}tipp/#${code}`
 }
 
 /** The code of a join link in the address, null without. */

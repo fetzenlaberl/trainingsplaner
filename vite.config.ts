@@ -1,16 +1,45 @@
 /// <reference types="vitest/config" />
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+const base = process.env.BASE_PATH ?? '/'
+
+/**
+ * The invitation page of the online tip game (public/tipp/index.html) needs the full app address
+ * for its preview picture in WhatsApp & Co.: SITE_URL, on GitHub https://<owner>.github.io<base>.
+ */
+function invitePage(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'tip-invite-page',
+    apply: 'build',
+    configResolved(config) {
+      outDir = config.build.outDir
+    },
+    closeBundle() {
+      const owner = process.env.GITHUB_REPOSITORY_OWNER
+      const site = process.env.SITE_URL ?? (owner ? `https://${owner.toLowerCase()}.github.io${base}` : '')
+      const file = `${outDir}/tipp/index.html`
+      try {
+        writeFileSync(file, readFileSync(file, 'utf8').replaceAll('__SITE__', site))
+      } catch {
+        // no invitation page in this build
+      }
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
   // GitHub Pages serves the app below /<repository>/; the deploy workflow sets BASE_PATH.
-  base: process.env.BASE_PATH ?? '/',
+  base,
   plugins: [
     react(),
     tailwindcss(),
+    invitePage(),
     // Installable app that also works offline (e.g. on the training ground).
     VitePWA({
       // A new version is announced in the app instead of reloading by itself.
@@ -38,6 +67,8 @@ export default defineConfig({
         // they are cached on first use (below).
         globIgnores: ['**/ffmpeg-core-*', '**/pdf-*.js', '**/pdf.worker*'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        // the invitation page of the online tip game is its own page, not the app
+        navigateFallbackDenylist: [/\/tipp\//],
         runtimeCaching: [
           {
             urlPattern: /ffmpeg-core-.*\.(js|wasm)$/,
