@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-14b',
+    title: 'Tippspiel online: Mitspieler tippen selbst',
+    items: [
+      '🌐 Tippspiel → „🌐 Online“ → „Online stellen“: ein kurzer Link mit Code für die ganze Saison, als Einladung an die Gruppe.',
+      '🔑 Mitspieler öffnen den Link, geben Namen und eine eigene 4-stellige PIN ein und tippen direkt in der App – bis zum Anstoß, dann ist das Spiel gesperrt.',
+      '🔄 Neue Mitspieler und ihre Tipps kommen beim Spielleiter von selbst an, ohne Tippschein und ohne Einlesen.',
+    ],
+  },
+  {
     id: '2026-12-14',
     title: 'Showcase-Stil mit einem Tipp',
     items: [

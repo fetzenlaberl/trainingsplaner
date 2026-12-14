@@ -20,6 +20,7 @@ import { TipGameView } from './components/tipgame/TipGameView'
 import { ScoutingView } from './components/scouting/ScoutingView'
 import { SchockenView } from './components/schocken/SchockenView'
 import { TipSlipGate } from './components/tipgame/TipSlipGate'
+import { TipOnlineGate } from './components/tipgame/TipOnlineGate'
 import { Timeline } from './components/Timeline'
 import { buttonClass } from './components/ui'
 import { useFullscreen } from './hooks/useFullscreen'
@@ -66,6 +67,7 @@ export default function App() {
       {phone ? <PhoneApp /> : <DesktopApp />}
       <SharedDrillGate />
       <TipSlipGate />
+      <TipOnlineGate />
       <BackupDialog />
       <GlobalSearch />
       <WhatsNewDialog />

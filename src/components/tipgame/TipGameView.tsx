@@ -13,6 +13,11 @@ import { TipSettings } from './TipSettings'
 import { TipLeagueTable, TipRanking } from './TipTables'
 import { TipStats } from './TipStats'
 import { TipHallOfFame } from './TipHallOfFame'
+import { TipOnlineDialog } from './TipOnlineDialog'
+import { statusText } from './onlineText'
+import { useTipOnlineSync } from './useTipOnlineSync'
+import { onlineConfig } from '../../tipgame/onlineApi'
+import { openTipRound } from './tipRound'
 
 type Tab = 'days' | 'ranking' | 'table' | 'bonus' | 'stats' | 'fame' | 'settings'
 const TABS: { key: Tab; name: string }[] = [
@@ -47,7 +52,7 @@ export function TipGameView() {
   const [undo, setUndo] = useState<UndoStep[]>([])
   const [redo, setRedo] = useState<UndoStep[]>([])
   const [info, setInfo] = useState<string | null>(null)
-
+  const [onlineOpen, setOnlineOpen] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -70,6 +75,8 @@ export function TipGameView() {
 
   const game = games?.find((g) => g.id === selectedId) ?? games?.[0] ?? null
   const shownDayId = dayId && game?.days.some((d) => d.id === dayId) ? dayId : (game && currentDay(game)?.id) || null
+
+  const sync = useTipOnlineSync(game, saveQuietly)
 
   function select(id: string) {
     setSelectedId(id)
@@ -97,8 +104,15 @@ export function TipGameView() {
     setInfo(null)
   }
 
-  /** Puts a stored state back (undo or redo) and saves it. */
-  function put(id: string, state: TipGame | null) {
+  /** Puts a stored state back (undo or redo) and saves it. The online link stays as it is now. */
+  function put(id: string, stored: TipGame | null) {
+    const current = games?.find((g) => g.id === id)
+    let state = stored
+    if (state && current) {
+      state = { ...state }
+      if (current.online) state.online = current.online
+      else delete state.online
+    }
     setGames((list) => restore(list ?? [], id, state))
     if (state) store(state)
     else void deleteTipGame(id).catch((err) => console.error(err))
@@ -150,6 +164,12 @@ export function TipGameView() {
   }
 
 
+
+  /** Saves without an undo step (online link, tips fetched from the server). */
+  function saveQuietly(next: TipGame) {
+    setGames((list) => (list ?? []).map((g) => (g.id === next.id ? next : g)))
+    store(next)
+  }
 
   /** New tip game; with a league name a league-specific one (teams from the catalogue when it has that league). */
   async function handleNew(leagueName = '') {
@@ -215,6 +235,22 @@ export function TipGameView() {
           <button type="button" className={buttonClass} disabled={!redo.length} onClick={redoLast} title="Zurückgenommene Änderung wiederholen (Strg+Umschalt+Z)" aria-label="Wiederholen">
             ↷<span className="hidden sm:inline"> Wiederholen</span>
           </button>
+          {game && onlineConfig() && (
+            <button
+              type="button"
+              className={`${buttonClass} ${game.online ? 'border-emerald-600 text-emerald-200' : ''}`}
+              onClick={() => setOnlineOpen(true)}
+              title={game.online ? `Online · Code ${game.online.code}${statusText(sync.status) ? ` · ${statusText(sync.status)}` : ''}` : 'Tippspiel online stellen: Mitspieler melden sich selbst an und tippen direkt'}
+            >
+              🌐<span className="hidden sm:inline"> {game.online ? game.online.code : 'Online'}</span>
+              {sync.status.error && game.online ? ' ⚠' : ''}
+            </button>
+          )}
+          {onlineConfig() && (
+            <button type="button" className={buttonClass} onClick={() => openTipRound()} title="Bei einem Online-Tippspiel mittippen (Link oder Code vom Spielleiter)">
+              🔑<span className="hidden sm:inline"> Mittippen</span>
+            </button>
+          )}
           {info && <span className="text-xs text-emerald-300">{info}</span>}
           {game && (
             <span className="w-full text-xs text-slate-400 sm:w-auto">
@@ -274,6 +310,16 @@ export function TipGameView() {
           </nav>
         )}
       </div>
+      {game && onlineOpen && (
+        <TipOnlineDialog
+          game={game}
+          status={sync.status}
+          onChange={saveQuietly}
+          onPublished={sync.markPublished}
+          onRefresh={() => void sync.pull()}
+          onClose={() => setOnlineOpen(false)}
+        />
+      )}
       <main className="min-h-0 flex-1 overflow-y-auto p-3">
         <div className="mx-auto flex max-w-5xl flex-col gap-3">
           {error && <p className="rounded-lg bg-red-900/50 px-3 py-2 text-sm text-red-200">{error}</p>}
