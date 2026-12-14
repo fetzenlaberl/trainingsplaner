@@ -25,16 +25,32 @@ function takeCode(): string | null {
 
 /** Watches the address for a join link and listens for openTipRound(). */
 export function TipOnlineGate() {
-  const [view, setView] = useState<View | null>(() => {
+  const [start] = useState(() => {
     const code = takeCode()
-    return code && onlineConfig() ? viewFor(code) : null
+    return code && onlineConfig() ? code : null
   })
+  const [view, setView] = useState<View | null>(() => (start ? viewFor(start) : null))
+  // Came in through the invitation link: closing ends here instead of going on into the Trainingsplaner.
+  const [fromLink, setFromLink] = useState(start !== null)
+  // saves the tips still waiting in the open round (set by Round)
+  const flushRef = useRef<(() => Promise<boolean>) | null>(null)
+  const [closing, setClosing] = useState(false)
+  const [done, setDone] = useState(false)
+  const [reopen, setReopen] = useState<View | null>(null)
   useEffect(() => {
     const onHash = () => {
       const code = takeCode()
-      if (code && onlineConfig()) setView(viewFor(code))
+      if (code && onlineConfig()) {
+        setView(viewFor(code))
+        setFromLink(true)
+        setDone(false)
+      }
     }
-    const onOpen = (e: Event) => setView(viewFor((e as CustomEvent<string | null>).detail))
+    const onOpen = (e: Event) => {
+      setView(viewFor((e as CustomEvent<string | null>).detail))
+      setFromLink(false)
+      setDone(false)
+    }
     window.addEventListener('hashchange', onHash)
     window.addEventListener(OPEN_EVENT, onOpen)
     return () => {
@@ -42,19 +58,59 @@ export function TipOnlineGate() {
       window.removeEventListener(OPEN_EVENT, onOpen)
     }
   }, [])
+  /** Saves what is still open, then back to the app or – from the link – close the window if allowed. */
+  async function close() {
+    setClosing(true)
+    const ok = (await flushRef.current?.()) ?? true
+    setClosing(false)
+    // saving failed: stay, so no tip is lost (the round shows the error)
+    if (ok) finish()
+  }
+
+  function finish() {
+    const last = view
+    setView(null)
+    if (!fromLink) return
+    setDone(true)
+    setReopen(last)
+    // Browsers only let a page close a window it opened itself; otherwise the "Fertig" page stays.
+    window.close()
+  }
+  if (done)
+    return (
+      <div role="dialog" aria-modal="true" aria-label="Fertig" className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-slate-950 p-6 text-center text-slate-100">
+        <span className="text-5xl" aria-hidden="true">
+          ✅
+        </span>
+        <p className="text-xl font-semibold">Fertig – deine Tipps sind gespeichert.</p>
+        <p className="max-w-sm text-sm text-slate-400">Du kannst dieses Fenster jetzt schließen. Zum Weitertippen einfach wieder den Link aus der Gruppe öffnen.</p>
+        {reopen && (
+          <button
+            type="button"
+            className="min-h-11 rounded-lg bg-slate-800 px-4 text-sm"
+            onClick={() => {
+              setDone(false)
+              setView(reopen.kind === 'round' ? { kind: 'round', joined: loadJoined().find((j) => j.game === reopen.joined.game) ?? reopen.joined } : reopen)
+            }}
+          >
+            ↩ Weiter tippen
+          </button>
+        )}
+      </div>
+    )
   if (!view) return null
   return (
-    <Sheet onClose={() => setView(null)} title={view.kind === 'round' ? 'Tippspiel' : '🔑 Mittippen'}>
+    <Sheet onClose={() => void close()} closeLabel={closing ? 'Speichert …' : fromLink ? '✕ Schließen' : 'Schließen'} title={view.kind === 'round' ? 'Tippspiel' : '🔑 Mittippen'}>
       {view.kind === 'join' ? (
         <JoinForm initialCode={view.code} onJoined={(joined) => setView({ kind: 'round', joined })} onOpen={(joined) => setView({ kind: 'round', joined })} />
       ) : (
-        <Round joined={view.joined} onLeave={() => setView({ kind: 'join', code: '' })} />
+        <Round joined={view.joined} flushRef={flushRef} onLeave={() => setView({ kind: 'join', code: '' })} />
       )}
     </Sheet>
   )
 }
 
-function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+function Sheet({ title, onClose, closeLabel, children }: { title: string; onClose: () => void; closeLabel: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   return (
@@ -70,7 +126,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
       <header className="flex items-center gap-2 border-b border-slate-800 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">🎯 {title}</h2>
         <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-3 text-sm" onClick={onClose}>
-          Schließen
+          {closeLabel}
         </button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
@@ -183,7 +239,7 @@ interface Pending {
 const SAVE_DELAY = 800
 
 /** One online tip game of a fellow player: match days with the own tips, saved right away. */
-function Round({ joined, onLeave }: { joined: JoinedGame; onLeave: () => void }) {
+function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: React.RefObject<(() => Promise<boolean>) | null>; onLeave: () => void }) {
   const [game, setGame] = useState<TipGame | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
@@ -220,7 +276,7 @@ function Round({ joined, onLeave }: { joined: JoinedGame; onLeave: () => void })
   const flush = useCallback(async () => {
     window.clearTimeout(timer.current)
     const batch = pending.current
-    if (!Object.keys(batch.tips).length && !Object.keys(batch.jokers).length) return
+    if (!Object.keys(batch.tips).length && !Object.keys(batch.jokers).length) return true
     pending.current = { tips: {}, jokers: {} }
     setSaveState('saving')
     try {
@@ -235,16 +291,24 @@ function Round({ joined, onLeave }: { joined: JoinedGame; onLeave: () => void })
         setNotice('Mindestens ein Spiel hat schon begonnen – dieser Tipp wurde nicht mehr angenommen.')
         void load()
       }
+      return true
     } catch (err) {
       // keep what could not be saved for the next try
       pending.current = { tips: { ...batch.tips, ...pending.current.tips }, jokers: { ...batch.jokers, ...pending.current.jokers } }
       setSaveState('error')
       setNotice(err instanceof OnlineError ? err.message : 'Speichern hat nicht geklappt.')
+      return false
     }
   }, [joined, load])
 
   // save what is still open when the round is closed
   useEffect(() => () => void flush(), [flush])
+  useEffect(() => {
+    flushRef.current = flush
+    return () => {
+      flushRef.current = null
+    }
+  }, [flush, flushRef])
 
   function queue(change: (p: Pending) => void) {
     change(pending.current)
