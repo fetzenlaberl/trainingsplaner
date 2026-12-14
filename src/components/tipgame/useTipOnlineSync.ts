@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { applyPull, publicGameData, type OwnerPull, type PullSummary } from '../../tipgame/online'
+import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
+import type { TipGame } from '../../tipgame/tipGame'
+
+export interface OnlineStatus {
+  busy: boolean
+  /** Time of the last successful exchange */
+  at: number | null
+  error: string | null
+  /** What the last fetch brought */
+  last: PullSummary | null
+}
+
+const PULL_EVERY = 60_000
+const PUBLISH_DELAY = 1500
+
+/**
+ * Keeps an online tip game in step: sends the game (without tips) a moment after each change and
+ * fetches new members and tips when the game is opened, every minute while the page is visible and
+ * on demand. Fetched changes go to `onPulled` (saved without an undo step).
+ */
+export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame) => void) {
+  const [status, setStatus] = useState<OnlineStatus>({ busy: false, at: null, error: null, last: null })
+  const online = game?.online && onlineConfig() ? game.online : null
+  const published = useRef(new Map<string, string>())
+  const latest = useRef(game)
+  const pulledRef = useRef(onPulled)
+  useEffect(() => {
+    latest.current = game
+    pulledRef.current = onPulled
+  })
+
+  const pull = useCallback(async () => {
+    const g = latest.current
+    if (!g?.online || !onlineConfig()) return
+    setStatus((s) => ({ ...s, busy: true }))
+    try {
+      // a few seconds overlap: changes saved while the last fetch ran are not missed
+      const since = g.online.since ? new Date(Date.parse(g.online.since) - 5000).toISOString() : null
+      const answer = await rpc<OwnerPull>('tip_owner_pull', { p_game: g.online.id, p_key: g.online.key, p_since: since })
+      const now = latest.current
+      if (!now || now.id !== g.id || !now.online) return
+      const { game: next, summary } = applyPull(now, answer, Date.now())
+      pulledRef.current(next)
+      setStatus({ busy: false, at: Date.now(), error: null, last: summary.newPlayers.length || summary.tips ? summary : null })
+    } catch (err) {
+      setStatus((s) => ({ ...s, busy: false, error: err instanceof OnlineError ? err.message : 'Abgleich hat nicht geklappt.' }))
+    }
+  }, [])
+
+  // fetch when the game is opened and every minute while visible
+  const onlineId = online?.id
+  useEffect(() => {
+    if (!onlineId) return
+    void pull()
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void pull()
+    }, PULL_EVERY)
+    const onVisible = () => document.visibilityState === 'visible' && void pull()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [onlineId, pull])
+
+  // send the game a moment after a change of matches, teams, players or rules
+  const data = online && game ? JSON.stringify(publicGameData(game)) : null
+  const onlineKey = online?.key
+  useEffect(() => {
+    if (!onlineId || !onlineKey || data === null) return
+    // the first time in this session the game is sent once, so the server has the current state
+    if (published.current.get(onlineId) === data) return
+    const timer = window.setTimeout(() => {
+      rpc('tip_publish', { p_data: JSON.parse(data), p_game: onlineId, p_key: onlineKey }).then(
+        () => {
+          published.current.set(onlineId, data)
+          setStatus((s) => ({ ...s, at: Date.now(), error: null }))
+        },
+        (err) => setStatus((s) => ({ ...s, error: err instanceof OnlineError ? err.message : 'Senden hat nicht geklappt.' })),
+      )
+    }, PUBLISH_DELAY)
+    return () => window.clearTimeout(timer)
+  }, [onlineId, onlineKey, data])
+
+  /** Remember what was just sent when the game is put online. */
+  const markPublished = useCallback((g: TipGame) => {
+    if (g.online) published.current.set(g.online.id, JSON.stringify(publicGameData(g)))
+  }, [])
+
+  return { status, pull, markPublished }
+}

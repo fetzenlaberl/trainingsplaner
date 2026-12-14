@@ -41,6 +41,17 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          # Online tip game (supabase/tippspiel.sql); without these variables it stays hidden
+          VITE_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          VITE_SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
+      # Keeps the free Supabase project awake (it sleeps after 7 days without requests)
+      - name: Wake the online tip game
+        if: vars.SUPABASE_URL != '' && vars.SUPABASE_KEY != ''
+        continue-on-error: true
+        run: curl -fsS -X POST "${SUPABASE_URL%/}/rest/v1/rpc/tip_ping" -H "apikey: $SUPABASE_KEY" -H 'Content-Type: application/json' -d '{}'
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

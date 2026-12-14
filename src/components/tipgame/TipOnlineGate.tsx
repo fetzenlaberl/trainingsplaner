@@ -1,0 +1,408 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useFocusTrap } from '../../hooks/useFocusTrap'
+import { cleanCode, codeFromHash, loadJoined, memberGame, saveJoined, withJoined, type JoinedGame, type MemberState } from '../../tipgame/online'
+import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
+import { currentDay, jokerOf, kickoffText, matchPoints, maxMatchPoints, started, type Score, type TipGame } from '../../tipgame/tipGame'
+import { inputClass } from '../ui'
+import { ScoreInput, TeamBadge } from './TipParts'
+import { OPEN_EVENT } from './tipRound'
+
+
+type View = { kind: 'join'; code: string } | { kind: 'round'; joined: JoinedGame }
+
+function viewFor(code: string | null): View {
+  const known = code ? loadJoined().find((j) => j.code === code) : undefined
+  return known ? { kind: 'round', joined: known } : { kind: 'join', code: code ?? '' }
+}
+
+/** Reads a join link ("#tipprunde=CODE") from the address once and removes it. */
+function takeCode(): string | null {
+  const { hash, pathname, search } = window.location
+  const code = codeFromHash(hash)
+  if (code) window.history.replaceState(window.history.state, '', pathname + search)
+  return code
+}
+
+/** Watches the address for a join link and listens for openTipRound(). */
+export function TipOnlineGate() {
+  const [view, setView] = useState<View | null>(() => {
+    const code = takeCode()
+    return code && onlineConfig() ? viewFor(code) : null
+  })
+  useEffect(() => {
+    const onHash = () => {
+      const code = takeCode()
+      if (code && onlineConfig()) setView(viewFor(code))
+    }
+    const onOpen = (e: Event) => setView(viewFor((e as CustomEvent<string | null>).detail))
+    window.addEventListener('hashchange', onHash)
+    window.addEventListener(OPEN_EVENT, onOpen)
+    return () => {
+      window.removeEventListener('hashchange', onHash)
+      window.removeEventListener(OPEN_EVENT, onOpen)
+    }
+  }, [])
+  if (!view) return null
+  return (
+    <Sheet onClose={() => setView(null)} title={view.kind === 'round' ? 'Tippspiel' : '🔑 Mittippen'}>
+      {view.kind === 'join' ? (
+        <JoinForm initialCode={view.code} onJoined={(joined) => setView({ kind: 'round', joined })} onOpen={(joined) => setView({ kind: 'round', joined })} />
+      ) : (
+        <Round joined={view.joined} onLeave={() => setView({ kind: 'join', code: '' })} />
+      )}
+    </Sheet>
+  )
+}
+
+function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useFocusTrap(ref)
+  return (
+    <div
+      ref={ref}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      tabIndex={-1}
+      className="fixed inset-0 z-[60] flex flex-col bg-slate-950 text-slate-100 outline-none"
+      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+    >
+      <header className="flex items-center gap-2 border-b border-slate-800 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+        <h2 className="min-w-0 flex-1 truncate text-base font-semibold">🎯 {title}</h2>
+        <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-3 text-sm" onClick={onClose}>
+          Schließen
+        </button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+        <div className="mx-auto flex max-w-xl flex-col gap-3">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+const LAST_NAME = 'trainingsplaner.tipSlipName'
+
+function JoinForm({ initialCode, onJoined, onOpen }: { initialCode: string; onJoined: (j: JoinedGame) => void; onOpen: (j: JoinedGame) => void }) {
+  const [code, setCode] = useState(initialCode)
+  const [name, setName] = useState(() => localStorage.getItem(LAST_NAME) ?? '')
+  const [pin, setPin] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const joined = loadJoined()
+  const clean = cleanCode(code)
+  const ready = clean !== null && name.trim() !== '' && /^\d{4}$/.test(pin)
+
+  async function join() {
+    if (!ready || !clean) return
+    setBusy(true)
+    setError(null)
+    try {
+      const a = await rpc<{ game: string; code: string; player: string; name: string; token: string }>('tip_join', { p_code: clean, p_name: name.trim(), p_pin: pin })
+      const entry: JoinedGame = { game: a.game, code: a.code, player: a.player, name: a.name, token: a.token, title: '' }
+      saveJoined(withJoined(loadJoined(), entry))
+      localStorage.setItem(LAST_NAME, a.name)
+      onJoined(entry)
+    } catch (err) {
+      setError(err instanceof OnlineError ? err.message : 'Beitreten hat nicht geklappt.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      {joined.length > 0 && (
+        <section aria-label="Meine Tipprunden" className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold text-white">Meine Tipprunden</h3>
+          {joined.map((j) => (
+            <button key={j.game} type="button" className="min-h-12 rounded-xl border border-slate-700 bg-slate-900 px-3 text-left text-sm" onClick={() => onOpen(j)}>
+              <span className="font-semibold text-white">{j.title || `Code ${j.code}`}</span>
+              <span className="ml-2 text-slate-400">als {j.name}</span>
+            </button>
+          ))}
+          <h3 className="mt-2 text-sm font-semibold text-white">Neue Tipprunde</h3>
+        </section>
+      )}
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void join()
+        }}
+      >
+        <label className="flex flex-col gap-1 text-sm text-slate-300">
+          Code vom Spielleiter
+          <input className={`${inputClass} font-mono uppercase tracking-widest`} autoCapitalize="characters" autoComplete="off" maxLength={8} placeholder="z. B. K7M2QX" value={code} onChange={(e) => setCode(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-300">
+          Dein Name (Spitzname)
+          <input className={inputClass} maxLength={40} autoComplete="nickname" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="flex flex-col gap-1 text-sm text-slate-300">
+          PIN (4 Ziffern)
+          <input
+            className={`${inputClass} font-mono tracking-[0.5em]`}
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={4}
+            value={pin}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+          />
+        </label>
+        <button type="submit" className="min-h-12 rounded-xl bg-emerald-600 text-base font-semibold text-white disabled:opacity-40" disabled={!ready || busy}>
+          {busy ? 'Einen Moment …' : 'Mittippen'}
+        </button>
+        {error && <p className="rounded-lg bg-red-900/50 px-3 py-2 text-sm text-red-200">{error}</p>}
+        <p className="text-xs text-slate-500">
+          Zum ersten Mal dabei? Denk dir eine PIN aus und merk sie dir. Schon dabei, aber neues Handy? Gleicher Name, gleiche PIN. PIN vergessen? Der Spielleiter kann dich online abmelden, dann trittst du mit neuer PIN wieder bei.
+        </p>
+      </form>
+    </>
+  )
+}
+
+function nowText(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+async function fetchRound(joined: JoinedGame): Promise<TipGame> {
+  const state = await rpc<MemberState>('tip_member_state', { p_game: joined.game, p_token: joined.token })
+  const g = memberGame(joined.game, state)
+  if (!g) throw new OnlineError('data', 'Das Tippspiel konnte nicht gelesen werden.')
+  return g
+}
+
+interface Pending {
+  tips: Record<string, Score | null>
+  jokers: Record<string, string | null>
+}
+
+const SAVE_DELAY = 800
+
+/** One online tip game of a fellow player: match days with the own tips, saved right away. */
+function Round({ joined, onLeave }: { joined: JoinedGame; onLeave: () => void }) {
+  const [game, setGame] = useState<TipGame | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [notice, setNotice] = useState<string | null>(null)
+  const [dayId, setDayId] = useState<string | null>(null)
+  const [now, setNow] = useState(nowText)
+  const pending = useRef<Pending>({ tips: {}, jokers: {} })
+  const timer = useRef<number | undefined>(undefined)
+  const [confirmLeave, setConfirmLeave] = useState(false)
+
+  const show = useCallback(
+    (g: TipGame) => {
+      setGame(g)
+      setError(null)
+      setNow(nowText())
+      if (g.name !== joined.title) saveJoined(loadJoined().map((j) => (j.game === joined.game ? { ...j, title: g.name } : j)))
+    },
+    [joined],
+  )
+  const fail = (err: unknown) => setError(err instanceof OnlineError ? err.message : 'Laden hat nicht geklappt.')
+  const load = useCallback(() => fetchRound(joined).then(show, fail), [joined, show])
+
+  useEffect(() => {
+    let alive = true
+    fetchRound(joined).then(
+      (g) => alive && show(g),
+      (err) => alive && fail(err),
+    )
+    return () => {
+      alive = false
+    }
+  }, [joined, show])
+
+  const flush = useCallback(async () => {
+    window.clearTimeout(timer.current)
+    const batch = pending.current
+    if (!Object.keys(batch.tips).length && !Object.keys(batch.jokers).length) return
+    pending.current = { tips: {}, jokers: {} }
+    setSaveState('saving')
+    try {
+      const answer = await rpc<{ saved: number; late: string[] }>('tip_save', {
+        p_game: joined.game,
+        p_token: joined.token,
+        p_tips: Object.entries(batch.tips).map(([m, s]) => ({ m, h: s?.home ?? null, a: s?.away ?? null })),
+        p_jokers: batch.jokers,
+      })
+      setSaveState('saved')
+      if (answer.late.length) {
+        setNotice('Mindestens ein Spiel hat schon begonnen – dieser Tipp wurde nicht mehr angenommen.')
+        void load()
+      }
+    } catch (err) {
+      // keep what could not be saved for the next try
+      pending.current = { tips: { ...batch.tips, ...pending.current.tips }, jokers: { ...batch.jokers, ...pending.current.jokers } }
+      setSaveState('error')
+      setNotice(err instanceof OnlineError ? err.message : 'Speichern hat nicht geklappt.')
+    }
+  }, [joined, load])
+
+  // save what is still open when the round is closed
+  useEffect(() => () => void flush(), [flush])
+
+  function queue(change: (p: Pending) => void) {
+    change(pending.current)
+    setSaveState('saving')
+    setNotice(null)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => void flush(), SAVE_DELAY)
+  }
+
+  function setTip(matchId: string, score: Score | null) {
+    if (!game) return
+    const tips = { ...game.tips }
+    if (score) tips[matchId] = { [joined.player]: score }
+    else delete tips[matchId]
+    setGame({ ...game, tips })
+    queue((p) => (p.tips[matchId] = score))
+  }
+
+  function setJoker(day: string, matchId: string | null) {
+    if (!game) return
+    const jokers = { ...(game.jokers ?? {}) }
+    if (matchId) jokers[day] = { [joined.player]: matchId }
+    else delete jokers[day]
+    setGame({ ...game, jokers })
+    queue((p) => (p.jokers[day] = matchId))
+  }
+
+  function leave() {
+    saveJoined(loadJoined().filter((j) => j.game !== joined.game))
+    onLeave()
+  }
+
+  if (error)
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="rounded-lg bg-red-900/50 px-3 py-2 text-sm text-red-200">{error}</p>
+        <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-3 text-sm" onClick={() => void load()}>
+          Noch einmal versuchen
+        </button>
+        <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-3 text-sm" onClick={leave}>
+          Neu beitreten (Name und PIN)
+        </button>
+      </div>
+    )
+  if (!game) return <p className="text-sm text-slate-400">Wird geladen …</p>
+
+  const days = game.days.filter((d) => d.matches.length > 0)
+  const day = days.find((d) => d.id === dayId) ?? (currentDay({ ...game, days }))
+  const index = day ? days.indexOf(day) : -1
+  const joker = day ? jokerOf(game, day.id, joined.player) : undefined
+  const jokerLocked = !!joker && day?.matches.some((m) => m.id === joker && started(m, now))
+  const tipped = day ? day.matches.filter((m) => game.tips[m.id]?.[joined.player]).length : 0
+  const points = day
+    ? day.matches.reduce((sum, m) => {
+        const tip = game.tips[m.id]?.[joined.player]
+        return tip && m.result ? sum + matchPoints(game, day.id, m.id, joined.player, tip, m.result).points : sum
+      }, 0)
+    : 0
+  const team = (id: string) => game.teams.find((t) => t.id === id)
+
+  return (
+    <>
+      <h3 className="text-lg font-semibold text-white">{game.name}</h3>
+      <p className="-mt-2 text-sm text-slate-400">
+        Du tippst als <span className="font-semibold text-white">{joined.name}</span>
+        {game.season ? ` · ${game.season}` : ''}
+        <span className="ml-2 text-xs" role="status">
+          {saveState === 'saving' ? 'speichert …' : saveState === 'saved' ? '✓ gespeichert' : saveState === 'error' ? '⚠ nicht gespeichert' : ''}
+        </span>
+      </p>
+      {notice && <p className="rounded-lg bg-amber-900/40 px-3 py-2 text-sm text-amber-100">{notice}</p>}
+      {!day ? (
+        <p className="text-sm text-slate-300">Noch keine Spiele – der Spielleiter trägt sie ein. Schau später wieder vorbei.</p>
+      ) : (
+        <>
+          <div className="flex items-center gap-2">
+            <button type="button" aria-label="Voriger Spieltag" className="min-h-11 min-w-11 rounded-lg bg-slate-800 disabled:opacity-30" disabled={index <= 0} onClick={() => setDayId(days[index - 1].id)}>
+              ‹
+            </button>
+            <div className="min-w-0 flex-1 text-center">
+              <p className="truncate font-semibold text-white">{day.name}</p>
+              <p className="text-xs text-slate-400">
+                {tipped} von {day.matches.length} getippt
+                {day.matches.some((m) => m.result) ? ` · ${points} Punkte` : ''}
+              </p>
+            </div>
+            <button type="button" aria-label="Nächster Spieltag" className="min-h-11 min-w-11 rounded-lg bg-slate-800 disabled:opacity-30" disabled={index >= days.length - 1} onClick={() => setDayId(days[index + 1].id)}>
+              ›
+            </button>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {day.matches.map((m) => {
+              const locked = started(m, now)
+              const tip = game.tips[m.id]?.[joined.player]
+              const p = tip && m.result ? matchPoints(game, day.id, m.id, joined.player, tip, m.result) : null
+              const home = team(m.home)
+              const away = team(m.away)
+              return (
+                <li key={m.id} className="rounded-xl border border-slate-800 bg-slate-900 p-2">
+                  <p className="mb-1 flex flex-wrap gap-x-2 text-xs text-slate-400">
+                    <span>{kickoffText(m) || 'Termin offen'}</span>
+                    {m.competition && <span>{m.competition}</span>}
+                    {locked && !m.result && <span className="text-amber-300">läuft – Tipp gesperrt</span>}
+                    {m.result && (
+                      <span className="text-slate-200">
+                        Ergebnis {m.result.home}:{m.result.away}
+                        {p && <span className={p.exact ? 'ml-1 text-emerald-300' : p.tendency ? 'ml-1 text-emerald-200' : 'ml-1'}> · {p.points} P.</span>}
+                      </span>
+                    )}
+                  </p>
+                  <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
+                    <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
+                      <span className="truncate">{home?.name ?? '?'}</span>
+                      <TeamBadge team={home} size={24} />
+                    </span>
+                    <ScoreInput label={`${home?.name} gegen ${away?.name}`} value={tip} disabled={locked} onChange={(s) => setTip(m.id, s)} />
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <TeamBadge team={away} size={24} />
+                      <span className="truncate">{away?.name ?? '?'}</span>
+                    </span>
+                  </div>
+                  {game.jokerOn && (
+                    <button
+                      type="button"
+                      aria-pressed={joker === m.id}
+                      disabled={locked || jokerLocked}
+                      onClick={() => setJoker(day.id, joker === m.id ? null : m.id)}
+                      className={`mt-1 min-h-9 rounded-full px-3 text-xs disabled:opacity-50 ${joker === m.id ? 'bg-amber-500 font-semibold text-slate-950' : 'bg-slate-800 text-slate-300'}`}
+                    >
+                      🃏 {joker === m.id ? 'Joker – zählt doppelt' : 'Joker hier setzen'}
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      )}
+      <p className="text-xs text-slate-500">
+        Jeder Tipp wird sofort gespeichert und kann bis zum Anstoß geändert werden. Punkte: richtige Tendenz {game.rules.tendency}
+        {game.rules.homeGoals ? `, Heimtore +${game.rules.homeGoals}` : ''}
+        {game.rules.awayGoals ? `, Gasttore +${game.rules.awayGoals}` : ''}
+        {game.rules.difference ? `, Tordifferenz +${game.rules.difference}` : ''} (höchstens {maxMatchPoints(game.rules)} je Spiel){game.jokerOn ? '; dein 🃏 Joker zählt je Spieltag bei einem Spiel doppelt' : ''}.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-3 text-sm" onClick={() => void flush().then(load)}>
+          🔄 Aktualisieren
+        </button>
+        {!confirmLeave ? (
+          <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-3 text-sm text-slate-300" onClick={() => setConfirmLeave(true)}>
+            Auf diesem Gerät abmelden …
+          </button>
+        ) : (
+          <button type="button" className="min-h-11 rounded-lg bg-red-800 px-3 text-sm" onClick={leave}>
+            Wirklich abmelden (mit Name und PIN wieder rein)
+          </button>
+        )}
+      </div>
+    </>
+  )
+}

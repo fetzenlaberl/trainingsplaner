@@ -80,8 +80,29 @@ export interface TipGame {
   jokers?: Record<string, Record<string, string>>
   /** Special tips for the season (champion, top scorer …) */
   bonus?: BonusQuestion[]
+  /** Put online for fellow players (see online.ts) */
+  online?: TipOnline
   createdAt: number
   updatedAt: number
+}
+
+/** Kept at the game master's tip game (`game.online`). */
+export interface TipOnline {
+  /** Id of the online game (uuid) */
+  id: string
+  /** Join code, 6 letters/digits */
+  code: string
+  /** Secret game-master key (only stored on this device and in the backup) */
+  key: string
+  /** Server time of the last fetch of tips (ISO), missing = fetch everything */
+  since?: string
+}
+
+function tipOnlineFromData(v: unknown): TipOnline | undefined {
+  if (!v || typeof v !== 'object') return undefined
+  const o = v as Record<string, unknown>
+  if (typeof o.id !== 'string' || typeof o.code !== 'string' || typeof o.key !== 'string' || !/^[A-Z0-9]{6}$/.test(o.code) || !o.key) return undefined
+  return { id: o.id.slice(0, 60), code: o.code, key: o.key.slice(0, 100), ...(typeof o.since === 'string' ? { since: o.since.slice(0, 40) } : {}) }
 }
 
 export interface Honor {
@@ -199,6 +220,7 @@ export function tipGameFromData(value: unknown): TipGame | null {
     }
   const bonus = bonusFromData(v.bonus, playerIds)
   const gameLeague = text(v.league, MAX_COMPETITION).trim()
+  const online = tipOnlineFromData(v.online)
   return {
     id: value.id as string,
     name: text(v.name, LIMITS.name) || 'Tippspiel',
@@ -215,6 +237,7 @@ export function tipGameFromData(value: unknown): TipGame | null {
     ...(v.jokerOn === true ? { jokerOn: true as const } : {}),
     ...(Object.keys(jokers).length ? { jokers } : {}),
     ...(bonus.length ? { bonus } : {}),
+    ...(online ? { online } : {}),
     createdAt: typeof v.createdAt === 'number' ? v.createdAt : 0,
     updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : 0,
   }

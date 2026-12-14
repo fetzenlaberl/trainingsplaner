@@ -1,0 +1,24 @@
+# Online-Tippspiel einrichten (Supabase)
+
+Das Online-Tippspiel braucht einen kleinen, kostenlosen Online-Speicher bei [Supabase](https://supabase.com). Ohne ihn ist „🌐 Online“ in der App ausgeblendet; alles andere im Tippspiel geht weiter wie bisher.
+
+## Einmalig einrichten
+
+1. Auf supabase.com registrieren, „New project“, Region **Central EU (Frankfurt)**.
+2. **Authentication → Sign In / Providers**: „Allow anonymous sign-ins“ darf an oder aus sein – die App braucht es nicht.
+3. **SQL Editor → New query**: den ganzen Inhalt von [`supabase/tippspiel.sql`](../supabase/tippspiel.sql) einfügen und „Run“ drücken. Das legt die Tabellen und Funktionen an. Nochmal ausführen schadet nicht (z. B. nach einem Update dieser Datei).
+4. **Project Settings → API Keys**: Project URL und den **Publishable key** (`sb_publishable_…`) kopieren.
+5. GitHub → Repository → **Settings → Secrets and variables → Actions → Variables**: `SUPABASE_URL` und `SUPABASE_KEY` anlegen.
+6. Die nächste Veröffentlichung (Push auf `main` oder „Run workflow“) baut die App mit diesen Werten. Danach steht im Tippspiel oben „🌐 Online“ und „🔑 Mittippen“.
+
+Die URL und der Publishable key sind öffentlich gedacht. Niemand kann die Tabellen direkt lesen oder schreiben (Row Level Security ohne Regeln); die App ruft nur die Funktionen aus `tippspiel.sql` auf, und die prüfen den Spielleiter-Schlüssel bzw. die Anmeldung des Mitspielers.
+
+## Wach halten
+
+Kostenlose Supabase-Projekte schlafen nach 7 Tagen ohne Zugriff ein. Der Veröffentlichungs-Ablauf (alle 3 Stunden) ruft deshalb `tip_ping` auf. Ist das Projekt doch einmal eingeschlafen, im Supabase-Dashboard „Restore project“ drücken.
+
+## Was wo liegt
+
+- Auf dem Server: das Tippspiel ohne Tipps (Name, Saison, Regeln, Mannschaften, Spieltage mit Terminen und Ergebnissen, Spitznamen der Mitspieler, Joker an/aus), die Mitspieler-Anmeldungen (Name, PIN nur als Hash) und die online abgegebenen Tipps und Joker.
+- Beim Spielleiter: wie bisher alles im Gerät; dazu `online` mit dem geheimen Spielleiter-Schlüssel (auch in der Datensicherung – wer die Sicherung hat, kann das Online-Tippspiel verwalten).
+- Beim Mitspieler: nur die Anmeldung je Tipprunde im Browser (localStorage).

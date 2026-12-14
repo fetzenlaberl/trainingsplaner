@@ -8,6 +8,7 @@ import { applyResults, readResults, type ResultsRead } from '../../tipgame/resul
 import { fileText } from '../../tipgame/scheduleImport'
 import { applyReplies, readReplies, slipFromGame, slipMessage, slipUrl, type RepliesRead } from '../../tipgame/tipSlip'
 import { MessageDialog } from '../MessageDialog'
+import { onlineConfig } from '../../tipgame/onlineApi'
 import { buttonClass, inputClass } from '../ui'
 
 const PRIMARY = buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')
@@ -81,6 +82,13 @@ export function TipSendDialog({ game, day, onClose }: { game: TipGame; day: TipD
       <p className="text-sm text-slate-400">
         Die Mitspieler öffnen den Link (oder scannen den QR-Code), tippen in der App und schicken ihre Tipps mit „Tipps senden“ zurück. Danach hier „📥 Tipps einlesen“. Im Link stehen nur Spiele, Termine und die Namen der Mitspieler – keine Tipps, keine Punkte.
       </p>
+      {onlineConfig() && (
+        <p className="rounded-lg border border-emerald-800 bg-emerald-950/40 px-3 py-2 text-sm text-emerald-100">
+          {game.online
+            ? `Dieses Tippspiel ist online (Code ${game.online.code}): Wer über die Einladung beigetreten ist, tippt direkt in der App – dafür braucht es keinen Tippschein.`
+            : 'Einfacher: Mit „🌐 Online“ oben bekommst du einen kurzen Link für die ganze Saison. Die Mitspieler melden sich selbst an, tippen direkt, und die Tipps kommen von selbst hierher.'}
+        </p>
+      )}
       {day.matches.length === 0 ? (
         <p className="text-sm text-amber-300">Dieser Spieltag hat noch keine Spiele.</p>
       ) : (
