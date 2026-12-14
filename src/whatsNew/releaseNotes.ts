@@ -10,9 +10,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-14g',
+    id: '2026-12-14h',
     title: 'Tippspiel: Farben je Liga',
     items: ['🎨 In den Einstellungen des Tippspiels bekommt jeder Wettbewerb eine eigene Farbe – z. B. Bundesliga rot, Champions League gelb. Die Spiele zeigen sie als Streifen und Etikett, auch bei den Mitspielern online.'],
+  },
+  {
+    id: '2026-12-14g',
+    title: 'Spielerfiguren, zweifarbige Spieler und neue 3D-Felder',
+    items: [
+      '🧍 Neue Spielerfiguren im Dummy-Look mit Nummer oder Buchstabe auf der Brust (Seitenleiste, Gruppe Figuren und Dummys). In 3D stehen sie aufrecht und die Nummer ist lesbar.',
+      '◐ Runde Spieler können zweifarbig sein, z. B. halb rot und halb gelb: Spieler auswählen und „◐ Zweifarbig“ antippen.',
+      '⚽ Neue Feldart „Halbfeld (andere Seite)“ und fünf neue 3D-Feldvorlagen im Stadion-Look (Trainingsfelder → Spielfelder in Perspektive).',
+    ],
   },
   {
     id: '2026-12-14f',

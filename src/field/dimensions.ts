@@ -25,6 +25,7 @@ export const RUNOFF = 4
 export type FieldType =
   | 'full'
   | 'half'
+  | 'halfRight'
   | 'penalty'
   | 'cornerLeft'
   | 'cornerRight'
@@ -44,6 +45,7 @@ export interface Rect {
 export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   full: 'Ganzfeld',
   half: 'Halbfeld',
+  halfRight: 'Halbfeld (andere Seite)',
   penalty: 'Strafraum',
   cornerLeft: 'Ecke links',
   cornerRight: 'Ecke rechts',
@@ -57,6 +59,7 @@ export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
 export const FIELD_TYPES: FieldType[] = [
   'full',
   'half',
+  'halfRight',
   'penalty',
   'cornerLeft',
   'cornerRight',
@@ -136,6 +139,14 @@ export function getViewport(type: FieldType, area?: FieldArea): Rect {
     case 'half':
       return {
         x: -RUNOFF,
+        y: -RUNOFF,
+        width: length / 2 + RUNOFF,
+        height: width + 2 * RUNOFF,
+      }
+    case 'halfRight':
+      // The other half: from the halfway line to the right goal.
+      return {
+        x: length / 2,
         y: -RUNOFF,
         width: length / 2 + RUNOFF,
         height: width + 2 * RUNOFF,

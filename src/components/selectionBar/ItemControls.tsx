@@ -25,6 +25,8 @@ import { canBeMono } from '../../items/mono'
 import { ColorPopover } from '../Popover'
 import { buttonClass, inputClass } from '../ui'
 import { KitControls } from './KitControls'
+import { HalfColorControls } from './HalfColorControls'
+import { canHalfColor } from '../../items/palette'
 import { FacingButton, GlowColorPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SpotButton, SymbolPicker } from './LookPickers'
 import { SPOT_TYPES } from '../../items/spotlight'
 import { GOAL_VIEWS, NO_FILL_OPTION, POLE_LEANS, ROTATE_STEP, SHORT_NAME_TYPES, SYMBOL_TYPES, type Part } from './options'
@@ -101,6 +103,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
         />
       )}
       {part === 'main' && showsKit(item) && <KitControls items={[item]} shirt={COLORABLE_TYPES.includes(item.type)} />}
+      {part === 'main' && canHalfColor(item) && <HalfColorControls items={[item]} />}
 
       {part === 'more' && canTypeIn(item.type) && <TypeInButton ids={[item.id]} on={item.typeIn === true} />}
       {part === 'more' && canBeMono(item.type) && <MonoButton ids={[item.id]} on={item.mono === true} />}
@@ -232,9 +235,9 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
           {item.label.includes('\n') ? ' …' : ''}
         </button>
       )}
-      {part === 'main' && (item.type === 'player' || item.type === 'figure' || SHORT_NAME_TYPES.includes(item.type)) && (
+      {part === 'main' && (item.type === 'player' || item.type === 'figure' || item.type === 'figureDummy' || SHORT_NAME_TYPES.includes(item.type)) && (
         <LabelInput
-          caption={item.type === 'player' || item.type === 'figure' ? 'Nummer' : SHORT_NAME_TYPES.includes(item.type) ? 'Kürzel' : 'Beschriftung'}
+          caption={item.type === 'player' || item.type === 'figure' || item.type === 'figureDummy' ? 'Nummer' : SHORT_NAME_TYPES.includes(item.type) ? 'Kürzel' : 'Beschriftung'}
           value={item.label}
           onChange={(label) => setItemLabel(item.id, label)}
         />
