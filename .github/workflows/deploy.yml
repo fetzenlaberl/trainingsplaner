@@ -48,7 +48,8 @@ jobs:
       - name: Wake the online tip game
         if: vars.SUPABASE_URL != '' && vars.SUPABASE_KEY != ''
         continue-on-error: true
-        run: curl -fsS -X POST "${SUPABASE_URL%/}/rest/v1/rpc/tip_ping" -H "apikey: $SUPABASE_KEY" -H 'Content-Type: application/json' -d '{}'
+        run: |
+          curl -fsS -X POST "${SUPABASE_URL%/}/rest/v1/rpc/tip_ping" -H "apikey: $SUPABASE_KEY" -H 'Content-Type: application/json' -d '{}'
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_KEY: ${{ vars.SUPABASE_KEY }}
