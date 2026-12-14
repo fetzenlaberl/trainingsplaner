@@ -15,7 +15,7 @@ Die URL und der Publishable key sind öffentlich gedacht. Niemand kann die Tabel
 
 ## Einladungslink
 
-Der Link lautet `<App>/tipp/#CODE`. Die Seite `public/tipp/index.html` hat eigene Vorschau-Angaben (Titel „🎯 Tippspiel“, kurzer Text, Fußball-Bild `tippspiel.png`) und öffnet sofort die App. Den Link selbst zeigt WhatsApp immer als Text an – ersetzen lässt er sich nicht, nur kurz halten. WhatsApp merkt sich Vorschauen eine Weile; eine geänderte Vorschau erscheint erst bei neu geteilten Links.
+Der Link lautet `<App>/tipp/#CODE`. Die Seite `public/tipp/index.html` hat eigene Vorschau-Angaben (Titel „🎯 Tippspiel“, kurzer Text, Fetzenlaberl-Logo `logo.png`) und öffnet sofort die App. Den Link selbst zeigt WhatsApp immer als Text an – ersetzen lässt er sich nicht, nur kurz halten. WhatsApp merkt sich Vorschauen eine Weile; eine geänderte Vorschau erscheint erst bei neu geteilten Links.
 
 ## Wach halten
 
