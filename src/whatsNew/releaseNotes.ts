@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-14h',
+    title: 'Tippspiel: Alle gegen den Experten',
+    items: [
+      '🎓 In den Einstellungen den Expertentipp einschalten: Seine Tipps trägst du bei jedem Spieltag ein oder lässt sie mit „🧮 Ausrechnen“ berechnen.',
+      'Jeder Spieltag zeigt, wer den Experten geschlagen hat, die Rangliste zählt mit – auf Wunsch mit Bonuspunkten. Online sehen die Mitspieler seinen Tipp erst ab Anstoß.',
+    ],
+  },
+  {
     id: '2026-12-14g',
     title: 'Tippspiel: Farben je Liga',
     items: ['🎨 In den Einstellungen des Tippspiels bekommt jeder Wettbewerb eine eigene Farbe – z. B. Bundesliga rot, Champions League gelb. Die Spiele zeigen sie als Streifen und Etikett, auch bei den Mitspielern online.'],

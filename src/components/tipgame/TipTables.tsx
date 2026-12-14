@@ -1,3 +1,4 @@
+import { TipExpertSeason } from './TipExpert'
 import { useState } from 'react'
 import { rankingMessage } from '../../tipgame/tipFormat'
 import { MessageDialog } from '../MessageDialog'
@@ -13,6 +14,7 @@ const head = 'px-2 pb-1.5 text-right font-semibold'
 export function TipRanking({ game }: { game: TipGame }) {
   const rows = ranking(game)
   const hasBonus = !!game.bonus?.some((q) => q.answer.trim())
+  const hasDuel = !!game.expert?.bonus
   const finished = game.days.reduce((n, d) => n + d.matches.filter((m) => m.result).length, 0)
   const [message, setMessage] = useState(false)
   const lastDay = [...game.days].reverse().find((d) => d.matches.some((m) => m.result))
@@ -64,6 +66,11 @@ export function TipRanking({ game }: { game: TipGame }) {
                   Sonder
                 </th>
               )}
+              {hasDuel && (
+                <th className={head} title="Bonus für Spieltage, an denen der Experte geschlagen wurde (in den Punkten enthalten)">
+                  🎓
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -82,6 +89,7 @@ export function TipRanking({ game }: { game: TipGame }) {
                 <td className={num}>{r.daysTipped}</td>
                 <td className={`${num} text-amber-300`}>{r.dayWins || ''}</td>
                 {hasBonus && <td className={num}>{r.bonus || ''}</td>}
+                {hasDuel && <td className={num}>{r.duel || ''}</td>}
               </tr>
             ))}
           </tbody>
@@ -93,6 +101,7 @@ export function TipRanking({ game }: { game: TipGame }) {
         {game.rules.awayGoals ? `, Gasttore richtig +${game.rules.awayGoals}` : ''}
         {game.rules.difference ? `, Tordifferenz richtig +${game.rules.difference}` : ''} (höchstens {maxMatchPoints(game.rules)}). Bei gleichen Punkten entscheiden Volltreffer, dann die Tendenzen.
       </p>
+      <TipExpertSeason game={game} />
     </div>
   )
 }

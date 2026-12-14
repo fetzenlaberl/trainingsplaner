@@ -5,6 +5,7 @@
 // only with the right tendency. Optional joker: per match day one match per player counts twice.
 
 import { bonusFromData, bonusPoints, type BonusQuestion } from './tipBonus'
+import { expertBonusPoints, expertFromData, type TipExpert } from './tipExpert'
 
 export interface TipRules {
   tendency: number
@@ -84,6 +85,8 @@ export interface TipGame {
   online?: TipOnline
   /** Color per competition (name as in competitionOf, '' = matches without one), e.g. { "Bundesliga": "#dc2626" } */
   colors?: Record<string, string>
+  /** Expert tip: one extra tipper everybody plays against per match day (see tipExpert.ts) */
+  expert?: TipExpert
   createdAt: number
   updatedAt: number
 }
@@ -227,6 +230,7 @@ export function tipGameFromData(value: unknown): TipGame | null {
   if (isRecord(v.colors))
     for (const [name, color] of Object.entries(v.colors))
       if (name.length <= MAX_COMPETITION && typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color) && Object.keys(colors).length < MAX_COLORS) colors[name] = color.toLowerCase()
+  const expert = expertFromData(v.expert, new Set(days.flatMap((d) => d.matches.map((m) => m.id))))
   return {
     id: value.id as string,
     name: text(v.name, LIMITS.name) || 'Tippspiel',
@@ -245,6 +249,7 @@ export function tipGameFromData(value: unknown): TipGame | null {
     ...(bonus.length ? { bonus } : {}),
     ...(online ? { online } : {}),
     ...(Object.keys(colors).length ? { colors } : {}),
+    ...(expert ? { expert } : {}),
     createdAt: typeof v.createdAt === 'number' ? v.createdAt : 0,
     updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : 0,
   }
@@ -436,11 +441,13 @@ export interface RankingRow {
   dayWins: number
   /** Points from special tips (included in `points`) */
   bonus: number
+  /** Bonus points for match days the player beat the expert (included in points) */
+  duel: number
 }
 
 /** The ranking: points, then exact hits, then right tendencies, then name. */
 export function ranking(game: TipGame): RankingRow[] {
-  const rows: RankingRow[] = game.players.map((p) => ({ playerId: p.id, name: p.name, rank: 0, points: 0, tipped: 0, tendencies: 0, exact: 0, quote: null, daysTipped: 0, dayWins: 0, bonus: 0 }))
+  const rows: RankingRow[] = game.players.map((p) => ({ playerId: p.id, name: p.name, rank: 0, points: 0, tipped: 0, tendencies: 0, exact: 0, quote: null, daysTipped: 0, dayWins: 0, bonus: 0, duel: 0 }))
   const byId = new Map(rows.map((r) => [r.playerId, r]))
   for (const day of game.days) {
     const tippedDay = new Set<string>()
@@ -461,9 +468,11 @@ export function ranking(game: TipGame): RankingRow[] {
     for (const id of dayWinners(game, day)) byId.get(id)!.dayWins++
   }
   const extra = bonusPoints(game)
+  const duel = expertBonusPoints(game)
   for (const r of rows) {
     r.bonus = extra[r.playerId] ?? 0
-    r.points += r.bonus
+    r.duel = duel[r.playerId] ?? 0
+    r.points += r.bonus + r.duel
   }
   for (const r of rows) if (r.tipped) r.quote = Math.round((r.tendencies / r.tipped) * 100)
   rows.sort((a, b) => b.points - a.points || b.exact - a.exact || b.tendencies - a.tendencies || a.name.localeCompare(b.name, 'de'))

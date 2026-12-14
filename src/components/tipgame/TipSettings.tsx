@@ -3,6 +3,7 @@ import { createId } from '../../teams/match'
 import { competitions, findTeam, maxMatchPoints, MAX_COMPETITION, MAX_POINTS_RULE, shortName, TEAM_COLORS, teamInUse, withCompetitionColor, withoutPlayer, type TipGame, type TipRules, type TipTeam } from '../../tipgame/tipGame'
 import { buttonClass, dangerButtonClass, inputClass } from '../ui'
 import { CompetitionChip, TeamBadge } from './TipParts'
+import { TipExpertSettings } from './TipExpert'
 import { TipLeagues } from './TipLeagues'
 import { TipScheduleImport } from './TipScheduleImport'
 import { useTipLeagues } from './useTipLeagues'
@@ -154,6 +155,8 @@ export function TipSettings({ game, onChange, onDelete }: { game: TipGame; onCha
           </ul>
         </section>
       )}
+
+      <TipExpertSettings game={game} onChange={onChange} />
 
       <section aria-label="Punkte" className={box}>
         <h3 className="text-sm font-semibold text-white">Punkte je Spiel</h3>

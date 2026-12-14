@@ -250,6 +250,22 @@ end
 $$;
 
 /** What a fellow player sees: the game (without other players' tips), the own tips and jokers. */
+/**
+ * The tip game as fellow players see it: the expert's tips ("expert" → "tips") only for matches that
+ * have kicked off or have a result, so nobody can copy them.
+ */
+create or replace function public.tip_member_data(p_game uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select case when jsonb_typeof(g.data -> 'expert' -> 'tips') = 'object' then
+    jsonb_set(g.data, '{expert,tips}', coalesce((
+      select jsonb_object_agg(e.key, e.value) from jsonb_each(g.data -> 'expert' -> 'tips') e
+      where exists (select 1 from public.tip_matches tm where tm.game_id = g.id and tm.match_id = e.key and tm.kickoff <= now())
+         or exists (select 1 from jsonb_array_elements(g.data -> 'days') d, jsonb_array_elements(d -> 'matches') m
+                    where m ->> 'id' = e.key and jsonb_typeof(m -> 'result') = 'object')), '{}'))
+  else g.data end
+  from public.tip_games g where g.id = p_game
+$$;
+
 create or replace function public.tip_member_state(p_game uuid, p_token text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -262,7 +278,7 @@ begin
     'now', now(),
     'player', v_player,
     'name', (select name from public.tip_members where game_id = p_game and player_id = v_player),
-    'data', (select data from public.tip_games where id = p_game),
+    'data', public.tip_member_data(p_game),
     'tips', coalesce((select jsonb_agg(jsonb_build_object('m', match_id, 'h', home, 'a', away)) from public.tip_tips
                       where game_id = p_game and player_id = v_player and home is not null), '[]'),
     'jokers', coalesce((select jsonb_object_agg(day_id, match_id) from public.tip_jokers
@@ -334,12 +350,16 @@ $$;
 create or replace function public.tip_ping() returns text
 language sql stable set search_path = '' as $$ select 'ok'::text $$;
 
+/** What this server version can do; the app only sends the expert's tips when "expert" is true. */
+create or replace function public.tip_features() returns jsonb
+language sql stable set search_path = '' as $$ select '{"expert": true}'::jsonb $$;
+
 -- ------------------------------------------------------------------ who may call what
 
-revoke execute on function public.tip_hash(text), public.tip_secret(), public.tip_kickoff(text, text), public.tip_is_owner(uuid, text), public.tip_player(uuid, text),
+revoke execute on function public.tip_hash(text), public.tip_secret(), public.tip_kickoff(text, text), public.tip_is_owner(uuid, text), public.tip_player(uuid, text), public.tip_member_data(uuid),
   public.tip_publish(jsonb, uuid, text), public.tip_owner_pull(uuid, text, timestamptz), public.tip_unpublish(uuid, text), public.tip_owner_reset(uuid, text, text),
-  public.tip_join(text, text, text), public.tip_member_state(uuid, text), public.tip_save(uuid, text, jsonb, jsonb), public.tip_ping()
+  public.tip_join(text, text, text), public.tip_member_state(uuid, text), public.tip_save(uuid, text, jsonb, jsonb), public.tip_ping(), public.tip_features()
   from public, anon, authenticated;
 grant execute on function public.tip_publish(jsonb, uuid, text), public.tip_owner_pull(uuid, text, timestamptz), public.tip_unpublish(uuid, text), public.tip_owner_reset(uuid, text, text),
-  public.tip_join(text, text, text), public.tip_member_state(uuid, text), public.tip_save(uuid, text, jsonb, jsonb), public.tip_ping()
+  public.tip_join(text, text, text), public.tip_member_state(uuid, text), public.tip_save(uuid, text, jsonb, jsonb), public.tip_ping(), public.tip_features()
   to anon, authenticated;

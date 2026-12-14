@@ -148,6 +148,11 @@ export function TipOnlineDialog({
             </p>
           )}
           <p className={`text-center text-xs ${status.error ? 'text-amber-300' : 'text-slate-400'}`}>{statusText(status) || 'Noch nicht abgeglichen.'}</p>
+          {status.expertWaiting && (
+            <p className="rounded-lg bg-amber-900/30 px-2 py-1.5 text-xs text-amber-200">
+              🎓 Die Expertentipps gehen noch nicht online: Der Server muss sie bis zum Anstoß verstecken können. Dazu einmal die neue Datei <code>supabase/tippspiel.sql</code> im Supabase SQL Editor ausführen (siehe Anleitung „Tippspiel online“).
+            </p>
+          )}
           <p className="text-xs text-slate-500">
             Die Einladung reicht einmal für die ganze Saison: neue Spieltage sehen die Mitspieler von selbst. Spiele, Termine und Ergebnisse schickt die App nach jeder Änderung mit; neue Tipps holt sie jede Minute, solange das Tippspiel offen ist. Nach dem Anstoß sperrt der Server die Tipps; was du hier selbst einträgst, bleibt, bis der Mitspieler online etwas ändert.
           </p>

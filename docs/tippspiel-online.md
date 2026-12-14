@@ -13,6 +13,10 @@ Das Online-Tippspiel braucht einen kleinen, kostenlosen Online-Speicher bei [Sup
 
 Die URL und der Publishable key sind öffentlich gedacht. Niemand kann die Tabellen direkt lesen oder schreiben (Row Level Security ohne Regeln); die App ruft nur die Funktionen aus `tippspiel.sql` auf, und die prüfen den Spielleiter-Schlüssel bzw. die Anmeldung des Mitspielers.
 
+## Expertentipp
+
+Seit dem Expertentipp gibt es die Server-Funktionen `tip_member_data` und `tip_features`: Mitspieler bekommen die Tipps des Experten nur für Spiele, die angepfiffen sind oder ein Ergebnis haben. Wer das Online-Tippspiel schon vorher eingerichtet hat, führt `supabase/tippspiel.sql` **einmal neu** im SQL Editor aus. Bis dahin schickt die App die Expertentipps gar nicht mit (Hinweis im Fenster „🌐 Online“).
+
 ## Einladungslink
 
 Der Link lautet `<App>/tipp/?v2#CODE`. Die Seite `public/tipp/index.html` hat eigene Vorschau-Angaben (Titel „🎯 Tippspiel“, kurzer Text, Fetzenlaberl-Logo `logo.png`) und öffnet sofort die App. Den Link selbst zeigt WhatsApp immer als Text an – ersetzen lässt er sich nicht, nur kurz halten. WhatsApp merkt sich Vorschauen eine Weile; deshalb nach jeder Änderung an Titel, Text oder Bild `INVITE_PREVIEW_VERSION` in `src/tipgame/online.ts` erhöhen – das macht den Link zu einer neuen Adresse, für die WhatsApp die Vorschau frisch holt.

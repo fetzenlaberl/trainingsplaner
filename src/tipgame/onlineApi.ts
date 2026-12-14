@@ -69,3 +69,17 @@ export async function rpc<T>(fn: string, args: Record<string, unknown>, config =
   }
   return data as T
 }
+
+let features: Promise<{ expert: boolean }> | null = null
+
+/** What the server can do (asked once per page load; an older server answers "nothing"). */
+export function serverFeatures(): Promise<{ expert: boolean }> {
+  features ??= rpc<{ expert?: unknown }>('tip_features', {}).then(
+    (f) => ({ expert: f?.expert === true }),
+    () => {
+      features = null
+      return { expert: false }
+    },
+  )
+  return features
+}
