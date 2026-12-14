@@ -70,6 +70,8 @@ export interface Camera {
 export interface Kit {
   shorts?: string
   socks?: string
+  /** Second color of a round player symbol: the right half (version 67) */
+  half?: string
 }
 
 /** Pose of a player figure (item type 'figure'). */

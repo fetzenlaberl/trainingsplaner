@@ -88,7 +88,9 @@ export function elementActions(set: SetDrill, get: GetDrill): Pick<DrillState, '
         item.type === 'marker' && (item.label === NEXT_LETTER_LABEL || item.label === NEXT_NUMBER_LABEL)
           ? nextMarkerValue(items, item.label === NEXT_LETTER_LABEL ? MARKER_LETTERS : MARKER_NUMBERS)
           : item.label === NEXT_LETTER_LABEL
-          ? nextPlayerLetter(items, item.color, item.shape ?? 'circle')
+          ? nextPlayerLetter(items, item.color, item.shape ?? 'circle', item.type)
+          : item.label === NEXT_NUMBER_LABEL
+          ? String(nextPlayerNumber(items, item.color, item.shape ?? 'circle', item.type))
           : (item.label ??
             (item.type === 'player' ? String(nextPlayerNumber(items, item.color, item.shape ?? 'circle')) : ''))
       const newItem: Item = {

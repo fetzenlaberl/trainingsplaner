@@ -8,6 +8,8 @@ import { ColorPopover, Popover, PopoverSection } from '../Popover'
 import { buttonClass, dangerButtonClass } from '../ui'
 import { AlphaSlider } from './AlphaSlider'
 import { KitControls } from './KitControls'
+import { HalfColorControls } from './HalfColorControls'
+import { canHalfColor } from '../../items/palette'
 import { AllScenesButton } from './AllScenesButton'
 import { LockButton } from './LockButton'
 import { TiltPopover } from './TiltPopover'
@@ -107,6 +109,7 @@ export function MultiControls() {
       {typeLines.length > 0 && <LineTypeSelect lines={typeLines} />}
       {numberedLines.length > 0 && <StepLookPopover lines={numberedLines} />}
       {items.some(showsKit) && <KitControls items={items.filter(showsKit)} />}
+      {items.some(canHalfColor) && <HalfColorControls items={items.filter(canHalfColor)} />}
       {grassItems.length > 1 && <GrassButton items={grassItems} />}
       {tiltItems.length > 0 && view3d && <TiltPopover items={tiltItems} />}
       {typeItems.length > 0 && <TypeInButton ids={ids(typeItems)} on={typeItems.every((i) => i.typeIn === true)} />}

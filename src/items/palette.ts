@@ -203,6 +203,10 @@ export const ITEM_TEMPLATES: ItemTemplate[] = [
   { key: 'dummy', name: 'Dummy', item: { type: 'dummy', color: '#2563eb' } },
   { key: 'pole-dummy', name: 'Stangendummy', item: { type: 'poleDummy', color: '#f97316', size: 1.6 } },
   { key: 'figure-dummy', name: 'Figurendummy', item: { type: 'figureDummy', color: '#2563eb', size: 1.6 } },
+  // Player figures in the dummy look with a number or letter on the chest (also readable in 3D).
+  { key: 'figure-player-red', name: 'Spielerfigur Rot (Nummer)', item: { type: 'figureDummy', color: TEAM_COLORS.red, size: 1.6, label: NEXT_NUMBER_LABEL } },
+  { key: 'figure-player-blue', name: 'Spielerfigur Blau (Nummer)', item: { type: 'figureDummy', color: TEAM_COLORS.blue, size: 1.6, label: NEXT_NUMBER_LABEL } },
+  { key: 'figure-player-yellow', name: 'Spielerfigur Gelb (Buchstabe)', item: { type: 'figureDummy', color: '#facc15', size: 1.6, label: NEXT_LETTER_LABEL } },
   // Player figures seen from the side are no longer offered (they stay in old drills and templates).
   { key: 'flag-pole', name: 'Fahne mit Stange', item: { type: 'flagPole', color: '#dc2626', size: 1.4 } },
   { key: 'disc-pole-left', name: 'Stange auf Teller links', item: { type: 'discPole', color: '#facc15', size: 1.4, lean: 'left' } },
@@ -347,6 +351,11 @@ export const COLORABLE_TYPES: ItemType[] = [
 export const KIT_TYPES: ItemType[] = ['player', 'figure', 'refereeFigure', 'assistantFigure']
 
 /** True if the item shows the shorts and socks: figures always, players as jersey. */
+/** Round player symbols that can get a second color (`kit.half`). */
+export function canHalfColor(item: Pick<Item, 'type' | 'shape' | 'symbol'>): boolean {
+  return item.type === 'player' && (item.shape ?? 'circle') === 'circle' && item.symbol !== 'outline'
+}
+
 export function showsKit(item: Pick<Item, 'type' | 'shape'>): boolean {
   return item.type === 'player' ? item.shape === 'shirt' : KIT_TYPES.includes(item.type)
 }

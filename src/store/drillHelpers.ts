@@ -28,10 +28,10 @@ export function createId(prefix: string): string {
 export const FIRST_PLAYER_NUMBER = 2
 
 /** Next free shirt number for players of the given color and shape (e.g. red triangles count separately). */
-export function nextPlayerNumber(items: Item[], color: string, shape: PlayerShape = 'circle'): number {
+export function nextPlayerNumber(items: Item[], color: string, shape: PlayerShape = 'circle', type: Item['type'] = 'player'): number {
   let max = FIRST_PLAYER_NUMBER - 1
   for (const item of items) {
-    if (item.type !== 'player' || item.color !== color || item.shape !== shape) continue
+    if (item.type !== type || item.color !== color || item.shape !== shape) continue
     const n = Number.parseInt(item.label, 10)
     if (!Number.isNaN(n) && n > max) max = n
   }
@@ -48,9 +48,9 @@ export function nextMarkerValue(items: Item[], values: string[]): string {
   return values.find((v) => !used.includes(v)) ?? values[used.length % values.length]
 }
 
-export function nextPlayerLetter(items: Item[], color: string, shape: PlayerShape = 'circle'): string {
+export function nextPlayerLetter(items: Item[], color: string, shape: PlayerShape = 'circle', type: Item['type'] = 'player'): string {
   const used = new Set(
-    items.filter((i) => i.type === 'player' && i.color === color && i.shape === shape).map((i) => i.label),
+    items.filter((i) => i.type === type && i.color === color && i.shape === shape).map((i) => i.label),
   )
   for (let code = 65; code <= 90; code++) {
     const letter = String.fromCharCode(code)
