@@ -1,5 +1,6 @@
 import { Circle, Ellipse, Group, Line, Rect } from 'react-konva'
-import { shadeColor } from '../items/colors'
+import { contrastTextColor, shadeColor } from '../items/colors'
+import { MeterText } from './MeterText'
 
 // Training dummies seen slightly from above (own drawings). They always stand upright
 // on screen; the caller turns them back against the view rotation.
@@ -35,7 +36,7 @@ export function PoleDummyShape({ color }: { color: string }) {
 }
 
 /** Figure dummy (mannequin): head, shoulders and body on a foot, with shadow. */
-export function FigureDummyShape({ color }: { color: string }) {
+export function FigureDummyShape({ color, label = '' }: { color: string; label?: string }) {
   const bottom = 1.1
   const body = [-0.42, -0.55, 0.42, -0.55, 0.3, 0.75, 0.12, 0.75, 0.12, bottom - 0.05, -0.12, bottom - 0.05, -0.12, 0.75, -0.3, 0.75]
   return (
@@ -44,6 +45,25 @@ export function FigureDummyShape({ color }: { color: string }) {
       <Ellipse y={bottom} radiusX={0.5} radiusY={0.17} fill="#1f2937" />
       <Line points={body} closed tension={0.15} {...sideGradient(color, -0.42, 0.42)} stroke="rgba(0,0,0,0.35)" strokeWidth={0.03} />
       <Circle y={-0.85} radius={0.24} {...sideGradient(color, -0.24, 0.24)} stroke="rgba(0,0,0,0.35)" strokeWidth={0.03} />
+      {/* Number or letter on the chest, as on a shirt */}
+      {label && (
+        <MeterText
+          text={label}
+          x={-0.4}
+          y={-0.5}
+          width={0.8}
+          height={0.7}
+          align="center"
+          verticalAlign="middle"
+          fontSize={label.length > 1 ? 0.42 : 0.52}
+          fontStyle="bold"
+          fill={contrastTextColor(color)}
+          stroke={contrastTextColor(color) === '#ffffff' ? 'rgba(15,23,42,0.55)' : 'rgba(255,255,255,0.5)'}
+          strokeWidth={0.04}
+          fillAfterStrokeEnabled
+          wrap="none"
+        />
+      )}
     </Group>
   )
 }

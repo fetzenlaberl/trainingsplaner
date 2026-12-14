@@ -120,7 +120,7 @@ export interface DrillOptions {
 }
 
 /** Drill on the big pitch or half pitch, shown upright (own goal at the bottom). */
-export function pitchDrill(title: string, fieldType: 'full' | 'half', b: Builder, o: DrillOptions): Drill {
+export function pitchDrill(title: string, fieldType: 'full' | 'half' | 'halfRight', b: Builder, o: DrillOptions): Drill {
   const drill = emptyDrill()
   return {
     ...drill,
