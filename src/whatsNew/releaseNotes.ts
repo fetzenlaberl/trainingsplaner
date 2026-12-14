@@ -10,6 +10,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-14e',
+    title: 'Tippspiel: Schließen für Mitspieler',
+    items: ['✕ Wer über die Einladung tippt, hat oben „Schließen“: speichert die Tipps und endet mit „Fertig“ statt im Trainingsplaner.'],
+  },
+  {
     id: '2026-12-14d',
     title: 'Schönere Tippspiel-Einladung',
     items: ['⚽ Der Einladungslink zeigt in WhatsApp jetzt „🎯 Tippspiel“ mit einem Fußball statt der Trainingsplaner-Beschreibung, und die Einladung ist kürzer.'],
