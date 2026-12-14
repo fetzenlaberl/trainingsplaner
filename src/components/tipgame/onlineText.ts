@@ -4,11 +4,9 @@ import type { OnlineStatus } from './useTipOnlineSync'
 export function inviteMessage(game: TipGame, code: string, link: string): string {
   return [
     `🎯 ${game.name}${game.season ? ` ${game.season}` : ''} – tipp mit!`,
-    '',
-    `👉 ${link}`,
-    '',
-    `Link öffnen, Namen eingeben und eine eigene 4-stellige PIN ausdenken – fertig. Getippt wird direkt in der App, bis zum Anstoß jedes Spiels. Neues Handy? Gleicher Name, gleiche PIN.`,
-    `(Code zum Eintippen: ${code})`,
+    'Namen und eine eigene 4-stellige PIN eingeben, fertig. Getippt wird bis zum Anstoß.',
+    `⚽ ${link}`,
+    `(Code: ${code})`,
   ].join('\n')
 }
 
