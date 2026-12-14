@@ -17,12 +17,18 @@ export function cleanCode(text: string): string | null {
 }
 
 /**
- * Short link for the group: "<app>tipp/#K7M2QX". That page has its own preview in WhatsApp
+ * Raise when the invite preview (title, text, picture in public/tipp/) changes: WhatsApp keeps a
+ * preview per address for a long time, and the "?v…" part makes it a new address.
+ */
+export const INVITE_PREVIEW_VERSION = 2
+
+/**
+ * Short link for the group: "<app>tipp/?v2#K7M2QX". That page has its own preview in WhatsApp
  * (title "Tippspiel", a ball) and opens the app with "#tipprunde=K7M2QX".
  */
 export function joinLink(code: string, base: string): string {
   const app = base.replace(/[#?].*$/, '').replace(/[^/]*$/, '')
-  return `${app}tipp/#${code}`
+  return `${app}tipp/?v${INVITE_PREVIEW_VERSION}#${code}`
 }
 
 /** The code of a join link in the address, null without. */
