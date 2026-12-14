@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applySchedule, parseSchedule } from './scheduleImport'
 import {
+  competitionColor,
   createTipGame,
   currentDay,
   dayDeadline,
@@ -17,6 +18,7 @@ import {
   tipPoints,
   withoutDay,
   withoutPlayer,
+  withCompetitionColor,
   withTip,
   type TipGame,
 } from './tipGame'
@@ -126,6 +128,20 @@ describe('tip game data', () => {
     expect(read.tips.m2).toEqual({ p: { home: 1, away: 1 } })
     expect(read.rules).toEqual(DEFAULT_RULES)
     expect(tipGameFromData({ name: 'x' })).toBeNull()
+  })
+
+  it('keeps a color per competition', () => {
+    let g = { ...sample(), league: 'Liga' }
+    g.days[0].matches[0].competition = 'Pokal'
+    g = withCompetitionColor(g, 'Pokal', '#eab308', 5)
+    g = withCompetitionColor(g, 'Liga', '#dc2626', 6)
+    expect(competitionColor(g, g.days[0].matches[0])).toBe('#eab308')
+    expect(competitionColor(g, g.days[0].matches[1])).toBe('#dc2626')
+    expect(tipGameFromData(JSON.parse(JSON.stringify(g)))!.colors).toEqual({ Pokal: '#eab308', Liga: '#dc2626' })
+    expect(tipGameFromData({ ...JSON.parse(JSON.stringify(g)), colors: { Pokal: 'rot', Liga: '#DC2626' } })!.colors).toEqual({ Liga: '#dc2626' })
+    g = withCompetitionColor(withCompetitionColor(g, 'Pokal', null, 7), 'Liga', null, 8)
+    expect(g.colors).toBeUndefined()
+    expect(competitionColor(g, g.days[0].matches[0])).toBeUndefined()
   })
 
   it('knows short names, teams, kick-offs and the current day', () => {

@@ -38,7 +38,11 @@ export function codeFromHash(hash: string): string | null {
 }
 
 /** What the server keeps of a tip game: everything but tips, jokers, special tips and prizes. */
-export function publicGameData(game: TipGame) {
+/**
+ * What fellow players get. The expert's tips only go along when the server hides them until kick-off
+ * (`withExpert`, server function tip_features since the expert tip).
+ */
+export function publicGameData(game: TipGame, withExpert = false) {
   return {
     name: game.name,
     season: game.season,
@@ -48,6 +52,8 @@ export function publicGameData(game: TipGame) {
     players: game.players,
     ...(game.league ? { league: game.league } : {}),
     ...(game.jokerOn ? { jokerOn: true } : {}),
+    ...(game.colors ? { colors: game.colors } : {}),
+    ...(withExpert && game.expert ? { expert: game.expert } : {}),
   }
 }
 

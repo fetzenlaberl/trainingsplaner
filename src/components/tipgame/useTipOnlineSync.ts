@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { applyPull, publicGameData, type OwnerPull, type PullSummary } from '../../tipgame/online'
-import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
+import { onlineConfig, OnlineError, rpc, serverFeatures } from '../../tipgame/onlineApi'
 import type { TipGame } from '../../tipgame/tipGame'
 
 export interface OnlineStatus {
@@ -10,6 +10,8 @@ export interface OnlineStatus {
   error: string | null
   /** What the last fetch brought */
   last: PullSummary | null
+  /** The game has an expert but the server is too old to hide his tips: they are not sent */
+  expertWaiting?: boolean
 }
 
 const PULL_EVERY = 60_000
@@ -70,8 +72,20 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
     }
   }, [onlineId, pull])
 
+  // the expert's tips only go online when the server hides them until kick-off
+  const [expertOk, setExpertOk] = useState<boolean | null>(null)
+  const wantsExpert = !!online && !!game?.expert
+  useEffect(() => {
+    if (!wantsExpert) return
+    let live = true
+    void serverFeatures().then((f) => live && setExpertOk(f.expert))
+    return () => {
+      live = false
+    }
+  }, [wantsExpert])
+
   // send the game a moment after a change of matches, teams, players or rules
-  const data = online && game ? JSON.stringify(publicGameData(game)) : null
+  const data = online && game ? JSON.stringify(publicGameData(game, expertOk === true)) : null
   const onlineKey = online?.key
   useEffect(() => {
     if (!onlineId || !onlineKey || data === null) return
@@ -94,5 +108,5 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
     if (g.online) published.current.set(g.online.id, JSON.stringify(publicGameData(g)))
   }, [])
 
-  return { status, pull, markPublished }
+  return { status: wantsExpert && expertOk === false ? { ...status, expertWaiting: true } : status, pull, markPublished }
 }

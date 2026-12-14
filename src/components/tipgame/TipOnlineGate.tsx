@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
 import { cleanCode, codeFromHash, loadJoined, memberGame, saveJoined, withJoined, type JoinedGame, type MemberState } from '../../tipgame/online'
 import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
-import { currentDay, jokerOf, kickoffText, matchPoints, maxMatchPoints, started, type Score, type TipGame } from '../../tipgame/tipGame'
+import { expertDayPoints } from '../../tipgame/tipExpert'
+import { competitionColor, competitionOf, currentDay, jokerOf, kickoffText, matchPoints, maxMatchPoints, started, type Score, type TipGame } from '../../tipgame/tipGame'
 import { inputClass } from '../ui'
-import { ScoreInput, TeamBadge } from './TipParts'
+import { CompetitionChip, ScoreInput, TeamBadge } from './TipParts'
 import { OPEN_EVENT } from './tipRound'
 
 
@@ -368,6 +369,7 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
       }, 0)
     : 0
   const team = (id: string) => game.teams.find((t) => t.id === id)
+  const expertPoints = day && game.expert ? expertDayPoints(game, day) : null
 
   return (
     <>
@@ -394,6 +396,12 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
                 {tipped} von {day.matches.length} getippt
                 {day.matches.some((m) => m.result) ? ` · ${points} Punkte` : ''}
               </p>
+              {game.expert && expertPoints !== null && day.matches.some((m) => m.result && game.tips[m.id]?.[joined.player]) && (
+                <p className="text-xs text-amber-200">
+                  🎓 Du {points} : {expertPoints} {game.expert.name}
+                  {points > expertPoints ? ' – geschlagen! ✅' : points === expertPoints ? ' – gleichauf 🤝' : ''}
+                </p>
+              )}
             </div>
             <button type="button" aria-label="Nächster Spieltag" className="min-h-11 min-w-11 rounded-lg bg-slate-800 disabled:opacity-30" disabled={index >= days.length - 1} onClick={() => setDayId(days[index + 1].id)}>
               ›
@@ -407,15 +415,20 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
               const home = team(m.home)
               const away = team(m.away)
               return (
-                <li key={m.id} className="rounded-xl border border-slate-800 bg-slate-900 p-2">
+                <li key={m.id} className="rounded-xl border border-l-4 border-slate-800 bg-slate-900 p-2" style={competitionColor(game, m) ? { borderLeftColor: competitionColor(game, m) } : undefined}>
                   <p className="mb-1 flex flex-wrap gap-x-2 text-xs text-slate-400">
                     <span>{kickoffText(m) || 'Termin offen'}</span>
-                    {m.competition && <span>{m.competition}</span>}
+                    {m.competition && <CompetitionChip name={competitionOf(game, m)} color={competitionColor(game, m)} />}
                     {locked && !m.result && <span className="text-amber-300">läuft – Tipp gesperrt</span>}
                     {m.result && (
                       <span className="text-slate-200">
                         Ergebnis {m.result.home}:{m.result.away}
                         {p && <span className={p.exact ? 'ml-1 text-emerald-300' : p.tendency ? 'ml-1 text-emerald-200' : 'ml-1'}> · {p.points} P.</span>}
+                      </span>
+                    )}
+                    {game.expert?.tips[m.id] && (
+                      <span className="text-amber-200">
+                        🎓 {game.expert.name}: {game.expert.tips[m.id].home}:{game.expert.tips[m.id].away}
                       </span>
                     )}
                   </p>
