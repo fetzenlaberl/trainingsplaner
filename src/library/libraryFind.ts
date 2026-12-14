@@ -69,7 +69,7 @@ export const FIELD_SIZE_CLASSES: { key: FieldSizeClass; name: string }[] = [
  */
 export function fieldSizeClass(drill: Pick<Drill, 'fieldType' | 'pitch'>): FieldSizeClass {
   const type = drill.fieldType
-  if (type === 'full' || type === 'half') return 'big'
+  if (type === 'full' || type === 'half' || type === 'halfRight') return 'big'
   if (type === 'penalty' || type === 'cornerLeft' || type === 'cornerRight' || type in SMALL_FIELDS) return 'medium'
   const size = fieldSize(type, drill.pitch.area)
   const longest = Math.max(size.length, size.width)

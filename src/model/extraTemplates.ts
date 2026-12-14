@@ -82,7 +82,7 @@ import {
   widthAndDepth,
 } from './extraTemplates/tactics'
 import { compactSquare, finishingPerspective, pressureBeforeBox, preparationPerspective, wingOneVsOne } from './extraTemplates/perspective'
-import { perspectiveFinishingField, perspectiveHalfField, perspectiveLongField, perspectiveSquareField, perspectiveTvThird } from './extraTemplates/perspectiveFields'
+import { perspectiveFinishingField, perspectiveHalfField, perspectiveLongField, perspectiveRondoSquare, perspectiveSmallSided, perspectiveSquareField, perspectiveStadiumAttack, perspectiveStadiumFull, perspectiveStadiumHalf, perspectiveTvThird } from './extraTemplates/perspectiveFields'
 import {
   funinoField,
   hallHandball,
@@ -221,6 +221,11 @@ export const EXTRA_TEMPLATES: ExtraTemplate[] = [
   { key: 'pfLong', group: 'perspectiveFields', name: 'Langes Feld mit Spielzone', hint: '20 × 45 m, Hütchenfeld, leicht gedreht', build: perspectiveLongField },
   { key: 'pfSquare', group: 'perspectiveFields', name: 'Quadrat im Quadrat', hint: '35 × 40 m, innen 16 × 16 m', build: perspectiveSquareField },
   { key: 'pfTv', group: 'perspectiveFields', name: 'Angriffsdrittel (TV-Blick)', hint: '68 × 35 m, flach von hinten', build: perspectiveTvThird },
+  { key: 'pfStadiumFull', group: 'perspectiveFields', name: 'Ganzes Feld im Stadion', hint: '105 × 68 m, Stadion-Rasen mit Bande', build: perspectiveStadiumFull },
+  { key: 'pfStadiumHalf', group: 'perspectiveFields', name: 'Halbfeld im Stadion (eigenes Tor)', hint: 'Längsstreifen, Bande, Tor vorne', build: perspectiveStadiumHalf },
+  { key: 'pfStadiumAttack', group: 'perspectiveFields', name: 'Halbfeld im Stadion (Angriff)', hint: 'Andere Seite, Tor oben, Karo-Rasen', build: perspectiveStadiumAttack },
+  { key: 'pfSmallSided', group: 'perspectiveFields', name: 'Spielfeld mit zwei Toren', hint: '35 × 50 m, z. B. 7 gegen 7', build: perspectiveSmallSided },
+  { key: 'pfRondo', group: 'perspectiveFields', name: 'Rondo-Quadrat', hint: '20 × 20 m, dunkler Stadion-Rasen', build: perspectiveRondoSquare },
 ]
 
 export function extraTemplateDrill(key: string): Drill {

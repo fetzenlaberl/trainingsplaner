@@ -2,7 +2,7 @@ import { LabelLeanContext } from './labelLeanContext'
 import { fontStack, konvaFontStyle } from '../items/fonts'
 import { TEXT_SIZE, textWrapWidth } from '../items/textExtent'
 import { useContext, useMemo } from 'react'
-import { Circle, Ellipse, Group, Line, Rect, RegularPolygon, Shape } from 'react-konva'
+import { Circle, Ellipse, Group, Line, Rect, RegularPolygon, Shape, Wedge } from 'react-konva'
 import { MeterText } from './MeterText'
 import { measureText } from './textLayout'
 import { grayBox, toGray } from '../items/mono'
@@ -209,7 +209,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
     case 'figureDummy':
       return (
         <Group rotation={upright}>
-          <FigureDummyShape color={color} />
+          <FigureDummyShape color={color} label={label} />
         </Group>
       )
     case 'dummy':
@@ -562,8 +562,16 @@ function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol,
     <Group>
       {facing && <FacingMarker color={color} rotation={rotation} distance={PLAYER_RADIUS + 0.3} />}
       <Circle radius={outline ? PLAYER_RADIUS - 0.06 : PLAYER_RADIUS} {...body} />
+      {/* Two colors: the right half (as seen on screen) in the second color, border on top */}
+      {kit?.half && !outline && (
+        <Group rotation={upright} listening={false}>
+          <Wedge radius={PLAYER_RADIUS} angle={180} rotation={-90} fill={kit.half} />
+          <Line points={[0, -PLAYER_RADIUS, 0, PLAYER_RADIUS]} stroke="rgba(15,23,42,0.25)" strokeWidth={0.04} />
+          {body.stroke && <Circle radius={PLAYER_RADIUS} stroke={body.stroke} strokeWidth={body.strokeWidth} />}
+        </Group>
+      )}
       <Group rotation={upright}>
-        <PlayerLabel label={label} color={textColor} box={PLAYER_RADIUS * 2} outlined={outline} />
+        <PlayerLabel label={label} color={kit?.half && !outline ? '#ffffff' : textColor} box={PLAYER_RADIUS * 2} outlined={outline || Boolean(kit?.half)} />
       </Group>
     </Group>
   )

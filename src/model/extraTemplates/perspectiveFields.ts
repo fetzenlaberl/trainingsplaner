@@ -5,12 +5,13 @@ import { clampItemSize } from '../../items/palette'
 import { addGoal, addItem, addOutline, type Builder, builder } from '../fieldTemplates'
 import type { Drill } from '../types'
 import { PERSPECTIVE_CAMERAS } from './perspective'
-import { areaDrill, centreArc, inPerspective, mark, ORANGE, penaltyBox, portraitSizes, RED, rect, turnAround, WHITE } from './helpers'
+import { areaDrill, centreArc, inPerspective, mark, measuredCamera, ORANGE, penaltyBox, pitchDrill, portraitSizes, RED, rect, turnAround, WHITE } from './helpers'
+import type { PitchStyle } from '../../field/pitchStyle'
 
 type Area = { length: number; width: number }
 
 /** Finishes an empty pitch: goal to the top (unless `turn` is false), size labels, smaller labels on small pitches. */
-function emptyPitch(name: string, area: Area, b: Builder, o: { description: string; color: 'grass' | 'anthracite'; camera: Drill['camera']; turn?: boolean; outline?: boolean }): Drill {
+function emptyPitch(name: string, area: Area, b: Builder, o: { description: string; color: PitchStyle['color']; camera: Drill['camera']; turn?: boolean; outline?: boolean; surround?: PitchStyle['surround'] }): Drill {
   if (o.turn !== false) turnAround(b, area)
   portraitSizes(b, area)
   if (Math.max(area.length, area.width) <= 35) {
@@ -25,7 +26,7 @@ function emptyPitch(name: string, area: Area, b: Builder, o: { description: stri
     players: null,
     area: 'drill',
     category: 'warmup',
-    pitch: { color: o.color },
+    pitch: { color: o.color, ...(o.surround ? { surround: o.surround } : {}) },
     orientation: 'portrait',
   })
   return inPerspective(drill, o.camera!)
@@ -102,5 +103,60 @@ export function perspectiveTvThird(name: string): Drill {
     description: 'Leeres Angriffsdrittel in voller Breite (68 × 35 m) mit Strafraum und Tor oben, flach von hinten gesehen wie eine TV-Kamera.',
     color: 'grass',
     camera: PERSPECTIVE_CAMERAS.tvView,
+  })
+}
+
+/** Big pitch in the stadium look: stadium grass, boards around it, seen from the stand. */
+function stadiumPitch(name: string, fieldType: 'full' | 'half' | 'halfRight', description: string, camera: Drill['camera'], color: PitchStyle['color'] = 'grassPro'): Drill {
+  const b = builder({ length: 105, width: 68 })
+  const drill = pitchDrill(name, fieldType, b, {
+    description,
+    players: null,
+    area: 'tactic',
+    category: null,
+    pitch: { color, surround: { kind: 'boards' } },
+  })
+  return inPerspective(drill, camera!)
+}
+
+/** Whole pitch from the stand: stadium grass with boards. */
+export function perspectiveStadiumFull(name: string): Drill {
+  return stadiumPitch(name, 'full', 'Ganzes Spielfeld 105 × 68 m im Stadion-Look (Stadion-Rasen, Bande rundherum), von der Tribüne gesehen. Für Grundordnung, Spielaufbau und Pressing.', measuredCamera(40, 2.2))
+}
+
+/** Half pitch with the goal at the bottom, stadium look. */
+export function perspectiveStadiumHalf(name: string): Drill {
+  return stadiumPitch(name, 'half', 'Halbes Spielfeld im Stadion-Look mit dem eigenen Tor vorne, z. B. für den Spielaufbau von hinten.', measuredCamera(55, 1.6), 'grassProAlong')
+}
+
+/** The other half: attacking towards the goal at the top, stadium look. */
+export function perspectiveStadiumAttack(name: string): Drill {
+  return stadiumPitch(name, 'halfRight', 'Die andere Hälfte im Stadion-Look: Angriff aufs Tor oben, z. B. für Torchancen, Flanken und Abschlüsse.', measuredCamera(58, 1.7), 'grassProCheck')
+}
+
+/** Small-sided game 50 × 35 m with two goals, stadium grass. */
+export function perspectiveSmallSided(name: string): Drill {
+  const area = { length: 50, width: 35 }
+  const mid = area.width / 2
+  const b = builder(area)
+  mark(b, [[25, 0], [25, 35]], 'dashed')
+  addGoal(b, 'goal', 0, mid, 0, 0.7)
+  addGoal(b, 'goal', 50, mid, 180, 0.7)
+  return emptyPitch(name, area, b, {
+    description: 'Leeres Spielfeld 35 × 50 m mit zwei Toren (z. B. 7 gegen 7), Stadion-Rasen, von der Seite schräg gesehen.',
+    color: 'grassPro',
+    camera: measuredCamera(48, 2.4),
+  })
+}
+
+/** Rondo square 20 × 20 m with cones at the corners, dark stadium grass. */
+export function perspectiveRondoSquare(name: string): Drill {
+  const area = { length: 20, width: 20 }
+  const b = builder(area)
+  for (const [x, y] of [[0, 0], [20, 0], [0, 20], [20, 20]]) addItem(b, 'cone', x, y, { color: '#f97316', size: 0.7 })
+  return emptyPitch(name, area, b, {
+    description: 'Rondo-Quadrat 20 × 20 m mit Hütchen an den Ecken, dunkler Stadion-Rasen, von schräg oben.',
+    color: 'grassProDark',
+    camera: measuredCamera(42, 1.6),
   })
 }

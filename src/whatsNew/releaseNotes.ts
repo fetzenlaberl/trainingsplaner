@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-14g',
+    title: 'Spielerfiguren, zweifarbige Spieler und neue 3D-Felder',
+    items: [
+      '🧍 Neue Spielerfiguren im Dummy-Look mit Nummer oder Buchstabe auf der Brust (Seitenleiste, Gruppe Figuren und Dummys). In 3D stehen sie aufrecht und die Nummer ist lesbar.',
+      '◐ Runde Spieler können zweifarbig sein, z. B. halb rot und halb gelb: Spieler auswählen und „◐ Zweifarbig“ antippen.',
+      '⚽ Neue Feldart „Halbfeld (andere Seite)“ und fünf neue 3D-Feldvorlagen im Stadion-Look (Trainingsfelder → Spielfelder in Perspektive).',
+    ],
+  },
+  {
     id: '2026-12-14f',
     title: 'Tippspiel-Einladung mit Logo',
     items: ['🖼 Neue Einladungen zeigen in WhatsApp das Fetzenlaberl-Logo. Der Link hat dafür ein kleines „?v2“ bekommen, damit WhatsApp nicht das alte Bild zeigt.'],
