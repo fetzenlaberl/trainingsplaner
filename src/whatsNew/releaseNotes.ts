@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-14c',
+    title: 'Tippspiele auf allen Geräten',
+    items: [
+      '☁️ Tippspiele und gespeicherte Ligen laufen jetzt mit dem Google-Drive-Abgleich mit. So bist du auf all deinen Geräten Spielleiter, auch beim Online-Tippspiel.',
+    ],
+  },
+  {
     id: '2026-12-14b',
     title: 'Tippspiel online: Mitspieler tippen selbst',
     items: [

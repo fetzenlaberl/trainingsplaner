@@ -20,5 +20,5 @@ Kostenlose Supabase-Projekte schlafen nach 7 Tagen ohne Zugriff ein. Der Veröff
 ## Was wo liegt
 
 - Auf dem Server: das Tippspiel ohne Tipps (Name, Saison, Regeln, Mannschaften, Spieltage mit Terminen und Ergebnissen, Spitznamen der Mitspieler, Joker an/aus), die Mitspieler-Anmeldungen (Name, PIN nur als Hash) und die online abgegebenen Tipps und Joker.
-- Beim Spielleiter: wie bisher alles im Gerät; dazu `online` mit dem geheimen Spielleiter-Schlüssel (auch in der Datensicherung – wer die Sicherung hat, kann das Online-Tippspiel verwalten).
+- Beim Spielleiter: wie bisher alles im Gerät; dazu `online` mit dem geheimen Spielleiter-Schlüssel (auch in der Datensicherung und im Google-Drive-Abgleich – auf allen eigenen Geräten mit Drive-Abgleich ist man Spielleiter; wer die Sicherung hat, kann das Online-Tippspiel verwalten).
 - Beim Mitspieler: nur die Anmeldung je Tipprunde im Browser (localStorage).
