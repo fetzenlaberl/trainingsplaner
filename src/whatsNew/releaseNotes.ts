@@ -10,13 +10,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17a',
+    id: '2026-12-17b',
     title: 'Tippspiel: Tabellenplätze und Ligen aus aller Welt',
     items: [
       '📊 Bei den Profi-Spielen steht vor jeder Mannschaft ihr aktueller Tabellenplatz – im Auswahlfenster, beim Tippen und bei den Mitspielern online. „📊 Tabelle“ zeigt die ganze Tabelle des Wettbewerbs.',
       '🌎 „Weitere Ligen“ im Fenster „Profi-Spiele der Woche“: Türkei, Argentinien, MLS, Brasilien, Mexiko, Saudi-Arabien, Niederlande, Portugal, 2. Bundesliga, Copa Libertadores, Testspiele und mehr.',
       '🔍 Mannschaft suchen (z. B. „Boca“ oder „Inter Miami“) findet ein Spiel in allen Ligen auf einmal.',
     ],
+  },
+  {
+    id: '2026-12-17',
+    title: 'Tippspiel: Ergebnisse schneller da',
+    items: ['🔄 „Ergebnisse holen“ fragt jetzt direkt im Internet nach, wenn die gespeicherten Spieldaten älter sind als das Spielende, und zeigt den Datenstand an.'],
   },
   {
     id: '2026-12-14i',
