@@ -10,12 +10,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17b',
+    id: '2026-12-17c',
     title: 'Einheiten löschen und Plan neu importieren',
     items: [
       '🗑 „Einheiten löschen …“ in der Liste und im Wochenplan: Zeitraum, Art und Mannschaft wählen, abhaken, löschen – mit „↶ Löschen rückgängig“.',
       '📥 Ein geänderter Plan lässt sich einfach noch einmal importieren: Vorhandene Termine werden aktualisiert (neue Uhrzeit, neuer Titel), statt doppelt angelegt zu werden. Geplante Blöcke bleiben erhalten.',
       'Termine, die im neuen Plan fehlen, zeigt die Vorschau unter „Nicht mehr im Plan“ – zum Entfernen angehakt, wenn sie noch leer sind.',
+    ],
+  },
+  {
+    id: '2026-12-17b',
+    title: 'Fußballquiz und Darts',
+    items: [
+      '🧠 Neuer Bereich „Quiz“: über 110 Fußballfragen mit vier Antworten – allein auf Zeit oder als Kantinenquiz für Teams mit Runden, Joker und Schätzfrage. Eigene Fragen (z. B. über den Verein) kannst du einfügen.',
+      '🏹 Neuer Bereich „Darts“: Scoreboard für 301, 501 & Co. mit Double Out, Legs und Sätzen, Finish-Vorschlägen und Schnitt, 180ern und höchstem Finish. Am Handy unter „🎯 Spiele“.',
     ],
   },
   {
