@@ -10,12 +10,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17c',
+    id: '2026-12-17d',
     title: 'Tippspiel: schneller tippen, Bälle statt Wappen',
     items: [
       '⌨ Nach der ersten Ziffer springt der Cursor gleich ins zweite Feld, nach der zweiten zum nächsten Spiel. Zweistellig? Feld noch einmal antippen und die zweite Ziffer dazutippen.',
       '⚽ Einstellungen → „Wappen oder Ball“: statt der Wappen Bälle aus allen Epochen – vom Schnürball um 1900 bis zum modernen Ball in Vereinsfarbe, oder alle gemischt. Gilt auch bei den Mitspielern online.',
       '🔢 Je Tipprunde jetzt wahlweise bis 10, 12 oder 15 Spiele aus „Spiele der Woche“.',
+    ],
+  },
+  {
+    id: '2026-12-17c',
+    title: 'Touchline-Note: berechnete Spielernote',
+    items: [
+      '📊 Im Live-Spiel unter „Analyse“ zeigt jede Kachel eine farbige Note: Start 6,5, Tore, Vorlagen, Großchancen, Ballgewinne, Rettungstaten und Paraden bringen Plus, Fehler, Ballverluste und Karten Minus – gewichtet nach der Position im Kader.',
+      '🏷 Neue Aktionen zum Taggen: Großchance (herausgespielt/vergeben), Rettungstat, Parade und Fehler (vor Gegentor/Elfmeter). Im Spielbericht steht unter „Analyse“ die Notentabelle; ein Tipp auf den Spieler zeigt, woraus die Note besteht.',
     ],
   },
   {

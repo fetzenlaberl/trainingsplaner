@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { ratingsNow } from '../../teams/matchRating'
+import type { Position } from '../../teams/team'
+import { RatingChip } from './MatchRatingTable'
 import type { Match } from '../../teams/match'
 import { livePhase, pitchLineup } from '../../teams/liveMatch'
 import type { MatchTag, TagDirection, TagSide } from '../../teams/matchTagData'
@@ -81,10 +84,12 @@ interface Props {
   teamName?: string
   /** Entering afterwards: this minute and half instead of the live clock, all players of the report as tiles */
   manualStamp?: TagStamp
+  /** Positions per squad player id: shows the live rating on the own tiles (missing = no rating) */
+  positions?: Record<string, Position | null>
 }
 
 /** "Analyse" in the live match: players on the pitch as tiles, action buttons below, no scrolling on the phone. */
-export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLeave, keeperIds = [], actionSet, onActionSetChange, teamName, manualStamp }: Props) {
+export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLeave, keeperIds = [], actionSet, onActionSetChange, teamName, manualStamp, positions }: Props) {
   const buttons = buttonsFor(visibleActions(actionSet))
   const [settings, setSettings] = useState<TagSettings>(loadTagSettings)
   const [selected, setSelected] = useState<Who | null>(null)
@@ -217,7 +222,14 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
           ? 'Spieler antippen, dann Aktion'
           : 'Aktion antippen, dann Spieler'
 
-  const ownTiles = lineup.onPitch.map((p) => ({ who: { side: 'own' as const, playerId: p.playerId }, number: p.number || '–', name: p.name, count: counts.get(p.playerId) ?? 0 }))
+  const liveRatings = positions && !scouting ? new Map(ratingsNow(match, positions, Date.now()).map((r) => [r.playerId, r.rating])) : null
+  const ownTiles = lineup.onPitch.map((p) => ({
+    who: { side: 'own' as const, playerId: p.playerId },
+    number: p.number || '–',
+    name: p.name,
+    count: counts.get(p.playerId) ?? 0,
+    rating: liveRatings?.get(p.playerId),
+  }))
   const opponentTeamTile = { who: { side: 'opponent' as const, playerId: null }, number: scouting ? '?' : 'Gegner', name: scouting ? 'unbekannt' : '', count: counts.get(OPPONENT_TEAM) ?? 0 }
   const tiles =
     scouting && viewSide === 'opponent'
@@ -306,6 +318,11 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
               >
                 <span className={`font-black tabular-nums ${t.number.length > 3 ? 'text-base' : 'text-2xl'}`}>{t.number}</span>
                 {t.name && <span className="w-full truncate text-center text-[11px] text-slate-400">{t.name}</span>}
+                {'rating' in t && typeof t.rating === 'number' && (
+                  <span className="absolute top-0.5 left-1">
+                    <RatingChip rating={t.rating} small />
+                  </span>
+                )}
                 {t.count > 0 && (
                   <span className="absolute top-0.5 right-1 rounded-full bg-slate-600 px-1.5 text-[10px] font-bold tabular-nums">{t.count}</span>
                 )}

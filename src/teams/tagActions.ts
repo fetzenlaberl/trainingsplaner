@@ -1,7 +1,20 @@
 // Catalogue of the actions that can be tagged during a live match. Pure data: buttons, labels
 // and checks are built from it, so the set can change later without touching the views.
 
-export type TagActionId = 'pass' | 'duel' | 'shot' | 'recovery' | 'loss' | 'cross' | 'attack' | 'switch' | 'press'
+export type TagActionId =
+  | 'pass'
+  | 'duel'
+  | 'shot'
+  | 'recovery'
+  | 'loss'
+  | 'cross'
+  | 'attack'
+  | 'switch'
+  | 'press'
+  | 'chance'
+  | 'rescue'
+  | 'keeper'
+  | 'error'
 
 /** good = green, bad = red, neutral = no colour */
 export type TagQuality = 'good' | 'bad' | 'neutral'
@@ -78,6 +91,41 @@ export const TAG_ACTIONS: TagActionDef[] = [
     ],
     location: true,
     teamOnly: true,
+  },
+  // Key moments for the calculated rating (src/teams/matchRating.ts)
+  {
+    id: 'chance',
+    label: 'Großchance',
+    short: 'Großchance',
+    results: [
+      { id: 'created', label: 'herausgespielt', short: 'herausgespielt', quality: 'good' },
+      { id: 'missed', label: 'vergeben', short: 'vergeben', quality: 'bad' },
+    ],
+    location: true,
+    teamOnly: false,
+  },
+  { id: 'rescue', label: 'Rettungstat', short: 'Rettung', results: done('good'), location: true, teamOnly: false },
+  {
+    id: 'keeper',
+    label: 'Parade',
+    short: 'Parade',
+    results: [
+      { id: 'save', label: 'gehalten', short: 'gehalten', quality: 'good' },
+      { id: 'bigSave', label: 'Elfer/Großchance gehalten', short: 'Großchance', quality: 'good' },
+    ],
+    location: false,
+    teamOnly: false,
+  },
+  {
+    id: 'error',
+    label: 'Fehler',
+    short: 'Fehler',
+    results: [
+      { id: 'toGoal', label: 'vor Gegentor', short: 'vor Gegentor', quality: 'bad' },
+      { id: 'penalty', label: 'Elfmeter verursacht', short: 'Elfmeter', quality: 'bad' },
+    ],
+    location: true,
+    teamOnly: false,
   },
 ]
 

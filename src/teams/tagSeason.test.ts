@@ -77,6 +77,6 @@ describe('season figures from tagging', () => {
   it('writes a CSV block', () => {
     const lines = tagSeasonCsvLines(tagSeasonRows(team, [m1]))
     expect(lines[1]).toContain('Spiele getaggt;Minuten;Aktionen;pro 90;Pass')
-    expect(lines[2]).toBe('10;Max;1;60;2;3;2 · 50 %;–;–;–;–;–')
+    expect(lines[2]).toBe('10;Max;1;60;2;3;2 · 50 %;–;–;–;–;–;–;–;–;–')
   })
 })

@@ -43,7 +43,7 @@ import type { Attendance } from '../teams/attendance'
 import { CalendarButton } from './CalendarButton'
 import { matchEvent } from '../export/calendar'
 import { MATCH_LENGTHS, matchLength, matchPlayerStats, playedStats } from '../teams/matchStats'
-import { basePosition, type Team } from '../teams/team'
+import { basePosition, type Position, type Team } from '../teams/team'
 import { useSaveState } from '../hooks/useSaveState'
 import { AutoTextarea } from './AutoTextarea'
 import { SaveButton } from './SaveButton'
@@ -62,6 +62,11 @@ function reportError(err: unknown) {
 }
 
 const changed = (match: Match, change: Partial<Match>): Match => ({ ...match, ...change, updatedAt: Date.now() })
+
+/** Position per squad player id, for the role factors of the calculated rating. */
+function playerPositions(team: Team): Record<string, Position | null> {
+  return Object.fromEntries(team.players.map((p) => [p.id, p.position]))
+}
 
 /** Match reports of one team: list, view and edit (saved automatically). */
 export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { team: Team; onTeamChange?: (change: Partial<Team>) => void; initialOpenId?: string | null }) {
@@ -155,6 +160,7 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
         actionSet={team.tagActions}
         onActionSetChange={onTeamChange ? (set) => onTeamChange(actionSetChange(set)) : undefined}
         ratingPlayers={matchRatedPlayers(open, team)}
+        positions={playerPositions(team)}
       />
     )
     const back = (
@@ -194,6 +200,7 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
         <MatchView
         match={open}
         teamName={team.name}
+        positions={playerPositions(team)}
         header={
           <div className="flex flex-wrap gap-2">
             {back}
@@ -312,7 +319,7 @@ function motmName(match: Match): string {
   return p ? [p.number, p.name.trim()].filter(Boolean).join(' ') || 'Ohne Namen' : ''
 }
 
-function MatchView({ match, teamName, header }: { match: Match; teamName: string; header: React.ReactNode }) {
+function MatchView({ match, teamName, positions, header }: { match: Match; teamName: string; positions: Record<string, Position | null>; header: React.ReactNode }) {
   const starters = match.players.filter((p) => p.role === 'starter')
   const bench = match.players.filter((p) => p.role === 'bench')
   const half = halfTimeText(match)
@@ -370,7 +377,7 @@ function MatchView({ match, teamName, header }: { match: Match; teamName: string
         )}
       </section>
 
-      <TagAnalysis match={match} teamName={teamName} />
+      <TagAnalysis match={match} teamName={teamName} positions={positions} />
 
       {match.notes.trim() && (
         <section className="rounded-xl border border-slate-700 bg-slate-900 p-4">
