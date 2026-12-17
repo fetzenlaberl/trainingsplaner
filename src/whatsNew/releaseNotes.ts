@@ -10,12 +10,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17d',
+    id: '2026-12-17e',
     title: 'Einheiten löschen und Plan neu importieren',
     items: [
       '🗑 „Einheiten löschen …“ in der Liste und im Wochenplan: Zeitraum, Art und Mannschaft wählen, abhaken, löschen – mit „↶ Löschen rückgängig“.',
       '📥 Ein geänderter Plan lässt sich einfach noch einmal importieren: Vorhandene Termine werden aktualisiert (neue Uhrzeit, neuer Titel), statt doppelt angelegt zu werden. Geplante Blöcke bleiben erhalten.',
       'Termine, die im neuen Plan fehlen, zeigt die Vorschau unter „Nicht mehr im Plan“ – zum Entfernen angehakt, wenn sie noch leer sind.',
+    ],
+  },
+  {
+    id: '2026-12-17d',
+    title: 'Tippspiel: schneller tippen, Bälle statt Wappen',
+    items: [
+      '⌨ Nach der ersten Ziffer springt der Cursor gleich ins zweite Feld, nach der zweiten zum nächsten Spiel. Zweistellig? Feld noch einmal antippen und die zweite Ziffer dazutippen.',
+      '⚽ Einstellungen → „Wappen oder Ball“: statt der Wappen Bälle aus allen Epochen – vom Schnürball um 1900 bis zum modernen Ball in Vereinsfarbe, oder alle gemischt. Gilt auch bei den Mitspielern online.',
+      '🔢 Je Tipprunde jetzt wahlweise bis 10, 12 oder 15 Spiele aus „Spiele der Woche“.',
     ],
   },
   {
