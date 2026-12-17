@@ -10,12 +10,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17a',
+    id: '2026-12-17b',
     title: 'Fußballquiz und Darts',
     items: [
       '🧠 Neuer Bereich „Quiz“: über 110 Fußballfragen mit vier Antworten – allein auf Zeit oder als Kantinenquiz für Teams mit Runden, Joker und Schätzfrage. Eigene Fragen (z. B. über den Verein) kannst du einfügen.',
       '🏹 Neuer Bereich „Darts“: Scoreboard für 301, 501 & Co. mit Double Out, Legs und Sätzen, Finish-Vorschlägen und Schnitt, 180ern und höchstem Finish. Am Handy unter „🎯 Spiele“.',
     ],
+  },
+  {
+    id: '2026-12-17',
+    title: 'Tippspiel: Ergebnisse schneller da',
+    items: ['🔄 „Ergebnisse holen“ fragt jetzt direkt im Internet nach, wenn die gespeicherten Spieldaten älter sind als das Spielende, und zeigt den Datenstand an.'],
   },
   {
     id: '2026-12-14i',
