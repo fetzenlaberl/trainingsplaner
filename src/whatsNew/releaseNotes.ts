@@ -10,12 +10,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17b',
+    id: '2026-12-17c',
     title: 'Schocken: in der App würfeln',
     items: [
       '🎲 Unter Schocken → Spiel → „Runde eintragen“ gibt es jetzt „🎲 In der App würfeln“: Das Handy geht reihum, jeder würfelt am Bildschirm, legt Würfel per Antippen beiseite und drückt „Fertig“.',
       'Wer beginnt, legt die Anzahl der Würfe vor, Sechser lassen sich tauschen, gewürfelt wird verdeckt. Nach „Aufdecken“ bucht „Runde buchen“ Scheiben und Strafen wie gewohnt.',
       'Die Würfelregeln stellst du unter „Regeln“ ein. Mit echten Würfeln geht es weiter über „✍ Eintragen“.',
+    ],
+  },
+  {
+    id: '2026-12-17b',
+    title: 'Fußballquiz und Darts',
+    items: [
+      '🧠 Neuer Bereich „Quiz“: über 110 Fußballfragen mit vier Antworten – allein auf Zeit oder als Kantinenquiz für Teams mit Runden, Joker und Schätzfrage. Eigene Fragen (z. B. über den Verein) kannst du einfügen.',
+      '🏹 Neuer Bereich „Darts“: Scoreboard für 301, 501 & Co. mit Double Out, Legs und Sätzen, Finish-Vorschlägen und Schnitt, 180ern und höchstem Finish. Am Handy unter „🎯 Spiele“.',
     ],
   },
   {
