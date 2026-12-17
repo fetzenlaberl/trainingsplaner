@@ -8,7 +8,7 @@ import { CompetitionChip, ScoreInput, TeamBadge, TeamName } from './TipParts'
 import { TipExpertDuel, TipExpertTips } from './TipExpert'
 import { TipScheduleImport } from './TipScheduleImport'
 import { TipFixturesDialog } from './TipFixturesDialog'
-import { applyFixtureResults, fetchFixtures, resultRange, waitingForResult } from '../../tipgame/fixtures'
+import { applyFixtureResults, fetchFixtures, resultRange, resultsDueAt, waitingForResult } from '../../tipgame/fixtures'
 import { AMATEUR_PREFIX, amateurFixtures, loadAmateur } from '../../tipgame/amateurFixtures'
 
 const clock = () => Date.now()
@@ -50,10 +50,12 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
     setFetching(true)
     try {
       // pasted amateur lists answer from the device, the others online
-      const online = waiting.some((m) => !m.ext!.startsWith(AMATEUR_PREFIX)) ? (await fetchFixtures(range.from, range.to)).fixtures : []
-      const res = applyFixtureResults(gameRef.current, [...online, ...amateurFixtures(loadAmateur())], Date.now())
+      const load = waiting.some((m) => !m.ext!.startsWith(AMATEUR_PREFIX)) ? await fetchFixtures(range.from, range.to, undefined, resultsDueAt(waiting, Date.now())) : null
+      const res = applyFixtureResults(gameRef.current, [...(load?.fixtures ?? []), ...amateurFixtures(loadAmateur())], Date.now())
       if (res.count) onChange(res.game, true)
-      if (res.count || !auto) setNotice(res.count ? `${res.count} Ergebnis${res.count === 1 ? '' : 'se'} ${auto ? 'automatisch ' : ''}übernommen.` : 'Noch keine neuen Ergebnisse.')
+      // where the data came from helps to see why a result is still missing
+      const stand = load?.fetchedAt ? ` (Datenstand ${new Date(load.fetchedAt).toLocaleString('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})` : load ? ' (gerade aus dem Internet geholt)' : ''
+      if (res.count || !auto) setNotice(res.count ? `${res.count} Ergebnis${res.count === 1 ? '' : 'se'} ${auto ? 'automatisch ' : ''}übernommen${stand}.` : `Noch keine neuen Ergebnisse${stand}.`)
     } catch (err) {
       console.error(err)
       if (!auto) setNotice('Ergebnisse konnten nicht geholt werden. Bist du online?')
