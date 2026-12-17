@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-17',
+    title: 'Tippspiel: schneller tippen, Bälle statt Wappen',
+    items: [
+      '⌨ Nach der ersten Ziffer springt der Cursor gleich ins zweite Feld, nach der zweiten zum nächsten Spiel. Zweistellig? Feld noch einmal antippen und die zweite Ziffer dazutippen.',
+      '⚽ Einstellungen → „Wappen oder Ball“: statt der Wappen Bälle aus allen Epochen – vom Schnürball um 1900 bis zum modernen Ball in Vereinsfarbe, oder alle gemischt. Gilt auch bei den Mitspielern online.',
+      '🔢 Je Tipprunde jetzt wahlweise bis 10, 12 oder 15 Spiele aus „Spiele der Woche“.',
+    ],
+  },
+  {
     id: '2026-12-14i',
     title: 'Tippspiel: Alle gegen den Experten',
     items: [

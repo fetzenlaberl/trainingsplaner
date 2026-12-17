@@ -178,6 +178,7 @@ function TipSlipSheet({ slip, onClose }: { slip: TipSlip; onClose: () => void })
                       <TeamBadge team={{ id: '', ...m.home }} size={24} />
                     </span>
                     <ScoreInput
+                      autoNext
                       label={`${m.home.name} gegen ${m.away.name}`}
                       value={draft.tips[m.id]}
                       onChange={(s) => {

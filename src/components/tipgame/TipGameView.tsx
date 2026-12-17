@@ -9,6 +9,7 @@ import { deleteTipGame, listTipGames, putTipGames } from '../../tipgame/tipGameD
 import { pushStep, restore, type UndoStep } from '../../tipgame/tipUndo'
 import { buttonClass, inputClass } from '../ui'
 import { TipBonus } from './TipBonus'
+import { BadgeStyleContext } from './badgeStyle'
 import { TipDayPanel } from './TipDayPanel'
 import { TipSettings } from './TipSettings'
 import { TipLeagueTable, TipRanking } from './TipTables'
@@ -324,6 +325,7 @@ export function TipGameView() {
         />
       )}
       <main className="min-h-0 flex-1 overflow-y-auto p-3">
+        <BadgeStyleContext.Provider value={game?.badges ?? 'crest'}>
         <div className="mx-auto flex max-w-5xl flex-col gap-3">
           {error && <p className="rounded-lg bg-red-900/50 px-3 py-2 text-sm text-red-200">{error}</p>}
           {!game ? (
@@ -349,6 +351,7 @@ export function TipGameView() {
             <TipSettings key={game.id} game={game} onChange={save} onDelete={() => handleDelete(game)} />
           )}
         </div>
+        </BadgeStyleContext.Provider>
       </main>
     </div>
   )

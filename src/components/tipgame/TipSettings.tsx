@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createId } from '../../teams/match'
 import { competitions, findTeam, maxMatchPoints, MAX_COMPETITION, MAX_POINTS_RULE, shortName, TEAM_COLORS, teamInUse, withCompetitionColor, withoutPlayer, type TipGame, type TipRules, type TipTeam } from '../../tipgame/tipGame'
+import { BADGE_STYLES, DEFAULT_PICK, maxPickFromData, PICK_CHOICES } from '../../tipgame/badges'
 import { buttonClass, dangerButtonClass, inputClass } from '../ui'
 import { CompetitionChip, TeamBadge } from './TipParts'
 import { TipExpertSettings } from './TipExpert'
@@ -44,6 +45,10 @@ export function TipSettings({ game, onChange, onDelete }: { game: TipGame; onCha
   }
 
   const box = 'flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900 p-3'
+  const previewTeams: TipTeam[] = game.teams.length >= 2 ? game.teams.slice(0, 2) : [
+    { id: 'p1', name: 'Heim', short: 'HEI', color: TEAM_COLORS[0] },
+    { id: 'p2', name: 'Gast', short: 'GAS', color: TEAM_COLORS[1] },
+  ]
   return (
     <div className="flex flex-col gap-3">
       <section aria-label="Allgemein" className={box}>
@@ -78,6 +83,59 @@ export function TipSettings({ game, onChange, onDelete }: { game: TipGame; onCha
             </datalist>
           </label>
         </div>
+      </section>
+
+      <section aria-label="Darstellung und Spiele je Runde" className={box}>
+        <h3 className="text-sm font-semibold text-white">Wappen oder Ball</h3>
+        <p className="text-xs text-slate-500">Was neben den Mannschaften steht – überall im Tippspiel und bei den Mitspielern online. Alle Bälle zeichnet die App selbst nach dem typischen Aussehen ihrer Zeit; die neueren zeigen die Vereinsfarbe.</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Wappen oder Ball">
+          {BADGE_STYLES.map((st) => {
+            const on = (game.badges ?? 'crest') === st.key
+            return (
+              <button
+                key={st.key}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-center text-xs ${on ? 'border-emerald-500 bg-emerald-950 text-white' : 'border-slate-700 bg-slate-800 text-slate-300'}`}
+                onClick={() => {
+                  const next = { ...game, updatedAt: clock() }
+                  if (st.key === 'crest') delete next.badges
+                  else next.badges = st.key
+                  onChange(next)
+                }}
+              >
+                <span className="flex gap-1">
+                  {previewTeams.map((t) => (
+                    <TeamBadge key={t.id} team={t} size={26} style={st.key} />
+                  ))}
+                </span>
+                {st.name}
+              </button>
+            )
+          })}
+        </div>
+        <label className="flex flex-wrap items-center gap-2 text-sm text-slate-200">
+          Spiele je Tipprunde aus „Spiele der Woche“: höchstens
+          <select
+            className={`${inputClass} w-20`}
+            aria-label="Höchstens Spiele je Tipprunde"
+            value={game.maxPick ?? DEFAULT_PICK}
+            onChange={(e) => {
+              const next = { ...game, updatedAt: clock() }
+              const n = maxPickFromData(Number(e.target.value))
+              if (n) next.maxPick = n
+              else delete next.maxPick
+              onChange(next)
+            }}
+          >
+            {PICK_CHOICES.map((n) => (
+              <option key={n} value={n}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </label>
       </section>
 
       <section aria-label="Preise und Saisonende" className={box}>

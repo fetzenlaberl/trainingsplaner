@@ -6,6 +6,7 @@ import { expertDayPoints } from '../../tipgame/tipExpert'
 import { competitionColor, competitionOf, currentDay, jokerOf, kickoffText, matchPoints, maxMatchPoints, started, type Score, type TipGame } from '../../tipgame/tipGame'
 import { inputClass } from '../ui'
 import { CompetitionChip, ScoreInput, TeamBadge } from './TipParts'
+import { BadgeStyleContext } from './badgeStyle'
 import { OPEN_EVENT } from './tipRound'
 
 
@@ -372,7 +373,7 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
   const expertPoints = day && game.expert ? expertDayPoints(game, day) : null
 
   return (
-    <>
+    <BadgeStyleContext.Provider value={game.badges ?? 'crest'}>
       <h3 className="text-lg font-semibold text-white">{game.name}</h3>
       <p className="-mt-2 text-sm text-slate-400">
         Du tippst als <span className="font-semibold text-white">{joined.name}</span>
@@ -437,7 +438,7 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
                       <span className="truncate">{home?.name ?? '?'}</span>
                       <TeamBadge team={home} size={24} />
                     </span>
-                    <ScoreInput label={`${home?.name} gegen ${away?.name}`} value={tip} disabled={locked} onChange={(s) => setTip(m.id, s)} />
+                    <ScoreInput autoNext label={`${home?.name} gegen ${away?.name}`} value={tip} disabled={locked} onChange={(s) => setTip(m.id, s)} />
                     <span className="flex min-w-0 items-center gap-1.5">
                       <TeamBadge team={away} size={24} />
                       <span className="truncate">{away?.name ?? '?'}</span>
@@ -480,6 +481,6 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
           </button>
         )}
       </div>
-    </>
+    </BadgeStyleContext.Provider>
   )
 }

@@ -52,7 +52,7 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 43: Schocken (`schocken`: evening, cash book, past evenings).
 // Version 44: tip game matches imported from "Spiele der Woche" keep their source id (`ext`).
 // Version 45: tip games put online (`online`: id, join code and game-master key of the online tip game).
-export const BACKUP_VERSION = 47
+export const BACKUP_VERSION = 48
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',
