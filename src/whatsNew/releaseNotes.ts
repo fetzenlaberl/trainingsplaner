@@ -10,13 +10,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17',
+    id: '2026-12-17b',
     title: 'Einheiten löschen und Plan neu importieren',
     items: [
       '🗑 „Einheiten löschen …“ in der Liste und im Wochenplan: Zeitraum, Art und Mannschaft wählen, abhaken, löschen – mit „↶ Löschen rückgängig“.',
       '📥 Ein geänderter Plan lässt sich einfach noch einmal importieren: Vorhandene Termine werden aktualisiert (neue Uhrzeit, neuer Titel), statt doppelt angelegt zu werden. Geplante Blöcke bleiben erhalten.',
       'Termine, die im neuen Plan fehlen, zeigt die Vorschau unter „Nicht mehr im Plan“ – zum Entfernen angehakt, wenn sie noch leer sind.',
     ],
+  },
+  {
+    id: '2026-12-17',
+    title: 'Tippspiel: Ergebnisse schneller da',
+    items: ['🔄 „Ergebnisse holen“ fragt jetzt direkt im Internet nach, wenn die gespeicherten Spieldaten älter sind als das Spielende, und zeigt den Datenstand an.'],
   },
   {
     id: '2026-12-14i',
