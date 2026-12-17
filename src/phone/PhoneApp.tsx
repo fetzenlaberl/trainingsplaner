@@ -9,6 +9,8 @@ import { TeamsView } from '../components/TeamsView'
 import { TipGameView } from '../components/tipgame/TipGameView'
 import { ScoutingView } from '../components/scouting/ScoutingView'
 import { SchockenView } from '../components/schocken/SchockenView'
+import { QuizView } from '../components/quiz/QuizView'
+import { DartsView } from '../components/darts/DartsView'
 import { buttonClass } from '../components/ui'
 import { useFullscreen } from '../hooks/useFullscreen'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
@@ -46,8 +48,8 @@ export function PhoneApp() {
   const view = useViewStore((s) => s.view)
   const setView = useViewStore((s) => s.setView)
   const [tab, setTab] = useState<Tab>('library')
-  // The "Spiele" tab holds the tip game and Schocken (switch at the top).
-  const [games, setGames] = useState<'tipgame' | 'schocken'>('tipgame')
+  // The "Spiele" tab holds the tip game, Schocken, the quiz and darts (switch at the top).
+  const [games, setGames] = useState<'tipgame' | 'schocken' | 'quiz' | 'darts'>('tipgame')
   // Opening a drill (from the library or a session) switches the shared view to "editor".
   const showingDrill = view === 'editor'
   // A search hit switches to the tab that shows it (the view there opens the hit itself).
@@ -65,7 +67,7 @@ export function PhoneApp() {
     usePlaybackStore.getState().stop()
     useDrillStore.getState().select(null)
     setTab(next)
-    setView(next === 'library' ? 'library' : next === 'journal' ? 'journal' : next === 'team' ? 'teams' : next === 'tip' ? (games === 'schocken' ? 'schocken' : 'tipgame') : next === 'focus' ? 'scouting' : 'sessions')
+    setView(next === 'library' ? 'library' : next === 'journal' ? 'journal' : next === 'team' ? 'teams' : next === 'tip' ? games : next === 'focus' ? 'scouting' : 'sessions')
   }
 
   return (
@@ -86,6 +88,8 @@ export function PhoneApp() {
                 [
                   ['tipgame', '🎯 Tippspiel'],
                   ['schocken', '🎲 Schocken'],
+                  ['quiz', '🧠 Quiz'],
+                  ['darts', '🏹 Darts'],
                 ] as const
               ).map(([key, name]) => (
                 <button
@@ -96,13 +100,13 @@ export function PhoneApp() {
                     setGames(key)
                     setView(key)
                   }}
-                  className={`flex-1 rounded px-2 py-1 text-sm font-semibold ${games === key ? 'bg-emerald-700 text-white' : 'text-slate-400'}`}
+                  className={`flex-1 rounded px-1 py-1 text-xs font-semibold sm:text-sm ${games === key ? 'bg-emerald-700 text-white' : 'text-slate-400'}`}
                 >
                   {name}
                 </button>
               ))}
             </div>
-            <div className="min-h-0 flex-1">{games === 'schocken' ? <SchockenView /> : <TipGameView />}</div>
+            <div className="min-h-0 flex-1">{games === 'schocken' ? <SchockenView /> : games === 'quiz' ? <QuizView /> : games === 'darts' ? <DartsView /> : <TipGameView />}</div>
           </div>
         ) : tab === 'focus' ? (
           <ScoutingView />
