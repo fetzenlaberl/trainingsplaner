@@ -24,6 +24,8 @@ import {
 } from '../sessions/week'
 import { loadLastImport, saveLastImport } from '../sessions/planImportSettings'
 import { PlanImportDialog } from './PlanImportDialog'
+import { DeleteSessionsDialog } from './DeleteSessionsDialog'
+import type { ImportResult } from '../sessions/planImport'
 import { WeekFocusBar } from './SeasonView'
 import { buttonClass } from './ui'
 
@@ -31,9 +33,9 @@ interface WeekViewProps {
   sessions: TrainingSession[]
   onOpen: (sessionId: string) => void
   onCreate: (date: string) => void
-  /** Stores imported sessions; without it there is no plan import (phone) */
+  /** Stores new or changed sessions (same id = replaced); without it there is no plan import (phone) */
   onImport?: (sessions: TrainingSession[]) => void
-  /** Deletes sessions (taking back the last import) */
+  /** Deletes sessions (import updates, taking back the last import, "Einheiten löschen") */
   onDeleteMany?: (ids: string[]) => void
   /** Week shown first (any day of it); default today */
   startDate?: string
@@ -62,6 +64,9 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
   const days = weekDays(anchor)
   const [importing, setImporting] = useState(false)
   const [copying, setCopying] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  /** Sessions removed with "Einheiten löschen", for taking it back while the page is open */
+  const [lastDeleted, setLastDeleted] = useState<TrainingSession[]>([])
   const [lastImport, setLastImport] = useState(loadLastImport)
   const [matches, setMatches] = useState<{ match: Match; teamName: string }[]>([])
   const [attendances, setAttendances] = useState<Attendance[]>([])
@@ -98,23 +103,45 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
     ].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
   }
   // Only sessions of the last import that still exist can be taken back.
-  const undoIds = lastImport.filter((id) => sessions.some((s) => s.id === id))
+  const undoIds = lastImport.added.filter((id) => sessions.some((s) => s.id === id))
+  const undoCount = undoIds.length + lastImport.previous.length
 
-  function handleImport(imported: TrainingSession[]) {
-    onImport?.(imported)
-    const ids = imported.map((s) => s.id)
-    saveLastImport(ids)
-    setLastImport(ids)
+  function handleImport(result: ImportResult) {
+    const byId = new Map(sessions.map((s) => [s.id, s]))
+    const previous = [...result.updated.map((s) => s.id), ...result.removed].flatMap((id) => byId.get(id) ?? [])
+    const changed = [...result.added, ...result.updated]
+    if (changed.length > 0) onImport?.(changed)
+    if (result.removed.length > 0) onDeleteMany?.(result.removed)
+    const last = { added: result.added.map((s) => s.id), previous }
+    saveLastImport(last)
+    setLastImport(last)
     setImporting(false)
-    const first = imported.map((s) => s.date).sort()[0]
+    const first = changed.map((s) => s.date).sort()[0]
     if (first) setAnchor(first)
   }
 
   function handleUndoImport() {
-    if (!window.confirm(`Die ${undoIds.length} zuletzt importierten Termine wieder aus dem Wochenplan entfernen?`)) return
-    onDeleteMany?.(undoIds)
-    saveLastImport([])
-    setLastImport([])
+    const parts = [
+      undoIds.length > 0 && `${undoIds.length} neue Termine wieder entfernen`,
+      lastImport.previous.length > 0 && `${lastImport.previous.length} geänderte oder entfernte Termine zurückholen`,
+    ].filter(Boolean)
+    if (!window.confirm(`Letzten Import rückgängig machen: ${parts.join(' und ')}?`)) return
+    if (undoIds.length > 0) onDeleteMany?.(undoIds)
+    if (lastImport.previous.length > 0) onImport?.(lastImport.previous)
+    saveLastImport({ added: [], previous: [] })
+    setLastImport({ added: [], previous: [] })
+  }
+
+  function handleDelete(ids: string[]) {
+    const remove = new Set(ids)
+    setLastDeleted(sessions.filter((s) => remove.has(s.id)))
+    onDeleteMany?.(ids)
+    setDeleting(false)
+  }
+
+  function handleUndoDelete() {
+    onImport?.(lastDeleted)
+    setLastDeleted([])
   }
 
   useEffect(() => {
@@ -175,14 +202,29 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
           label="📅 Woche exportieren"
           title="Alle Einheiten und Spiele dieser Woche als Kalender-Datei (.ics) – für Google-, Apple- oder Outlook-Kalender"
         />
-        {onImport && onDeleteMany && undoIds.length > 0 && (
+        {onImport && onDeleteMany && undoCount > 0 && (
           <button
             type="button"
             className={buttonClass}
             onClick={handleUndoImport}
-            title="Die Termine des letzten Imports wieder entfernen"
+            title="Neue Termine des letzten Imports entfernen, geänderte und entfernte wiederherstellen"
           >
-            ↶ Import rückgängig ({undoIds.length})
+            ↶ Import rückgängig ({undoCount})
+          </button>
+        )}
+        {onDeleteMany && (
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => setDeleting(true)}
+            title="Mehrere Einheiten auf einmal löschen (Woche, Zeitraum, Art, Mannschaft)"
+          >
+            🗑 Einheiten löschen …
+          </button>
+        )}
+        {onImport && lastDeleted.length > 0 && (
+          <button type="button" className={buttonClass} onClick={handleUndoDelete} title="Die eben gelöschten Einheiten wiederherstellen">
+            ↶ Löschen rückgängig ({lastDeleted.length})
           </button>
         )}
         <div className="ml-auto flex flex-wrap gap-2">
@@ -280,6 +322,15 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
             setAnchor(to)
             if (n === 0 && !withIntensities) window.alert('In dieser Woche gibt es keine Einheiten zum Kopieren.')
           }}
+        />
+      )}
+      {deleting && (
+        <DeleteSessionsDialog
+          sessions={sessions}
+          from={days[0]}
+          to={days[6]}
+          onDelete={handleDelete}
+          onClose={() => setDeleting(false)}
         />
       )}
       {importing && (

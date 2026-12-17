@@ -13,6 +13,8 @@ import {
   parseDayPrefix,
   parseMonthHeader,
   prepareRows,
+  applyImport,
+  staleSessions,
   rowsToSessions,
 } from './planImport'
 import { createSession } from './session'
@@ -267,5 +269,41 @@ describe('taking the rows', () => {
       ['2027-03-04', '18:30', 'training', 'Kampfmannschaft'],
     ])
     expect(new Set(sessions.map((s) => s.id)).size).toBe(2)
+  })
+})
+
+describe('updating with a new import', () => {
+  const block = { id: 'b1', drillId: null, title: 'Rondo', durationMin: 20, notes: '' }
+  const training = { ...createSession(1, '2027-03-02'), id: 'tr', title: 'Training', startTime: '19:00', blocks: [block], goal: 'Pressing' }
+  const renamed = { ...createSession(1, '2027-03-04'), id: 'old', title: 'Training alt' }
+  const gone = { ...createSession(1, '2027-03-03'), id: 'gone', title: 'Training' }
+  const planned = { ...createSession(1, '2027-03-03'), id: 'planned', title: 'Kraft', blocks: [block] }
+  const outside = { ...createSession(1, '2027-04-01'), id: 'outside', title: 'Training' }
+  const existing = [training, renamed, gone, planned, outside]
+
+  it('pairs rows with existing sessions and ticks only changed ones', () => {
+    const entries = entriesFromText('MÄRZ 2027\nDi 02. Training 18:30\nDo 04. Training Kraft\nFr 05. Training', TODAY)
+    const rows = prepareRows(entries, existing)
+    expect(rows.map((r) => [r.date, r.matchId ?? null, r.take, r.duplicate])).toEqual([
+      ['2027-03-02', 'tr', true, true],
+      ['2027-03-04', 'old', true, false],
+      ['2027-03-05', null, true, false],
+    ])
+    const same = prepareRows(entriesFromText('MÄRZ 2027\nDi 02. Training 19:00', TODAY), existing)
+    expect(same[0].take).toBe(false)
+  })
+
+  it('updates in place, keeps blocks and lists sessions no longer in the plan', () => {
+    const entries = entriesFromText('MÄRZ 2027\nDi 02. Training 18:30\nDo 04. Training Kraft\nFr 05. Training', TODAY)
+    const rows = prepareRows(entries, existing)
+    expect(staleSessions(rows, existing, '').map((s) => s.id)).toEqual(['gone', 'planned'])
+    expect(staleSessions(rows, existing, 'U16')).toEqual([])
+    const result = applyImport(rows, existing, { trainingTime: '19:00', team: '' }, 9, ['gone'])
+    expect(result.updated.map((s) => [s.id, s.title, s.startTime, s.blocks.length, s.goal, s.updatedAt])).toEqual([
+      ['tr', 'Training', '18:30', 1, 'Pressing', 9],
+      ['old', 'Training Kraft', '', 0, '', 9],
+    ])
+    expect(result.added.map((s) => s.date)).toEqual(['2027-03-05'])
+    expect(result.removed).toEqual(['gone'])
   })
 })

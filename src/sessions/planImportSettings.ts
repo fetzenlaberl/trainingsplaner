@@ -1,6 +1,8 @@
 // Settings of the plan import (remembered on this device) and the ids of the last import,
 // so that it can be taken back.
 
+import type { TrainingSession } from './session'
+
 const SETTINGS_KEY = 'trainingsplaner.planImport'
 const LAST_KEY = 'trainingsplaner.planImport.last'
 
@@ -40,22 +42,42 @@ export function savePlanImportSettings(settings: PlanImportSettings): void {
   }
 }
 
-/** Ids of the sessions created by the last import (empty if there is none). */
-export function loadLastImport(): string[] {
+/** What the last import changed, so that it can be taken back. */
+export interface LastImport {
+  /** Ids of the sessions it created */
+  added: string[]
+  /** Sessions it updated or removed, as they were before */
+  previous: TrainingSession[]
+}
+
+const EMPTY: LastImport = { added: [], previous: [] }
+
+/** The last import (empty if there is none). Older versions stored only the ids of new sessions. */
+export function loadLastImport(): LastImport {
   try {
     const data = JSON.parse(localStorage.getItem(LAST_KEY) ?? 'null')
-    if (Array.isArray(data) && data.every((id) => typeof id === 'string')) return data
+    if (Array.isArray(data) && data.every((id) => typeof id === 'string')) return { added: data, previous: [] }
+    if (
+      data &&
+      typeof data === 'object' &&
+      Array.isArray(data.added) &&
+      data.added.every((id: unknown) => typeof id === 'string') &&
+      Array.isArray(data.previous) &&
+      data.previous.every((s: unknown) => !!s && typeof s === 'object' && typeof (s as TrainingSession).id === 'string')
+    ) {
+      return { added: data.added, previous: data.previous }
+    }
   } catch {
     // ignore
   }
-  return []
+  return EMPTY
 }
 
-export function saveLastImport(ids: string[]): void {
+export function saveLastImport(last: LastImport): void {
   try {
-    if (ids.length === 0) localStorage.removeItem(LAST_KEY)
-    else localStorage.setItem(LAST_KEY, JSON.stringify(ids))
+    if (last.added.length === 0 && last.previous.length === 0) localStorage.removeItem(LAST_KEY)
+    else localStorage.setItem(LAST_KEY, JSON.stringify(last))
   } catch {
-    // ignore
+    // Storage full: the import simply cannot be taken back.
   }
 }
