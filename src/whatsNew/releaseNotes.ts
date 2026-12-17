@@ -10,12 +10,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17e',
+    id: '2026-12-17g',
     title: 'Tippspiel: Tabellenplätze und Ligen aus aller Welt',
     items: [
       '📊 Bei den Profi-Spielen steht vor jeder Mannschaft ihr aktueller Tabellenplatz – im Auswahlfenster, beim Tippen und bei den Mitspielern online. „📊 Tabelle“ zeigt die ganze Tabelle des Wettbewerbs.',
       '🌎 „Weitere Ligen“ im Fenster „Profi-Spiele der Woche“: Türkei, Argentinien, MLS, Brasilien, Mexiko, Saudi-Arabien, Niederlande, Portugal, 2. Bundesliga, Copa Libertadores, Testspiele und mehr.',
       '🔍 Mannschaft suchen (z. B. „Boca“ oder „Inter Miami“) findet ein Spiel in allen Ligen auf einmal.',
+    ],
+  },
+  {
+    id: '2026-12-17e',
+    title: 'Einheiten löschen und Plan neu importieren',
+    items: [
+      '🗑 „Einheiten löschen …“ in der Liste und im Wochenplan: Zeitraum, Art und Mannschaft wählen, abhaken, löschen – mit „↶ Löschen rückgängig“.',
+      '📥 Ein geänderter Plan lässt sich einfach noch einmal importieren: Vorhandene Termine werden aktualisiert (neue Uhrzeit, neuer Titel), statt doppelt angelegt zu werden. Geplante Blöcke bleiben erhalten.',
+      'Termine, die im neuen Plan fehlen, zeigt die Vorschau unter „Nicht mehr im Plan“ – zum Entfernen angehakt, wenn sie noch leer sind.',
     ],
   },
   {
