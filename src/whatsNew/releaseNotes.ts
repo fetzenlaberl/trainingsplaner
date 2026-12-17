@@ -10,12 +10,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17b',
+    id: '2026-12-17c',
     title: 'Tippspiel: schneller tippen, Bälle statt Wappen',
     items: [
       '⌨ Nach der ersten Ziffer springt der Cursor gleich ins zweite Feld, nach der zweiten zum nächsten Spiel. Zweistellig? Feld noch einmal antippen und die zweite Ziffer dazutippen.',
       '⚽ Einstellungen → „Wappen oder Ball“: statt der Wappen Bälle aus allen Epochen – vom Schnürball um 1900 bis zum modernen Ball in Vereinsfarbe, oder alle gemischt. Gilt auch bei den Mitspielern online.',
       '🔢 Je Tipprunde jetzt wahlweise bis 10, 12 oder 15 Spiele aus „Spiele der Woche“.',
+    ],
+  },
+  {
+    id: '2026-12-17b',
+    title: 'Fußballquiz und Darts',
+    items: [
+      '🧠 Neuer Bereich „Quiz“: über 110 Fußballfragen mit vier Antworten – allein auf Zeit oder als Kantinenquiz für Teams mit Runden, Joker und Schätzfrage. Eigene Fragen (z. B. über den Verein) kannst du einfügen.',
+      '🏹 Neuer Bereich „Darts“: Scoreboard für 301, 501 & Co. mit Double Out, Legs und Sätzen, Finish-Vorschlägen und Schnitt, 180ern und höchstem Finish. Am Handy unter „🎯 Spiele“.',
     ],
   },
   {
