@@ -56,6 +56,8 @@ const PHRASES: [RegExp, string][] = [
   [/\bauf (das |s )?tor\b/g, 'aufstor'],
   [/\baufs tor\b/g, 'aufstor'],
   [/\blanger? ball\b/g, 'langerball'],
+  [/\bgross chance\b/g, 'grosschance'],
+  [/\bvor (dem )?gegentor\b/g, 'gegentor'],
   [/\bspiel verlagerung\b/g, 'spielverlagerung'],
   [/\bzwei kampf\b/g, 'zweikampf'],
   [/\bnicht gelungen\b/g, 'misslungen'],
@@ -81,6 +83,14 @@ const ACTION_WORDS: Record<string, TagActionId> = {
   spielverlagerung: 'switch',
   verlagerung: 'switch',
   pressing: 'press',
+  grosschance: 'chance',
+  torchance: 'chance',
+  rettungstat: 'rescue',
+  rettung: 'rescue',
+  glanztat: 'keeper',
+  torwartparade: 'keeper',
+  fehler: 'error',
+  patzer: 'error',
 }
 
 const PLUS = ['plus', 'gut', 'gelungen', 'positiv', 'gewonnen', 'angekommen']
@@ -94,6 +104,9 @@ const RESULT_WORDS: Partial<Record<TagActionId, Record<string, string[]>>> = {
   shot: { goal: ['tor', 'treffer', 'goal'], onTarget: ['aufstor', 'gehalten', 'drauf', 'parade'], wide: ['daneben', 'vorbei', 'drueber', 'ueber'], blocked: ['geblockt', 'abgeblockt', 'block', 'blockiert'] },
   attack: { combination: ['kombination', 'kombiniert'], longBall: ['langerball', 'lang'], counter: ['konter', 'umschalten'] },
   press: { won: ['erfolgreich', 'gewonnen', 'plus', 'gut'], beaten: ['ueberspielt', 'minus', 'schlecht', 'erfolglos'] },
+  chance: { created: ['herausgespielt', 'kreiert', 'vorbereitet', 'plus'], missed: ['vergeben', 'verschossen', 'minus'] },
+  keeper: { save: ['gehalten', 'normal'], bigSave: ['elfer', 'elfmeter', 'gross'] },
+  error: { toGoal: ['gegentor', 'tor'], penalty: ['elfer', 'elfmeter'] },
 }
 
 const PLACE_WORDS: Record<string, VoicePlace> = {

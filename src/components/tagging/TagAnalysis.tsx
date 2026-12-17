@@ -21,13 +21,15 @@ import {
   type ComparisonRow,
   type PlayerTagRow,
 } from '../../teams/tagStats'
+import type { Position } from '../../teams/team'
+import { MatchRatingTable } from './MatchRatingTable'
 import { TagPitch } from './TagPitch'
 
 const card = 'rounded-xl border border-slate-700 bg-slate-900 p-4'
 const select = 'min-h-10 rounded-lg border border-slate-600 bg-slate-800 px-2 text-sm text-slate-100'
 
 /** Evaluation of the live tagging in the match report (only shown when something was tagged). */
-export function TagAnalysis({ match, teamName }: { match: Match; teamName: string }) {
+export function TagAnalysis({ match, teamName, positions = {} }: { match: Match; teamName: string; positions?: Record<string, Position | null> }) {
   const [period, setPeriod] = useState('all')
   const [focusId, setFocusId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -68,6 +70,7 @@ export function TagAnalysis({ match, teamName }: { match: Match; teamName: strin
       </p>
 
       <Comparison rows={comparisonRows(tags)} opponent={match.opponent || 'Gegner'} />
+      {!scouting && <MatchRatingTable match={match} positions={positions} />}
       <PlayerTable title="Unsere Spieler" rows={own} withMinutes />
       {opponents.length > 0 && <PlayerTable title="Gegnerspieler" rows={opponents} withMinutes={false} onFocus={setFocusId} />}
       {notice && (
