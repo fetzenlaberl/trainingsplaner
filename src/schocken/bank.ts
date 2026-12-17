@@ -2,6 +2,7 @@
 // withdrawals and transfers), the players' fund (filled by transfers from the Sau) and the drinks
 // fund (bought-off rounds). Booked evenings are archived here with their cash entries and results.
 
+import { diceRoundFrom, diceRulesFrom, type DiceRules } from './dice'
 import { DEFAULT_PENALTIES, SchockError, type Penalties } from './rules'
 import { type CashEntry, type Evening, type Fund, eveningTable } from './evening'
 
@@ -31,6 +32,8 @@ export interface SchockData {
   movements: Movement[]
   past: PastEvening[]
   penalties: Penalties
+  /** Rules for throwing in the app (missing = DEFAULT_DICE_RULES) */
+  diceRules?: DiceRules
   updatedAt: number
 }
 
@@ -190,8 +193,12 @@ function eveningFrom(v: unknown): Evening | null {
     history: (Array.isArray(v.history) ? v.history : []).filter((x): x is string => typeof x === 'string').slice(-40),
     createdAt: int(v.createdAt) ?? 0,
     updatedAt: int(v.updatedAt) ?? 0,
+    ...(v.diceMode === true ? { diceMode: true } : {}),
+    ...withRound(diceRoundFrom(v.diceRound, ids)),
   }
 }
+
+const withRound = (r: ReturnType<typeof diceRoundFrom>) => (r ? { diceRound: r } : {})
 
 export function schockDataFrom(value: unknown): SchockData {
   if (!isRecord(value)) return emptyData()
@@ -213,6 +220,7 @@ export function schockDataFrom(value: unknown): SchockData {
     movements,
     past: past.slice(0, 200),
     penalties: penaltiesFrom(value.penalties),
+    ...(value.diceRules !== undefined ? { diceRules: diceRulesFrom(value.diceRules) } : {}),
     updatedAt: int(value.updatedAt) ?? 0,
   }
 }

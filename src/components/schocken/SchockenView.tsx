@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { createId } from '../../teams/match'
 import { balance } from '../../schocken/bank'
+import { DEFAULT_DICE_RULES } from '../../schocken/dice'
 import { createEvening } from '../../schocken/evening'
 import { euro } from '../../schocken/rules'
 import { buttonClass, inputClass } from '../ui'
@@ -66,11 +67,11 @@ export function SchockenView() {
           )}
           {tab === 'game' &&
             (e ? (
-              <SchockenRound evening={e} onChange={updateEvening} />
+              <SchockenRound evening={e} diceRules={data.diceRules ?? DEFAULT_DICE_RULES} onChange={updateEvening} />
             ) : (
               <section className="flex flex-col gap-3 rounded-lg border border-slate-700 bg-slate-900 p-3">
                 <b className="text-lg text-white">Neuer Abend</b>
-                <p className="text-sm text-slate-300">Gewürfelt wird mit echten Würfeln am Tisch – hier stehen Scheiben, Hälften, Finale und Kasse.</p>
+                <p className="text-sm text-slate-300">Gewürfelt wird mit echten Würfeln am Tisch oder reihum in der App – hier stehen Scheiben, Hälften, Finale und Kasse.</p>
                 <label className="flex flex-col gap-1 text-sm text-slate-300">
                   Namen in Sitzreihenfolge (einer pro Zeile)
                   <textarea className={`${inputClass} py-1`} rows={6} placeholder={'Anna\nBen\nCem'} value={nameText} onChange={(ev) => setNames(ev.target.value)} />

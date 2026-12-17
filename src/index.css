@@ -167,3 +167,16 @@ body {
   border-radius: 0.15em;
   padding: 0 0.05em;
 }
+
+/* Schocken: the dice tumble briefly after each throw */
+@keyframes schock-dice-roll {
+  0% { transform: translateY(-10px) rotate(-12deg); opacity: 0.4; }
+  60% { transform: translateY(2px) rotate(4deg); opacity: 1; }
+  100% { transform: none; }
+}
+.schock-dice-roll > * {
+  animation: schock-dice-roll 0.4s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .schock-dice-roll > * { animation: none; }
+}

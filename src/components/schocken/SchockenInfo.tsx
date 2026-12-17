@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { allTime, closeEvening, type SchockData } from '../../schocken/bank'
 import { eveningTable } from '../../schocken/evening'
+import { DEFAULT_DICE_RULES, type DiceRules } from '../../schocken/dice'
 import { euro, ruleTable, type Penalties } from '../../schocken/rules'
 import { buttonClass, inputClass } from '../ui'
 import { Dice } from './SchockenParts'
@@ -179,6 +180,44 @@ export function SchockenRules({ data, onChange }: { data: SchockData; onChange: 
         </div>
         <p className="text-xs text-slate-500">0 € = keine Strafe. Gilt ab der nächsten gebuchten Runde.</p>
       </section>
+      <DiceRulesSection rules={data.diceRules ?? DEFAULT_DICE_RULES} onChange={(r) => onChange((d) => ({ ...d, diceRules: r }))} />
     </div>
+  )
+}
+
+/** House rules for throwing in the app (phase O1). */
+function DiceRulesSection({ rules, onChange }: { rules: DiceRules; onChange: (r: DiceRules) => void }) {
+  const check = (key: 'starterSetsLimit' | 'turnSixes' | 'hidden', label: string) => (
+    <label className="flex items-center gap-2">
+      <input type="checkbox" checked={rules[key]} onChange={(ev) => onChange({ ...rules, [key]: ev.target.checked })} />
+      {label}
+    </label>
+  )
+  return (
+    <section className="flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-900 p-3">
+      <b className="text-slate-100">Würfeln in der App</b>
+      <p className="text-xs text-slate-500">Gilt, wenn unter „Spiel“ „🎲 In der App würfeln“ gewählt ist – ab der nächsten Runde.</p>
+      <label className="flex items-center justify-between gap-2">
+        Würfe je Spieler
+        <select className={`${inputClass} w-20`} value={rules.maxThrows} onChange={(ev) => onChange({ ...rules, maxThrows: Number(ev.target.value) })}>
+          {[1, 2, 3].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
+      {check('starterSetsLimit', 'Wer beginnt, legt die Anzahl der Würfe für alle vor')}
+      <label className="flex items-center justify-between gap-2">
+        Beiseitelegen
+        <select className={`${inputClass} w-44`} value={rules.keep} onChange={(ev) => onChange({ ...rules, keep: ev.target.value === 'ones' ? 'ones' : 'any' })}>
+          <option value="any">beliebige Würfel</option>
+          <option value="ones">nur Einser</option>
+        </select>
+      </label>
+      {check('turnSixes', 'Sechser tauschen (zwei → ein Einser, drei → zwei Einser)')}
+      {check('hidden', 'Verdeckt würfeln: aufgedeckt wird erst, wenn alle fertig sind')}
+      <p className="text-xs text-slate-500">Die App würfelt mit Zufallszahlen des Browsers. Ein Wurf wird sofort gespeichert, Neuladen würfelt also nicht neu.</p>
+    </section>
   )
 }
