@@ -3,7 +3,7 @@
 // the GitHub Action) or, when that file is missing or does not cover the week, straight from the
 // sources (see fixtureSources.ts).
 
-import { APP_TZ, competitionByKey, feedFromData, loadFixtures, zonedParts, type Fixture } from './fixtureSources'
+import { APP_TZ, COMPETITIONS, competitionByKey, feedFromData, loadFixtures, placeOf, zonedParts, type Fixture, type FixtureFeed, type StandingGroup, type TablePlace } from './fixtureSources'
 import { findTeam, shortName, TEAM_COLORS, type Score, type TipGame, type TipMatch, type TipTeam } from './tipGame'
 
 export const FIXTURE_FEED_PATH = 'spiele/woche.json'
@@ -18,6 +18,8 @@ export interface FixtureLoad {
   sources: Record<string, string>
   /** When the feed was fetched (ISO), empty = fetched just now from the sources */
   fetchedAt: string
+  /** Current tables per competition key (from the feed; empty without it) */
+  tables: Record<string, StandingGroup[]>
 }
 
 async function fetchJson(url: string): Promise<unknown> {
@@ -32,16 +34,52 @@ export async function fetchFixtures(from: number, to: number, base = import.meta
     const k = Date.parse(f.kickoff)
     return k >= from && k < to
   }
+  let tables: Record<string, StandingGroup[]> = {}
   try {
-    const feed = feedFromData(await fetchJson(`${base}${FIXTURE_FEED_PATH}`))
+    const feed = await loadFeed(base, true)
+    tables = feed?.tables ?? {}
     // a feed older than a day may miss results and postponed matches
     const fresh = feed && Date.now() - Date.parse(feed.fetchedAt) < 24 * 3600000
-    if (feed && fresh && Date.parse(feed.from) <= from && Date.parse(feed.to) >= to) return { fixtures: feed.fixtures.filter(inRange), sources: feed.sources, fetchedAt: feed.fetchedAt }
+    if (feed && fresh && Date.parse(feed.from) <= from && Date.parse(feed.to) >= to) return { fixtures: feed.fixtures.filter(inRange), sources: feed.sources, fetchedAt: feed.fetchedAt, tables }
   } catch {
     // no feed (e.g. "npm run dev") – ask the sources
   }
   const { fixtures, sources } = await loadFixtures(from, to, fetchJson)
-  return { fixtures, sources, fetchedAt: '' }
+  return { fixtures, sources, fetchedAt: '', tables }
+}
+
+let feedCache: { base: string; at: number; promise: Promise<FixtureFeed | null> } | null = null
+
+/** The feed file, kept for 10 minutes (`reload` fetches it again). Null when missing or broken. */
+export function loadFeed(base = import.meta.env.BASE_URL, reload = false): Promise<FixtureFeed | null> {
+  if (!reload && feedCache && feedCache.base === base && Date.now() - feedCache.at < 600000) return feedCache.promise
+  const promise = fetchJson(`${base}${FIXTURE_FEED_PATH}`).then(feedFromData)
+  feedCache = { base, at: Date.now(), promise: promise.catch(() => null) }
+  return promise
+}
+
+/** Current tables from the feed file (empty when there is none, e.g. offline). */
+export async function loadTablesFromFeed(base = import.meta.env.BASE_URL): Promise<Record<string, StandingGroup[]>> {
+  try {
+    return (await loadFeed(base))?.tables ?? {}
+  } catch {
+    return {}
+  }
+}
+
+/** Competition key for a competition name as stored at the match or team ("Premier League" → "PL"). */
+export const competitionKeyOf = (name: string | undefined) => (name ? COMPETITIONS.find((c) => c.name === name)?.key : undefined)
+
+/** Place of a team in the current tables: in the match's competition, else in the team's own league. */
+export function teamPlace(tables: Record<string, StandingGroup[]>, team: { name: string; league?: string } | undefined, competition?: string): TablePlace | null {
+  if (!team) return null
+  const keys = [competitionKeyOf(competition), competitionKeyOf(team.league)].filter((k): k is string => !!k)
+  return keys.length ? placeOf(tables, team.name, [...new Set(keys)]) : null
+}
+
+/** "3. Premier League · 35 Pkt. · 15 Sp." */
+export function placeTitle(p: TablePlace): string {
+  return `${p.row.rank}. Platz ${competitionName(p.comp)}${p.group ? ` (${p.group})` : ''} · ${p.row.points} Pkt. aus ${p.row.played} Sp. · Tore ${p.row.goalsFor}:${p.row.goalsAgainst}`
 }
 
 /** Kick-off on the clock in Vienna as the match's date and time. */
@@ -57,7 +95,10 @@ export function groupFixtures(fixtures: Fixture[]): { key: string; name: string;
   const keys = [...new Set(fixtures.map((f) => f.comp))]
   const order = (k: string) => {
     const i = ['CL', 'EL', 'ECL', 'NL', 'EMQ', 'AUT', 'BL1', 'PL', 'PD', 'SA', 'FL1'].indexOf(k)
-    return i < 0 ? 99 : i
+    if (i >= 0) return i
+    // more leagues in the order of the list, unknown ones last
+    const j = COMPETITIONS.findIndex((c) => c.key === k)
+    return j < 0 ? 999 : 100 + j
   }
   return keys
     .sort((a, b) => order(a) - order(b))

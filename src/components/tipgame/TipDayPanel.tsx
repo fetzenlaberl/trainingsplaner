@@ -4,11 +4,11 @@ import { tipPoints, competitionColor, competitionOf, competitions, dayPoints, da
 import { buttonClass, dangerButtonClass, inputClass, toggleButtonClass } from '../ui'
 import { TipRepliesDialog, TipResultsDialog, TipSendDialog } from './TipDialogs'
 import { pointsClass, scoreText } from '../../tipgame/tipFormat'
-import { CompetitionChip, ScoreInput, TeamBadge, TeamName } from './TipParts'
+import { CompetitionChip, PlaceTag, ScoreInput, TeamBadge, TeamName, useTables } from './TipParts'
 import { TipExpertDuel, TipExpertTips } from './TipExpert'
 import { TipScheduleImport } from './TipScheduleImport'
 import { TipFixturesDialog } from './TipFixturesDialog'
-import { applyFixtureResults, fetchFixtures, resultRange, waitingForResult } from '../../tipgame/fixtures'
+import { applyFixtureResults, fetchFixtures, resultRange, teamPlace, waitingForResult } from '../../tipgame/fixtures'
 import { AMATEUR_PREFIX, amateurFixtures, loadAmateur } from '../../tipgame/amateurFixtures'
 
 const clock = () => Date.now()
@@ -33,6 +33,8 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
   const index = Math.max(0, game.days.findIndex((d) => d.id === dayId))
   const day: TipDay | undefined = game.days[index]
   const team = (id: string) => game.teams.find((t) => t.id === id)
+  const tables = useTables()
+  const place = (m: TipDay['matches'][number], id: string) => teamPlace(tables, team(id), competitionOf(game, m))
   const player = game.players.find((p) => p.id === playerId) ?? game.players[0]
   const [fetching, setFetching] = useState(false)
   const gameRef = useRef(game)
@@ -236,9 +238,9 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
                 {showCompetition && competitionOf(game, m) && <CompetitionChip name={competitionOf(game, m)} color={competitionColor(game, m)} className="mt-0.5 block" />}
               </span>
               <span className="grid min-w-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm text-slate-100">
-                <TeamName team={team(m.home)} align="right" />
+                <TeamName team={team(m.home)} align="right" place={place(m, m.home)} />
                 <ScoreInput label={`Ergebnis ${team(m.home)?.name} gegen ${team(m.away)?.name}`} value={m.result} onChange={(result) => onChange(withMatch(game, day.id, m.id, { result }, clock()))} />
-                <TeamName team={team(m.away)} />
+                <TeamName team={team(m.away)} place={place(m, m.away)} />
               </span>
               {editing && (
                 <span className="flex flex-wrap items-center gap-1">
@@ -363,9 +365,11 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
                     <li key={m.id} className="flex flex-wrap items-center gap-2 py-1.5 text-sm text-slate-200">
                       <span className="flex min-w-0 flex-1 items-center gap-1.5">
                         <TeamBadge team={team(m.home)} size={20} />
+                        <PlaceTag place={place(m, m.home)} />
                         <span className="truncate">
                           {team(m.home)?.name} – {team(m.away)?.name}
                         </span>
+                        <PlaceTag place={place(m, m.away)} />
                         <TeamBadge team={team(m.away)} size={20} />
                       </span>
                       {late && !tip && <span className="text-xs text-amber-300" title="Das Spiel hat schon begonnen">nach Anstoß</span>}
