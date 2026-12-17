@@ -1,5 +1,9 @@
+import { useContext, useRef } from 'react'
+import { ballEraOf, type BadgeStyle } from '../../tipgame/badges'
 import type { Score, TipTeam } from '../../tipgame/tipGame'
 import { MAX_GOALS } from '../../tipgame/tipGame'
+import { BallBadge } from './BallBadge'
+import { BadgeStyleContext } from './badgeStyle'
 
 /** Dark text on light team colours */
 function textOn(hex: string): string {
@@ -7,10 +11,13 @@ function textOn(hex: string): string {
   return r * 0.299 + g * 0.587 + b * 0.114 > 160 ? '#0f172a' : '#ffffff'
 }
 
-/** Own simple crest: a shield in the team colour with the short name. */
-export function TeamBadge({ team, size = 28 }: { team: TipTeam | undefined; size?: number }) {
+/** Own simple crest: a shield in the team colour with the short name – or the chosen ball. */
+export function TeamBadge({ team, size = 28, style }: { team: TipTeam | undefined; size?: number; style?: BadgeStyle }) {
+  const fromContext = useContext(BadgeStyleContext)
   const color = team?.color ?? '#64748b'
   const short = team?.short ?? '?'
+  const era = ballEraOf(style ?? fromContext, team?.name ?? team?.id ?? '')
+  if (era) return <BallBadge era={era} color={color} size={size} />
   return (
     <svg width={size} height={size * 1.15} viewBox="0 0 40 46" aria-hidden="true" className="shrink-0">
       <path d="M20 2 L37 8 V22 C37 33 30 40 20 44 C10 40 3 33 3 22 V8 Z" fill={color} stroke="#0f172a" strokeWidth="2" />
@@ -33,43 +40,60 @@ export function TeamName({ team, align = 'left' }: { team: TipTeam | undefined; 
 }
 
 const goalInput =
-  'h-10 w-11 rounded-md border border-slate-600 bg-slate-800 text-center text-base font-semibold text-white tabular-nums focus:border-emerald-500 focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none'
+  'h-10 w-11 rounded-md border border-slate-600 bg-slate-800 text-center text-base font-semibold text-white tabular-nums focus:border-emerald-500 focus:outline-none'
 
-/** Two goal fields "2 : 1": typing one goal sets the other to 0 until it is typed; emptying a field clears the score. */
-export function ScoreInput({ value, onChange, label, disabled = false }: { value: Score | null | undefined; onChange: (s: Score | null) => void; label: string; disabled?: boolean }) {
-  const set = (side: 'home' | 'away', raw: string) => {
-    const n = raw === '' ? null : Math.min(MAX_GOALS, Math.max(0, Math.floor(Number(raw))))
-    if (n !== null && Number.isNaN(n)) return
+/** Next home-goal field after `from` in the same list (for `autoNext`), null at the end. */
+function nextHomeField(from: HTMLElement): HTMLInputElement | null {
+  const scope = from.closest('ul, ol, table, section') ?? document
+  const all = [...scope.querySelectorAll<HTMLInputElement>('input[data-goal="home"]')]
+  return all.find((el) => !el.disabled && from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) ?? null
+}
+
+/**
+ * Two goal fields "2 : 1": typing one goal sets the other to 0 until it is typed; emptying a field clears the score.
+ * After a digit in the home field the cursor jumps to the away field; with `autoNext` a digit in the
+ * away field jumps on to the home field of the next match. Two-digit goals: tap the field again and
+ * add the second digit behind the first (a second tap puts the cursor at the end).
+ */
+export function ScoreInput({ value, onChange, label, disabled = false, autoNext = false }: { value: Score | null | undefined; onChange: (s: Score | null) => void; label: string; disabled?: boolean; autoNext?: boolean }) {
+  const awayRef = useRef<HTMLInputElement>(null)
+  const set = (side: 'home' | 'away', raw: string, el: HTMLInputElement) => {
+    const digits = raw.replace(/[^0-9]/g, '')
+    if (raw !== '' && digits === '') return
+    const n = digits === '' ? null : Math.min(MAX_GOALS, Number(digits))
     if (n === null) return onChange(null)
     onChange(side === 'home' ? { home: n, away: value?.away ?? 0 } : { home: value?.home ?? 0, away: n })
+    // jump only after a single digit (a second digit added behind the first stays put)
+    if (digits.length !== 1) return
+    const next = side === 'home' ? awayRef.current : autoNext ? nextHomeField(el) : null
+    if (next)
+      requestAnimationFrame(() => {
+        next.focus()
+        next.select()
+      })
   }
+  const field = (side: 'home' | 'away') => (
+    <input
+      ref={side === 'away' ? awayRef : undefined}
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      autoComplete="off"
+      maxLength={2}
+      data-goal={side}
+      aria-label={`${label} – Tore ${side === 'home' ? 'Heim' : 'Gast'}`}
+      className={goalInput}
+      value={value ? value[side] : ''}
+      disabled={disabled}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => set(side, e.target.value, e.target)}
+    />
+  )
   return (
     <span role="group" aria-label={label} className="flex items-center gap-1">
-      <input
-        type="number"
-        inputMode="numeric"
-        min={0}
-        max={MAX_GOALS}
-        aria-label={`${label} – Tore Heim`}
-        className={goalInput}
-        value={value ? value.home : ''}
-        disabled={disabled}
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => set('home', e.target.value)}
-      />
+      {field('home')}
       <span className="font-bold text-slate-400">:</span>
-      <input
-        type="number"
-        inputMode="numeric"
-        min={0}
-        max={MAX_GOALS}
-        aria-label={`${label} – Tore Gast`}
-        className={goalInput}
-        value={value ? value.away : ''}
-        disabled={disabled}
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => set('away', e.target.value)}
-      />
+      {field('away')}
     </span>
   )
 }

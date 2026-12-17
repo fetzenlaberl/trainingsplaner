@@ -239,7 +239,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
               </span>
               <span className="grid min-w-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm text-slate-100">
                 <TeamName team={team(m.home)} align="right" />
-                <ScoreInput label={`Ergebnis ${team(m.home)?.name} gegen ${team(m.away)?.name}`} value={m.result} onChange={(result) => onChange(withMatch(game, day.id, m.id, { result }, clock()))} />
+                <ScoreInput autoNext label={`Ergebnis ${team(m.home)?.name} gegen ${team(m.away)?.name}`} value={m.result} onChange={(result) => onChange(withMatch(game, day.id, m.id, { result }, clock()))} />
                 <TeamName team={team(m.away)} />
               </span>
               {editing && (
@@ -371,7 +371,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
                         <TeamBadge team={team(m.away)} size={20} />
                       </span>
                       {late && !tip && <span className="text-xs text-amber-300" title="Das Spiel hat schon begonnen">nach Anstoß</span>}
-                      <ScoreInput label={`Tipp ${player.name}: ${team(m.home)?.name} gegen ${team(m.away)?.name}`} value={tip} onChange={(s) => onChange(withTip(game, m.id, player.id, s, clock()))} />
+                      <ScoreInput autoNext label={`Tipp ${player.name}: ${team(m.home)?.name} gegen ${team(m.away)?.name}`} value={tip} onChange={(s) => onChange(withTip(game, m.id, player.id, s, clock()))} />
                       {game.jokerOn && (
                         <button
                           type="button"
