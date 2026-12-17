@@ -586,17 +586,128 @@ export interface ImportRow extends PlanEntry {
   take: boolean
   /** A session with this date and title already exists */
   duplicate: boolean
+  /** Id of the existing session this row updates (same date and title, or same date and kind) */
+  matchId?: string
 }
 
 const normalizeTitle = (title: string) => title.toLowerCase().replace(/[^a-z0-9äöüß]/g, '')
 
-/** Preview rows: free days and entries that already exist start unticked. */
+/**
+ * Preview rows. Each row is paired with at most one existing session: first by date and title,
+ * then – if the title changed – by date and kind when exactly one such session is left. Paired rows
+ * update that session instead of adding a new one; they start ticked only if something changed.
+ * Free days start unticked.
+ */
 export function prepareRows(entries: PlanEntry[], existing: TrainingSession[]): ImportRow[] {
-  const known = new Set(existing.map((s) => `${s.date}|${normalizeTitle(s.title)}`))
-  return entries.map((entry) => {
-    const duplicate = known.has(`${entry.date}|${normalizeTitle(entry.title)}`)
-    return { ...entry, duplicate, take: entry.suggested && !duplicate }
+  const regular = existing.filter((s) => !s.template)
+  const used = new Set<string>()
+  const matches = new Map<number, TrainingSession>()
+  entries.forEach((entry, i) => {
+    const key = normalizeTitle(entry.title)
+    const hit = regular.find((s) => !used.has(s.id) && s.date === entry.date && normalizeTitle(s.title) === key)
+    if (hit) {
+      used.add(hit.id)
+      matches.set(i, hit)
+    }
   })
+  entries.forEach((entry, i) => {
+    if (matches.has(i) || !entry.suggested) return
+    const candidates = regular.filter((s) => !used.has(s.id) && s.date === entry.date && s.kind === entry.kind)
+    if (candidates.length === 1) {
+      used.add(candidates[0].id)
+      matches.set(i, candidates[0])
+    }
+  })
+  return entries.map((entry, i) => {
+    const match = matches.get(i)
+    const duplicate = match !== undefined && normalizeTitle(match.title) === normalizeTitle(entry.title)
+    const row: ImportRow = { ...entry, duplicate, take: false, ...(match ? { matchId: match.id } : {}) }
+    row.take = match ? rowChanges(row, match).length > 0 : entry.suggested
+    return row
+  })
+}
+
+/** What taking the row would change on the paired session, as short German texts (empty = nothing). */
+export function rowChanges(row: PlanEntry, session: TrainingSession): string[] {
+  const changes: string[] = []
+  const title = row.title.trim()
+  if (title && title !== session.title) changes.push(`Titel „${session.title || 'Ohne Titel'}“ → „${title}“`)
+  if (row.kind !== session.kind) changes.push(`Art ${kindInfo(session.kind).name} → ${kindInfo(row.kind).name}`)
+  const time = normalizeClock(row.startTime)
+  if (time && time !== session.startTime) changes.push(`Uhrzeit ${session.startTime || '–'} → ${time}`)
+  if (row.notes.trim() && row.notes.trim() !== session.notes.trim()) changes.push('Notiz neu')
+  return changes
+}
+
+/** Result of an import: new sessions, updated sessions (same id) and the ids of removed ones. */
+export interface ImportResult {
+  added: TrainingSession[]
+  updated: TrainingSession[]
+  removed: string[]
+}
+
+/**
+ * Applies the ticked rows: paired rows update their session (blocks, goal, place and attendance stay),
+ * the others become new sessions; `remove` lists sessions to delete (no longer in the plan).
+ */
+export function applyImport(
+  rows: ImportRow[],
+  existing: TrainingSession[],
+  options: ImportOptions,
+  now: number,
+  remove: string[] = [],
+): ImportResult {
+  const byId = new Map(existing.map((s) => [s.id, s]))
+  const taken = rows.filter((row) => row.take && row.date)
+  const updated: TrainingSession[] = []
+  const fresh: ImportRow[] = []
+  for (const row of taken) {
+    const session = row.matchId ? byId.get(row.matchId) : undefined
+    if (!session) {
+      fresh.push(row)
+      continue
+    }
+    const time = normalizeClock(row.startTime)
+    updated.push({
+      ...session,
+      date: row.date,
+      title: row.title.trim() || session.title,
+      kind: row.kind,
+      startTime: time || session.startTime,
+      notes: row.notes.trim() ? row.notes : session.notes,
+      team: options.team.trim() || session.team,
+      updatedAt: now,
+    })
+  }
+  const keep = new Set(updated.map((s) => s.id))
+  return {
+    added: rowsToSessions(fresh, options, now),
+    updated,
+    removed: remove.filter((id) => byId.has(id) && !keep.has(id)),
+  }
+}
+
+/**
+ * Sessions that are in the period of the import but no longer in it: same kinds as the import,
+ * the chosen team (if any), not paired with a row. Candidates for removal when updating a plan.
+ */
+export function staleSessions(rows: ImportRow[], existing: TrainingSession[], team: string): TrainingSession[] {
+  const dates = rows.map((r) => r.date).filter(Boolean).sort()
+  if (dates.length === 0) return []
+  const first = dates[0]
+  const last = dates[dates.length - 1]
+  const kinds = new Set(rows.map((r) => r.kind))
+  const paired = new Set(rows.flatMap((r) => (r.matchId ? [r.matchId] : [])))
+  const wanted = team.trim().toLowerCase()
+  return existing.filter(
+    (s) =>
+      !s.template &&
+      s.date >= first &&
+      s.date <= last &&
+      kinds.has(s.kind) &&
+      !paired.has(s.id) &&
+      (!wanted || s.team.trim().toLowerCase() === wanted),
+  )
 }
 
 export const isClockTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
