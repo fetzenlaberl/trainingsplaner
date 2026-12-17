@@ -10,12 +10,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17d',
+    id: '2026-12-17e',
     title: 'Schocken: in der App würfeln',
     items: [
       '🎲 Unter Schocken → Spiel → „Runde eintragen“ gibt es jetzt „🎲 In der App würfeln“: Das Handy geht reihum, jeder würfelt am Bildschirm, legt Würfel per Antippen beiseite und drückt „Fertig“.',
       'Wer beginnt, legt die Anzahl der Würfe vor, Sechser lassen sich tauschen, gewürfelt wird verdeckt. Nach „Aufdecken“ bucht „Runde buchen“ Scheiben und Strafen wie gewohnt.',
       'Die Würfelregeln stellst du unter „Regeln“ ein. Mit echten Würfeln geht es weiter über „✍ Eintragen“.',
+    ],
+  },
+  {
+    id: '2026-12-17d',
+    title: 'Tippspiel: schneller tippen, Bälle statt Wappen',
+    items: [
+      '⌨ Nach der ersten Ziffer springt der Cursor gleich ins zweite Feld, nach der zweiten zum nächsten Spiel. Zweistellig? Feld noch einmal antippen und die zweite Ziffer dazutippen.',
+      '⚽ Einstellungen → „Wappen oder Ball“: statt der Wappen Bälle aus allen Epochen – vom Schnürball um 1900 bis zum modernen Ball in Vereinsfarbe, oder alle gemischt. Gilt auch bei den Mitspielern online.',
+      '🔢 Je Tipprunde jetzt wahlweise bis 10, 12 oder 15 Spiele aus „Spiele der Woche“.',
     ],
   },
   {
