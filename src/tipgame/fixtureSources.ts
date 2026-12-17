@@ -44,6 +44,8 @@ export interface Competition {
   openfootball?: string
   /** Time zone of the kick-off times in openfootball */
   tz?: string
+  /** More leagues from around the world: off until chosen under "🌎 Weitere Ligen" */
+  extra?: true
 }
 
 export const COMPETITIONS: Competition[] = [
@@ -58,6 +60,25 @@ export const COMPETITIONS: Competition[] = [
   { key: 'ECL', name: 'Conference League', espn: 'uefa.europa.conf' },
   { key: 'NL', name: 'Nations League', espn: 'uefa.nations' },
   { key: 'EMQ', name: 'EM-Qualifikation', espn: 'uefa.euroq' },
+  // more leagues and cups, shown under "🌎 Weitere Ligen" (ESPN only)
+  { key: 'BL2', name: '2. Bundesliga', country: 'Deutschland', espn: 'ger.2', extra: true },
+  { key: 'ELC', name: 'Championship', country: 'England', espn: 'eng.2', extra: true },
+  { key: 'TUR', name: 'Süper Lig', country: 'Türkei', espn: 'tur.1', extra: true },
+  { key: 'NED', name: 'Eredivisie', country: 'Niederlande', espn: 'ned.1', extra: true },
+  { key: 'POR', name: 'Liga Portugal', country: 'Portugal', espn: 'por.1', extra: true },
+  { key: 'BEL', name: 'Pro League (Belgien)', country: 'Belgien', espn: 'bel.1', extra: true },
+  { key: 'SUI', name: 'Super League (Schweiz)', country: 'Schweiz', espn: 'sui.1', extra: true },
+  { key: 'SCO', name: 'Scottish Premiership', country: 'Schottland', espn: 'sco.1', extra: true },
+  { key: 'GRE', name: 'Super League (Griechenland)', country: 'Griechenland', espn: 'gre.1', extra: true },
+  { key: 'KSA', name: 'Saudi Pro League', country: 'Saudi-Arabien', espn: 'ksa.1', extra: true },
+  { key: 'ARG', name: 'Liga Profesional (Argentinien)', country: 'Argentinien', espn: 'arg.1', extra: true },
+  { key: 'BRA', name: 'Brasileirão', country: 'Brasilien', espn: 'bra.1', extra: true },
+  { key: 'MEX', name: 'Liga MX', country: 'Mexiko', espn: 'mex.1', extra: true },
+  { key: 'MLS', name: 'MLS (USA)', country: 'USA', espn: 'usa.1', extra: true },
+  { key: 'LIB', name: 'Copa Libertadores', espn: 'conmebol.libertadores', extra: true },
+  { key: 'SUD', name: 'Copa Sudamericana', espn: 'conmebol.sudamericana', extra: true },
+  { key: 'FRI', name: 'Testspiele (Klubs)', espn: 'club.friendly', extra: true },
+  { key: 'INT', name: 'Länderspiele (Test)', espn: 'fifa.friendly', extra: true },
 ]
 
 export const competitionByKey = (key: string) => COMPETITIONS.find((c) => c.key === key)
@@ -226,6 +247,112 @@ export function seasonOf(ms: number): string {
   return `${y}-${String((y + 1) % 100).padStart(2, '0')}`
 }
 
+// ---------------------------------------------------------------- standings
+
+export interface StandingRow {
+  rank: number
+  team: string
+  short?: string
+  played: number
+  won: number
+  drawn: number
+  lost: number
+  goalsFor: number
+  goalsAgainst: number
+  points: number
+}
+
+/** One table of a competition; leagues with conferences or groups have several, each with a name. */
+export interface StandingGroup {
+  name?: string
+  rows: StandingRow[]
+}
+
+const num = (v: unknown) => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN
+  return Number.isFinite(n) ? Math.round(n) : 0
+}
+
+/** ESPN standings (site.api.espn.com/apis/v2/sports/soccer/<slug>/standings), groups nested in "children". */
+export function parseEspnStandings(json: unknown): StandingGroup[] {
+  const groups: StandingGroup[] = []
+  const walk = (node: unknown) => {
+    if (!isRecord(node)) return
+    const entries = isRecord(node.standings) && Array.isArray(node.standings.entries) ? node.standings.entries : []
+    const rows: StandingRow[] = []
+    for (const e of entries) {
+      if (!isRecord(e) || !isRecord(e.team)) continue
+      const team = str(e.team.displayName) || str(e.team.name)
+      if (!team) continue
+      const stats = new Map<string, unknown>()
+      for (const st of Array.isArray(e.stats) ? e.stats : []) if (isRecord(st) && str(st.name)) stats.set(str(st.name), st.value ?? st.displayValue)
+      rows.push({
+        rank: num(stats.get('rank')) || rows.length + 1,
+        team,
+        short: short(e.team.abbreviation),
+        played: num(stats.get('gamesPlayed')),
+        won: num(stats.get('wins')),
+        drawn: num(stats.get('ties')),
+        lost: num(stats.get('losses')),
+        goalsFor: num(stats.get('pointsFor')),
+        goalsAgainst: num(stats.get('pointsAgainst')),
+        points: num(stats.get('points')),
+      })
+    }
+    if (rows.length) groups.push({ ...(str(node.name) ? { name: str(node.name) } : {}), rows: rows.sort((a, b) => a.rank - b.rank) })
+    for (const c of Array.isArray(node.children) ? node.children : []) walk(c)
+  }
+  walk(json)
+  // a single table needs no name
+  return groups.length === 1 ? [{ rows: groups[0].rows }] : groups
+}
+
+/** football-data.org v4 (/v4/competitions/<code>/standings): only the overall tables. */
+export function parseFootballDataStandings(json: unknown): StandingGroup[] {
+  const groups: StandingGroup[] = []
+  for (const s of isRecord(json) && Array.isArray(json.standings) ? json.standings : []) {
+    if (!isRecord(s) || (s.type !== undefined && s.type !== 'TOTAL') || !Array.isArray(s.table)) continue
+    const rows: StandingRow[] = []
+    for (const r of s.table) {
+      if (!isRecord(r) || !isRecord(r.team)) continue
+      const team = str(r.team.shortName) || str(r.team.name)
+      if (!team) continue
+      rows.push({ rank: num(r.position) || rows.length + 1, team, short: short(r.team.tla), played: num(r.playedGames), won: num(r.won), drawn: num(r.draw), lost: num(r.lost), goalsFor: num(r.goalsFor), goalsAgainst: num(r.goalsAgainst), points: num(r.points) })
+    }
+    if (rows.length) groups.push({ ...(str(s.group) ? { name: str(s.group).replace(/^GROUP_/, 'Gruppe ') } : {}), rows })
+  }
+  return groups.length === 1 ? [{ rows: groups[0].rows }] : groups
+}
+
+/** Fold a team name for comparing: lower case, no accents, letters and digits only. */
+export const foldName = (s: string) =>
+  s
+    .toLocaleLowerCase('de')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]/g, '')
+
+export interface TablePlace {
+  /** Competition key of the table */
+  comp: string
+  group?: string
+  row: StandingRow
+}
+
+/** Place of a team in the tables: first in the competitions named (e.g. the match's, then the team's league). */
+export function placeOf(tables: Record<string, StandingGroup[]>, team: string, comps: string[]): TablePlace | null {
+  const name = foldName(team)
+  if (!name) return null
+  for (const comp of comps) {
+    for (const g of tables[comp] ?? []) {
+      const row = g.rows.find((r) => foldName(r.team) === name)
+      if (row) return { comp, ...(g.name ? { group: g.name } : {}), row }
+    }
+  }
+  return null
+}
+
 // ---------------------------------------------------------------- loading
 
 export type FetchJson = (url: string, headers?: Record<string, string>) => Promise<unknown>
@@ -322,6 +449,40 @@ export async function loadFixtures(from: number, to: number, fetchJson: FetchJso
   return { fixtures, sources }
 }
 
+/**
+ * Current tables per competition key (football-data.org with a key, else ESPN). Cups without a table
+ * are simply missing. Never throws.
+ */
+export async function loadTables(fetchJson: FetchJson, options: LoadOptions = {}): Promise<{ tables: Record<string, StandingGroup[]>; sources: Record<string, string> }> {
+  const log = options.log ?? (() => {})
+  const comps = COMPETITIONS.filter((c) => !options.only || options.only.includes(c.key))
+  const results = await Promise.all(
+    comps.map(async (c) => {
+      const tries: [string, () => Promise<StandingGroup[]>][] = []
+      if (c.footballData && options.footballDataToken)
+        tries.push(['football-data.org', async () => parseFootballDataStandings(await fetchJson(`https://api.football-data.org/v4/competitions/${c.footballData}/standings`, { 'X-Auth-Token': options.footballDataToken! }))])
+      if (c.espn && !options.noEspn) tries.push(['ESPN', async () => parseEspnStandings(await fetchJson(`https://site.api.espn.com/apis/v2/sports/soccer/${c.espn}/standings`))])
+      for (const [name, run] of tries) {
+        try {
+          const groups = await run()
+          if (groups.length) return { key: c.key, source: name, groups }
+        } catch (err) {
+          log(`Tabelle ${c.name}: ${name} nicht erreichbar (${err instanceof Error ? err.message : String(err)})`)
+        }
+      }
+      return { key: c.key, source: '', groups: [] as StandingGroup[] }
+    }),
+  )
+  const tables: Record<string, StandingGroup[]> = {}
+  const sources: Record<string, string> = {}
+  for (const r of results) {
+    if (!r.groups.length) continue
+    tables[r.key] = r.groups
+    sources[r.key] = r.source
+  }
+  return { tables, sources }
+}
+
 /** The file the Action writes next to the app ("spiele/woche.json"). */
 export interface FixtureFeed {
   version: 1
@@ -333,6 +494,29 @@ export interface FixtureFeed {
   /** Source per competition key */
   sources: Record<string, string>
   fixtures: Fixture[]
+  /** Current tables per competition key (since the tables came in; missing in older files) */
+  tables?: Record<string, StandingGroup[]>
+  /** When the tables were fetched (ISO) */
+  tablesAt?: string
+}
+
+/** Tables read from the file: broken rows and groups are left out. */
+function tablesFromData(v: unknown): Record<string, StandingGroup[]> {
+  const out: Record<string, StandingGroup[]> = {}
+  if (!isRecord(v)) return out
+  for (const [key, groups] of Object.entries(v)) {
+    if (!Array.isArray(groups)) continue
+    const list: StandingGroup[] = []
+    for (const g of groups) {
+      if (!isRecord(g) || !Array.isArray(g.rows)) continue
+      const rows = g.rows
+        .filter((r): r is Record<string, unknown> => isRecord(r) && !!str(r.team))
+        .map((r) => ({ rank: num(r.rank), team: str(r.team), ...(short(r.short) ? { short: short(r.short) } : {}), played: num(r.played), won: num(r.won), drawn: num(r.drawn), lost: num(r.lost), goalsFor: num(r.goalsFor), goalsAgainst: num(r.goalsAgainst), points: num(r.points) }))
+      if (rows.length) list.push({ ...(str(g.name) ? { name: str(g.name) } : {}), rows })
+    }
+    if (list.length) out[key] = list
+  }
+  return out
 }
 
 /** A feed read from the file, null when broken. */
@@ -348,5 +532,7 @@ export function feedFromData(v: unknown): FixtureFeed | null {
     to: str(v.to),
     sources: isRecord(v.sources) ? (Object.fromEntries(Object.entries(v.sources).filter(([, s]) => typeof s === 'string')) as Record<string, string>) : {},
     fixtures: fixtures.map((f) => ({ ...f, result: f.result && goal(f.result.home) !== null && goal(f.result.away) !== null ? { home: f.result.home, away: f.result.away } : null })),
+    tables: tablesFromData(v.tables),
+    ...(str(v.tablesAt) ? { tablesAt: str(v.tablesAt) } : {}),
   }
 }

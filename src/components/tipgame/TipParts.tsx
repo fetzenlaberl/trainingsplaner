@@ -1,9 +1,35 @@
-import { useContext, useRef } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { ballEraOf, type BadgeStyle } from '../../tipgame/badges'
+import type { StandingGroup, TablePlace } from '../../tipgame/fixtureSources'
+import { loadTablesFromFeed, placeTitle } from '../../tipgame/fixtures'
 import type { Score, TipTeam } from '../../tipgame/tipGame'
 import { MAX_GOALS } from '../../tipgame/tipGame'
 import { BallBadge } from './BallBadge'
 import { BadgeStyleContext } from './badgeStyle'
+
+/** Current tables of the big competitions (from spiele/woche.json; empty offline or before the first load). */
+export function useTables(): Record<string, StandingGroup[]> {
+  const [tables, setTables] = useState<Record<string, StandingGroup[]>>({})
+  useEffect(() => {
+    let alive = true
+    void loadTablesFromFeed().then((t) => alive && setTables(t))
+    return () => {
+      alive = false
+    }
+  }, [])
+  return tables
+}
+
+/** Small "3." with the place in the table; tap/hover shows table, points and goals. */
+export function PlaceTag({ place }: { place: TablePlace | null | undefined }) {
+  if (!place) return null
+  const title = placeTitle(place)
+  return (
+    <span className="shrink-0 rounded bg-slate-800 px-1 text-[10px] font-semibold tabular-nums text-slate-300" title={title} aria-label={title}>
+      {place.row.rank}.
+    </span>
+  )
+}
 
 /** Dark text on light team colours */
 function textOn(hex: string): string {
@@ -30,11 +56,12 @@ export function TeamBadge({ team, size = 28, style }: { team: TipTeam | undefine
 }
 
 /** Name with crest */
-export function TeamName({ team, align = 'left' }: { team: TipTeam | undefined; align?: 'left' | 'right' }) {
+export function TeamName({ team, align = 'left', place }: { team: TipTeam | undefined; align?: 'left' | 'right'; place?: TablePlace | null }) {
   return (
     <span className={`flex min-w-0 items-center gap-1.5 ${align === 'right' ? 'flex-row-reverse text-right' : ''}`}>
       <TeamBadge team={team} size={22} />
       <span className="truncate">{team?.name ?? '?'}</span>
+      <PlaceTag place={place} />
     </span>
   )
 }

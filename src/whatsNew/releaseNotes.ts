@@ -10,12 +10,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17f',
+    id: '2026-12-17h',
     title: 'Schocken: in der App würfeln',
     items: [
       '🎲 Unter Schocken → Spiel → „Runde eintragen“ gibt es jetzt „🎲 In der App würfeln“: Das Handy geht reihum, jeder würfelt am Bildschirm, legt Würfel per Antippen beiseite und drückt „Fertig“.',
       'Wer beginnt, legt die Anzahl der Würfe vor, Sechser lassen sich tauschen, gewürfelt wird verdeckt. Nach „Aufdecken“ bucht „Runde buchen“ Scheiben und Strafen wie gewohnt.',
       'Die Würfelregeln stellst du unter „Regeln“ ein. Mit echten Würfeln geht es weiter über „✍ Eintragen“.',
+    ],
+  },
+  {
+    id: '2026-12-17g',
+    title: 'Tippspiel: Tabellenplätze und Ligen aus aller Welt',
+    items: [
+      '📊 Bei den Profi-Spielen steht vor jeder Mannschaft ihr aktueller Tabellenplatz – im Auswahlfenster, beim Tippen und bei den Mitspielern online. „📊 Tabelle“ zeigt die ganze Tabelle des Wettbewerbs.',
+      '🌎 „Weitere Ligen“ im Fenster „Profi-Spiele der Woche“: Türkei, Argentinien, MLS, Brasilien, Mexiko, Saudi-Arabien, Niederlande, Portugal, 2. Bundesliga, Copa Libertadores, Testspiele und mehr.',
+      '🔍 Mannschaft suchen (z. B. „Boca“ oder „Inter Miami“) findet ein Spiel in allen Ligen auf einmal.',
     ],
   },
   {
