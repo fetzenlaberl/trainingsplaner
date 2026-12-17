@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-17b',
+    title: 'Fußballquiz und Darts',
+    items: [
+      '🧠 Neuer Bereich „Quiz“: über 110 Fußballfragen mit vier Antworten – allein auf Zeit oder als Kantinenquiz für Teams mit Runden, Joker und Schätzfrage. Eigene Fragen (z. B. über den Verein) kannst du einfügen.',
+      '🏹 Neuer Bereich „Darts“: Scoreboard für 301, 501 & Co. mit Double Out, Legs und Sätzen, Finish-Vorschlägen und Schnitt, 180ern und höchstem Finish. Am Handy unter „🎯 Spiele“.',
+    ],
+  },
+  {
     id: '2026-12-17a',
     title: 'Online-Tippspiel: Rangliste für alle',
     items: ['🏆 Wer online mittippt, sieht jetzt neben „✏️ Tippen“ die Rangliste: Platz, Punkte, Volltreffer, Tendenzen und die Punkte vom letzten Spieltag – die eigene Zeile ist hervorgehoben. Fremde Tipps bleiben verborgen.'],

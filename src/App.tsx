@@ -19,6 +19,8 @@ import { BoardView } from './components/board/BoardView'
 import { TipGameView } from './components/tipgame/TipGameView'
 import { ScoutingView } from './components/scouting/ScoutingView'
 import { SchockenView } from './components/schocken/SchockenView'
+import { QuizView } from './components/quiz/QuizView'
+import { DartsView } from './components/darts/DartsView'
 import { TipSlipGate } from './components/tipgame/TipSlipGate'
 import { TipOnlineGate } from './components/tipgame/TipOnlineGate'
 import { Timeline } from './components/Timeline'
@@ -54,6 +56,8 @@ const VIEWS: { view: View; label: string }[] = [
   { view: 'tipgame', label: 'Tippspiel' },
   { view: 'scouting', label: 'Im Fokus' },
   { view: 'schocken', label: 'Schocken' },
+  { view: 'quiz', label: 'Quiz' },
+  { view: 'darts', label: 'Darts' },
 ]
 
 export default function App() {
@@ -281,6 +285,10 @@ function DesktopApp() {
             <ScoutingView />
           ) : view === 'schocken' ? (
             <SchockenView />
+          ) : view === 'quiz' ? (
+            <QuizView />
+          ) : view === 'darts' ? (
+            <DartsView />
           ) : (
             <TeamsView />
           )}
