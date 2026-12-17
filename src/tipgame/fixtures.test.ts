@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { feedFromData, parseEspn, parseFootballData, parseOpenfootball, tipWeek, zonedToUtc, type Fixture } from './fixtureSources'
-import { addFixtures, applyFixtureResults, fixtureDays, groupFixtures, localKickoff, waitingForResult } from './fixtures'
+import { addFixtures, applyFixtureResults, fetchFixtures, fixtureDays, groupFixtures, localKickoff, resultsDueAt, waitingForResult } from './fixtures'
 import { createTipGame } from './tipGame'
 
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -127,5 +127,49 @@ describe('into the tip game', () => {
     const res = applyFixtureResults(g, done, 5)
     expect(res.count).toBe(2)
     expect(res.game.days[0].matches.map((m) => m.result)).toEqual([{ home: 2, away: 0 }, { home: 1, away: 1 }, { home: 4, away: 4 }])
+  })
+})
+
+describe('results after the last feed', () => {
+  const feed = (fetchedAt: string, result: { home: number; away: number } | null) => ({
+    version: 1,
+    fetchedAt,
+    from: '2026-12-01T00:00:00Z',
+    to: '2026-12-31T00:00:00Z',
+    sources: { PL: 'ESPN' },
+    fixtures: [{ id: 'espn:1', comp: 'PL', kickoff: '2026-12-13T19:45:00Z', home: 'Arsenal', away: 'Chelsea', result, status: result ? 'finished' : 'scheduled' }],
+  })
+  const from = Date.parse('2026-12-12T00:00:00Z')
+  const to = Date.parse('2026-12-15T00:00:00Z')
+
+  it('knows when the last waiting match should be over', () => {
+    const m = (date: string, time: string) => ({ id: date + time, home: 'a', away: 'b', date, time, result: null }) as never
+    const now = Date.parse('2026-12-13T23:00:00Z')
+    // 20:45 in Vienna = 19:45 UTC, over at 22:00 UTC; the 23:30 match is not over yet
+    expect(iso(resultsDueAt([m('2026-12-13', '20:45'), m('2026-12-13', '23:30')], now))).toBe('2026-12-13T22:00:00.000Z')
+    expect(resultsDueAt([m('2026-12-13', '23:30')], now)).toBe(0)
+  })
+
+  it('asks the sources when the feed is older than the match end, else keeps the feed', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-14T06:00:00Z'), toFake: ['Date'] })
+    const urls: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      urls.push(url)
+      if (url.endsWith('woche.json')) return new Response(JSON.stringify(feed('2026-12-13T20:25:00Z', null)))
+      return new Response('nope', { status: 500 })
+    })
+    try {
+      // fresh enough: the feed answers alone
+      const a = await fetchFixtures(from, to, '/', 0)
+      expect(a.fixtures).toHaveLength(1)
+      expect(urls.some((u) => !u.endsWith('woche.json'))).toBe(false)
+      // match over at 22:00, feed from 20:25: the sources are asked, and as they fail the feed still answers
+      const b = await fetchFixtures(from, to, '/', Date.parse('2026-12-13T22:00:00Z'))
+      expect(urls.some((u) => !u.endsWith('woche.json'))).toBe(true)
+      expect(b.fixtures.map((f) => f.id)).toEqual(['espn:1'])
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
   })
 })

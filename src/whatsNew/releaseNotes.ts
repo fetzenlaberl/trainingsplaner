@@ -15,6 +15,11 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: ['🏆 Wer online mittippt, sieht jetzt neben „✏️ Tippen“ die Rangliste: Platz, Punkte, Volltreffer, Tendenzen und die Punkte vom letzten Spieltag – die eigene Zeile ist hervorgehoben. Fremde Tipps bleiben verborgen.'],
   },
   {
+    id: '2026-12-17',
+    title: 'Tippspiel: Ergebnisse schneller da',
+    items: ['🔄 „Ergebnisse holen“ fragt jetzt direkt im Internet nach, wenn die gespeicherten Spieldaten älter sind als das Spielende, und zeigt den Datenstand an.'],
+  },
+  {
     id: '2026-12-14i',
     title: 'Tippspiel: Alle gegen den Experten',
     items: [
