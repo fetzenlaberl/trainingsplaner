@@ -3,7 +3,8 @@
 // The game master's app sends the game (without tips) to the server after changes and fetches
 // new members and their tips. Everything here is plain data handling; the network is onlineApi.ts.
 
-import { tipGameFromData, type Score, type TipGame } from './tipGame'
+import { expertTotal } from './tipExpert'
+import { dayPoints, ranking, tipGameFromData, type Score, type TipGame } from './tipGame'
 
 export type { TipOnline } from './tipGame'
 
@@ -55,6 +56,103 @@ export function publicGameData(game: TipGame, withExpert = false) {
     ...(game.colors ? { colors: game.colors } : {}),
     ...(game.badges ? { badges: game.badges } : {}),
     ...(withExpert && game.expert ? { expert: game.expert } : {}),
+    standings: standingsOf(game),
+  }
+}
+
+// ---------------------------------------------------------------- ranking for fellow players
+
+/** One line of the ranking as fellow players see it (short keys: it travels with every publish). */
+export interface PublicStanding {
+  /** player id */
+  p: string
+  /** name */
+  n: string
+  /** rank (shared on a tie) */
+  r: number
+  /** points (with special tips and expert bonus) */
+  pts: number
+  /** exact hits */
+  ex: number
+  /** right tendencies */
+  td: number
+  /** tips on finished matches */
+  t: number
+  /** match days won */
+  dw: number
+  /** points on the last match day with a result (only when the player tipped there) */
+  last?: number
+}
+
+/** The ranking the game master's app computes and sends along with the game. */
+export interface PublicStandings {
+  /** Matches with a result so far */
+  matches: number
+  /** Name of the last match day with a result */
+  lastDay?: string
+  rows: PublicStanding[]
+  /** Expert's points (not ranked, shown below) */
+  expert?: { name: string; pts: number }
+}
+
+/**
+ * The ranking for fellow players: computed on the game master's device (only there are all tips,
+ * special tips and the expert), so the server needs no change and nobody sees other players' tips.
+ */
+export function standingsOf(game: TipGame): PublicStandings {
+  const lastDay = [...game.days].reverse().find((d) => d.matches.some((m) => m.result))
+  const lastPoints = lastDay ? dayPoints(game, lastDay) : {}
+  const tippedLast = new Set(lastDay ? lastDay.matches.filter((m) => m.result).flatMap((m) => Object.keys(game.tips[m.id] ?? {})) : [])
+  const rows = ranking(game).map(
+    (r): PublicStanding => ({
+      p: r.playerId,
+      n: r.name,
+      r: r.rank,
+      pts: r.points,
+      ex: r.exact,
+      td: r.tendencies,
+      t: r.tipped,
+      dw: r.dayWins,
+      ...(tippedLast.has(r.playerId) ? { last: lastPoints[r.playerId] ?? 0 } : {}),
+    }),
+  )
+  return {
+    matches: game.days.reduce((n, d) => n + d.matches.filter((m) => m.result).length, 0),
+    ...(lastDay ? { lastDay: lastDay.name } : {}),
+    rows,
+    ...(game.expert ? { expert: { name: game.expert.name, pts: expertTotal(game) } } : {}),
+  }
+}
+
+const count = (v: unknown, max = 100000): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : 0)
+
+/** The ranking from the data a fellow player received (null when the game master's app is older). */
+export function standingsFromData(v: unknown): PublicStandings | null {
+  if (!v || typeof v !== 'object' || !Array.isArray((v as { rows?: unknown }).rows)) return null
+  const o = v as Record<string, unknown>
+  const rows: PublicStanding[] = []
+  for (const x of o.rows as unknown[]) {
+    if (!x || typeof x !== 'object' || rows.length >= 200) continue
+    const r = x as Record<string, unknown>
+    if (typeof r.p !== 'string' || typeof r.n !== 'string' || !r.n.trim()) continue
+    rows.push({
+      p: r.p,
+      n: r.n.slice(0, 80),
+      r: Math.max(1, count(r.r, 999)),
+      pts: count(r.pts),
+      ex: count(r.ex),
+      td: count(r.td),
+      t: count(r.t),
+      dw: count(r.dw),
+      ...(typeof r.last === 'number' ? { last: count(r.last) } : {}),
+    })
+  }
+  const e = o.expert as Record<string, unknown> | undefined
+  return {
+    matches: count(o.matches),
+    ...(typeof o.lastDay === 'string' && o.lastDay ? { lastDay: o.lastDay.slice(0, 80) } : {}),
+    rows,
+    ...(e && typeof e === 'object' && typeof e.name === 'string' ? { expert: { name: e.name.slice(0, 80), pts: count(e.pts) } } : {}),
   }
 }
 
