@@ -10,12 +10,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17c',
+    id: '2026-12-17d',
     title: 'Schocken: in der App würfeln',
     items: [
       '🎲 Unter Schocken → Spiel → „Runde eintragen“ gibt es jetzt „🎲 In der App würfeln“: Das Handy geht reihum, jeder würfelt am Bildschirm, legt Würfel per Antippen beiseite und drückt „Fertig“.',
       'Wer beginnt, legt die Anzahl der Würfe vor, Sechser lassen sich tauschen, gewürfelt wird verdeckt. Nach „Aufdecken“ bucht „Runde buchen“ Scheiben und Strafen wie gewohnt.',
       'Die Würfelregeln stellst du unter „Regeln“ ein. Mit echten Würfeln geht es weiter über „✍ Eintragen“.',
+    ],
+  },
+  {
+    id: '2026-12-17c',
+    title: 'Touchline-Note: berechnete Spielernote',
+    items: [
+      '📊 Im Live-Spiel unter „Analyse“ zeigt jede Kachel eine farbige Note: Start 6,5, Tore, Vorlagen, Großchancen, Ballgewinne, Rettungstaten und Paraden bringen Plus, Fehler, Ballverluste und Karten Minus – gewichtet nach der Position im Kader.',
+      '🏷 Neue Aktionen zum Taggen: Großchance (herausgespielt/vergeben), Rettungstat, Parade und Fehler (vor Gegentor/Elfmeter). Im Spielbericht steht unter „Analyse“ die Notentabelle; ein Tipp auf den Spieler zeigt, woraus die Note besteht.',
     ],
   },
   {

@@ -24,7 +24,7 @@ import { TaggingView } from './tagging/TaggingView'
 import { QuickRatingSheet } from './QuickRatingSheet'
 import { matchQuickInfo } from '../teams/performanceStats'
 import { withSuggestedZeros, ratingTotal } from '../teams/performance'
-import type { TeamPlayer } from '../teams/team'
+import type { Position, TeamPlayer } from '../teams/team'
 
 interface Props {
   match: Match
@@ -33,6 +33,8 @@ interface Props {
   onClose: () => void
   /** Own goalkeepers (squad position TW) for voice commands */
   keeperIds?: string[]
+  /** Positions per squad player id: live rating on the player tiles (missing = none) */
+  positions?: Record<string, Position | null>
   /** The team's own action buttons and how to change them (missing = all actions, no editing) */
   actionSet?: TagActionSet
   onActionSetChange?: (set: TagActionSet | null) => void
@@ -59,7 +61,7 @@ const NEXT_LABEL: Record<LivePhase | 'before', string> = {
 }
 
 /** Full-screen live mode for the touchline: clock, score, big buttons and the latest events. */
-export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actionSet, onActionSetChange, ratingPlayers = [] }: Props) {
+export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actionSet, onActionSetChange, ratingPlayers = [], positions }: Props) {
   const [rating, setRating] = useState(false)
   const quick = matchQuickInfo(match)
   const ratedCount = ratingPlayers.filter((p) => ratingTotal(match.ratings, p.id) !== null || match.ratings?.players[p.id]?.score === 0).length
@@ -226,7 +228,7 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
           </section>
           {/* Anchor for the toast over the hint line; sheets keep the whole screen. */}
           <div className="relative">{toast && <Toast toast={toast} onDone={hideToast} />}</div>
-          <TaggingView match={match} onChange={onChange} onGoalTag={handleGoalTag} undoTag={undoTag} notify={notify} onLeave={() => setView('game')} keeperIds={keeperIds} actionSet={actionSet} onActionSetChange={onActionSetChange} teamName={teamName} />
+          <TaggingView match={match} onChange={onChange} onGoalTag={handleGoalTag} undoTag={undoTag} notify={notify} onLeave={() => setView('game')} keeperIds={keeperIds} actionSet={actionSet} onActionSetChange={onActionSetChange} teamName={teamName} positions={positions} />
         </>
       )}
 

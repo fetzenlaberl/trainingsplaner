@@ -118,3 +118,14 @@ describe('team actions and the opponent', () => {
     expect(parseAlternatives(['Banane'], ctx)).toMatchObject({ ok: false, error: 'Nicht verstanden: „banane“' })
   })
 })
+
+describe('key moments for the rating', () => {
+  it('reads big chances, rescues, saves and errors', () => {
+    expect(ok('7 Großchance vergeben')).toMatchObject({ playerId: 'p7', action: 'chance', result: 'missed' })
+    expect(ok('10 gross chance herausgespielt')).toMatchObject({ playerId: 'p10', action: 'chance', result: 'created' })
+    expect(ok('23 Rettungstat')).toMatchObject({ playerId: 'p23', action: 'rescue', result: 'done' })
+    expect(ok('Torwart Glanztat Elfer')).toMatchObject({ playerId: 'p1', action: 'keeper', result: 'bigSave' })
+    expect(ok('7 Fehler vor dem Gegentor')).toMatchObject({ playerId: 'p7', action: 'error', result: 'toGoal' })
+    expect(ok('7 Fehler Elfmeter')).toMatchObject({ action: 'error', result: 'penalty' })
+  })
+})
