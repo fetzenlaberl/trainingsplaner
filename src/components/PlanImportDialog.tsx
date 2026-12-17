@@ -7,9 +7,12 @@ import {
   entriesFromIcs,
   entriesFromPdf,
   entriesFromText,
+  applyImport,
   prepareRows,
-  rowsToSessions,
+  rowChanges,
+  staleSessions,
   WEEKDAY_SHORT,
+  type ImportResult,
   type ImportRow,
   type PlanEntry,
 } from '../sessions/planImport'
@@ -69,7 +72,8 @@ export function PlanImportDialog({
   onClose,
 }: {
   existing: TrainingSession[]
-  onTake: (sessions: TrainingSession[]) => void
+  /** New, updated and removed sessions */
+  onTake: (result: ImportResult) => void
   onClose: () => void
 }) {
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -85,6 +89,8 @@ export function PlanImportDialog({
   const [templateStart, setTemplateStart] = useState(() => nextMonth(today))
   const [templateMonths, setTemplateMonths] = useState(4)
   const [teamNames, setTeamNames] = useState<string[]>([])
+  /** Ticks the user changed in "no longer in the plan" (otherwise: ticked if the session has no blocks) */
+  const [removeChoice, setRemoveChoice] = useState<Map<string, boolean>>(new Map())
 
   useEffect(() => {
     listTeams().then(
@@ -123,6 +129,7 @@ export function PlanImportDialog({
     }
     setMessage(null)
     setSource(from)
+    setRemoveChoice(new Map())
     setRows(prepareRows(entries, existing))
   }
 
@@ -165,6 +172,18 @@ export function PlanImportDialog({
     })
 
   const chosen = rows?.filter((r) => r.take && r.date) ?? []
+  const byId = new Map(existing.map((s) => [s.id, s]))
+  const updating = chosen.filter((r) => r.matchId && byId.has(r.matchId)).length
+  const stale = rows ? staleSessions(rows, existing, settings.team) : []
+  const isRemoved = (s: TrainingSession) => removeChoice.get(s.id) ?? s.blocks.length === 0
+  const removing = stale.filter(isRemoved).map((s) => s.id)
+  const takeLabel = [
+    chosen.length - updating > 0 && `${chosen.length - updating} neu`,
+    updating > 0 && `${updating} aktualisieren`,
+    removing.length > 0 && `${removing.length} entfernen`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const kindsPresent = SESSION_KINDS.filter((k) => rows?.some((r) => r.kind === k.key))
 
   function toggleKind(kind: SessionKind) {
@@ -364,9 +383,13 @@ export function PlanImportDialog({
             </div>
             <p className="text-xs text-slate-400">
               Häkchen weg bei Terminen, die nicht passen. Datum, Uhrzeit, Art und Titel kannst du hier noch ändern.
+              Termine, die schon im Wochenplan stehen, werden aktualisiert (Blöcke, Ziel und Anwesenheit bleiben).
             </p>
             <ul className="flex min-h-0 flex-col gap-1.5 overflow-y-auto pr-1">
-              {rows.map((row, i) => (
+              {rows.map((row, i) => {
+                const match = row.matchId ? byId.get(row.matchId) : undefined
+                const changes = match ? rowChanges(row, match) : []
+                return (
                 <li
                   key={i}
                   className={`flex flex-col gap-1 rounded-lg border-l-4 bg-slate-800/60 p-1.5 ${row.take ? '' : 'opacity-50'}`}
@@ -415,15 +438,51 @@ export function PlanImportDialog({
                       onChange={(e) => update(i, { title: e.target.value })}
                     />
                   </div>
-                  {(row.notes || row.warning || row.duplicate) && (
+                  {(row.notes || row.warning || match) && (
                     <div className="flex flex-wrap gap-x-3 pl-8 text-xs">
-                      {row.duplicate && <span className="text-sky-300">Schon im Wochenplan</span>}
+                      {match &&
+                        (changes.length === 0 ? (
+                          <span className="text-sky-300">Schon im Wochenplan · unverändert</span>
+                        ) : (
+                          <span className="text-sky-300">↻ Aktualisiert „{match.title || 'Ohne Titel'}“: {changes.join(', ')}</span>
+                        ))}
                       {row.warning && <span className="text-amber-300">⚠ {row.warning}</span>}
                       {row.notes && <span className="whitespace-pre-line text-slate-400">{row.notes}</span>}
                     </div>
                   )}
                 </li>
-              ))}
+                )
+              })}
+              {stale.length > 0 && (
+                <li className="mt-2 flex flex-col gap-1.5 rounded-lg border border-red-900/60 bg-red-950/30 p-2">
+                  <span className="text-sm font-semibold text-red-200">
+                    Nicht mehr im Plan ({stale.length}) – entfernen?
+                  </span>
+                  <span className="text-xs text-slate-400">
+                    Diese Termine liegen im Zeitraum der Datei, stehen dort aber nicht mehr. Einheiten mit Blöcken
+                    bleiben, außer du setzt das Häkchen.
+                  </span>
+                  {stale.map((s) => (
+                    <label key={s.id} className="flex items-center gap-2 text-sm text-slate-200">
+                      <input
+                        type="checkbox"
+                        className="h-5 w-5 shrink-0 accent-red-500"
+                        checked={isRemoved(s)}
+                        onChange={(e) => setRemoveChoice((map) => new Map(map).set(s.id, e.target.checked))}
+                      />
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ backgroundColor: kindInfo(s.kind).color }} />
+                      <span className="w-6 text-xs font-semibold text-slate-300">{weekdayLabel(s.date)}</span>
+                      <span className="text-xs text-slate-400">
+                        {s.date.split('-').reverse().join('.')} {s.startTime}
+                      </span>
+                      <span className="break-words">{s.title || 'Ohne Titel'}</span>
+                      {s.blocks.length > 0 && (
+                        <span className="text-xs text-amber-300">{s.blocks.length} Blöcke</span>
+                      )}
+                    </label>
+                  ))}
+                </li>
+              )}
             </ul>
           </>
         )}
@@ -446,11 +505,11 @@ export function PlanImportDialog({
           {rows && (
             <button
               type="button"
-              disabled={chosen.length === 0}
+              disabled={chosen.length === 0 && removing.length === 0}
               className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`}
-              onClick={() => onTake(rowsToSessions(chosen, settings, Date.now()))}
+              onClick={() => onTake(applyImport(chosen, existing, settings, Date.now(), removing))}
             >
-              {chosen.length} Termine übernehmen
+              {takeLabel ? `Übernehmen: ${takeLabel}` : '0 Termine übernehmen'}
             </button>
           )}
         </div>

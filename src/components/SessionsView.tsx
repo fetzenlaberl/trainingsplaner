@@ -37,6 +37,7 @@ import {
 import { materialLine, sessionNeeds } from '../sessions/material'
 import { todayIso } from '../store/drillHelpers'
 import { deleteSession, listSessions, putSession, putSessions } from '../sessions/sessionDb'
+import { DeleteSessionsDialog } from './DeleteSessionsDialog'
 import { useViewStore } from '../store/viewStore'
 import { kindInfo, SESSION_KINDS, type SessionKind } from '../sessions/week'
 import { DrillPicker } from './DrillPicker'
@@ -156,6 +157,9 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
   const templates = (sessions ?? []).filter((s) => s.template).sort((a, b) => a.title.localeCompare(b.title, 'de'))
   // Every change is written at once; the save button shows the outcome.
   const { stateOf, track } = useSaveState()
+  const [deletingMany, setDeletingMany] = useState(false)
+  /** Sessions removed with "Einheiten löschen" in the list, for taking it back */
+  const [lastDeleted, setLastDeleted] = useState<TrainingSession[]>([])
 
   /** Stores a changed or new session and keeps the list sorted. */
   function save(session: TrainingSession) {
@@ -174,8 +178,10 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
     setMode('list')
   }
 
+  /** Stores new or changed sessions (a session with the same id is replaced). */
   function handleImport(imported: TrainingSession[]) {
-    setSessions((list) => sortSessions([...(list ?? []), ...imported]))
+    const ids = new Set(imported.map((s) => s.id))
+    setSessions((list) => sortSessions([...(list ?? []).filter((s) => !ids.has(s.id)), ...imported]))
     putSessions(imported).catch(reportSaveError)
   }
 
@@ -215,6 +221,14 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
     setSessions((list) => (list ?? []).filter((s) => !remove.has(s.id)))
     if (selectedId && remove.has(selectedId)) setSelectedId(null)
     Promise.all(ids.map(deleteSession)).catch(reportSaveError)
+  }
+
+  /** "Einheiten löschen" in the list: remembers the deleted sessions for taking it back. */
+  function handleDeleteChosen(ids: string[]) {
+    const remove = new Set(ids)
+    setLastDeleted((sessions ?? []).filter((s) => remove.has(s.id)))
+    handleDeleteMany(ids)
+    setDeletingMany(false)
   }
 
   function handleDuplicate() {
@@ -331,6 +345,28 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
                   ))}
                 </select>
               )}
+              {(regular?.length ?? 0) > 0 && (
+                <button
+                  type="button"
+                  className={`${buttonClass} w-full justify-center`}
+                  onClick={() => setDeletingMany(true)}
+                  title="Mehrere Einheiten auf einmal löschen (Zeitraum, Art, Mannschaft)"
+                >
+                  🗑 Einheiten löschen …
+                </button>
+              )}
+              {lastDeleted.length > 0 && (
+                <button
+                  type="button"
+                  className={`${buttonClass} w-full justify-center`}
+                  onClick={() => {
+                    handleImport(lastDeleted)
+                    setLastDeleted([])
+                  }}
+                >
+                  ↶ Löschen rückgängig ({lastDeleted.length})
+                </button>
+              )}
             </div>
             <ul className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
               {error && <li className="p-2 text-sm text-red-300">{error}</li>}
@@ -410,6 +446,15 @@ export function SessionsView({ initialMode = 'list', hideModeTabs = false }: Ses
             )}
           </section>
         </div>
+        {deletingMany && (
+          <DeleteSessionsDialog
+            sessions={regular ?? []}
+            from={today()}
+            to=""
+            onDelete={handleDeleteChosen}
+            onClose={() => setDeletingMany(false)}
+          />
+        )}
         </>
       )}
     </div>
