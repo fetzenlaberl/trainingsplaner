@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { amateurFixtures, fixturesFromSchedule, loadAmateur, saveAmateur, withLeague, type AmateurLeague } from '../../tipgame/amateurFixtures'
 import { fileText, parseSchedule } from '../../tipgame/scheduleImport'
 import { createId } from '../../teams/match'
-import { APP_TZ, COMPETITIONS, tipWeek, zonedParts, type Fixture } from '../../tipgame/fixtureSources'
-import { addFixtures, fetchFixtures, fixtureDays, groupFixtures, localKickoff, matchOfFixture, MIN_PICK, type FixtureLoad } from '../../tipgame/fixtures'
+import { APP_TZ, COMPETITIONS, foldName, placeOf, tipWeek, zonedParts, type Fixture, type StandingGroup } from '../../tipgame/fixtureSources'
+import { addFixtures, competitionName, fetchFixtures, fixtureDays, groupFixtures, localKickoff, matchOfFixture, MIN_PICK, type FixtureLoad } from '../../tipgame/fixtures'
 import { DEFAULT_PICK, maxPickFromData, PICK_CHOICES, type PickChoice } from '../../tipgame/badges'
 import { kickoffText, type TipDay, type TipGame } from '../../tipgame/tipGame'
 import { buttonClass, inputClass, toggleButtonClass } from '../ui'
 import { Shell } from './TipDialogs'
+import { PlaceTag } from './TipParts'
 
 const PRIMARY = buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')
 const COMPS_KEY = 'trainingsplaner.tipFixtureComps'
@@ -35,7 +36,8 @@ function loadComps(): string[] {
   } catch {
     // ignore
   }
-  return COMPETITIONS.map((c) => c.key)
+  // more leagues from around the world only when chosen
+  return COMPETITIONS.filter((c) => !c.extra).map((c) => c.key)
 }
 
 /** "15.12." on the clock in Vienna */
@@ -63,13 +65,19 @@ export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose
   const week = useMemo(() => tipWeek(now, offset), [now, offset])
   // what was loaded for which week (offset)
   const [loaded, setLoaded] = useState<{ offset: number; load: FixtureLoad | null; error: boolean } | null>(null)
-  const amateurLoad = useMemo<FixtureLoad | null>(() => (amateur ? { fixtures: amateurFixtures(leagues, week.from, week.to), sources: {}, fetchedAt: '' } : null), [amateur, leagues, week])
+  const amateurLoad = useMemo<FixtureLoad | null>(() => (amateur ? { fixtures: amateurFixtures(leagues, week.from, week.to), sources: {}, fetchedAt: '', tables: {} } : null), [amateur, leagues, week])
   const load = amateur ? amateurLoad : loaded?.offset === offset ? loaded.load : null
   const error = !amateur && loaded?.offset === offset && loaded.error
   const [comps, setComps] = useState<string[]>(loadComps)
   const [chosen, setChosen] = useState<string[]>([])
   /** Most matches per round (10, 12 or 15), kept at the tip game on "Übernehmen" */
   const [maxPick, setMaxPick] = useState<PickChoice>(game.maxPick ?? DEFAULT_PICK)
+  /** "🌎 Weitere Ligen" open (also when one of them is chosen) */
+  const [moreOpen, setMoreOpen] = useState(() => loadComps().some((k) => COMPETITIONS.find((c) => c.key === k)?.extra))
+  /** Team search over all competitions, e.g. "Boca" */
+  const [query, setQuery] = useState('')
+  /** Competition whose table is shown */
+  const [tableOf, setTableOf] = useState<string | null>(null)
   /** Only the matches of this day (Vienna date), null = all days */
   const [onlyDay, setOnlyDay] = useState<string | null>(null)
   const weekName = `Tipprunde ${dayText(week.from)}–${dayText(week.to - 86400000)}`
@@ -98,13 +106,18 @@ export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose
     setOnlyDay(null)
   }
 
-  const playable = (load?.fixtures ?? []).filter((f) => f.status !== 'postponed')
-  const isOn = (key: string) => (amateur ? !hidden.includes(key) : comps.includes(key))
+  const q = foldName(query)
+  // a search looks through every competition, also the ones switched off
+  const playable = (load?.fixtures ?? []).filter((f) => f.status !== 'postponed' && (!q || foldName(f.home).includes(q) || foldName(f.away).includes(q)))
+  const isOn = (key: string) => (q ? true : amateur ? !hidden.includes(key) : comps.includes(key))
   const days = fixtureDays(playable.filter((f) => isOn(f.comp)))
   const day0 = days.some((d) => d.date === onlyDay) ? onlyDay : null
   const groups = groupFixtures(day0 ? playable.filter((f) => localKickoff(f).date === day0) : playable)
   const shown = groups.filter((g) => isOn(g.key))
-  const chips = amateur ? leagues.map((l) => ({ key: l.name, name: l.name })) : COMPETITIONS
+  const chips = amateur ? leagues.map((l) => ({ key: l.name, name: l.name })) : COMPETITIONS.filter((c) => !c.extra || moreOpen)
+  const tables = load?.tables ?? {}
+  const place = (f: Fixture, team: string) => (amateur ? null : placeOf(tables, team, [f.comp]))
+  const extraOn = COMPETITIONS.filter((c) => c.extra && comps.includes(c.key)).length
   const byId = new Map((load?.fixtures ?? []).map((f) => [f.id, f]))
   const targetDay = target === 'new' ? undefined : game.days.find((d) => d.id === target)
   const total = (targetDay?.matches.length ?? 0) + chosen.length
@@ -157,7 +170,22 @@ export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose
             {load && <span className="ml-1 text-slate-400">{groups.find((g) => g.key === c.key)?.fixtures.length ?? 0}</span>}
           </button>
         ))}
+        {!amateur && (
+          <button type="button" className={`${toggleButtonClass(moreOpen)} h-8 px-2 text-xs`} aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)} title="Türkei, Argentinien, MLS, Brasilien, Saudi-Arabien, 2. Ligen, Testspiele …">
+            🌎 Weitere Ligen{extraOn > 0 && !moreOpen ? ` (${extraOn})` : ''} {moreOpen ? '▴' : '▾'}
+          </button>
+        )}
       </div>
+      {!amateur && (
+        <input
+          type="search"
+          className={`${inputClass} w-full`}
+          aria-label="Mannschaft suchen"
+          placeholder="🔍 Mannschaft suchen, z. B. Boca, Inter Miami, Galatasaray – sucht in allen Ligen"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      )}
 
       {amateur && (
         <AmateurLeagues
@@ -187,14 +215,24 @@ export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose
 
       {!load && !error && <p className="text-sm text-slate-400">Spiele werden geladen …</p>}
       {error && <p className="text-sm text-red-300">Die Spiele konnten nicht geladen werden. Bist du online?</p>}
-      {load && shown.length === 0 && (!amateur || leagues.length > 0) && <p className="text-sm text-slate-400">{day0 ? 'An diesem Tag' : 'In dieser Woche'} keine Spiele in den gewählten Wettbewerben.</p>}
+      {load && shown.length === 0 && (!amateur || leagues.length > 0) && (
+        <p className="text-sm text-slate-400">{q ? `In dieser Woche kein Spiel mit „${query.trim()}“ – andere Woche mit ‹ › probieren.` : `${day0 ? 'An diesem Tag' : 'In dieser Woche'} keine Spiele in den gewählten Wettbewerben.`}</p>
+      )}
 
       <div className="flex flex-col gap-3">
         {shown.map((g) => (
           <section key={g.key} aria-label={g.name}>
-            <h3 className="mb-1 text-sm font-semibold text-white">
-              {g.name} <span className="font-normal text-slate-400">({g.fixtures.length})</span>
+            <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-white">
+              <span>
+                {g.name} <span className="font-normal text-slate-400">({g.fixtures.length})</span>
+              </span>
+              {tables[g.key] && (
+                <button type="button" className="rounded px-1.5 py-0.5 text-xs font-normal text-sky-300 hover:bg-slate-800" aria-expanded={tableOf === g.key} onClick={() => setTableOf(tableOf === g.key ? null : g.key)}>
+                  📊 Tabelle {tableOf === g.key ? '▴' : '▾'}
+                </button>
+              )}
             </h3>
+            {tableOf === g.key && tables[g.key] && <StandingsTable groups={tables[g.key]} highlight={g.fixtures.flatMap((f) => [f.home, f.away])} label={`Tabelle ${competitionName(g.key)}`} />}
             <ul className="divide-y divide-slate-800 rounded-lg bg-slate-800/50">
               {g.fixtures.map((f) => {
                 const inGame = !!matchOfFixture(game, f)
@@ -204,8 +242,10 @@ export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose
                     <label className={`flex items-center gap-2 px-2 py-1.5 text-sm ${inGame ? 'text-slate-500' : 'cursor-pointer text-slate-100'}`}>
                       <input type="checkbox" className="h-5 w-5 shrink-0" checked={on || inGame} disabled={inGame || (!on && full)} onChange={() => toggle(f)} />
                       <span className="w-24 shrink-0 text-xs tabular-nums text-slate-400">{kickoffText(localKickoff(f))}</span>
-                      <span className="min-w-0 flex-1">
-                        {f.home} – {f.away}
+                      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1">
+                        <PlaceTag place={place(f, f.home)} />
+                        <span>{f.home}</span>–<span>{f.away}</span>
+                        <PlaceTag place={place(f, f.away)} />
                         {f.result && <span className="ml-1 text-slate-400">{`${f.result.home}:${f.result.away}`}</span>}
                       </span>
                       {inGame && <span className="text-xs">✓ schon im Tippspiel</span>}
@@ -266,13 +306,49 @@ export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose
             ) : (
               <>
                 Quelle: {sourceNames.length ? sourceNames.join(', ') : '–'}
-                {load.fetchedAt && `, Stand ${new Date(load.fetchedAt).toLocaleString('de-AT', { dateStyle: 'short', timeStyle: 'short' })}`}. Ergebnisse holt „🔄 Ergebnisse holen“ später von selbst.
+                {load.fetchedAt && `, Stand ${new Date(load.fetchedAt).toLocaleString('de-AT', { dateStyle: 'short', timeStyle: 'short' })}`}. Die Zahl vor dem Namen ist der Tabellenplatz. Ergebnisse holt „🔄 Ergebnisse holen“ später von selbst.
               </>
             )}
           </p>
         </div>
       )}
     </Shell>
+  )
+}
+
+/** Current table of a competition (several for conferences or groups); teams of this week stand out. */
+function StandingsTable({ groups, highlight, label }: { groups: StandingGroup[]; highlight: string[]; label: string }) {
+  const marked = new Set(highlight.map(foldName))
+  return (
+    <div className="mb-2 flex flex-col gap-2 overflow-x-auto rounded-lg bg-slate-800/50 p-2" aria-label={label}>
+      {groups.map((g, i) => (
+        <table key={`${g.name ?? ''}${i}`} className="w-full text-xs tabular-nums text-slate-300">
+          {g.name && <caption className="pb-1 text-left font-semibold text-slate-200">{g.name}</caption>}
+          <thead className="text-slate-500">
+            <tr>
+              <th className="w-6 text-right font-normal">#</th>
+              <th className="pl-2 text-left font-normal">Mannschaft</th>
+              <th className="w-7 text-right font-normal" title="Spiele">Sp</th>
+              <th className="w-14 text-right font-normal" title="Siege – Unentschieden – Niederlagen">S-U-N</th>
+              <th className="w-12 text-right font-normal">Tore</th>
+              <th className="w-8 text-right font-normal" title="Punkte">Pkt</th>
+            </tr>
+          </thead>
+          <tbody>
+            {g.rows.map((r) => (
+              <tr key={r.team} className={marked.has(foldName(r.team)) ? 'font-semibold text-white' : ''}>
+                <td className="text-right">{r.rank}.</td>
+                <td className="truncate pl-2">{r.team}</td>
+                <td className="text-right">{r.played}</td>
+                <td className="text-right">{`${r.won}-${r.drawn}-${r.lost}`}</td>
+                <td className="text-right">{`${r.goalsFor}:${r.goalsAgainst}`}</td>
+                <td className="text-right">{r.points}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))}
+    </div>
   )
 }
 

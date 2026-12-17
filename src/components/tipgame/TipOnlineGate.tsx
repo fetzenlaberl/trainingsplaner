@@ -5,7 +5,8 @@ import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
 import { expertDayPoints } from '../../tipgame/tipExpert'
 import { competitionColor, competitionOf, currentDay, jokerOf, kickoffText, matchPoints, maxMatchPoints, started, type Score, type TipGame } from '../../tipgame/tipGame'
 import { inputClass } from '../ui'
-import { CompetitionChip, ScoreInput, TeamBadge } from './TipParts'
+import { teamPlace } from '../../tipgame/fixtures'
+import { CompetitionChip, PlaceTag, ScoreInput, TeamBadge, useTables } from './TipParts'
 import { BadgeStyleContext } from './badgeStyle'
 import { TipOnlineRanking } from './TipOnlineRanking'
 import { OPEN_EVENT } from './tipRound'
@@ -254,6 +255,7 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [standings, setStandings] = useState<PublicStandings | null>(null)
   const [tab, setTab] = useState<'tips' | 'ranking'>('tips')
+  const tables = useTables()
 
   const show = useCallback(
     ({ game: g, standings: s }: { game: TipGame; standings: PublicStandings | null }) => {
@@ -460,6 +462,7 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
                   </p>
                   <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
                     <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
+                      <PlaceTag place={teamPlace(tables, home, competitionOf(game, m))} />
                       <span className="truncate">{home?.name ?? '?'}</span>
                       <TeamBadge team={home} size={24} />
                     </span>
@@ -467,6 +470,7 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
                     <span className="flex min-w-0 items-center gap-1.5">
                       <TeamBadge team={away} size={24} />
                       <span className="truncate">{away?.name ?? '?'}</span>
+                      <PlaceTag place={teamPlace(tables, away, competitionOf(game, m))} />
                     </span>
                   </div>
                   {game.jokerOn && (
