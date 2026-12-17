@@ -97,7 +97,7 @@ export function TipExpertTips({ game, day, now, onChange }: { game: TipGame; day
                   🧮
                 </button>
               )}
-              <ScoreInput label={`Tipp ${expert.name}: ${team(m.home)?.name} gegen ${team(m.away)?.name}`} value={tip} onChange={(s) => onChange(withExpertTip(game, m.id, s, clock()))} />
+              <ScoreInput autoNext label={`Tipp ${expert.name}: ${team(m.home)?.name} gegen ${team(m.away)?.name}`} value={tip} onChange={(s) => onChange(withExpertTip(game, m.id, s, clock()))} />
               <span className={`w-12 rounded px-1 text-center text-xs font-semibold tabular-nums ${p ? pointsClass(p.points, p.exact, p.tendency) : 'text-slate-600'}`}>{p ? `${p.points} P.` : ''}</span>
             </li>
           )

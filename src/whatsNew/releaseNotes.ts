@@ -10,12 +10,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17d',
+    id: '2026-12-17e',
     title: 'Tippspiel: Tabellenplätze und Ligen aus aller Welt',
     items: [
       '📊 Bei den Profi-Spielen steht vor jeder Mannschaft ihr aktueller Tabellenplatz – im Auswahlfenster, beim Tippen und bei den Mitspielern online. „📊 Tabelle“ zeigt die ganze Tabelle des Wettbewerbs.',
       '🌎 „Weitere Ligen“ im Fenster „Profi-Spiele der Woche“: Türkei, Argentinien, MLS, Brasilien, Mexiko, Saudi-Arabien, Niederlande, Portugal, 2. Bundesliga, Copa Libertadores, Testspiele und mehr.',
       '🔍 Mannschaft suchen (z. B. „Boca“ oder „Inter Miami“) findet ein Spiel in allen Ligen auf einmal.',
+    ],
+  },
+  {
+    id: '2026-12-17d',
+    title: 'Tippspiel: schneller tippen, Bälle statt Wappen',
+    items: [
+      '⌨ Nach der ersten Ziffer springt der Cursor gleich ins zweite Feld, nach der zweiten zum nächsten Spiel. Zweistellig? Feld noch einmal antippen und die zweite Ziffer dazutippen.',
+      '⚽ Einstellungen → „Wappen oder Ball“: statt der Wappen Bälle aus allen Epochen – vom Schnürball um 1900 bis zum modernen Ball in Vereinsfarbe, oder alle gemischt. Gilt auch bei den Mitspielern online.',
+      '🔢 Je Tipprunde jetzt wahlweise bis 10, 12 oder 15 Spiele aus „Spiele der Woche“.',
     ],
   },
   {

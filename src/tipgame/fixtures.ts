@@ -7,8 +7,6 @@ import { APP_TZ, COMPETITIONS, competitionByKey, feedFromData, loadFixtures, pla
 import { findTeam, shortName, TEAM_COLORS, type Score, type TipGame, type TipMatch, type TipTeam } from './tipGame'
 
 export const FIXTURE_FEED_PATH = 'spiele/woche.json'
-/** At most this many matches are taken from one import */
-export const MAX_PICK = 10
 /** A tip round wants at least this many */
 export const MIN_PICK = 3
 

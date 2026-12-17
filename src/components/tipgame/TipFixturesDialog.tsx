@@ -3,7 +3,8 @@ import { amateurFixtures, fixturesFromSchedule, loadAmateur, saveAmateur, withLe
 import { fileText, parseSchedule } from '../../tipgame/scheduleImport'
 import { createId } from '../../teams/match'
 import { APP_TZ, COMPETITIONS, foldName, placeOf, tipWeek, zonedParts, type Fixture, type StandingGroup } from '../../tipgame/fixtureSources'
-import { addFixtures, competitionName, fetchFixtures, fixtureDays, groupFixtures, localKickoff, matchOfFixture, MAX_PICK, MIN_PICK, type FixtureLoad } from '../../tipgame/fixtures'
+import { addFixtures, competitionName, fetchFixtures, fixtureDays, groupFixtures, localKickoff, matchOfFixture, MIN_PICK, type FixtureLoad } from '../../tipgame/fixtures'
+import { DEFAULT_PICK, maxPickFromData, PICK_CHOICES, type PickChoice } from '../../tipgame/badges'
 import { kickoffText, type TipDay, type TipGame } from '../../tipgame/tipGame'
 import { buttonClass, inputClass, toggleButtonClass } from '../ui'
 import { Shell } from './TipDialogs'
@@ -52,7 +53,7 @@ function startOffset(now: number): number {
 
 /**
  * "🌍 Profi-Spiele der Woche": all matches of the big competitions from Tuesday 04:00 to Tuesday 04:00,
- * grouped by competition; tick 3 to 10 of them and they go into a match day of the tip game.
+ * grouped by competition; tick 3 to 10, 12 or 15 of them (`game.maxPick`) and they go into a match day of the tip game.
  * `amateur`: "⚽ NÖFV-Spiele der Woche" – the same from fixture lists pasted per league (amateurFixtures.ts).
  */
 export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose }: { game: TipGame; day: TipDay | undefined; amateur?: boolean; onApply: (g: TipGame, summary: string, dayId: string) => void; onClose: () => void }) {
@@ -69,6 +70,8 @@ export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose
   const error = !amateur && loaded?.offset === offset && loaded.error
   const [comps, setComps] = useState<string[]>(loadComps)
   const [chosen, setChosen] = useState<string[]>([])
+  /** Most matches per round (10, 12 or 15), kept at the tip game on "Übernehmen" */
+  const [maxPick, setMaxPick] = useState<PickChoice>(game.maxPick ?? DEFAULT_PICK)
   /** "🌎 Weitere Ligen" open (also when one of them is chosen) */
   const [moreOpen, setMoreOpen] = useState(() => loadComps().some((k) => COMPETITIONS.find((c) => c.key === k)?.extra))
   /** Team search over all competitions, e.g. "Boca" */
@@ -118,7 +121,7 @@ export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose
   const byId = new Map((load?.fixtures ?? []).map((f) => [f.id, f]))
   const targetDay = target === 'new' ? undefined : game.days.find((d) => d.id === target)
   const total = (targetDay?.matches.length ?? 0) + chosen.length
-  const full = chosen.length >= MAX_PICK
+  const full = chosen.length >= maxPick
 
   function toggleComp(key: string) {
     if (amateur) {
@@ -133,12 +136,15 @@ export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose
   }
 
   function toggle(f: Fixture) {
-    setChosen((c) => (c.includes(f.id) ? c.filter((id) => id !== f.id) : c.length >= MAX_PICK ? c : [...c, f.id]))
+    setChosen((c) => (c.includes(f.id) ? c.filter((id) => id !== f.id) : c.length >= maxPick ? c : [...c, f.id]))
   }
 
   function apply() {
     const picked = chosen.map((id) => byId.get(id)).filter((f): f is Fixture => !!f)
-    const res = addFixtures(game, targetDay ? { dayId: targetDay.id } : { newDayName: newName.trim() || weekName }, picked, Date.now(), createId)
+    const withPick = { ...game }
+    if (maxPick !== DEFAULT_PICK) withPick.maxPick = maxPick as 12 | 15
+    else delete withPick.maxPick
+    const res = addFixtures(withPick, targetDay ? { dayId: targetDay.id } : { newDayName: newName.trim() || weekName }, picked, Date.now(), createId)
     const dayId = targetDay?.id ?? res.game.days.at(-1)!.id
     onApply(res.game, `${res.added} Spiel${res.added === 1 ? '' : 'e'} übernommen${res.newTeams.length ? `, neue Mannschaften: ${res.newTeams.join(', ')}` : ''}.`, dayId)
   }
@@ -270,7 +276,24 @@ export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className={`flex-1 text-sm ${chosen.length > 0 && total < MIN_PICK ? 'text-amber-300' : 'text-slate-400'}`}>
-              {chosen.length} von höchstens {MAX_PICK} gewählt
+              {chosen.length} von höchstens{' '}
+              <select
+                className="rounded border border-slate-600 bg-slate-800 px-1 text-slate-100"
+                aria-label="Höchstens Spiele je Tipprunde"
+                value={maxPick}
+                onChange={(e) => {
+                  const n = (maxPickFromData(Number(e.target.value)) ?? DEFAULT_PICK) as PickChoice
+                  setMaxPick(n)
+                  setChosen((c) => c.slice(0, n))
+                }}
+              >
+                {PICK_CHOICES.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>{' '}
+              gewählt
               {chosen.length > 0 && total < MIN_PICK && ` – eine Tipprunde braucht mindestens ${MIN_PICK} Spiele`}
             </span>
             <button type="button" className={PRIMARY} disabled={chosen.length === 0 || total < MIN_PICK} onClick={apply}>
