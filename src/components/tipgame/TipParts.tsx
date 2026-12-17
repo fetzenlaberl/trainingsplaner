@@ -1,10 +1,12 @@
 import { useContext, useEffect, useRef, useState } from 'react'
-import { ballEraOf, type BadgeStyle } from '../../tipgame/badges'
+import { ballEraOf, isLogo, type BadgeStyle } from '../../tipgame/badges'
 import type { StandingGroup, TablePlace } from '../../tipgame/fixtureSources'
 import { loadTablesFromFeed, placeTitle } from '../../tipgame/fixtures'
 import type { Score, TipTeam } from '../../tipgame/tipGame'
 import { MAX_GOALS } from '../../tipgame/tipGame'
 import { BallBadge } from './BallBadge'
+import { LogoBadge } from './LogoBadge'
+import { CompetitionEmblem } from './CompetitionEmblem'
 import { BadgeStyleContext } from './badgeStyle'
 
 /** Current tables of the big competitions (from spiele/woche.json; empty offline or before the first load). */
@@ -37,12 +39,14 @@ function textOn(hex: string): string {
   return r * 0.299 + g * 0.587 + b * 0.114 > 160 ? '#0f172a' : '#ffffff'
 }
 
-/** Own simple crest: a shield in the team colour with the short name – or the chosen ball. */
-export function TeamBadge({ team, size = 28, style }: { team: TipTeam | undefined; size?: number; style?: BadgeStyle }) {
-  const fromContext = useContext(BadgeStyleContext)
-  const color = team?.color ?? '#64748b'
+/** Own simple crest: a shield in the team colour with the short name – or the chosen logo or ball. */
+export function TeamBadge({ team, size = 28, style, tint }: { team: TipTeam | undefined; size?: number; style?: BadgeStyle; tint?: string }) {
+  const look = useContext(BadgeStyleContext)
+  const color = tint ?? (style ? undefined : look.tint) ?? team?.color ?? '#64748b'
   const short = team?.short ?? '?'
-  const era = ballEraOf(style ?? fromContext, team?.name ?? team?.id ?? '')
+  const chosen = style ?? look.style
+  if (isLogo(chosen)) return <LogoBadge logo={chosen} color={color} size={size} />
+  const era = ballEraOf(chosen, team?.name ?? team?.id ?? '')
   if (era) return <BallBadge era={era} color={color} size={size} />
   return (
     <svg width={size} height={size * 1.15} viewBox="0 0 40 46" aria-hidden="true" className="shrink-0">
@@ -129,10 +133,11 @@ export function ScoreInput({ value, onChange, label, disabled = false, autoNext 
 export function CompetitionChip({ name, color, className = '' }: { name: string; color?: string; className?: string }) {
   return (
     <span
-      className={`w-fit max-w-full truncate rounded px-1 text-[11px] ${color ? 'font-semibold' : 'bg-slate-800 text-slate-300'} ${className}`}
+      className={`inline-flex w-fit max-w-full items-center gap-1 rounded px-1 text-[11px] ${color ? 'font-semibold' : 'bg-slate-800 text-slate-300'} ${className}`}
       style={color ? { background: color, color: textOn(color) } : undefined}
     >
-      {name}
+      {name && <CompetitionEmblem name={name} color={color} size={14} />}
+      <span className="truncate">{name}</span>
     </span>
   )
 }

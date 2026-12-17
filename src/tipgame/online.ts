@@ -21,10 +21,10 @@ export function cleanCode(text: string): string | null {
  * Raise when the invite preview (title, text, picture in public/tipp/) changes: WhatsApp keeps a
  * preview per address for a long time, and the "?v…" part makes it a new address.
  */
-export const INVITE_PREVIEW_VERSION = 2
+export const INVITE_PREVIEW_VERSION = 3
 
 /**
- * Short link for the group: "<app>tipp/?v2#K7M2QX". That page has its own preview in WhatsApp
+ * Short link for the group: "<app>tipp/?v3#K7M2QX". That page has its own preview in WhatsApp
  * (title "Tippspiel", a ball) and opens the app with "#tipprunde=K7M2QX".
  */
 export function joinLink(code: string, base: string): string {
@@ -55,6 +55,7 @@ export function publicGameData(game: TipGame, withExpert = false) {
     ...(game.jokerOn ? { jokerOn: true } : {}),
     ...(game.colors ? { colors: game.colors } : {}),
     ...(game.badges ? { badges: game.badges } : {}),
+    ...(game.badgeTint ? { badgeTint: game.badgeTint } : {}),
     ...(withExpert && game.expert ? { expert: game.expert } : {}),
     standings: standingsOf(game),
   }

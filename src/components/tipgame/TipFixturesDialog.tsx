@@ -5,6 +5,7 @@ import { createId } from '../../teams/match'
 import { APP_TZ, COMPETITIONS, foldName, placeOf, tipWeek, zonedParts, type Fixture, type StandingGroup } from '../../tipgame/fixtureSources'
 import { addFixtures, competitionName, fetchFixtures, fixtureDays, groupFixtures, localKickoff, matchOfFixture, MIN_PICK, type FixtureLoad } from '../../tipgame/fixtures'
 import { DEFAULT_PICK, maxPickFromData, PICK_CHOICES, type PickChoice } from '../../tipgame/badges'
+import { CompetitionEmblem } from './CompetitionEmblem'
 import { kickoffText, type TipDay, type TipGame } from '../../tipgame/tipGame'
 import { buttonClass, inputClass, toggleButtonClass } from '../ui'
 import { Shell } from './TipDialogs'
@@ -166,7 +167,8 @@ export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose
       <div className="flex flex-wrap gap-1" aria-label="Wettbewerbe">
         {chips.map((c) => (
           <button key={c.key} type="button" className={`${toggleButtonClass(isOn(c.key))} h-8 px-2 text-xs`} aria-pressed={isOn(c.key)} onClick={() => toggleComp(c.key)}>
-            {c.name}
+            <CompetitionEmblem name={c.name} size={16} />
+            <span className="ml-1">{c.name}</span>
             {load && <span className="ml-1 text-slate-400">{groups.find((g) => g.key === c.key)?.fixtures.length ?? 0}</span>}
           </button>
         ))}
@@ -223,6 +225,7 @@ export function TipFixturesDialog({ game, day, amateur = false, onApply, onClose
         {shown.map((g) => (
           <section key={g.key} aria-label={g.name}>
             <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-white">
+              <CompetitionEmblem name={g.name} size={20} />
               <span>
                 {g.name} <span className="font-normal text-slate-400">({g.fixtures.length})</span>
               </span>

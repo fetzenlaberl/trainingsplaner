@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-17j',
+    title: 'Tippspiel: Fetzenlaberl-Logos und Abzeichen',
+    items: [
+      '🛡 Einstellungen → „Wappen oder Ball“: jetzt auch sechs Fetzenlaberl-Logos – in der Vereinsfarbe jeder Mannschaft oder in einer Farbe für alle. Dazu neue Bälle: Fetzenlaberl-Stoffball, Winterball, Schwarz mit Vereinsfarbe und Goldener Ball.',
+      '🏷 Jeder Wettbewerb hat ein eigenes Abzeichen mit Kürzel (PL, CL, EL …), auch für eure NÖFV-Ligen.',
+      '💬 Die WhatsApp-Vorschau der Einladung zeigt das Logo jetzt ganz, ohne abgeschnittenen Rand.',
+    ],
+  },
+  {
     id: '2026-12-17i',
     title: 'Schocken: Online-Tisch',
     items: [

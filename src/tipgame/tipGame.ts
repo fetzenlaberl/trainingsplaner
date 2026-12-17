@@ -6,7 +6,7 @@
 
 import { bonusFromData, bonusPoints, type BonusQuestion } from './tipBonus'
 import { expertBonusPoints, expertFromData, type TipExpert } from './tipExpert'
-import { badgeStyleFromData, maxPickFromData, type BadgeStyle } from './badges'
+import { badgeStyleFromData, maxPickFromData, tintFromData, type BadgeStyle } from './badges'
 
 export interface TipRules {
   tendency: number
@@ -92,6 +92,8 @@ export interface TipGame {
   badges?: Exclude<BadgeStyle, 'crest'>
   /** Most matches per tip round from "Spiele der Woche" (12 or 15; missing = 10) */
   maxPick?: 12 | 15
+  /** One colour (#rrggbb) for all logos and coloured balls instead of each team's colour */
+  badgeTint?: string
   createdAt: number
   updatedAt: number
 }
@@ -238,6 +240,7 @@ export function tipGameFromData(value: unknown): TipGame | null {
   const expert = expertFromData(v.expert, new Set(days.flatMap((d) => d.matches.map((m) => m.id))))
   const badges = badgeStyleFromData(v.badges)
   const maxPick = maxPickFromData(v.maxPick)
+  const badgeTint = tintFromData(v.badgeTint)
   return {
     id: value.id as string,
     name: text(v.name, LIMITS.name) || 'Tippspiel',
@@ -259,6 +262,7 @@ export function tipGameFromData(value: unknown): TipGame | null {
     ...(expert ? { expert } : {}),
     ...(badges ? { badges } : {}),
     ...(maxPick ? { maxPick } : {}),
+    ...(badgeTint ? { badgeTint } : {}),
     createdAt: typeof v.createdAt === 'number' ? v.createdAt : 0,
     updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : 0,
   }

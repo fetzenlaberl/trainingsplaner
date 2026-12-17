@@ -87,7 +87,7 @@ export function TipSettings({ game, onChange, onDelete }: { game: TipGame; onCha
 
       <section aria-label="Darstellung und Spiele je Runde" className={box}>
         <h3 className="text-sm font-semibold text-white">Wappen oder Ball</h3>
-        <p className="text-xs text-slate-500">Was neben den Mannschaften steht – überall im Tippspiel und bei den Mitspielern online. Alle Bälle zeichnet die App selbst nach dem typischen Aussehen ihrer Zeit; die neueren zeigen die Vereinsfarbe.</p>
+        <p className="text-xs text-slate-500">Was neben den Mannschaften steht – überall im Tippspiel und bei den Mitspielern online. Die Fetzenlaberl-Logos und die farbigen Bälle bekommen die Vereinsfarbe oder eine Farbe für alle; die Bälle zeichnet die App selbst nach dem typischen Aussehen ihrer Zeit.</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="Wappen oder Ball">
           {BADGE_STYLES.map((st) => {
             const on = (game.badges ?? 'crest') === st.key
@@ -107,13 +107,36 @@ export function TipSettings({ game, onChange, onDelete }: { game: TipGame; onCha
               >
                 <span className="flex gap-1">
                   {previewTeams.map((t) => (
-                    <TeamBadge key={t.id} team={t} size={26} style={st.key} />
+                    <TeamBadge key={t.id} team={t} size={26} style={st.key} tint={game.badgeTint} />
                   ))}
                 </span>
                 {st.name}
               </button>
             )
           })}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-200" role="radiogroup" aria-label="Farbe der Logos und Bälle">
+          Farbe:
+          <label className="flex min-h-10 items-center gap-2">
+            <input
+              type="radio"
+              className="h-5 w-5 accent-emerald-500"
+              checked={!game.badgeTint}
+              onChange={() => {
+                const next = { ...game, updatedAt: clock() }
+                delete next.badgeTint
+                onChange(next)
+              }}
+            />
+            Vereinsfarben
+          </label>
+          <label className="flex min-h-10 items-center gap-2">
+            <input type="radio" className="h-5 w-5 accent-emerald-500" checked={!!game.badgeTint} onChange={() => change({ badgeTint: '#111827' })} />
+            Eine Farbe für alle
+          </label>
+          {game.badgeTint && (
+            <input type="color" aria-label="Farbe für alle" className="h-10 w-12 cursor-pointer rounded-md border border-slate-600 bg-slate-800" value={game.badgeTint} onChange={(e) => change({ badgeTint: e.target.value })} />
+          )}
         </div>
         <label className="flex flex-wrap items-center gap-2 text-sm text-slate-200">
           Spiele je Tipprunde aus „Spiele der Woche“: höchstens

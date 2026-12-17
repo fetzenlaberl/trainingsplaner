@@ -237,7 +237,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
               <span className="w-full shrink-0 text-xs text-slate-400 tabular-nums sm:w-28">
                 {kickoffText(m) || 'Termin offen'}
                 {started(m, now) && !m.result && <span className="block text-amber-300">läuft / vorbei</span>}
-                {showCompetition && competitionOf(game, m) && <CompetitionChip name={competitionOf(game, m)} color={competitionColor(game, m)} className="mt-0.5 block" />}
+                {showCompetition && competitionOf(game, m) && <CompetitionChip name={competitionOf(game, m)} color={competitionColor(game, m)} className="mt-0.5 flex" />}
               </span>
               <span className="grid min-w-0 flex-1 grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm text-slate-100">
                 <TeamName team={team(m.home)} align="right" place={place(m, m.home)} />
