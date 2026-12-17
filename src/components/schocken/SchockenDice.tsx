@@ -25,7 +25,7 @@ import { buttonClass } from '../ui'
 import { Dice, Die } from './SchockenParts'
 
 /** A covered cup instead of the dice (hidden until everybody is done). */
-function Cup({ size = 22 }: { size?: number }) {
+export function Cup({ size = 22 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-label="verdeckt" className="shrink-0">
       <path d="M5 4h14l-2 16H7z" fill="#7c2d12" stroke="#fdba74" strokeWidth="1.2" strokeLinejoin="round" />

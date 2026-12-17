@@ -21,6 +21,7 @@ import { roundFits, roundStarted, type DiceRules } from '../../schocken/dice'
 import { QUICK_ROLLS, rollKey, throwValue } from '../../schocken/rules'
 import { buttonClass, inputClass, toggleButtonClass } from '../ui'
 import { SchockenDice } from './SchockenDice'
+import { SchockenOnlineHost, SchockenOnlineOpen, SchockenOnlineSync } from './SchockenOnlineHost'
 import { Dice, Discs } from './SchockenParts'
 
 const quickName = (key: string) => {
@@ -107,6 +108,7 @@ export function SchockenRound({ evening: e, diceRules, onChange }: { evening: Ev
 
   return (
     <div className="flex flex-col gap-3">
+      {e.online && <SchockenOnlineSync evening={e} />}
       <section className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <div className="text-xs font-semibold tracking-wide text-amber-300 uppercase">
@@ -192,7 +194,7 @@ export function SchockenRound({ evening: e, diceRules, onChange }: { evening: Ev
               <button type="button" className={toggleButtonClass(!!e.diceMode)} aria-pressed={!!e.diceMode} disabled={throwing} onClick={() => onChange((x) => ({ ...x, diceMode: true }))}>
                 🎲 In der App würfeln
               </button>
-              <button type="button" className={toggleButtonClass(!e.diceMode)} aria-pressed={!e.diceMode} disabled={throwing} onClick={() => onChange((x) => ({ ...x, diceMode: false }))}>
+              <button type="button" className={toggleButtonClass(!e.diceMode)} aria-pressed={!e.diceMode} disabled={throwing || !!e.online} title={e.online ? 'Erst den Online-Tisch schließen.' : undefined} onClick={() => onChange((x) => ({ ...x, diceMode: false }))}>
                 ✍ Eintragen
               </button>
             </span>
@@ -218,7 +220,14 @@ export function SchockenRound({ evening: e, diceRules, onChange }: { evening: Ev
           )}
 
           {e.diceMode ? (
-            <SchockenDice evening={e} rules={diceRules} onChange={onChange} />
+            e.online ? (
+              <SchockenOnlineHost evening={e} rules={diceRules} onChange={onChange} />
+            ) : (
+              <>
+                <SchockenOnlineOpen evening={e} disabled={throwing} onChange={onChange} />
+                <SchockenDice evening={e} rules={diceRules} onChange={onChange} />
+              </>
+            )
           ) : (
             <>
               <div className="grid gap-2 sm:grid-cols-3">

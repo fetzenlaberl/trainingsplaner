@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-17i',
+    title: 'Schocken: Online-Tisch',
+    items: [
+      '🌐 Beim Würfeln in der App gibt es jetzt „Online-Tisch öffnen“: Code oder QR-Code zeigen, und jeder würfelt am eigenen Handy.',
+      '🔑 Mitspieler tippen auf „Mitspielen“, geben Code, ihren Namen und eine PIN ein – das Handy vibriert, wenn sie dran sind. Gewürfelt wird am Server, schummeln geht nicht.',
+      'Der Gastgeber bucht die Runde wie gewohnt und würfelt für alle ohne Handy mit.',
+    ],
+  },
+  {
     id: '2026-12-17h',
     title: 'Schocken: in der App würfeln',
     items: [

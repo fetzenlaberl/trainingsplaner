@@ -1,0 +1,232 @@
+// Online-Schocken (phase O2, "🌐 Online-Tisch"): the host puts the evening online and gets a short
+// code; the others join with the code, their name (as entered for the evening) and a 4-digit PIN and
+// throw on their own phone. The server (supabase/schocken.sql) rolls the dice and checks whose turn
+// it is; the host's app books the revealed round with evening.ts and publishes the new state.
+// Everything here is plain data handling; the network is onlineApi.ts.
+
+import { diceRulesFrom, startRound, type DiceRound, type DiceRules, type DiceTurn } from './dice'
+import { activeIds, type Evening } from './evening'
+
+export const HASH_KEY = 'schockrunde'
+const CODE_RE = /^[A-Z0-9]{6}$/
+
+/** The online table of an evening (stored with the evening on the host's device). */
+export interface SchockOnline {
+  id: string
+  code: string
+  /** Secret host key (only on this device) */
+  key: string
+}
+
+/** "k7m 2qx" → "K7M2QX" (null when it cannot be a code) */
+export function cleanCode(text: string): string | null {
+  const code = text.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return CODE_RE.test(code) ? code : null
+}
+
+/** Link for the group: "<app>#schockrunde=K7M2QX". */
+export function joinLink(code: string, base: string): string {
+  return `${base.replace(/[#?].*$/, '')}#${HASH_KEY}=${code}`
+}
+
+/** The code of a join link in the address, null without. */
+export function codeFromHash(hash: string): string | null {
+  const m = new RegExp(`^#?${HASH_KEY}=([A-Za-z0-9-]+)`).exec(hash)
+  return m ? cleanCode(m[1]) : null
+}
+
+export function schockOnlineFrom(v: unknown): SchockOnline | undefined {
+  if (!v || typeof v !== 'object') return undefined
+  const o = v as Record<string, unknown>
+  return typeof o.id === 'string' && typeof o.code === 'string' && CODE_RE.test(o.code) && typeof o.key === 'string' && o.key ? { id: o.id, code: o.code, key: o.key } : undefined
+}
+
+// ---------------------------------------------------------------- what everybody sees
+
+export interface PublicPlayer {
+  id: string
+  name: string
+  discs: number
+  /** throws along this round */
+  active: boolean
+}
+
+export interface PublicTable {
+  date: string
+  players: PublicPlayer[]
+  middle: number
+  half: 1 | 2
+  phase: 'half' | 'final'
+  game: number
+  starterId: string
+  belly: boolean
+  ended: boolean
+  roundCount: number
+  /** newest first */
+  log: string[]
+}
+
+const LOG_LINES = 6
+
+/** What the host publishes: no cash, no penalties, no history. */
+export function publicTable(e: Evening): PublicTable {
+  const active = activeIds(e)
+  return {
+    date: e.date,
+    players: e.players.map((p) => ({ id: p.id, name: p.name, discs: p.discs, active: active.includes(p.id) })),
+    middle: e.middle,
+    half: e.half,
+    phase: e.phase,
+    game: e.game,
+    starterId: e.starterId,
+    belly: e.belly,
+    ended: e.ended,
+    roundCount: e.roundCount,
+    log: e.log.slice(-LOG_LINES).reverse(),
+  }
+}
+
+const num = (v: unknown, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d)
+const str = (v: unknown) => (typeof v === 'string' ? v : '')
+
+export function publicTableFrom(v: unknown): PublicTable | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  if (!Array.isArray(o.players)) return null
+  return {
+    date: str(o.date),
+    players: o.players
+      .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && typeof (p as { id?: unknown }).id === 'string')
+      .map((p) => ({ id: p.id as string, name: str(p.name) || '?', discs: num(p.discs), active: p.active !== false })),
+    middle: num(o.middle),
+    half: o.half === 2 ? 2 : 1,
+    phase: o.phase === 'final' ? 'final' : 'half',
+    game: num(o.game, 1),
+    starterId: str(o.starterId),
+    belly: o.belly === true,
+    ended: o.ended === true,
+    roundCount: num(o.roundCount),
+    log: Array.isArray(o.log) ? o.log.filter((l): l is string => typeof l === 'string') : [],
+  }
+}
+
+// ---------------------------------------------------------------- round from the server
+
+/** A turn as the server sends it: finished throws of others can come covered. */
+export type OnlineTurn = DiceTurn & { hidden?: boolean }
+export type OnlineRound = Omit<DiceRound, 'turns'> & { turns: OnlineTurn[] }
+
+const dieList = (v: unknown) => (Array.isArray(v) && v.length === 3 ? v.map((d) => (typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6 ? d : 0)) : [0, 0, 0])
+
+/** Reads the round of the server for showing it (covered throws stay covered). */
+export function onlineRoundFrom(v: unknown): OnlineRound | null {
+  if (!v || typeof v !== 'object') return null
+  const r = v as Record<string, unknown>
+  if (!Array.isArray(r.order) || !Array.isArray(r.turns) || r.turns.length !== r.order.length) return null
+  const turns: OnlineTurn[] = r.turns.map((x) => {
+    const t = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
+    return {
+      playerId: str(t.playerId),
+      dice: dieList(t.dice),
+      kept: Array.isArray(t.kept) && t.kept.length === 3 ? t.kept.map((k) => k === true) : [false, false, false],
+      throws: num(t.throws),
+      served: t.served === true,
+      done: t.done === true,
+      ...(t.mustRoll === true ? { mustRoll: true } : {}),
+      ...(t.hidden === true ? { hidden: true } : {}),
+    }
+  })
+  return {
+    order: r.order.map(str),
+    limit: Math.min(3, Math.max(1, num(r.limit, 3))),
+    belly: r.belly === true,
+    turns,
+    index: Math.min(turns.length, Math.max(0, num(r.index))),
+    revealed: r.revealed === true,
+    rules: diceRulesFrom(r.rules),
+  }
+}
+
+export interface TableState {
+  version: number
+  code: string
+  roundNo: number
+  table: PublicTable | null
+  /** player ids with a phone at the table */
+  members: string[]
+  round: OnlineRound | null
+  /** the own player id (members only) */
+  me?: string
+}
+
+/** The answer of schock_state/schock_act/schock_start_round; null for "nothing new" ({same: true}). */
+export function tableStateFrom(v: unknown): TableState | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  if (o.same === true || typeof o.version !== 'number') return null
+  return {
+    version: o.version,
+    code: str(o.code),
+    roundNo: num(o.roundNo),
+    table: publicTableFrom(o.data),
+    members: Array.isArray(o.members) ? o.members.filter((m): m is string => typeof m === 'string') : [],
+    round: onlineRoundFrom(o.round),
+    ...(typeof o.me === 'string' ? { me: o.me } : {}),
+  }
+}
+
+/** What the host sends to start the next round (the server starts the turns empty). */
+export function roundRequest(e: Evening, rules: DiceRules): { order: string[]; limit: number; belly: boolean; rules: DiceRules } {
+  const r = startRound(e, rules)
+  return { order: r.order, limit: r.limit, belly: r.belly, rules: r.rules }
+}
+
+/** Dice that may be put aside now (same rule as canKeep in dice.ts, for a round from the server). */
+export function canKeepOnline(r: OnlineRound, i: number): boolean {
+  const t = r.turns[r.index]
+  if (!t || t.done || t.throws === 0 || t.throws >= r.limit || t.kept[i]) return false
+  return r.rules.keep === 'any' || t.dice[i] === 1
+}
+
+/** How many sixes can be turned now (0 = none). */
+export function sixesOnline(r: OnlineRound): number {
+  const t = r.turns[r.index]
+  if (!r.rules.turnSixes || !t || t.done || t.mustRoll || t.throws === 0 || t.throws >= r.limit) return 0
+  const sixes = t.dice.filter((d, i) => d === 6 && !t.kept[i]).length
+  return sixes === 3 ? 2 : sixes === 2 ? 1 : 0
+}
+
+// ---------------------------------------------------------------- seats of this phone
+
+/** A table this phone has joined. */
+export interface JoinedTable {
+  table: string
+  code: string
+  player: string
+  name: string
+  token: string
+}
+
+const JOINED_KEY = 'trainingsplaner.schockOnlineJoined'
+
+export function loadJoined(): JoinedTable[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(JOINED_KEY) ?? '[]') as unknown
+    return Array.isArray(v)
+      ? v.filter((j): j is JoinedTable => !!j && typeof j === 'object' && ['table', 'code', 'player', 'name', 'token'].every((k) => typeof (j as Record<string, unknown>)[k] === 'string'))
+      : []
+  } catch {
+    return []
+  }
+}
+
+export function saveJoined(list: JoinedTable[]) {
+  try {
+    localStorage.setItem(JOINED_KEY, JSON.stringify(list.slice(0, 10)))
+  } catch {
+    // storage full or blocked: the seat is only lost on this phone
+  }
+}
+
+/** Newest first, one entry per table. */
+export const withJoined = (list: JoinedTable[], j: JoinedTable) => [j, ...list.filter((x) => x.table !== j.table)]
