@@ -10,12 +10,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17a',
+    id: '2026-12-17b',
     title: 'Touchline-Note: berechnete Spielernote',
     items: [
       '📊 Im Live-Spiel unter „Analyse“ zeigt jede Kachel eine farbige Note: Start 6,5, Tore, Vorlagen, Großchancen, Ballgewinne, Rettungstaten und Paraden bringen Plus, Fehler, Ballverluste und Karten Minus – gewichtet nach der Position im Kader.',
       '🏷 Neue Aktionen zum Taggen: Großchance (herausgespielt/vergeben), Rettungstat, Parade und Fehler (vor Gegentor/Elfmeter). Im Spielbericht steht unter „Analyse“ die Notentabelle; ein Tipp auf den Spieler zeigt, woraus die Note besteht.',
     ],
+  },
+  {
+    id: '2026-12-17a',
+    title: 'Online-Tippspiel: Rangliste für alle',
+    items: ['🏆 Wer online mittippt, sieht jetzt neben „✏️ Tippen“ die Rangliste: Platz, Punkte, Volltreffer, Tendenzen und die Punkte vom letzten Spieltag – die eigene Zeile ist hervorgehoben. Fremde Tipps bleiben verborgen.'],
   },
   {
     id: '2026-12-17',

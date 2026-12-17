@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { applyPull, cleanCode, codeFromHash, joinLink, memberGame, publicGameData, withJoined, type JoinedGame } from './online'
+import { applyPull, cleanCode, codeFromHash, joinLink, memberGame, publicGameData, standingsFromData, standingsOf, withJoined, type JoinedGame } from './online'
 import { OnlineError, rpc } from './onlineApi'
 import { createTipGame, tipGameFromData, type TipGame } from './tipGame'
 
@@ -125,5 +125,29 @@ describe('online api', () => {
       }),
     ).rejects.toBeInstanceOf(OnlineError)
     await expect(rpc('tip_join', {}, null)).rejects.toMatchObject({ code: 'config' })
+  })
+
+  it('sends the ranking without anybody\'s tips', () => {
+    const g = sample()
+    g.players = [...g.players, { id: 'p2', name: 'Bertl' }]
+    g.tips = { m1: { p1: { home: 1, away: 0 }, p2: { home: 2, away: 0 } }, m2: { p1: { home: 0, away: 0 } } }
+    g.days[0].matches[0].result = { home: 2, away: 0 }
+    const data = publicGameData(g)
+    expect(JSON.stringify(data.standings)).not.toContain('home')
+    const s = standingsOf(g)
+    expect(s.matches).toBe(1)
+    expect(s.lastDay).toBe('1. Runde')
+    expect(s.rows.map((r) => [r.n, r.r, r.pts, r.ex, r.last])).toEqual([
+      ['Bertl', 1, 5, 1, 5],
+      ['Hansi', 2, 4, 0, 4],
+    ])
+    expect(s.rows[0].dw).toBe(1)
+  })
+
+  it('reads the ranking defensively', () => {
+    expect(standingsFromData(undefined)).toBeNull()
+    expect(standingsFromData({ rows: 'x' })).toBeNull()
+    const s = standingsFromData({ matches: 3, lastDay: 'R1', rows: [{ p: 'p1', n: 'Hansi', r: 1, pts: 7, ex: -1, td: 'x', t: 2, dw: 1 }, { p: 5, n: 'x' }], expert: { name: 'Prohaska', pts: 4 } })
+    expect(s).toEqual({ matches: 3, lastDay: 'R1', rows: [{ p: 'p1', n: 'Hansi', r: 1, pts: 7, ex: 0, td: 0, t: 2, dw: 1 }], expert: { name: 'Prohaska', pts: 4 } })
   })
 })
