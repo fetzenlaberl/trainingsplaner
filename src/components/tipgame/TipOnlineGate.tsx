@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
-import { cleanCode, codeFromHash, loadJoined, memberGame, saveJoined, withJoined, type JoinedGame, type MemberState } from '../../tipgame/online'
+import { cleanCode, codeFromHash, loadJoined, memberGame, saveJoined, standingsFromData, withJoined, type JoinedGame, type MemberState, type PublicStandings } from '../../tipgame/online'
 import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
 import { expertDayPoints } from '../../tipgame/tipExpert'
 import { competitionColor, competitionOf, currentDay, jokerOf, kickoffText, matchPoints, maxMatchPoints, started, type Score, type TipGame } from '../../tipgame/tipGame'
 import { inputClass } from '../ui'
 import { teamPlace } from '../../tipgame/fixtures'
 import { CompetitionChip, PlaceTag, ScoreInput, TeamBadge, useTables } from './TipParts'
+import { TipOnlineRanking } from './TipOnlineRanking'
 import { OPEN_EVENT } from './tipRound'
 
 
@@ -226,11 +227,11 @@ function nowText(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-async function fetchRound(joined: JoinedGame): Promise<TipGame> {
+async function fetchRound(joined: JoinedGame): Promise<{ game: TipGame; standings: PublicStandings | null }> {
   const state = await rpc<MemberState>('tip_member_state', { p_game: joined.game, p_token: joined.token })
   const g = memberGame(joined.game, state)
   if (!g) throw new OnlineError('data', 'Das Tippspiel konnte nicht gelesen werden.')
-  return g
+  return { game: g, standings: standingsFromData(state.data?.standings) }
 }
 
 interface Pending {
@@ -251,11 +252,14 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
   const pending = useRef<Pending>({ tips: {}, jokers: {} })
   const timer = useRef<number | undefined>(undefined)
   const [confirmLeave, setConfirmLeave] = useState(false)
+  const [standings, setStandings] = useState<PublicStandings | null>(null)
+  const [tab, setTab] = useState<'tips' | 'ranking'>('tips')
   const tables = useTables()
 
   const show = useCallback(
-    (g: TipGame) => {
+    ({ game: g, standings: s }: { game: TipGame; standings: PublicStandings | null }) => {
       setGame(g)
+      setStandings(s)
       setError(null)
       setNow(nowText())
       if (g.name !== joined.title) saveJoined(loadJoined().map((j) => (j.game === joined.game ? { ...j, title: g.name } : j)))
@@ -384,7 +388,28 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
         </span>
       </p>
       {notice && <p className="rounded-lg bg-amber-900/40 px-3 py-2 text-sm text-amber-100">{notice}</p>}
-      {!day ? (
+      <div role="tablist" aria-label="Ansicht" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-900 p-1">
+        {(
+          [
+            ['tips', '✏️ Tippen'],
+            ['ranking', '🏆 Rangliste'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            className={`min-h-10 rounded-lg text-sm ${tab === id ? 'bg-slate-700 font-semibold text-white' : 'text-slate-300'}`}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'ranking' ? (
+        <TipOnlineRanking standings={standings} me={joined.player} />
+      ) : !day ? (
         <p className="text-sm text-slate-300">Noch keine Spiele – der Spielleiter trägt sie ein. Schau später wieder vorbei.</p>
       ) : (
         <>
