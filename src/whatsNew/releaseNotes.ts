@@ -10,12 +10,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17c',
+    id: '2026-12-17d',
     title: 'Einheiten löschen und Plan neu importieren',
     items: [
       '🗑 „Einheiten löschen …“ in der Liste und im Wochenplan: Zeitraum, Art und Mannschaft wählen, abhaken, löschen – mit „↶ Löschen rückgängig“.',
       '📥 Ein geänderter Plan lässt sich einfach noch einmal importieren: Vorhandene Termine werden aktualisiert (neue Uhrzeit, neuer Titel), statt doppelt angelegt zu werden. Geplante Blöcke bleiben erhalten.',
       'Termine, die im neuen Plan fehlen, zeigt die Vorschau unter „Nicht mehr im Plan“ – zum Entfernen angehakt, wenn sie noch leer sind.',
+    ],
+  },
+  {
+    id: '2026-12-17c',
+    title: 'Touchline-Note: berechnete Spielernote',
+    items: [
+      '📊 Im Live-Spiel unter „Analyse“ zeigt jede Kachel eine farbige Note: Start 6,5, Tore, Vorlagen, Großchancen, Ballgewinne, Rettungstaten und Paraden bringen Plus, Fehler, Ballverluste und Karten Minus – gewichtet nach der Position im Kader.',
+      '🏷 Neue Aktionen zum Taggen: Großchance (herausgespielt/vergeben), Rettungstat, Parade und Fehler (vor Gegentor/Elfmeter). Im Spielbericht steht unter „Analyse“ die Notentabelle; ein Tipp auf den Spieler zeigt, woraus die Note besteht.',
     ],
   },
   {
