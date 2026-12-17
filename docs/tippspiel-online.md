@@ -19,7 +19,7 @@ Seit dem Expertentipp gibt es die Server-Funktionen `tip_member_data` und `tip_f
 
 ## Einladungslink
 
-Der Link lautet `<App>/tipp/?v2#CODE`. Die Seite `public/tipp/index.html` hat eigene Vorschau-Angaben (Titel „🎯 Tippspiel“, kurzer Text, Fetzenlaberl-Logo `logo.png`) und öffnet sofort die App. Den Link selbst zeigt WhatsApp immer als Text an – ersetzen lässt er sich nicht, nur kurz halten. WhatsApp merkt sich Vorschauen eine Weile; deshalb nach jeder Änderung an Titel, Text oder Bild `INVITE_PREVIEW_VERSION` in `src/tipgame/online.ts` erhöhen – das macht den Link zu einer neuen Adresse, für die WhatsApp die Vorschau frisch holt.
+Der Link lautet `<App>/tipp/?v3#CODE`. Die Seite `public/tipp/index.html` hat eigene Vorschau-Angaben (Titel „🎯 Tippspiel“, kurzer Text, Vorschaubild `vorschau.png` 1200 × 630 mit dem Fetzenlaberl-Logo mittig und Rand, damit WhatsApp es weder im breiten noch im quadratischen Ausschnitt abschneidet; `logo.png` bleibt das Symbol der Seite) und öffnet sofort die App. Den Link selbst zeigt WhatsApp immer als Text an – ersetzen lässt er sich nicht, nur kurz halten. WhatsApp merkt sich Vorschauen eine Weile; deshalb nach jeder Änderung an Titel, Text oder Bild `INVITE_PREVIEW_VERSION` in `src/tipgame/online.ts` erhöhen – das macht den Link zu einer neuen Adresse, für die WhatsApp die Vorschau frisch holt.
 
 ## Wach halten
 

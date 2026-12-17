@@ -7,7 +7,7 @@ import { competitionColor, competitionOf, currentDay, jokerOf, kickoffText, matc
 import { inputClass } from '../ui'
 import { teamPlace } from '../../tipgame/fixtures'
 import { CompetitionChip, PlaceTag, ScoreInput, TeamBadge, useTables } from './TipParts'
-import { BadgeStyleContext } from './badgeStyle'
+import { badgeLookOf, BadgeStyleContext } from './badgeStyle'
 import { TipOnlineRanking } from './TipOnlineRanking'
 import { OPEN_EVENT } from './tipRound'
 
@@ -379,7 +379,7 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
   const expertPoints = day && game.expert ? expertDayPoints(game, day) : null
 
   return (
-    <BadgeStyleContext.Provider value={game.badges ?? 'crest'}>
+    <BadgeStyleContext.Provider value={badgeLookOf(game)}>
       <h3 className="text-lg font-semibold text-white">{game.name}</h3>
       <p className="-mt-2 text-sm text-slate-400">
         Du tippst als <span className="font-semibold text-white">{joined.name}</span>

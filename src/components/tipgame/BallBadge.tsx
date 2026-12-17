@@ -82,18 +82,18 @@ function Leather({ era, id }: { era: 'ball1900' | 'ball1930' | 'ball1950'; id: s
 }
 
 /** Classic 32-panel ball: pentagons black (1970) or in the team colour (1990). */
-function Panels({ color, id }: { color: string; id: string }) {
+function Panels({ color, base = '#eef1f4', seam = '#8b95a1', id }: { color: string; base?: string; seam?: string; id: string }) {
   return (
     <>
       <defs>
         <radialGradient id={`${id}p`} cx="0.36" cy="0.32" r="0.75">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.6" stopColor="#eef1f4" />
-          <stop offset="1" stopColor="#b9c0c8" />
+          <stop offset="0" stopColor={shade(base, 1.6)} />
+          <stop offset="0.6" stopColor={base} />
+          <stop offset="1" stopColor={shade(base, 0.75)} />
         </radialGradient>
       </defs>
       <circle cx={C} cy={C} r={R} fill={`url(#${id}p)`} />
-      <g fill="none" stroke="#8b95a1" strokeWidth="0.5">
+      <g fill="none" stroke={seam} strokeWidth="0.5">
         {SEAMS.map((d, i) => (
           <path key={i} d={d} />
         ))}
@@ -101,6 +101,38 @@ function Panels({ color, id }: { color: string; id: string }) {
       {PENTAGONS.map((p, i) => (
         <path key={i} d={p.d} fill={shade(color, 0.75 + 0.25 * p.facing)} stroke={shade(color, 0.55)} strokeWidth="0.4" strokeLinejoin="round" />
       ))}
+    </>
+  )
+}
+
+/** "Fetzenlaberl": a ball of cloth scraps tied together, lumpy patches with coarse stitches. */
+function Rag({ id }: { id: string }) {
+  const seams = ['M6 13 C12 15 15 11 20 13 C25 15 29 10 35 12', 'M20 13 C18 19 21 24 19 30 C18 33 19 35 20 37', 'M4.5 24 C10 22 14 27 19 25 C24 23 30 28 35.5 25', 'M11 6.5 C13 10 11 13 13 16', 'M28 31 C26 28 28 26 27 23']
+  return (
+    <>
+      <defs>
+        <radialGradient id={`${id}r`} cx="0.36" cy="0.32" r="0.8">
+          <stop offset="0" stopColor="#fbf6ea" />
+          <stop offset="0.6" stopColor="#e6dcc4" />
+          <stop offset="1" stopColor="#a8987a" />
+        </radialGradient>
+      </defs>
+      <circle cx={C} cy={C} r={R} fill={`url(#${id}r)`} />
+      {/* lumps of the stuffed cloth */}
+      <g fill="#8a7a5c" opacity="0.18">
+        <ellipse cx="12" cy="18" rx="5" ry="3.5" />
+        <ellipse cx="27" cy="18" rx="5.5" ry="4" />
+        <ellipse cx="14" cy="30" rx="4.5" ry="3" />
+        <ellipse cx="27" cy="30" rx="4" ry="3" />
+      </g>
+      <g fill="none" stroke="#3b3326" strokeLinecap="round">
+        {seams.map((d) => (
+          <g key={d}>
+            <path d={d} strokeWidth="0.7" />
+            <path d={d} strokeWidth="2.4" strokeDasharray="0.45 1.5" />
+          </g>
+        ))}
+      </g>
     </>
   )
 }
@@ -156,6 +188,14 @@ export function BallBadge({ era, color, size = 28, title }: { era: BallEra; colo
           <Leather era={era} id={id} />
         ) : era === 'ballModern' ? (
           <Modern color={color} id={id} />
+        ) : era === 'ballRag' ? (
+          <Rag id={id} />
+        ) : era === 'ballWinter' ? (
+          <Panels color="#1f2328" base="#f97316" seam="#9a3412" id={id} />
+        ) : era === 'ballGold' ? (
+          <Panels color="#a16207" base="#eab308" seam="#854d0e" id={id} />
+        ) : era === 'ballNight' ? (
+          <Panels color={color} base="#2b2f36" seam="#4b5563" id={id} />
         ) : (
           <Panels color={era === 'ball1970' ? '#1f2328' : color} id={id} />
         )}
