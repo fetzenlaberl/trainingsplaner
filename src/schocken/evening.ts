@@ -5,6 +5,7 @@
 // play a final with 13 discs; the same loser of both halves loses the game without final.
 // Equal throws: the one revealed first wins (reveal order). The loser of a round starts the next.
 
+import type { DiceRound } from './dice'
 import { DEFAULT_PENALTIES, penaltyOf, SchockError, throwValue, type Penalties } from './rules'
 
 export const DISCS = 13
@@ -81,6 +82,10 @@ export interface Evening {
   penalties: Penalties
   /** Snapshots for undo (JSON of the evening without history) */
   history: string[]
+  /** Rounds are thrown with dice in the app (phase O1) instead of entered */
+  diceMode?: boolean
+  /** The round being thrown in the app (stored at every throw, so a reload cannot throw again) */
+  diceRound?: DiceRound
   createdAt: number
   updatedAt: number
 }

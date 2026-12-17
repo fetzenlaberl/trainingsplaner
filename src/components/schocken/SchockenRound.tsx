@@ -17,8 +17,10 @@ import {
   type Evening,
   type SchockThrow,
 } from '../../schocken/evening'
+import { roundFits, roundStarted, type DiceRules } from '../../schocken/dice'
 import { QUICK_ROLLS, rollKey, throwValue } from '../../schocken/rules'
 import { buttonClass, inputClass, toggleButtonClass } from '../ui'
+import { SchockenDice } from './SchockenDice'
 import { Dice, Discs } from './SchockenParts'
 
 const quickName = (key: string) => {
@@ -26,7 +28,7 @@ const quickName = (key: string) => {
   return v.kind === 'general' ? key.split('').join('') : v.name.replace('Straße ', '')
 }
 
-export function SchockenRound({ evening: e, onChange }: { evening: Evening; onChange: (change: (e: Evening) => Evening) => boolean }) {
+export function SchockenRound({ evening: e, diceRules, onChange }: { evening: Evening; diceRules: DiceRules; onChange: (change: (e: Evening) => Evening) => boolean }) {
   const [bestPick, setBestPick] = useState('')
   const [worstPick, setWorstPick] = useState('')
   const [roll, setRoll] = useState('')
@@ -55,6 +57,8 @@ export function SchockenRound({ evening: e, onChange }: { evening: Evening; onCh
   const section = e.phase === 'final' ? 'Finale' : `${e.half}. Hälfte`
   const lastLoser = e.phase === 'final' ? e.gameLoser : e.losers[e.losers.length - 1]
   const gameDone = e.phase === 'final' || (e.half === 2 && !needsFinal(e))
+  /** A round is being thrown in the app: the table must not change and nothing may be undone */
+  const throwing = !!e.diceMode && roundFits(e, e.diceRound) && roundStarted(e.diceRound)
 
   function reset() {
     setRoll('')
@@ -121,7 +125,7 @@ export function SchockenRound({ evening: e, onChange }: { evening: Evening; onCh
             )}
           </div>
         </div>
-        <button type="button" className={buttonClass} disabled={!e.history.length} onClick={() => onChange(undo)}>
+        <button type="button" className={buttonClass} disabled={!e.history.length || throwing} title={throwing ? 'Während gewürfelt wird, geht kein Rückgängig.' : undefined} onClick={() => onChange(undo)}>
           ↶ Rückgängig
         </button>
       </section>
@@ -184,8 +188,15 @@ export function SchockenRound({ evening: e, onChange }: { evening: Evening; onCh
       ) : (
         <section className="flex flex-col gap-3 rounded-lg border border-slate-700 bg-slate-900 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <b className="text-slate-100">Runde eintragen</b>
-            <button type="button" className={toggleButtonClass(e.belly)} aria-pressed={e.belly} onClick={() => onChange((x) => setBelly(x, !x.belly, Date.now()))}>
+            <span className="flex gap-1" role="group" aria-label="Würfeln oder eintragen">
+              <button type="button" className={toggleButtonClass(!!e.diceMode)} aria-pressed={!!e.diceMode} disabled={throwing} onClick={() => onChange((x) => ({ ...x, diceMode: true }))}>
+                🎲 In der App würfeln
+              </button>
+              <button type="button" className={toggleButtonClass(!e.diceMode)} aria-pressed={!e.diceMode} disabled={throwing} onClick={() => onChange((x) => ({ ...x, diceMode: false }))}>
+                ✍ Eintragen
+              </button>
+            </span>
+            <button type="button" className={toggleButtonClass(e.belly)} aria-pressed={e.belly} disabled={throwing} onClick={() => onChange((x) => setBelly(x, !x.belly, Date.now()))}>
               Bauchstich {e.belly ? 'angesagt' : 'ansagen'}
             </button>
           </div>
@@ -193,7 +204,7 @@ export function SchockenRound({ evening: e, onChange }: { evening: Evening; onCh
             Reihenfolge: {order.map((id) => playerName(e, id)).join(' · ')}
             {e.belly && <b className="block text-amber-300">Bauchstich: jeder genau ein Wurf, {playerName(e, e.starterId)} deckt zuerst auf.</b>}
           </p>
-          {zero.length > 0 && (
+          {zero.length > 0 && !throwing && (
             <div className="flex flex-col gap-1 rounded border border-slate-700 p-2">
               <span className="text-sm text-slate-300">Ohne Scheiben trotzdem mitgewürfelt?</span>
               <div className="flex flex-wrap gap-1">
@@ -206,97 +217,103 @@ export function SchockenRound({ evening: e, onChange }: { evening: Evening; onCh
             </div>
           )}
 
-          <div className="grid gap-2 sm:grid-cols-3">
-            <label className="flex flex-col gap-1 text-sm text-slate-300">
-              Bester Wurf von
-              <select className={inputClass} value={best} onChange={(ev) => setBestPick(ev.target.value)}>
-                {order.map(option)}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-sm text-slate-300">
-              Wurf
-              <span className="flex items-center gap-2">
-                <input className={`${inputClass} w-24`} inputMode="numeric" maxLength={5} placeholder="z. B. 642" value={roll} onChange={(ev) => setRoll(ev.target.value)} />
-                <Dice roll={roll} />
-              </span>
-            </label>
-            <label className="flex flex-col gap-1 text-sm text-slate-300">
-              Schlechtester Wurf von
-              <select className={inputClass} value={worst} onChange={(ev) => setWorstPick(ev.target.value)}>
-                {order.filter((id) => id !== best).map(option)}
-              </select>
-            </label>
-          </div>
-          {rollKey(roll) && <span className="text-sm text-amber-200">{throwValue(roll).name} · {throwValue(roll).discs === 13 ? 'alle Scheiben' : `${throwValue(roll).discs} Scheibe${throwValue(roll).discs === 1 ? '' : 'n'}`}</span>}
-          <div className="flex flex-wrap gap-1">
-            {QUICK_ROLLS.map((k) => (
-              <button key={k} type="button" className={`rounded-md px-2 py-1.5 text-xs font-semibold ${rollKey(roll) === k ? 'bg-amber-500 text-slate-900' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}`} onClick={() => setRoll(k)}>
-                {quickName(k)}
-              </button>
-            ))}
-          </div>
-          <label className="flex items-center gap-2 text-sm text-slate-300">
-            <input type="checkbox" checked={served} onChange={(ev) => setServed(ev.target.checked)} />
-            Aus der Hand (alle drei in einem Wurf)
-          </label>
-          <p className="text-xs text-slate-500">Tauschen: drei Sechser aus einer Hand gegen zwei Einser, zwei Sechser gegen einen Einser.</p>
-
-          <details className="rounded border border-slate-700 p-2">
-            <summary className="cursor-pointer text-sm text-slate-300">Aufdecken – nötig bei gleichen Würfen ({e.revealOrder.length ? e.revealOrder.map((id) => playerName(e, id)).join(' · ') : 'noch niemand'})</summary>
-            <p className="my-1 text-xs text-slate-400">In der Reihenfolge antippen, in der aufgedeckt wird. Bei gleichem Wurf gewinnt, wer zuerst aufgedeckt hat.</p>
-            <div className="flex flex-wrap gap-1">
-              {order.map((id) => (
-                <button key={id} type="button" className={buttonClass} disabled={e.revealOrder.includes(id)} onClick={() => onChange((x) => setRevealed(x, [...x.revealOrder, id], Date.now()))}>
-                  {playerName(e, id)}
-                  {e.revealOrder.includes(id) ? ` · ${e.revealOrder.indexOf(id) + 1}.` : ''}
-                </button>
-              ))}
-              <button type="button" className={buttonClass} disabled={!e.revealOrder.length} onClick={() => onChange((x) => setRevealed(x, [], Date.now()))}>
-                Neu
-              </button>
-            </div>
-          </details>
-
-          <details className="rounded border border-slate-700 p-2">
-            <summary className="cursor-pointer text-sm text-slate-300">Weitere Würfe ({extras.length}) – für Strafen und Gleichstand</summary>
-            <div className="mt-2 flex flex-wrap items-end gap-2">
-              <select className={inputClass} aria-label="Spieler" value={extraWho} onChange={(ev) => setExtraPerson(ev.target.value)}>
-                {order.filter((id) => id !== best && !extras.some((x) => x.playerId === id)).map(option)}
-              </select>
-              <input className={`${inputClass} w-24`} aria-label="Weiterer Wurf" inputMode="numeric" maxLength={5} placeholder="z. B. 555" value={extraRoll} onChange={(ev) => setExtraRoll(ev.target.value)} />
-              <label className="flex items-center gap-1 text-sm text-slate-300">
-                <input type="checkbox" checked={extraServed} onChange={(ev) => setExtraServed(ev.target.checked)} />
-                aus der Hand
-              </label>
-              <button type="button" className={buttonClass} onClick={addExtra}>
-                + Wurf
-              </button>
-            </div>
-            <ul className="mt-2 flex flex-col gap-1">
-              {extras.map((x, i) => (
-                <li key={x.playerId} className="flex items-center gap-2 text-sm text-slate-300">
-                  {playerName(e, x.playerId)} <Dice roll={x.roll} size={14} /> {throwValue(x.roll).name}
-                  {x.served ? ' · aus der Hand' : ''}
-                  <button type="button" className="text-xs text-red-300 underline" onClick={() => setExtras(extras.filter((_, j) => j !== i))}>
-                    entfernen
+          {e.diceMode ? (
+            <SchockenDice evening={e} rules={diceRules} onChange={onChange} />
+          ) : (
+            <>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <label className="flex flex-col gap-1 text-sm text-slate-300">
+                  Bester Wurf von
+                  <select className={inputClass} value={best} onChange={(ev) => setBestPick(ev.target.value)}>
+                    {order.map(option)}
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 text-sm text-slate-300">
+                  Wurf
+                  <span className="flex items-center gap-2">
+                    <input className={`${inputClass} w-24`} inputMode="numeric" maxLength={5} placeholder="z. B. 642" value={roll} onChange={(ev) => setRoll(ev.target.value)} />
+                    <Dice roll={roll} />
+                  </span>
+                </label>
+                <label className="flex flex-col gap-1 text-sm text-slate-300">
+                  Schlechtester Wurf von
+                  <select className={inputClass} value={worst} onChange={(ev) => setWorstPick(ev.target.value)}>
+                    {order.filter((id) => id !== best).map(option)}
+                  </select>
+                </label>
+              </div>
+              {rollKey(roll) && <span className="text-sm text-amber-200">{throwValue(roll).name} · {throwValue(roll).discs === 13 ? 'alle Scheiben' : `${throwValue(roll).discs} Scheibe${throwValue(roll).discs === 1 ? '' : 'n'}`}</span>}
+              <div className="flex flex-wrap gap-1">
+                {QUICK_ROLLS.map((k) => (
+                  <button key={k} type="button" className={`rounded-md px-2 py-1.5 text-xs font-semibold ${rollKey(roll) === k ? 'bg-amber-500 text-slate-900' : 'bg-slate-800 text-slate-200 hover:bg-slate-700'}`} onClick={() => setRoll(k)}>
+                    {quickName(k)}
                   </button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className={`${buttonClass} mt-2`} onClick={resolve}>
-              Besten und Schlechtesten bestimmen
-            </button>
-          </details>
-          {hint && <p className="text-sm text-amber-200">{hint}</p>}
+                ))}
+              </div>
+              <label className="flex items-center gap-2 text-sm text-slate-300">
+                <input type="checkbox" checked={served} onChange={(ev) => setServed(ev.target.checked)} />
+                Aus der Hand (alle drei in einem Wurf)
+              </label>
+              <p className="text-xs text-slate-500">Tauschen: drei Sechser aus einer Hand gegen zwei Einser, zwei Sechser gegen einen Einser.</p>
 
-          <div className="flex flex-col gap-2 rounded bg-slate-800 p-2 sm:flex-row sm:items-center">
-            <p className={`flex-1 text-sm ${ok ? 'text-slate-100' : 'text-slate-400'}`} aria-live="polite">
-              {sentence}
-            </p>
-            <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} disabled={!ok} onClick={book}>
-              Runde buchen
-            </button>
-          </div>
+              <details className="rounded border border-slate-700 p-2">
+                <summary className="cursor-pointer text-sm text-slate-300">Aufdecken – nötig bei gleichen Würfen ({e.revealOrder.length ? e.revealOrder.map((id) => playerName(e, id)).join(' · ') : 'noch niemand'})</summary>
+                <p className="my-1 text-xs text-slate-400">In der Reihenfolge antippen, in der aufgedeckt wird. Bei gleichem Wurf gewinnt, wer zuerst aufgedeckt hat.</p>
+                <div className="flex flex-wrap gap-1">
+                  {order.map((id) => (
+                    <button key={id} type="button" className={buttonClass} disabled={e.revealOrder.includes(id)} onClick={() => onChange((x) => setRevealed(x, [...x.revealOrder, id], Date.now()))}>
+                      {playerName(e, id)}
+                      {e.revealOrder.includes(id) ? ` · ${e.revealOrder.indexOf(id) + 1}.` : ''}
+                    </button>
+                  ))}
+                  <button type="button" className={buttonClass} disabled={!e.revealOrder.length} onClick={() => onChange((x) => setRevealed(x, [], Date.now()))}>
+                    Neu
+                  </button>
+                </div>
+              </details>
+
+              <details className="rounded border border-slate-700 p-2">
+                <summary className="cursor-pointer text-sm text-slate-300">Weitere Würfe ({extras.length}) – für Strafen und Gleichstand</summary>
+                <div className="mt-2 flex flex-wrap items-end gap-2">
+                  <select className={inputClass} aria-label="Spieler" value={extraWho} onChange={(ev) => setExtraPerson(ev.target.value)}>
+                    {order.filter((id) => id !== best && !extras.some((x) => x.playerId === id)).map(option)}
+                  </select>
+                  <input className={`${inputClass} w-24`} aria-label="Weiterer Wurf" inputMode="numeric" maxLength={5} placeholder="z. B. 555" value={extraRoll} onChange={(ev) => setExtraRoll(ev.target.value)} />
+                  <label className="flex items-center gap-1 text-sm text-slate-300">
+                    <input type="checkbox" checked={extraServed} onChange={(ev) => setExtraServed(ev.target.checked)} />
+                    aus der Hand
+                  </label>
+                  <button type="button" className={buttonClass} onClick={addExtra}>
+                    + Wurf
+                  </button>
+                </div>
+                <ul className="mt-2 flex flex-col gap-1">
+                  {extras.map((x, i) => (
+                    <li key={x.playerId} className="flex items-center gap-2 text-sm text-slate-300">
+                      {playerName(e, x.playerId)} <Dice roll={x.roll} size={14} /> {throwValue(x.roll).name}
+                      {x.served ? ' · aus der Hand' : ''}
+                      <button type="button" className="text-xs text-red-300 underline" onClick={() => setExtras(extras.filter((_, j) => j !== i))}>
+                        entfernen
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button type="button" className={`${buttonClass} mt-2`} onClick={resolve}>
+                  Besten und Schlechtesten bestimmen
+                </button>
+              </details>
+              {hint && <p className="text-sm text-amber-200">{hint}</p>}
+
+              <div className="flex flex-col gap-2 rounded bg-slate-800 p-2 sm:flex-row sm:items-center">
+                <p className={`flex-1 text-sm ${ok ? 'text-slate-100' : 'text-slate-400'}`} aria-live="polite">
+                  {sentence}
+                </p>
+                <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} disabled={!ok} onClick={book}>
+                  Runde buchen
+                </button>
+              </div>
+            </>
+          )}
         </section>
       )}
 
