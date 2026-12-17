@@ -115,7 +115,7 @@ export function TipOnlineDialog({
             Stell das Tippspiel online: Du bekommst einen kurzen Link und Code für die ganze Saison. Die Mitspieler melden sich selbst mit Namen und einer eigenen PIN an und tippen direkt in der App – bis zum Anstoß, danach sperrt der Server. Neue Mitspieler und ihre Tipps kommen von selbst hierher, ohne Einlesen.
           </p>
           <p className="text-xs text-slate-500">
-            Auf den Server kommen Spiele, Mannschaften, Punkte-Regeln und die Spitznamen der Mitspieler, dazu deren Tipps. Du bleibst Spielleiter auf diesem Gerät (der Schlüssel ist in der Datensicherung). Tippschein-Link und Einlesen gehen weiterhin.
+            Auf den Server kommen Spiele, Mannschaften, Punkte-Regeln, die Spitznamen der Mitspieler und die Rangliste, dazu deren Tipps. Du bleibst Spielleiter auf diesem Gerät (der Schlüssel ist in der Datensicherung). Tippschein-Link und Einlesen gehen weiterhin.
           </p>
           <button type="button" className={PRIMARY} disabled={busy} onClick={() => void publish()}>
             {busy ? 'Wird online gestellt …' : '🌐 Online stellen'}
@@ -154,7 +154,7 @@ export function TipOnlineDialog({
             </p>
           )}
           <p className="text-xs text-slate-500">
-            Die Einladung reicht einmal für die ganze Saison: neue Spieltage sehen die Mitspieler von selbst. Spiele, Termine und Ergebnisse schickt die App nach jeder Änderung mit; neue Tipps holt sie jede Minute, solange das Tippspiel offen ist. Nach dem Anstoß sperrt der Server die Tipps; was du hier selbst einträgst, bleibt, bis der Mitspieler online etwas ändert.
+            Die Einladung reicht einmal für die ganze Saison: neue Spieltage sehen die Mitspieler von selbst. Spiele, Termine und Ergebnisse schickt die App nach jeder Änderung mit; neue Tipps holt sie jede Minute, solange das Tippspiel offen ist. Die Rangliste (Punkte, Volltreffer, Tendenzen – keine fremden Tipps) rechnet deine App und schickt sie mit; die Mitspieler sehen sie unter „🏆 Rangliste“. Nach dem Anstoß sperrt der Server die Tipps; was du hier selbst einträgst, bleibt, bis der Mitspieler online etwas ändert.
           </p>
           <div role="group" aria-label="Mitspieler online abmelden" className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
             <span>PIN vergessen?</span>
