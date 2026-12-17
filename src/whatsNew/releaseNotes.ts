@@ -10,13 +10,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    id: '2026-12-17',
+    id: '2026-12-17b',
     title: 'Schocken: in der App würfeln',
     items: [
       '🎲 Unter Schocken → Spiel → „Runde eintragen“ gibt es jetzt „🎲 In der App würfeln“: Das Handy geht reihum, jeder würfelt am Bildschirm, legt Würfel per Antippen beiseite und drückt „Fertig“.',
       'Wer beginnt, legt die Anzahl der Würfe vor, Sechser lassen sich tauschen, gewürfelt wird verdeckt. Nach „Aufdecken“ bucht „Runde buchen“ Scheiben und Strafen wie gewohnt.',
       'Die Würfelregeln stellst du unter „Regeln“ ein. Mit echten Würfeln geht es weiter über „✍ Eintragen“.',
     ],
+  },
+  {
+    id: '2026-12-17',
+    title: 'Tippspiel: Ergebnisse schneller da',
+    items: ['🔄 „Ergebnisse holen“ fragt jetzt direkt im Internet nach, wenn die gespeicherten Spieldaten älter sind als das Spielende, und zeigt den Datenstand an.'],
   },
   {
     id: '2026-12-14i',

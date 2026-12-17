@@ -3,7 +3,7 @@
 // the GitHub Action) or, when that file is missing or does not cover the week, straight from the
 // sources (see fixtureSources.ts).
 
-import { APP_TZ, competitionByKey, feedFromData, loadFixtures, zonedParts, type Fixture } from './fixtureSources'
+import { APP_TZ, competitionByKey, feedFromData, loadFixtures, zonedParts, zonedToUtc, type Fixture } from './fixtureSources'
 import { findTeam, shortName, TEAM_COLORS, type Score, type TipGame, type TipMatch, type TipTeam } from './tipGame'
 
 export const FIXTURE_FEED_PATH = 'spiele/woche.json'
@@ -26,22 +26,54 @@ async function fetchJson(url: string): Promise<unknown> {
   return res.json()
 }
 
-/** Fixtures kicking off between `from` and `to` (ms): from the feed if it covers the range, else directly. */
-export async function fetchFixtures(from: number, to: number, base = import.meta.env.BASE_URL): Promise<FixtureLoad> {
+/** A match is taken as over this long after kick-off (90 min, half-time, stoppage time) */
+export const MATCH_DONE_MS = 2.25 * 3600000
+
+/**
+ * Fixtures kicking off between `from` and `to` (ms): from the feed if it covers the range, else directly.
+ * `fetchedAfter`: the feed must have been written after this time (ms) – for results of matches that
+ * ended after the last feed. If the sources cannot be reached then, the older feed is still used.
+ */
+export async function fetchFixtures(from: number, to: number, base = import.meta.env.BASE_URL, fetchedAfter = 0): Promise<FixtureLoad> {
   const inRange = (f: Fixture) => {
     const k = Date.parse(f.kickoff)
     return k >= from && k < to
   }
+  let fallback: FixtureLoad | null = null
   try {
     const feed = feedFromData(await fetchJson(`${base}${FIXTURE_FEED_PATH}`))
-    // a feed older than a day may miss results and postponed matches
-    const fresh = feed && Date.now() - Date.parse(feed.fetchedAt) < 24 * 3600000
-    if (feed && fresh && Date.parse(feed.from) <= from && Date.parse(feed.to) >= to) return { fixtures: feed.fixtures.filter(inRange), sources: feed.sources, fetchedAt: feed.fetchedAt }
+    if (feed && Date.parse(feed.from) <= from && Date.parse(feed.to) >= to) {
+      const fetched = Date.parse(feed.fetchedAt)
+      const load = { fixtures: feed.fixtures.filter(inRange), sources: feed.sources, fetchedAt: feed.fetchedAt }
+      // a feed older than a day may miss results and postponed matches
+      if (Date.now() - fetched < 24 * 3600000 && fetched >= fetchedAfter) return load
+      fallback = load
+    }
   } catch {
     // no feed (e.g. "npm run dev") – ask the sources
   }
-  const { fixtures, sources } = await loadFixtures(from, to, fetchJson)
-  return { fixtures, sources, fetchedAt: '' }
+  try {
+    const { fixtures, sources } = await loadFixtures(from, to, fetchJson)
+    if (!fallback) return { fixtures, sources, fetchedAt: '' }
+    // a competition the sources did not answer for keeps the feed's fixtures
+    const comps = new Set(fixtures.map((f) => f.comp))
+    const kept = fallback.fixtures.filter((f) => !comps.has(f.comp))
+    return { fixtures: [...fixtures, ...kept], sources: { ...fallback.sources, ...sources }, fetchedAt: kept.length ? fallback.fetchedAt : '' }
+  } catch (err) {
+    if (fallback) return fallback
+    throw err
+  }
+}
+
+/** When the last of these matches that should be over by `now` ended (ms), 0 = none yet. */
+export function resultsDueAt(matches: TipMatch[], now: number): number {
+  let due = 0
+  for (const m of matches) {
+    if (!m.date) continue
+    const end = zonedToUtc(m.date, m.time || '00:00', APP_TZ) + MATCH_DONE_MS
+    if (end <= now && end > due) due = end
+  }
+  return due
 }
 
 /** Kick-off on the clock in Vienna as the match's date and time. */
