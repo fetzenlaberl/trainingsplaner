@@ -1,0 +1,20 @@
+# Online-Schocken einrichten (Online-Tisch)
+
+Der Online-Tisch nutzt **dasselbe Supabase-Projekt** wie das Online-Tippspiel (Anleitung `docs/tippspiel-online.md`). Ist das Tippspiel schon online, fehlt nur ein Schritt:
+
+1. Supabase öffnen → **SQL Editor → New query**.
+2. Den ganzen Inhalt von [`supabase/schocken.sql`](../supabase/schocken.sql) einfügen und „Run“ drücken. Das legt die Tabellen `schock_tables`, `schock_members`, `schock_sessions` und die Funktionen `schock_*` an. Nochmal ausführen schadet nicht.
+
+Mehr braucht es nicht: Die App kennt Adresse und Schlüssel schon über die Repository-Variablen `SUPABASE_URL`/`SUPABASE_KEY`. Ohne diese Variablen bleiben „🌐 Online-Tisch öffnen“ und „🔑 Mitspielen“ unsichtbar. Den Supabase-Wecker übernimmt schon der Veröffentlichungs-Ablauf (`tip_ping`, gleiches Projekt).
+
+## Wie es funktioniert
+
+- **Gastgeber** (das Gerät, auf dem der Abend läuft): Schocken → Spiel → „🎲 In der App würfeln“ → „🌐 Online-Tisch öffnen“. Es gibt einen Code mit 6 Zeichen, einen Link `…#schockrunde=CODE` und einen QR-Code. Der Abend bleibt auf diesem Gerät (Kasse, Strafen, Rückgängig); online stehen nur Namen, Scheiben, Mitte, Hälfte und die letzten Runden.
+- **Mitspieler**: QR-Code scannen oder in der App „🔑 Mitspielen“ (Schocken-Kopfzeile) mit Code, eigenem Namen (genau wie eingetragen) und einer PIN mit 4 Ziffern. Gleicher Name + gleiche PIN klappt auch am zweiten Handy; 5 falsche PINs sperren den Namen 15 Minuten.
+- **Würfeln**: Der Gastgeber startet die Runde. Wer dran ist, würfelt am eigenen Handy („Du bist dran!“, Vibration). **Der Server würfelt** (Zufallszahlen in der Datenbank) und prüft Reihenfolge, Wurfgrenze, Beiseitelegen und Sechser-Tauschen – niemand kann am eigenen Handy schummeln. Verdeckte Würfe der anderen sieht man als Becher, bis alle fertig sind; dann deckt der Server von selbst auf.
+- **Buchen**: Beim Gastgeber steht danach der bekannte Satz („Ben bekommt 6 Scheiben aus der Mitte.“) und „Runde buchen“. Gebucht wird mit denselben Regeln wie bisher; die nächste Runde startet von selbst (der Verlierer beginnt).
+- **Ohne Handy**: Für Spieler ohne eigenes Handy würfelt der Gastgeber (Würfel-Feld erscheint direkt). Bei Spielern mit Handy (📱) gibt es „Für … würfeln“, falls jemand nicht reagiert.
+- **Rückgängig, Bauchstich, Mitwürfeln** beim Gastgeber ändern die Runde – dann zeigt der Tisch „Runde neu starten“.
+- Alle Geräte fragen alle 2 Sekunden nach Neuem (im Hintergrund alle 15 Sekunden) und laden nur Änderungen. „Online-Tisch schließen“ löscht den Tisch am Server; Tische ohne Änderung seit 3 Tagen räumt der Server selbst weg.
+
+Spätere Phasen: O3 Bauchstich/Kasse online, O4 Einladung und Statistik.

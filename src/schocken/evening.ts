@@ -6,6 +6,7 @@
 // Equal throws: the one revealed first wins (reveal order). The loser of a round starts the next.
 
 import type { DiceRound } from './dice'
+import type { SchockOnline } from './online'
 import { DEFAULT_PENALTIES, penaltyOf, SchockError, throwValue, type Penalties } from './rules'
 
 export const DISCS = 13
@@ -86,6 +87,8 @@ export interface Evening {
   diceMode?: boolean
   /** The round being thrown in the app (stored at every throw, so a reload cannot throw again) */
   diceRound?: DiceRound
+  /** Online table of this evening (phase O2; host key only on this device) */
+  online?: SchockOnline
   createdAt: number
   updatedAt: number
 }

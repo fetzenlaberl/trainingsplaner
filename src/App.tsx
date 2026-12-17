@@ -23,6 +23,7 @@ import { QuizView } from './components/quiz/QuizView'
 import { DartsView } from './components/darts/DartsView'
 import { TipSlipGate } from './components/tipgame/TipSlipGate'
 import { TipOnlineGate } from './components/tipgame/TipOnlineGate'
+import { SchockenOnlineGate } from './components/schocken/SchockenOnlineGate'
 import { Timeline } from './components/Timeline'
 import { buttonClass } from './components/ui'
 import { useFullscreen } from './hooks/useFullscreen'
@@ -72,6 +73,7 @@ export default function App() {
       <SharedDrillGate />
       <TipSlipGate />
       <TipOnlineGate />
+      <SchockenOnlineGate />
       <BackupDialog />
       <GlobalSearch />
       <WhatsNewDialog />

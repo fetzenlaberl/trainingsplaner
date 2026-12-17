@@ -8,6 +8,8 @@ import { buttonClass, inputClass } from '../ui'
 import { SchockenCash } from './SchockenCash'
 import { SchockenStats, SchockenRules } from './SchockenInfo'
 import { SchockenRound } from './SchockenRound'
+import { openSchockTable } from './useSchockTable'
+import { onlineConfig } from '../../schocken/onlineApi'
 import { Dice } from './SchockenParts'
 import { useSchocken } from './useSchocken'
 
@@ -49,6 +51,11 @@ export function SchockenView() {
           <span className="text-xs text-slate-400">
             {e ? `${e.players.length} am Tisch · ` : ''}Sau {euro(balance(data, 'sau'))} · nur auf diesem Gerät
           </span>
+          {onlineConfig() && (
+            <button type="button" className={`${buttonClass} ml-auto`} onClick={() => openSchockTable()}>
+              🔑 Mitspielen
+            </button>
+          )}
         </div>
         <nav className="flex gap-1" aria-label="Schocken">
           {TABS.map((t) => (
