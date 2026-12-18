@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { canCallBelly, canKeepOnline, sixesOnline, type OnlineRound, type OnlineTurn, type PublicTable } from '../../schocken/online'
 import { euro, throwValue } from '../../schocken/rules'
+import { throwOfEvening, type PublicStat } from '../../schocken/eveningStats'
 import { turnRoll } from '../../schocken/dice'
 import { buttonClass } from '../ui'
 import { Cup } from './SchockenDice'
@@ -152,6 +153,7 @@ export function OnlineTableSummary({ table: t, me }: { table: PublicTable; me?: 
         ))}
       </ul>
       {t.cash && t.cash.length > 0 && <OnlineCash table={t} me={me} />}
+      {t.stats && t.stats.length > 0 && <EveningStats stats={t.stats} name={(id) => t.players.find((p) => p.id === id)?.name ?? '?'} me={me} />}
       {t.log.length > 0 && (
         <ul className="flex flex-col gap-0.5 border-t border-slate-800 pt-2 text-xs text-slate-400" aria-label="Letzte Runden">
           {t.log.map((l, i) => (
@@ -217,5 +219,65 @@ function OnlineCash({ table: t, me }: { table: PublicTable; me?: string }) {
       </table>
       <p className="text-xs text-slate-500">„offen“ zählt auch frühere Abende. Bezahlen trägt der Gastgeber ein.</p>
     </section>
+  )
+}
+
+const avg = (a: number, b: number) => (b ? (a / b).toLocaleString('de-AT', { maximumFractionDigits: 1 }) : '–')
+
+/** "📊 Statistik des Abends": lost rounds, halves, games and what everybody threw in the app. */
+export function EveningStats({ stats, name, me }: { stats: PublicStat[]; name: (id: string) => string; me?: string }) {
+  const top = throwOfEvening(stats)
+  const dice = stats.some((s) => s.dice)
+  const rows = [...stats].sort((a, b) => b.rounds - a.rounds || b.halves - a.halves || name(a.id).localeCompare(name(b.id), 'de'))
+  const th = 'px-1 py-0.5 text-right font-normal'
+  const td = 'px-1 py-0.5 text-right tabular-nums'
+  return (
+    <details className="border-t border-slate-800 pt-2" aria-label="Statistik des Abends">
+      <summary className="cursor-pointer text-sm font-semibold text-white">📊 Statistik des Abends</summary>
+      {top && (
+        <p className="mt-1 text-sm text-amber-200">
+          🏅 Wurf des Abends: <b>{throwValue(top.key).name}</b> von {name(top.id)}
+        </p>
+      )}
+      <div className="mt-1 overflow-x-auto">
+        <table className="w-full text-xs text-slate-300 sm:text-sm">
+          <thead>
+            <tr className="text-slate-500">
+              <th className="py-0.5 pr-1 text-left font-normal">Name</th>
+              <th className={th} title="verlorene Runden">Rd.</th>
+              <th className={th} title="verlorene Hälften">Hälf.</th>
+              <th className={th} title="verlorene Partien">Part.</th>
+              <th className={th} title="Schock aus">S.&nbsp;aus</th>
+              {dice && (
+                <>
+                  <th className={th} title="Würfe je Runde im Schnitt">Ø&nbsp;W.</th>
+                  <th className={`${th} hidden sm:table-cell`} title="Schock / Jule / General">Schock · Jule · Gen.</th>
+                  <th className={`${th} text-left`}>Bester Wurf</th>
+                </>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((s) => (
+              <tr key={s.id} className={s.id === me ? 'font-semibold text-white' : ''}>
+                <td className="max-w-24 truncate py-0.5 pr-1">{name(s.id)}</td>
+                <td className={td}>{s.rounds || ''}</td>
+                <td className={td}>{s.halves || ''}</td>
+                <td className={td}>{s.games || ''}</td>
+                <td className={td}>{s.shocks || ''}</td>
+                {dice && (
+                  <>
+                    <td className={td}>{s.dice ? avg(s.dice.throws, s.dice.turns) : ''}</td>
+                    <td className={`${td} hidden sm:table-cell`}>{s.dice ? `${s.dice.schocks} · ${s.dice.jules} · ${s.dice.generals}` : ''}</td>
+                    <td className="max-w-28 truncate px-1 py-0.5">{s.dice?.best ? throwValue(s.dice.best).name : ''}</td>
+                  </>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-slate-500">Verloren: Rd. = Runden, Hälf. = Hälften, Part. = Partien.{dice ? ' Ø W. = Würfe je Runde; Würfe zählen nur, wenn in der App gewürfelt wurde.' : ''}</p>
+    </details>
   )
 }

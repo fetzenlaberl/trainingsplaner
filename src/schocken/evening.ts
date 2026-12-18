@@ -7,6 +7,7 @@
 
 import type { DiceRound } from './dice'
 import type { SchockOnline } from './online'
+import type { DiceStat } from './eveningStats'
 import { DEFAULT_PENALTIES, penaltyOf, SchockError, throwValue, type Penalties } from './rules'
 
 export const DISCS = 13
@@ -89,6 +90,8 @@ export interface Evening {
   diceRound?: DiceRound
   /** Online table of this evening (phase O2; host key only on this device) */
   online?: SchockOnline
+  /** What each player threw in the app (phase O4, counted when a dice round is booked) */
+  diceStats?: Record<string, DiceStat>
   createdAt: number
   updatedAt: number
 }

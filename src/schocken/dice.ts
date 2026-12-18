@@ -5,6 +5,7 @@
 
 import { bookRound, preview, resolveThrows, setRevealed, throwOrder, type Evening, type RoundInput, type SchockThrow } from './evening'
 import { SchockError } from './rules'
+import { addDiceStats } from './eveningStats'
 
 export type KeepRule = 'any' | 'ones'
 
@@ -237,7 +238,7 @@ export function bookDiceRound(e: Evening, now: number, newId: (p: string) => str
   if (!e.diceRound) throw new SchockError('Keine Runde gewürfelt.')
   const { evening, input } = diceRoundInput(e, e.diceRound, now)
   const booked = bookRound(evening, input, now, newId)
-  const rest = { ...booked }
+  const rest = { ...booked, diceStats: addDiceStats(e.diceStats, e.diceRound) }
   delete rest.diceRound
   return rest
 }

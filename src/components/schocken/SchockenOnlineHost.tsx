@@ -5,8 +5,10 @@ import { bookDiceRound, diceRoundFrom, previewDiceRound, type DiceRules } from '
 import { playerName, setBelly, throwOrder, type CashEntry, type Evening } from '../../schocken/evening'
 import { joinLink, publicTable, roundRequest, type OnlineRound } from '../../schocken/online'
 import { actionError, onlineConfig, OnlineError, rpc } from '../../schocken/onlineApi'
-import { buttonClass } from '../ui'
-import { OnlineTurnPanel, OnlineTurnRows } from './SchockenOnlineParts'
+import { inviteMessage, publicStats, reminderMessage } from '../../schocken/eveningStats'
+import { MessageDialog } from '../MessageDialog'
+import { buttonClass, inputClass } from '../ui'
+import { EveningStats, OnlineTurnPanel, OnlineTurnRows } from './SchockenOnlineParts'
 import { useSchockTable, type OnlineAction } from './useSchockTable'
 
 type Change = (change: (e: Evening) => Evening) => boolean
@@ -105,6 +107,8 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
   const [showCode, setShowCode] = useState(true)
   const [notice, setNotice] = useState('')
   const [confirmClose, setConfirmClose] = useState(false)
+  const [when, setWhen] = useState('')
+  const [message, setMessage] = useState<{ title: string; text: string } | null>(null)
   const link = joinLink(online.code, window.location.href)
 
   async function call(fn: string, args: Record<string, unknown>): Promise<boolean> {
@@ -165,6 +169,7 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
   const round: OnlineRound | null = state?.round ?? null
   const fits = !!round && !e.ended && round.belly === e.belly && sameOrder(round.order, throwOrder(e))
   const members = state?.members ?? []
+  const missing = e.players.map((p) => p.id).filter((id) => !members.includes(id))
   const name = (id: string) => playerName(e, id)
   const turn = fits && round ? round.turns[round.index] : undefined
   const complete = !!round && round.index >= round.turns.length
@@ -235,9 +240,23 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
                 <button type="button" className={buttonClass} onClick={() => void copy()}>
                   🔗 Link kopieren
                 </button>
+                <button type="button" className={buttonClass} onClick={() => setMessage({ title: 'Einladung zum Online-Tisch', text: inviteMessage(e, link, online.code, when) })}>
+                  💬 Einladung
+                </button>
+                <input className={`${inputClass} w-36`} aria-label="Wann (für die Einladung)" placeholder="Wann? z. B. heute 20 Uhr" value={when} maxLength={60} onChange={(ev) => setWhen(ev.target.value)} />
                 {notice && <span className="self-center text-xs text-emerald-300">{notice}</span>}
               </div>
             </div>
+          </div>
+        )}
+        {state && missing.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
+            <span>
+              Noch nicht am Handy: <b className="text-white">{missing.map(name).join(', ')}</b>
+            </span>
+            <button type="button" className={buttonClass} onClick={() => setMessage({ title: 'Erinnerung an die Fehlenden', text: reminderMessage(missing.map(name), link, online.code) })}>
+              💬 Erinnerung
+            </button>
           </div>
         )}
         {error && (
@@ -310,6 +329,12 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
           </>
         )
       )}
+      {e.roundCount > 0 && (
+        <section className="rounded-lg border border-slate-700 bg-slate-900 p-3">
+          <EveningStats stats={publicStats(e)} name={name} />
+        </section>
+      )}
+      {message && <MessageDialog title={message.title} initial={message.text} onClose={() => setMessage(null)} />}
     </div>
   )
 }

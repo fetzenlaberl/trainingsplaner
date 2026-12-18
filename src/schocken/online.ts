@@ -6,6 +6,7 @@
 
 import { diceRulesFrom, startRound, type DiceRound, type DiceRules, type DiceTurn } from './dice'
 import { activeIds, type CashEntry, type Evening } from './evening'
+import { publicStats, publicStatsFrom, type PublicStat } from './eveningStats'
 
 export const HASH_KEY = 'schockrunde'
 const CODE_RE = /^[A-Z0-9]{6}$/
@@ -66,6 +67,8 @@ export interface PublicTable {
   log: string[]
   /** Cash of the players (only who has something): penalties of tonight and open amounts */
   cash?: PublicCash[]
+  /** Statistics of the evening (phase O4), once a round is booked */
+  stats?: PublicStat[]
 }
 
 export interface PublicCash {
@@ -119,6 +122,7 @@ export function publicTable(e: Evening, earlierEntries: CashEntry[] = []): Publi
     roundCount: e.roundCount,
     log: e.log.slice(-LOG_LINES).reverse(),
     ...(cash.length ? { cash } : {}),
+    ...(e.roundCount > 0 ? { stats: publicStats(e) } : {}),
   }
 }
 
@@ -150,6 +154,7 @@ export function publicTableFrom(v: unknown): PublicTable | null {
             .map((c) => ({ id: c.id as string, sau: num(c.sau), drinks: num(c.drinks), open: num(c.open), earlier: num(c.earlier) })),
         }
       : {}),
+    ...(publicStatsFrom(o.stats) ? { stats: publicStatsFrom(o.stats) } : {}),
   }
 }
 

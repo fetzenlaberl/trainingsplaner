@@ -21,4 +21,4 @@ Mehr braucht es nicht: Die App kennt Adresse und Schlüssel schon über die Repo
 
 **Nach einem Update** (z. B. Phase O3 mit dem Bauchstich am Handy): `supabase/schocken.sql` noch einmal ganz in den SQL Editor einfügen und „Run“ drücken. Bis dahin meldet die App beim Ansagen am Handy, dass das Server-Update fehlt.
 
-Spätere Phase: O4 Einladung und Statistik.
+**Einladung und Statistik** (Phase O4): Beim Gastgeber „💬 Einladung“ (Nachricht mit Link, Code und den Namen, auf Wunsch mit Zeit) und „💬 Erinnerung“ an alle, die noch nicht am Handy sind. Am Tisch zeigt „📊 Statistik des Abends“ verlorene Runden, Hälften, Partien, Schock aus, Würfe je Runde, den besten Wurf je Spieler und den Wurf des Abends. Dafür muss am Server nichts neu eingespielt werden.

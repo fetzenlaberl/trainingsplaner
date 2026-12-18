@@ -3,6 +3,7 @@
 // fund (bought-off rounds). Booked evenings are archived here with their cash entries and results.
 
 import { diceRoundFrom, diceRulesFrom, type DiceRules } from './dice'
+import { diceStatsFrom } from './eveningStats'
 import { schockOnlineFrom, type SchockOnline } from './online'
 import { DEFAULT_PENALTIES, SchockError, type Penalties } from './rules'
 import { type CashEntry, type Evening, type Fund, eveningTable } from './evening'
@@ -199,10 +200,12 @@ function eveningFrom(v: unknown): Evening | null {
     ...(v.diceMode === true ? { diceMode: true } : {}),
     ...withRound(diceRoundFrom(v.diceRound, ids)),
     ...withOnline(schockOnlineFrom(v.online)),
+    ...withStats(diceStatsFrom(v.diceStats, ids)),
   }
 }
 
 const withOnline = (o: SchockOnline | undefined) => (o ? { online: o } : {})
+const withStats = (s: ReturnType<typeof diceStatsFrom>) => (s ? { diceStats: s } : {})
 const withRound = (r: ReturnType<typeof diceRoundFrom>) => (r ? { diceRound: r } : {})
 
 export function schockDataFrom(value: unknown): SchockData {

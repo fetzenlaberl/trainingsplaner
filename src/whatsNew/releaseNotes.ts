@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-18f',
+    title: 'Online-Schocken: Einladung und Statistik',
+    items: [
+      '💬 Einladung für die Gruppe mit Link, Code und den Namen – und eine Erinnerung an alle, die noch nicht am Handy sind.',
+      '📊 Statistik des Abends: verlorene Runden, Hälften, Partien, Würfe je Runde, bester Wurf und der Wurf des Abends.',
+    ],
+  },
+  {
     id: '2026-12-18e',
     title: 'Online-Schocken: Bauchstich und Kasse',
     items: [
