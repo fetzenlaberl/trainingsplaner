@@ -29,9 +29,14 @@ function sample(): TipGame {
 }
 
 describe('expert tip', () => {
+  it('keeps the bonus of an expert that is already there when switched on again', () => {
+    const g = withExpertSettings(withExpertOn(sample(), true, 1), { bonus: 0 }, 2)
+    expect(withExpertOn(g, true, 3).expert?.bonus).toBeUndefined()
+  })
+
   it('stores, reads and clears the expert', () => {
     let g = withExpertOn(sample(), true, 2)
-    expect(g.expert).toEqual({ name: 'Experte', tips: {} })
+    expect(g.expert).toEqual({ name: 'Experte', tips: {}, bonus: 3 })
     g = withExpertSettings(withExpertTip(g, 'm1', { home: 2, away: 0 }, 3), { name: 'Pistor', bonus: 2 }, 4)
     expect(tipGameFromData(JSON.parse(JSON.stringify(g)))!.expert).toEqual({ name: 'Pistor', tips: { m1: { home: 2, away: 0 } }, bonus: 2 })
     expect(expertFromData({ name: ' ', tips: { m1: { home: 1, away: 0 }, ghost: { home: 1, away: 1 }, m2: { home: -1, away: 0 } }, bonus: 99 }, new Set(['m1', 'm2']))).toEqual({ name: 'Experte', tips: { m1: { home: 1, away: 0 } }, bonus: 10 })
@@ -51,7 +56,9 @@ describe('expert tip', () => {
     expect(duel.players).toEqual({ p: { points: 9, outcome: 'won' }, q: { points: 4, outcome: 'draw' }, r: { points: 0, outcome: 'lost' } })
     expect(dayDuel(g, g.days[1])).toBeNull()
     expect(expertSeason(g).map((r) => [r.name, r.won, r.draw, r.lost])).toEqual([['Pia', 1, 0, 0], ['Quentin', 0, 1, 0], ['Rudi', 0, 0, 1]])
-    expect(expertBonusPoints(g)).toEqual({})
+    // a new expert gives 3 bonus points per beaten match day; switched off with 0
+    expect(expertBonusPoints(g)).toEqual({ p: 3 })
+    expect(expertBonusPoints(withExpertSettings(g, { bonus: 0 }, 3))).toEqual({})
     g = withExpertSettings(g, { bonus: 2 }, 4)
     expect(expertBonusPoints(g)).toEqual({ p: 2 })
     const pia = ranking(g).find((r) => r.playerId === 'p')!
@@ -74,6 +81,6 @@ describe('expert tip', () => {
   it('sends the expert online only when the server can hide his tips', () => {
     const g = withExpertTip(withExpertOn(sample(), true, 2), 'm3', { home: 1, away: 0 }, 3)
     expect(publicGameData(g)).not.toHaveProperty('expert')
-    expect(publicGameData(g, true).expert).toEqual({ name: 'Experte', tips: { m3: { home: 1, away: 0 } } })
+    expect(publicGameData(g, true).expert).toEqual({ name: 'Experte', tips: { m3: { home: 1, away: 0 } }, bonus: 3 })
   })
 })
