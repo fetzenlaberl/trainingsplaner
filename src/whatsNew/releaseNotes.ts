@@ -10,6 +10,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-18k',
+    title: 'Schocken über Google Drive',
+    items: ['🎲 Schocken-Abende und Kasse gleichen sich jetzt über Google Drive zwischen deinen Geräten ab – der zuletzt geänderte Stand gewinnt.'],
+  },
+  {
     id: '2026-12-18j',
     title: 'Quiz-Fragen hochladen, Experten-Tabelle',
     items: [

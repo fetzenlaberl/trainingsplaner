@@ -15,6 +15,7 @@ import { openSchockTable } from './useSchockTable'
 import { onlineConfig } from '../../schocken/onlineApi'
 import { Dice } from './SchockenParts'
 import { useSchocken } from './useSchocken'
+import { useCloudSync } from '../../cloud/cloudSync'
 
 type Tab = 'game' | 'cash' | 'stats' | 'rules'
 const TABS: { key: Tab; name: string }[] = [
@@ -31,6 +32,7 @@ export function SchockenView() {
   const [names, setNames] = useState<string | null>(null)
   const [starter, setStarter] = useState(0)
   const [comfort, setComfort] = useSchockComfort()
+  const synced = useCloudSync((s) => s.status !== 'off')
   const ev = data?.evening
   useLoseSignal(!!ev?.ended, ev ? `${ev.id}-${ev.game}-${ev.phase}-${ev.half}` : '', comfort.sound)
 
@@ -56,7 +58,7 @@ export function SchockenView() {
           <Dice roll="111" size={16} />
           <b className="text-white">Schocken</b>
           <span className="text-xs text-slate-400">
-            {e ? `${e.players.length} am Tisch · ` : ''}Sau {euro(balance(data, 'sau'))} · nur auf diesem Gerät
+            {e ? `${e.players.length} am Tisch · ` : ''}Sau {euro(balance(data, 'sau'))} · {synced ? 'abgeglichen über Google Drive' : 'nur auf diesem Gerät'}
           </span>
           <span className="ml-auto flex flex-wrap gap-1">
             <button type="button" className={toggleButtonClass(comfort.big)} aria-pressed={comfort.big} title="Große Schrift und Knöpfe im Spiel – das Handy kann in der Tischmitte liegen" onClick={() => setComfort({ big: !comfort.big })}>

@@ -37,6 +37,26 @@ beforeEach(otherDevice)
 const ids = async (store: SyncedStore) => (await getAll<{ id: string }>(store)).map((r) => r.id).sort()
 
 describe('sync with Drive', () => {
+  it('carries the Schocken record to another device, the newer one wins', async () => {
+    const { loadSchocken, saveSchocken } = await import('../schocken/schockenDb')
+    const { emptyData } = await import('../schocken/bank')
+    const drive = fakeDrive()
+    await saveSchocken({ ...emptyData(), penalties: { ...emptyData().penalties }, updatedAt: 100 })
+    await syncStore('schocken', drive.remote)
+
+    await otherDevice()
+    expect((await syncStore('schocken', drive.remote)).received).toBe(1)
+    expect((await loadSchocken()).updatedAt).toBe(100)
+    // changed here later: this one goes to Drive
+    await new Promise((r) => setTimeout(r, 5))
+    await saveSchocken({ ...(await loadSchocken()), updatedAt: 200 })
+    expect((await syncStore('schocken', drive.remote)).sent).toBe(true)
+
+    await otherDevice()
+    await syncStore('schocken', drive.remote)
+    expect((await loadSchocken()).updatedAt).toBe(200)
+  })
+
   it('keeps a record saved again after an older deletion elsewhere', async () => {
     const drive = fakeDrive()
     await putAll('sessions', [{ id: 's1', updatedAt: 1 }])

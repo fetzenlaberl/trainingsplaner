@@ -99,7 +99,7 @@ export function deviceOnlyText(c: DeviceOnlyCounts): string {
     c.journal ? `${c.journal} Journal-Eintr${c.journal === 1 ? 'ag' : 'äge'}` : '',
     // Tip games are synced with Google Drive now, so they are no longer listed here
     c.scouts ? `${c.scouts} Spieler im Fokus` : '',
-    c.schockenEvenings ? `${c.schockenEvenings} Schocken-Abend${c.schockenEvenings === 1 ? '' : 'e'} mit Kasse` : '',
+    // Schocken is synced with Google Drive too (one record, the newer one wins), so it is not listed here
     c.quizQuestions ? `${c.quizQuestions} eigene Quizfrage${c.quizQuestions === 1 ? '' : 'n'}` : '',
     c.dartsMatches ? `${c.dartsMatches} Darts-Spiel${c.dartsMatches === 1 ? '' : 'e'}` : '',
   ].filter(Boolean)
