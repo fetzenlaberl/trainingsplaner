@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-18c',
+    title: 'Datensicherung mit Quiz, Darts und Schocken',
+    items: [
+      '💾 Die Sicherungsdatei enthält jetzt auch Quiz (eigene Fragen, Bestwerte) und Darts-Spiele.',
+      '🎲 Behoben: Schocken (Abende und Kasse) kam bisher nicht in die Sicherung – jetzt schon. Am besten gleich eine neue Sicherung machen.',
+    ],
+  },
+  {
     id: '2026-12-18b',
     title: 'Tippspiel: neues Einladungsbild',
     items: ['💬 Die WhatsApp-Vorschau der Tippspiel-Einladung zeigt jetzt das runde Fetzenlaberl-Tippspiel-Logo. Am besten den Einladungslink neu kopieren, dann holt WhatsApp das neue Bild.'],

@@ -19,6 +19,8 @@ import { listTipGames, putTipGames } from '../tipgame/tipGameDb'
 import { listScouts, putScouts } from '../scouting/scoutDb'
 import { listTipLeagues, putTipLeagues } from '../tipgame/tipLeagueDb'
 import { loadSchocken, saveSchocken } from '../schocken/schockenDb'
+import { hasQuizData, loadQuiz, mergeQuiz, saveQuiz } from '../quiz/quizStorage'
+import { hasDartsData, loadDarts, mergeDarts, saveDarts } from '../darts/dartsStorage'
 
 /** Everything stored in this browser, as one backup. */
 export async function collectBackup(): Promise<Backup> {
@@ -41,7 +43,14 @@ export async function collectBackup(): Promise<Backup> {
     listTipLeagues(),
     loadSchocken(),
   ])
-  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken: schockenData.updatedAt ? [schockenData] : [] }
+  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken: schockenData.updatedAt ? [schockenData] : [], ...quizAndDarts() }
+}
+
+/** Quiz and darts live in localStorage; only data worth keeping goes into the backup. */
+function quizAndDarts() {
+  const quiz = loadQuiz()
+  const darts = loadDarts()
+  return { ...(hasQuizData(quiz) ? { quiz } : {}), ...(hasDartsData(darts) ? { darts } : {}) }
 }
 
 export async function backupText(): Promise<string> {
@@ -58,9 +67,14 @@ export interface DeviceOnlyCounts {
   homePrograms: number
   tipGames: number
   scouts: number
+  /** Own quiz questions and finished/running darts matches */
+  /** Schocken: played evenings (past and running) */
+  schockenEvenings?: number
+  quizQuestions?: number
+  dartsMatches?: number
 }
 
-export function deviceOnlyCounts(b: Pick<Backup, 'teams' | 'matches' | 'journal' | 'attendance' | 'homePrograms' | 'tipGames' | 'scouts'>): DeviceOnlyCounts {
+export function deviceOnlyCounts(b: Pick<Backup, 'teams' | 'matches' | 'journal' | 'attendance' | 'homePrograms' | 'tipGames' | 'scouts' | 'quiz' | 'darts' | 'schocken'>): DeviceOnlyCounts {
   return {
     teams: b.teams.length,
     players: b.teams.reduce((n, t) => n + t.players.length, 0),
@@ -70,6 +84,9 @@ export function deviceOnlyCounts(b: Pick<Backup, 'teams' | 'matches' | 'journal'
     homePrograms: b.homePrograms?.length ?? 0,
     tipGames: b.tipGames?.length ?? 0,
     scouts: b.scouts?.length ?? 0,
+    schockenEvenings: (b.schocken?.[0]?.past.length ?? 0) + (b.schocken?.[0]?.evening ? 1 : 0),
+    quizQuestions: b.quiz?.own.length ?? 0,
+    dartsMatches: (b.darts?.past.length ?? 0) + (b.darts?.match ? 1 : 0),
   }
 }
 
@@ -80,8 +97,11 @@ export function deviceOnlyText(c: DeviceOnlyCounts): string {
     c.attendance ? `${c.attendance} Anwesenheitsliste${c.attendance === 1 ? '' : 'n'}` : '',
     c.homePrograms ? `${c.homePrograms} Heimprogramm${c.homePrograms === 1 ? '' : 'e'}` : '',
     c.journal ? `${c.journal} Journal-Eintr${c.journal === 1 ? 'ag' : 'äge'}` : '',
-    c.tipGames ? `${c.tipGames} Tippspiel${c.tipGames === 1 ? '' : 'e'}` : '',
+    // Tip games are synced with Google Drive now, so they are no longer listed here
     c.scouts ? `${c.scouts} Spieler im Fokus` : '',
+    c.schockenEvenings ? `${c.schockenEvenings} Schocken-Abend${c.schockenEvenings === 1 ? '' : 'e'} mit Kasse` : '',
+    c.quizQuestions ? `${c.quizQuestions} eigene Quizfrage${c.quizQuestions === 1 ? '' : 'n'}` : '',
+    c.dartsMatches ? `${c.dartsMatches} Darts-Spiel${c.dartsMatches === 1 ? '' : 'e'}` : '',
   ].filter(Boolean)
   return parts.length ? parts.join(', ') : 'nichts'
 }
@@ -136,14 +156,26 @@ export async function restoreBackup(text: string): Promise<RestoreResult> {
   await putScouts(scouts.toStore)
   await putTipLeagues(tipLeagues.toStore)
   for (const s of schocken.toStore) await saveSchocken(s)
+  // Quiz and darts: merged into what is here (nothing here gets lost)
+  const extras: string[] = []
+  if (backup.quiz && hasQuizData(backup.quiz)) {
+    const here = loadQuiz()
+    const merged = mergeQuiz(here, backup.quiz)
+    if (JSON.stringify(merged) !== JSON.stringify(here) && saveQuiz(merged)) extras.push('Quiz')
+  }
+  if (backup.darts && hasDartsData(backup.darts)) {
+    const here = loadDarts()
+    const merged = mergeDarts(here, backup.darts)
+    if (JSON.stringify(merged) !== JSON.stringify(here) && saveDarts(merged)) extras.push('Darts')
+  }
   // Day intensities simply take the value from the backup.
   await putDayIntensities(backup.days)
   const all = [drills, sessions, teams, matches, journal, designs, notebooks, templates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken]
-  const stored = all.reduce((n, p) => n + p.toStore.length, 0)
+  const stored = all.reduce((n, p) => n + p.toStore.length, 0) + extras.length
   const skipped = all.reduce((n, p) => n + p.skipped, 0)
   const summary =
     `${drills.toStore.length} Übung(en), ${sessions.toStore.length} Einheit(en), ${teams.toStore.length} Mannschaft(en), ${matches.toStore.length} Spielbericht(e), ` +
-    `${attendance.toStore.length} Anwesenheitsliste(n), ${homePrograms.toStore.length} Heimprogramm(e), ${tipGames.toStore.length} Tippspiel(e), ${scouts.toStore.length} Spieler im Fokus, ${schocken.toStore.length ? 'Schocken, ' : ''}${journal.toStore.length} Journal-Eintrag/-Einträge und ${notebooks.toStore.length} Heft(e) eingelesen.` +
+    `${attendance.toStore.length} Anwesenheitsliste(n), ${homePrograms.toStore.length} Heimprogramm(e), ${tipGames.toStore.length} Tippspiel(e), ${scouts.toStore.length} Spieler im Fokus, ${schocken.toStore.length ? 'Schocken, ' : ''}${extras.map((x) => `${x}, `).join('')}${journal.toStore.length} Journal-Eintrag/-Einträge und ${notebooks.toStore.length} Heft(e) eingelesen.` +
     (skipped > 0 ? ` ${skipped} übersprungen, weil hier schon dieselbe oder eine neuere Fassung ist.` : '')
   return { stored, skipped, summary }
 }

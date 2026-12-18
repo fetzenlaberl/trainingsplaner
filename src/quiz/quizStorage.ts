@@ -18,23 +18,52 @@ export function emptyQuiz(): QuizData {
   return { own: [], best: {}, recent: [], lastTeams: [], pub: null }
 }
 
-export function loadQuiz(): QuizData {
+/** Checks stored or backed-up quiz data; whatever is broken falls back to empty. */
+export function quizFromData(value: unknown): QuizData {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<QuizData> | null
-    if (!raw || typeof raw !== 'object') return emptyQuiz()
+    const raw = value as Partial<QuizData> | null
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return emptyQuiz()
     const own = Array.isArray(raw.own)
       ? raw.own.filter((q): q is QuizQuestion => !!q && typeof q.q === 'string' && Array.isArray(q.answers) && q.answers.length === 4)
       : []
     const pub = raw.pub && Array.isArray(raw.pub.rounds) && Array.isArray(raw.pub.teams) && raw.pub.step ? raw.pub : null
     return {
       own,
-      best: raw.best && typeof raw.best === 'object' ? raw.best : {},
+      best: raw.best && typeof raw.best === 'object' ? Object.fromEntries(Object.entries(raw.best).filter(([, v]) => typeof v === 'number' && Number.isFinite(v))) : {},
       recent: Array.isArray(raw.recent) ? raw.recent.filter((x) => typeof x === 'string').slice(0, 200) : [],
       lastTeams: Array.isArray(raw.lastTeams) ? raw.lastTeams.filter((x) => typeof x === 'string') : [],
       pub,
     }
   } catch {
     return emptyQuiz()
+  }
+}
+
+export function loadQuiz(): QuizData {
+  try {
+    return quizFromData(JSON.parse(localStorage.getItem(KEY) ?? 'null'))
+  } catch {
+    return emptyQuiz()
+  }
+}
+
+/** Something worth keeping in a backup. */
+export const hasQuizData = (d: QuizData) => d.own.length > 0 || Object.keys(d.best).length > 0 || d.pub !== null
+
+/**
+ * Backup into this device: own questions are added (same id = the one here stays), the better best
+ * result counts, a running pub quiz here stays (otherwise the one from the backup).
+ */
+export function mergeQuiz(here: QuizData, backup: QuizData): QuizData {
+  const ids = new Set(here.own.map((q) => q.id))
+  const best: Record<string, number> = { ...backup.best }
+  for (const [k, v] of Object.entries(here.best)) best[k] = Math.max(v, best[k] ?? 0)
+  return {
+    own: [...here.own, ...backup.own.filter((q) => !ids.has(q.id))],
+    best,
+    recent: here.recent.length ? here.recent : backup.recent,
+    lastTeams: here.lastTeams.length ? here.lastTeams : backup.lastTeams,
+    pub: here.pub ?? backup.pub,
   }
 }
 

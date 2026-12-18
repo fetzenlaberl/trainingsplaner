@@ -142,6 +142,8 @@ export function allTime(d: Pick<SchockData, 'past' | 'evening'>): AllTimeRow[] {
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
 const int = (v: unknown, min = 0, max = 1_000_000_000) => (typeof v === 'number' && Number.isSafeInteger(v) && v >= min && v <= max ? v : null)
+/** Time stamps in ms (far above the 1 billion limit of `int`) */
+const time = (v: unknown) => int(v, 0, Number.MAX_SAFE_INTEGER) ?? 0
 const date = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
 
 function entryFrom(v: unknown): CashEntry | null {
@@ -192,8 +194,8 @@ function eveningFrom(v: unknown): Evening | null {
     log: (Array.isArray(v.log) ? v.log : []).filter((x): x is string => typeof x === 'string').slice(-2000),
     penalties: penaltiesFrom(v.penalties),
     history: (Array.isArray(v.history) ? v.history : []).filter((x): x is string => typeof x === 'string').slice(-40),
-    createdAt: int(v.createdAt) ?? 0,
-    updatedAt: int(v.updatedAt) ?? 0,
+    createdAt: time(v.createdAt),
+    updatedAt: time(v.updatedAt),
     ...(v.diceMode === true ? { diceMode: true } : {}),
     ...withRound(diceRoundFrom(v.diceRound, ids)),
     ...withOnline(schockOnlineFrom(v.online)),
@@ -224,6 +226,6 @@ export function schockDataFrom(value: unknown): SchockData {
     past: past.slice(0, 200),
     penalties: penaltiesFrom(value.penalties),
     ...(value.diceRules !== undefined ? { diceRules: diceRulesFrom(value.diceRules) } : {}),
-    updatedAt: int(value.updatedAt) ?? 0,
+    updatedAt: time(value.updatedAt),
   }
 }

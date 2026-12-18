@@ -14,7 +14,7 @@ Web-App, mit der Trainer Übungen auf einem Spielfeld zeichnen, als Szenenfolge 
 - Styling: Tailwind CSS
 - Tests: Vitest für die Logik (Interpolation, Speichern/Laden)
 - Installierbar und offline (PWA über vite-plugin-pwa): Service Worker merkt sich die App; der MP4-Umwandler wird erst bei Bedarf geladen und dann gecacht. Neue Versionen werden in der App angekündigt (kein automatisches Neuladen). Prüfen mit `npm run build` + `npm run preview` (im Dev-Modus ist der Service Worker aus).
-- Kein Backend in Version 1 (Ausnahme: das optionale Online-Tippspiel und Online-Schocken über Supabase, `supabase/tippspiel.sql` und `supabase/schocken.sql`, Anleitungen `docs/tippspiel-online.md` und `docs/schocken-online.md`): Speichern lokal (JSON-Datei + localStorage für die aktuelle Übung, IndexedDB für Bibliothek, Einheiten, Mannschaften, Tages-Intensitäten des Wochenplaners, Journal, eigene Designs, Hefte und Seitenvorlagen des Zeichenbretts, Wochenschwerpunkte der Saisonplanung, Anwesenheit beim Training, Heimprogramme, Übungsreihen, Tippspiele mit Liga-Katalog, Spieler im Fokus, Schocken; Quiz und Darts nur in localStorage)
+- Kein Backend in Version 1 (Ausnahme: das optionale Online-Tippspiel und Online-Schocken über Supabase, `supabase/tippspiel.sql` und `supabase/schocken.sql`, Anleitungen `docs/tippspiel-online.md` und `docs/schocken-online.md`): Speichern lokal (JSON-Datei + localStorage für die aktuelle Übung, IndexedDB für Bibliothek, Einheiten, Mannschaften, Tages-Intensitäten des Wochenplaners, Journal, eigene Designs, Hefte und Seitenvorlagen des Zeichenbretts, Wochenschwerpunkte der Saisonplanung, Anwesenheit beim Training, Heimprogramme, Übungsreihen, Tippspiele mit Liga-Katalog, Spieler im Fokus, Schocken; Quiz und Darts in localStorage, seit Sicherungs-Version 51 auch in der Datensicherung)
 
 ## Wo steht was
 - `docs/datenmodell.md` – alle Felder von Übung, Szene, Objekt, Linie, Zone, Einheit, Mannschaft, Spielbericht, Journal, Design; Liste aller Dateiformat-Versionen. **Vor Änderungen am Datenmodell lesen.**
@@ -27,7 +27,7 @@ Web-App, mit der Trainer Übungen auf einem Spielfeld zeichnen, als Szenenfolge 
 - `Item` (Spieler, Ball, Material, Figuren, Text …), `Line` (Pass, Laufweg, Dribbling, Schuss, Linie, Freihand; Ballhöhe bei Pass/Schuss), `Zone` (Feldmarkierung).
 - Daneben: `TrainingSession` mit Blöcken, `Team`, `Match`, `JournalEntry`, `Design`, `Notebook` (Zeichenbrett), `TipGame` (Tippspiel).
 - Grundregeln: Koordinaten immer in Metern relativ zum Feld, nie in Pixeln. Ein Item behält seine id über alle Szenen; die Animation interpoliert dazwischen. Größe, Farbe, Hervorheben und das Aussehen des eingezeichneten Felds gelten in allen Szenen; Position und Drehung pro Szene; mit „🔗 Mitziehen“ (Standard an, `src/store/followStore.ts`) wandert eine Verschiebung in die folgenden Szenen mit, solange das Objekt dort noch an der alten Stelle stand (Alt beim Ziehen = nur diese Szene; nur Objekte, nicht Linien/Zonen). Fixiert (`locked`) gilt in allen Szenen.
-- Dateiformat Übung: Version 67 (`src/model/serialize.ts`), Sicherung: Version 50 (`src/library/library.ts`). Ältere Dateien müssen immer weiter ladbar bleiben.
+- Dateiformat Übung: Version 67 (`src/model/serialize.ts`), Sicherung: Version 51 (`src/library/library.ts`). Ältere Dateien müssen immer weiter ladbar bleiben.
 
 ## Funktionsumfang (Stand)
 1.–7. Spielfeld, Objekte, Linien, Bearbeiten, Export PNG/PDF, Animation mit 3D-Ansicht, Videoexport WebM/MP4 – erledigt.

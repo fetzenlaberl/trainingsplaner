@@ -132,3 +132,13 @@ describe('cash', () => {
     expect(schockDataFrom({ evening: { ...e, middle: 5 } }).evening).toBeNull()
   })
 })
+
+describe('loading keeps real time stamps', () => {
+  it('does not drop updatedAt/createdAt (needed for the backup)', () => {
+    const now = Date.UTC(2026, 11, 18, 20, 0)
+    const e = createEvening('e9', ['Anna', 'Ben'], 0, id, now, undefined, '2026-12-18')
+    const d: SchockData = { ...emptyData(), evening: e, updatedAt: now + 5 }
+    const back = schockDataFrom(JSON.parse(JSON.stringify(d)))
+    expect([back.updatedAt, back.evening?.createdAt, back.evening?.updatedAt]).toEqual([now + 5, now, now])
+  })
+})
