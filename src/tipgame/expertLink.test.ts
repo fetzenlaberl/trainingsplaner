@@ -27,7 +27,7 @@ describe('expert link', () => {
   })
 
   it('builds the short link with the preview version', () => {
-    expect(expertLink(TOKEN, 'https://x.github.io/app/index.html')).toBe(`https://x.github.io/app/experte/?v1#${TOKEN}`)
+    expect(expertLink(TOKEN, 'https://x.github.io/app/index.html')).toBe(`https://x.github.io/app/experte/?v2#${TOKEN}`)
   })
 
   it('tells open, used and expired links apart', () => {
