@@ -10,6 +10,7 @@ import { CompetitionChip, PlaceTag, ScoreInput, TeamBadge, useTables } from './T
 import { badgeLookOf, BadgeStyleContext } from './badgeStyle'
 import { TipOnlineRanking } from './TipOnlineRanking'
 import { OPEN_EVENT } from './tipRound'
+import { TipNews } from './TipNews'
 
 
 type View = { kind: 'join'; code: string } | { kind: 'round'; joined: JoinedGame }
@@ -388,6 +389,7 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
           {saveState === 'saving' ? 'speichert …' : saveState === 'saved' ? '✓ gespeichert' : saveState === 'error' ? '⚠ nicht gespeichert' : ''}
         </span>
       </p>
+      <TipNews gameId={joined.game} news={game.news ?? ''} />
       {notice && <p className="rounded-lg bg-amber-900/40 px-3 py-2 text-sm text-amber-100">{notice}</p>}
       <div role="tablist" aria-label="Ansicht" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-900 p-1">
         {(

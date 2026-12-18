@@ -56,6 +56,7 @@ export function publicGameData(game: TipGame, withExpert = false) {
     ...(game.colors ? { colors: game.colors } : {}),
     ...(game.badges ? { badges: game.badges } : {}),
     ...(game.badgeTint ? { badgeTint: game.badgeTint } : {}),
+    ...(game.news?.trim() ? { news: game.news.trim() } : {}),
     ...(withExpert && game.expert ? { expert: game.expert } : {}),
     standings: standingsOf(game),
   }
