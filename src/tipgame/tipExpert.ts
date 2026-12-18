@@ -12,6 +12,12 @@ export interface TipExpert {
   tips: Record<string, Score>
   /** Points added to the ranking for every match day a player beats the expert (0 = none) */
   bonus?: number
+  /**
+   * Name of the expert of one match day (a different pundit each week, e.g. who sent his tips over a
+   * link). A day without an entry belongs to `name`; while that is the neutral "Experte" the day's
+   * expert is the calculator of that week: "Experte_181226" (see expertNameOf).
+   */
+  days?: Record<string, string>
 }
 
 export const EXPERT_NAME = 'Experte'
@@ -32,8 +38,49 @@ export function expertFromData(v: unknown, matchIds: Set<string>): TipExpert | u
       if (home !== null && away !== null) tips[id] = { home, away }
     }
   const name = typeof v.name === 'string' ? v.name.trim().slice(0, 40) : ''
+  const days: Record<string, string> = {}
+  if (isRecord(v.days))
+    for (const [id, n] of Object.entries(v.days)) {
+      const dayName = typeof n === 'string' ? n.trim().slice(0, 40) : ''
+      if (dayName && id.length <= 80 && Object.keys(days).length < 200) days[id] = dayName
+    }
   const bonus = typeof v.bonus === 'number' && Number.isInteger(v.bonus) ? Math.min(MAX_EXPERT_BONUS, Math.max(0, v.bonus)) : 0
-  return { name: name || EXPERT_NAME, tips, ...(bonus ? { bonus } : {}) }
+  return { name: name || EXPERT_NAME, tips, ...(bonus ? { bonus } : {}), ...(Object.keys(days).length ? { days } : {}) }
+}
+
+/** "181226" for 2026-12-18: the date of the match day's first match, null without dates. */
+function dayStamp(day: TipDay): string | null {
+  const first = day.matches.map((m) => m.date).filter((d): d is string => !!d && /^\d{4}-\d{2}-\d{2}$/.test(d)).sort()[0]
+  return first ? `${first.slice(8, 10)}${first.slice(5, 7)}${first.slice(2, 4)}` : null
+}
+
+/** The neutral name of a calculated expert of one match day: "Experte_181226" (date of the day). */
+export function calculatedExpertName(game: TipGame, day: TipDay): string {
+  const stamp = dayStamp(day)
+  return `${EXPERT_NAME}_${stamp ?? `Tag${game.days.indexOf(day) + 1}`}`
+}
+
+/**
+ * Who the expert of a match day is: the name set for that day (a human pundit of the week), else the
+ * season's expert when he has a name of his own, else the calculator of that day (Experte_ddmmyy) –
+ * so every week of calculated tips is its own line in the experts' ranking.
+ */
+export function expertNameOf(game: TipGame, day: TipDay): string {
+  const e = game.expert
+  if (!e) return EXPERT_NAME
+  return e.days?.[day.id] ?? (e.name !== EXPERT_NAME ? e.name : calculatedExpertName(game, day))
+}
+
+/** Sets (or with an empty name removes) the name of the expert of one match day. */
+export function withExpertDayName<T extends TipGame>(game: T, dayId: string, name: string, now: number): T {
+  if (!game.expert) return game
+  const days = { ...(game.expert.days ?? {}) }
+  const clean = name.trim().slice(0, 40)
+  if (clean) days[dayId] = clean
+  else delete days[dayId]
+  const expert: TipExpert = { ...game.expert, days }
+  if (!Object.keys(days).length) delete expert.days
+  return { ...game, expert, updatedAt: now }
 }
 
 /** Switches the expert on (empty) or off. */

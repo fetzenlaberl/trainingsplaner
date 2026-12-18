@@ -4,7 +4,7 @@
 // the round's expert tips. Plain data handling here; the network is onlineApi.ts, the page is
 // components/tipgame/ExpertTipGate.tsx.
 
-import { EXPERT_NAME, withExpertOn } from './tipExpert'
+import { withExpertOn } from './tipExpert'
 import { started, tipGameFromData, type Score, type TipGame } from './tipGame'
 
 export const EXPERT_HASH_KEY = 'experte'
@@ -66,34 +66,49 @@ export function expertMessage(game: TipGame, link: string, expires: string, dayN
 
 export interface ExpertPull {
   name: string | null
-  tips: { m: string; h: number; a: number }[]
+  /** `n` = name of the expert who sent the tip (newer servers; else the name above) */
+  tips: { m: string; h: number; a: number; n?: string }[]
 }
 
 const isGoal = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 99
 
 /**
- * Takes the tips the expert sent over a link as the round's expert tips (switches the expert on and
- * takes the name when he has none yet). Unknown matches and unchanged tips are skipped; `changed`
- * counts the tips that are new.
+ * Takes the tips the expert sent over a link as the round's expert tips (switches the expert on):
+ * they replace an existing tip of the same match, also a calculated one. The sender's name becomes
+ * the expert of each of those match days, so a different pundit every week is possible and the
+ * season's experts' ranking lists each of them. Unknown matches and unchanged tips are skipped;
+ * `changed` counts the tips that are new.
  */
 export function applyExpertPull(game: TipGame, pull: ExpertPull | null | undefined, now: number): { game: TipGame; changed: number; name: string | null } {
-  const matchIds = new Set(game.days.flatMap((d) => d.matches.map((m) => m.id)))
-  const incoming = (pull?.tips ?? []).filter((t) => t && matchIds.has(t.m) && isGoal(t.h) && isGoal(t.a))
+  const dayOf = new Map<string, string>()
+  for (const d of game.days) for (const m of d.matches) dayOf.set(m.id, d.id)
+  const incoming = (pull?.tips ?? []).filter((t) => t && dayOf.has(t.m) && isGoal(t.h) && isGoal(t.a))
   if (!incoming.length) return { game, changed: 0, name: null }
-  const tips: Record<string, Score> = { ...(game.expert?.tips ?? {}) }
+  const clean = (n: unknown) => (typeof n === 'string' ? n.trim().slice(0, 40) : '')
+  const base = game.expert ?? withExpertOn(game, true, now).expert!
+  const tips: Record<string, Score> = { ...base.tips }
+  const days: Record<string, string> = { ...(base.days ?? {}) }
   let changed = 0
+  let nameChanged = false
+  let last: string | null = null
   for (const t of incoming) {
     const before = tips[t.m]
-    if (before && before.home === t.h && before.away === t.a) continue
-    tips[t.m] = { home: t.h, away: t.a }
-    changed++
+    if (!before || before.home !== t.h || before.away !== t.a) {
+      tips[t.m] = { home: t.h, away: t.a }
+      changed++
+    }
+    const name = clean(t.n) || clean(pull?.name)
+    if (name) {
+      last = name
+      const day = dayOf.get(t.m)!
+      if (days[day] !== name) {
+        days[day] = name
+        nameChanged = true
+      }
+    }
   }
-  const name = typeof pull?.name === 'string' ? pull.name.trim().slice(0, 40) : ''
-  const base = game.expert ?? withExpertOn(game, true, now).expert!
-  // the name of the person who sent the tips replaces the neutral "Experte" (not a name set by hand)
-  const takeName = name !== '' && (base.name === EXPERT_NAME || changed > 0) && name !== base.name
-  if (!changed && !takeName) return { game, changed: 0, name: null }
-  return { game: { ...game, expert: { ...base, tips, ...(takeName ? { name } : {}) }, updatedAt: now }, changed, name: name || null }
+  if (!changed && !nameChanged) return { game, changed: 0, name: null }
+  return { game: { ...game, expert: { ...base, tips, ...(Object.keys(days).length ? { days } : {}) }, updatedAt: now }, changed, name: last }
 }
 
 // ---------------------------------------------------------------- expert page

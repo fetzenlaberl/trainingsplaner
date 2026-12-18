@@ -6,6 +6,7 @@ import { TipDayImage } from './TipDayImage'
 import { TipRepliesDialog, TipResultsDialog, TipSendDialog } from './TipDialogs'
 import { pointsClass, scoreText } from '../../tipgame/tipFormat'
 import { CompetitionChip, PlaceTag, ScoreInput, TeamBadge, TeamName, useTables } from './TipParts'
+import { expertNameOf } from '../../tipgame/tipExpert'
 import { TipExpertDuel, TipExpertTips } from './TipExpert'
 import { TipScheduleImport } from './TipScheduleImport'
 import { TipFixturesDialog } from './TipFixturesDialog'
@@ -455,7 +456,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
                   ))}
                 {game.expert && (
                   <tr className="text-amber-200">
-                    <td className="sticky left-0 z-10 border-t border-slate-700 bg-slate-900 px-2 py-1 whitespace-nowrap italic">🎓 {game.expert.name}</td>
+                    <td className="sticky left-0 z-10 border-t border-slate-700 bg-slate-900 px-2 py-1 whitespace-nowrap italic">🎓 {expertNameOf(game, day)}</td>
                     {day.matches.map((m) => {
                       const tip = game.expert!.tips[m.id]
                       const r = tip && m.result ? tipPoints(game.rules, tip, m.result) : null

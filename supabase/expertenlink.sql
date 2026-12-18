@@ -129,7 +129,8 @@ begin
 end
 $$;
 
--- Expert tips sent since p_since (all with null), with the name.
+-- Expert tips sent since p_since (all with null), each with the name
+-- of the expert who sent it (n): a different expert each week.
 create or replace function public.tip_expert_pull(
   p_game uuid, p_key text, p_since timestamptz default null)
 returns jsonb
@@ -145,7 +146,7 @@ begin
              order by t.updated_at desc limit 1),
     'tips', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'm', match_id, 'h', home, 'a', away))
+        'm', match_id, 'h', home, 'a', away, 'n', name))
       from public.tip_expert_tips
       where game_id = p_game
         and (p_since is null or updated_at >= p_since)), '[]'));

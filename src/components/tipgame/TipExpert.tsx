@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { calculatedTip, dayDuel, EXPERT_NAME, expertSeason, expertTotal, MAX_EXPERT_BONUS, withCalculatedTips, withExpertOn, withExpertSettings, withExpertTip } from '../../tipgame/tipExpert'
+import { calculatedExpertName, calculatedTip, dayDuel, EXPERT_NAME, expertNameOf, expertSeason, expertTotal, MAX_EXPERT_BONUS, withCalculatedTips, withExpertDayName, withExpertOn, withExpertSettings, withExpertTip } from '../../tipgame/tipExpert'
 import { started, tipPoints, type TipDay, type TipGame } from '../../tipgame/tipGame'
 import { pointsClass } from '../../tipgame/tipFormat'
 import { buttonClass, inputClass } from '../ui'
@@ -55,11 +55,12 @@ export function TipExpertTips({ game, day, now, onChange }: { game: TipGame; day
   if (!expert || day.matches.length === 0) return null
   const team = (id: string) => game.teams.find((t) => t.id === id)
   const open = day.matches.filter((m) => !expert.tips[m.id] && !started(m, now)).length
+  const name = expertNameOf(game, day)
   return (
-    <section aria-label={`Tipp von ${expert.name}`} className="rounded-xl border border-amber-700/60 bg-slate-900">
+    <section aria-label={`Tipp von ${name}`} className="rounded-xl border border-amber-700/60 bg-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 px-3 py-2">
         <h3 className="text-sm font-semibold text-white">
-          🎓 Tipp von {expert.name}
+          🎓 Tipp von {name}
           <span className="ml-2 text-xs font-normal text-slate-400">
             {day.matches.filter((m) => expert.tips[m.id]).length}/{day.matches.length}
           </span>
@@ -78,6 +79,18 @@ export function TipExpertTips({ game, day, now, onChange }: { game: TipGame; day
           🧮 Ausrechnen
         </button>
       </div>
+      <label className="flex flex-wrap items-center gap-2 px-3 pt-2 text-xs text-slate-300">
+        Experte dieser Woche
+        <input
+          key={`${day.id}:${expert.days?.[day.id] ?? ''}`}
+          className={`${inputClass} w-48`}
+          maxLength={40}
+          defaultValue={expert.days?.[day.id] ?? ''}
+          placeholder={expert.name !== EXPERT_NAME ? expert.name : calculatedExpertName(game, day)}
+          title="Jede Woche kann ein anderer Experte tippen. Ohne Namen zählt der berechnete Tipp als „Experte_Datum“ in der Experten-Tabelle."
+          onBlur={(e) => e.target.value.trim() !== (expert.days?.[day.id] ?? '') && onChange(withExpertDayName(game, day.id, e.target.value, clock()))}
+        />
+      </label>
       {notice && (
         <p role="status" className="px-3 pt-2 text-sm text-emerald-300">
           {notice}
@@ -101,7 +114,7 @@ export function TipExpertTips({ game, day, now, onChange }: { game: TipGame; day
                   🧮
                 </button>
               )}
-              <ScoreInput autoNext label={`Tipp ${expert.name}: ${team(m.home)?.name} gegen ${team(m.away)?.name}`} value={tip} onChange={(s) => onChange(withExpertTip(game, m.id, s, clock()))} />
+              <ScoreInput autoNext label={`Tipp ${name}: ${team(m.home)?.name} gegen ${team(m.away)?.name}`} value={tip} onChange={(s) => onChange(withExpertTip(game, m.id, s, clock()))} />
               <span className={`w-12 rounded px-1 text-center text-xs font-semibold tabular-nums ${p ? pointsClass(p.points, p.exact, p.tendency) : 'text-slate-600'}`}>{p ? `${p.points} P.` : ''}</span>
             </li>
           )
@@ -127,7 +140,7 @@ export function TipExpertDuel({ game, day }: { game: TipGame; day: TipDay }) {
   const lost = names('lost')
   return (
     <p className="mt-2 rounded-lg bg-slate-800/70 px-2 py-1.5 text-sm text-slate-200">
-      🎓 <b>{game.expert.name}</b> hat {duel.expertPoints} Punkte{duel.finished ? '' : ' (bisher)'}.{' '}
+      🎓 <b>{expertNameOf(game, day)}</b> hat {duel.expertPoints} Punkte{duel.finished ? '' : ' (bisher)'}.{' '}
       {won && <span>{OUTCOME.won} geschlagen: {won}. </span>}
       {draw && <span>{OUTCOME.draw} gleich: {draw}. </span>}
       {lost && <span>{OUTCOME.lost} verloren: {lost}.</span>}

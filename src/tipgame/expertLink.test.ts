@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyExpertPull, expertLink, expertRound, expertTokenFromHash, linkState } from './expertLink'
+import { expertNameOf } from './tipExpert'
 import { tipGameFromData } from './tipGame'
 
 const TOKEN = 'abcDEF123_-abcDEF123_-abcDEF12'
@@ -60,22 +61,32 @@ describe('expert link', () => {
     expect(expertRound({ ...open, day: 'd2' }, now)!.days.map((d) => d.id)).toEqual(['d2'])
   })
 
-  it('takes the sent tips as expert tips and switches the expert on', () => {
+  it('takes the sent tips as expert tips, switches the expert on and names the match day', () => {
     const { game, changed } = applyExpertPull(sample(), { name: ' Toni ', tips: [{ m: 'm1', h: 2, a: 1 }, { m: 'zz', h: 1, a: 1 }] }, 50)
     expect(changed).toBe(1)
-    expect(game.expert).toEqual({ name: 'Toni', tips: { m1: { home: 2, away: 1 } } })
+    expect(game.expert).toEqual({ name: 'Experte', tips: { m1: { home: 2, away: 1 } }, days: { d1: 'Toni' } })
+    expect(expertNameOf(game, game.days[0])).toBe('Toni')
+    // the other week stays the calculator
+    expect(expertNameOf(game, game.days[1])).toBe('Experte_Tag2')
     expect(game.updatedAt).toBe(50)
   })
 
-  it('overwrites an older expert tip and keeps the others', () => {
+  it('a different expert each week, the name per tip wins', () => {
+    const one = applyExpertPull(sample(), { name: 'Toni', tips: [{ m: 'm1', h: 2, a: 1 }] }, 1).game
+    const two = applyExpertPull(one, { name: 'Toni', tips: [{ m: 'm2', h: 0, a: 0, n: 'Susi' }] }, 2).game
+    expect(two.expert?.days).toEqual({ d1: 'Toni', d2: 'Susi' })
+  })
+
+  it('overwrites an older (calculated) expert tip and keeps the others', () => {
     const g0 = { ...sample(), expert: { name: 'Experte', tips: { m1: { home: 0, away: 0 }, m2: { home: 1, away: 1 } } } }
     const { game, changed } = applyExpertPull(g0, { name: 'Toni', tips: [{ m: 'm1', h: 3, a: 1 }] }, 7)
     expect(changed).toBe(1)
     expect(game.expert?.tips).toEqual({ m1: { home: 3, away: 1 }, m2: { home: 1, away: 1 } })
+    expect(game.expert?.days).toEqual({ d1: 'Toni' })
   })
 
   it('changes nothing when nothing is new', () => {
-    const g0 = { ...sample(), expert: { name: 'Toni', tips: { m1: { home: 2, away: 1 } } } }
+    const g0 = { ...sample(), expert: { name: 'Experte', tips: { m1: { home: 2, away: 1 } }, days: { d1: 'Toni' } } }
     const r = applyExpertPull(g0, { name: 'Toni', tips: [{ m: 'm1', h: 2, a: 1 }] }, 9)
     expect(r.game).toBe(g0)
     expect(applyExpertPull(g0, { name: null, tips: [] }, 9).game).toBe(g0)

@@ -5,7 +5,7 @@
 
 import { safeCell } from '../teams/tagExport'
 import { seasonLabel } from './tipAllTime'
-import { dayDuel, expertDayPoints } from './tipExpert'
+import { dayDuel, expertDayPoints, expertNameOf } from './tipExpert'
 import { tipPoints, type TipGame } from './tipGame'
 
 export interface ExpertRow {
@@ -39,22 +39,29 @@ const fold = (s: string) =>
     .replace(/ß/g, 'ss')
     .replace(/[^a-z0-9]/g, '')
 
-/** All experts, best points per match first (then more points). */
+/**
+ * All experts, best points per match first (then more points). Every match day counts for the expert
+ * of that day (`expertNameOf`): a different pundit each week are different rows, the calculator of
+ * a week is "Experte_ddmmyy". With one tip game this is the ranking of that season.
+ */
 export function expertTable(games: TipGame[]): ExpertRow[] {
   const map = new Map<string, ExpertRow>()
   const sorted = [...games].sort((a, b) => (a.season || '').localeCompare(b.season || '', 'de', { numeric: true }) || a.createdAt - b.createdAt)
   for (const g of sorted) {
     const e = g.expert
     if (!e) continue
-    const key = fold(e.name) || 'experte'
-    let r = map.get(key)
-    if (!r) {
-      r = { key, name: e.name, seasons: [], points: 0, tipped: 0, exact: 0, tendencies: 0, perMatch: null, won: 0, draw: 0, lost: 0, daysTop: 0, days: 0 }
-      map.set(key, r)
-    }
-    r.name = e.name
-    let any = false
     for (const day of g.days) {
+      if (!day.matches.some((m) => e.tips[m.id])) continue
+      const name = expertNameOf(g, day)
+      const key = fold(name) || 'experte'
+      let r = map.get(key)
+      if (!r) {
+        r = { key, name, seasons: [], points: 0, tipped: 0, exact: 0, tendencies: 0, perMatch: null, won: 0, draw: 0, lost: 0, daysTop: 0, days: 0 }
+        map.set(key, r)
+      }
+      r.name = name
+      const label = seasonLabel(g)
+      if (!r.seasons.includes(label)) r.seasons.push(label)
       for (const m of day.matches) {
         const tip = e.tips[m.id]
         if (!tip || !m.result) continue
@@ -63,18 +70,16 @@ export function expertTable(games: TipGame[]): ExpertRow[] {
         r.points += p.points
         if (p.tendency) r.tendencies++
         if (p.exact) r.exact++
-        any = true
       }
       const duel = dayDuel(g, day)
-      if (!duel?.finished || !day.matches.some((m) => e.tips[m.id])) continue
+      if (!duel?.finished) continue
       r.days++
       const players = Object.values(duel.players)
       for (const pl of players) r[pl.outcome === 'won' ? 'lost' : pl.outcome === 'lost' ? 'won' : 'draw']++
       if (players.length && players.every((pl) => pl.points <= expertDayPoints(g, day))) r.daysTop++
     }
-    if (any || g.days.some((d) => d.matches.some((m) => e.tips[m.id]))) r.seasons.push(seasonLabel(g))
   }
-  const rows = [...map.values()].filter((r) => r.seasons.length)
+  const rows = [...map.values()]
   for (const r of rows) r.perMatch = r.tipped ? Math.round((r.points / r.tipped) * 100) / 100 : null
   return rows.sort((a, b) => (b.perMatch ?? -1) - (a.perMatch ?? -1) || b.points - a.points || a.name.localeCompare(b.name, 'de'))
 }
@@ -95,8 +100,8 @@ export function expertCsv(rows: ExpertRow[]): string {
   return '﻿' + [head.join(';'), ...lines].join('\r\n') + '\r\n'
 }
 
-export function expertMessage(rows: ExpertRow[]): string {
-  const out = ['🎓 Experten-Tabelle (alle Tippspiele)', '']
+export function expertMessage(rows: ExpertRow[], title = 'Experten-Tabelle (alle Tippspiele)'): string {
+  const out = [`🎓 ${title}`, '']
   rows.forEach((r, i) => {
     const q = duelQuote(r)
     out.push(`${i + 1}. ${r.name}: ${r.points} Pkt., Ø ${num(r.perMatch) || '–'} je Spiel${q !== null ? `, Duelle ${r.won}-${r.draw}-${r.lost} (${q} %)` : ''}`)
