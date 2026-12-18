@@ -22,6 +22,8 @@ export interface TipExpert {
 
 export const EXPERT_NAME = 'Experte'
 export const MAX_EXPERT_BONUS = 10
+/** Bonus per beaten match day for an expert that is switched on now (existing experts keep theirs) */
+export const DEFAULT_EXPERT_BONUS = 3
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const goals = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 99 ? v : null)
@@ -86,7 +88,7 @@ export function withExpertDayName<T extends TipGame>(game: T, dayId: string, nam
 /** Switches the expert on (empty) or off. */
 export function withExpertOn<T extends TipGame>(game: T, on: boolean, now: number): T {
   const next = { ...game, updatedAt: now }
-  if (on) next.expert = game.expert ?? { name: EXPERT_NAME, tips: {} }
+  if (on) next.expert = game.expert ?? { name: EXPERT_NAME, tips: {}, bonus: DEFAULT_EXPERT_BONUS }
   else delete next.expert
   return next
 }

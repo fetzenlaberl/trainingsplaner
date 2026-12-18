@@ -64,7 +64,7 @@ describe('expert link', () => {
   it('takes the sent tips as expert tips, switches the expert on and names the match day', () => {
     const { game, changed } = applyExpertPull(sample(), { name: ' Toni ', tips: [{ m: 'm1', h: 2, a: 1 }, { m: 'zz', h: 1, a: 1 }] }, 50)
     expect(changed).toBe(1)
-    expect(game.expert).toEqual({ name: 'Experte', tips: { m1: { home: 2, away: 1 } }, days: { d1: 'Toni' } })
+    expect(game.expert).toEqual({ name: 'Experte', tips: { m1: { home: 2, away: 1 } }, bonus: 3, days: { d1: 'Toni' } })
     expect(expertNameOf(game, game.days[0])).toBe('Toni')
     // the other week stays the calculator
     expect(expertNameOf(game, game.days[1])).toBe('Experte_Tag2')
