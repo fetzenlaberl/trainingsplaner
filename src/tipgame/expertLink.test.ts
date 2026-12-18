@@ -42,7 +42,10 @@ describe('expert link', () => {
     const game = tipGameFromData({
       id: 'g1',
       name: 'Runde',
-      teams: [],
+      teams: [
+        { id: 't1', name: 'Rapid' },
+        { id: 't2', name: 'Austria' },
+      ],
       days: [
         { id: 'd0', name: 'Vorbei', matches: [{ id: 'm0', home: 't1', away: 't2', date: '2000-01-01', time: '20:00' }] },
         { id: 'd1', name: 'Aktuell', matches: [{ id: 'm1', home: 't1', away: 't2', date: '2999-01-01', time: '20:00' }] },
