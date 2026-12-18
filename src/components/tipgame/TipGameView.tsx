@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useCloudRevision } from '../../cloud/cloudSync'
 import { createId } from '../../teams/match'
-import { createTipGame, currentDay, MAX_COMPETITION, ranking, type TipGame } from '../../tipgame/tipGame'
+import { createTipGame, currentDay, MAX_COMPETITION, MAX_NEWS, ranking, type TipGame } from '../../tipgame/tipGame'
 import { withLeagueTeams } from '../../tipgame/tipLeague'
 import { listTipLeagues } from '../../tipgame/tipLeagueDb'
 import { useTipLeagues } from './useTipLeagues'
@@ -13,6 +13,7 @@ import { badgeLookOf, BadgeStyleContext } from './badgeStyle'
 import { TipDayPanel } from './TipDayPanel'
 import { TipSettings } from './TipSettings'
 import { TipLeagueTable, TipRanking } from './TipTables'
+import { TipNews } from './TipNews'
 import { TipStats } from './TipStats'
 import { TipHallOfFame } from './TipHallOfFame'
 import { TipOnlineDialog } from './TipOnlineDialog'
@@ -41,6 +42,14 @@ function seasonGuess(): string {
 }
 
 /** "🎯 Tippspiel": own competitions, kept by the game master on this device. */
+/** The game with new news text (an empty text removes it). */
+function withNews(game: TipGame, text: string): TipGame {
+  const next: TipGame = { ...game, updatedAt: Date.now() }
+  if (text.trim()) next.news = text.slice(0, MAX_NEWS)
+  else delete next.news
+  return next
+}
+
 export function TipGameView() {
   const [games, setGames] = useState<TipGame[] | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(() => localStorage.getItem(LAST_KEY))
@@ -207,6 +216,7 @@ export function TipGameView() {
 
   if (games === null) return <p className="p-4 text-sm text-slate-400">Wird geladen …</p>
 
+  const newsBlock = game ? <TipNews gameId={game.id} news={game.news ?? ''} onChange={(text) => save(withNews(game, text))} /> : null
   const leader = game ? ranking(game).find((r) => r.rank === 1 && r.points > 0) : undefined
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -336,9 +346,15 @@ export function TipGameView() {
               </p>
             </div>
           ) : tab === 'days' ? (
-            <TipDayPanel game={game} dayId={shownDayId} onDay={setDayId} onChange={save} />
+            <>
+              {newsBlock}
+              <TipDayPanel game={game} dayId={shownDayId} onDay={setDayId} onChange={save} />
+            </>
           ) : tab === 'ranking' ? (
-            <TipRanking game={game} />
+            <>
+              {newsBlock}
+              <TipRanking game={game} />
+            </>
           ) : tab === 'table' ? (
             <TipLeagueTable game={game} />
           ) : tab === 'bonus' ? (

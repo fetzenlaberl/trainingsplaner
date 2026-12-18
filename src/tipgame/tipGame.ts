@@ -94,6 +94,8 @@ export interface TipGame {
   maxPick?: 12 | 15
   /** One colour (#rrggbb) for all logos and coloured balls instead of each team's colour */
   badgeTint?: string
+  /** Announcements of the game master for fellow players (news button; links become clickable, see tipNews.ts) */
+  news?: string
   createdAt: number
   updatedAt: number
 }
@@ -241,6 +243,7 @@ export function tipGameFromData(value: unknown): TipGame | null {
   const badges = badgeStyleFromData(v.badges)
   const maxPick = maxPickFromData(v.maxPick)
   const badgeTint = tintFromData(v.badgeTint)
+  const news = text(v.news, MAX_NEWS).trim()
   return {
     id: value.id as string,
     name: text(v.name, LIMITS.name) || 'Tippspiel',
@@ -263,6 +266,7 @@ export function tipGameFromData(value: unknown): TipGame | null {
     ...(badges ? { badges } : {}),
     ...(maxPick ? { maxPick } : {}),
     ...(badgeTint ? { badgeTint } : {}),
+    ...(news ? { news } : {}),
     createdAt: typeof v.createdAt === 'number' ? v.createdAt : 0,
     updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : 0,
   }
@@ -515,6 +519,9 @@ export interface TableRow {
 /** League table from the results (3 points a win, 1 a draw); all, home or away matches. */
 /** Competition of a match: its own, else the game's league, else '' (none). */
 export const competitionOf = (game: Pick<TipGame, 'league'>, m: Pick<TipMatch, 'competition'>) => m.competition || game.league || ''
+
+/** Longest news text of a tip game */
+export const MAX_NEWS = 3000
 
 /** Most competition colors kept per tip game */
 export const MAX_COLORS = 40
