@@ -4,12 +4,13 @@
 
 import { grassTextureTile, TEXTURE_TILE_METERS, TEXTURE_TILE_PX } from './grassTexture'
 
-export type SurfaceTexture = 'grass' | 'grassPro' | 'wood' | 'asphalt' | 'concrete' | 'clay'
+export type PaperTexture = 'paper' | 'paperVintage' | 'paperGrid' | 'paperRuled' | 'paperNews'
+export type SurfaceTexture = 'grass' | 'grassPro' | 'wood' | 'asphalt' | 'concrete' | 'clay' | PaperTexture
 
 const TILE_PX = 128
 
 /** Meters covered by one tile of each texture. */
-const TILE_METERS: Record<Exclude<SurfaceTexture, 'grass' | 'grassPro'>, number> = {
+const TILE_METERS: Record<Exclude<SurfaceTexture, 'grass' | 'grassPro' | PaperTexture>, number> = {
   // 8 planks of 1 m across the tile, each 4 m long
   wood: 8,
   asphalt: 4,
@@ -217,6 +218,119 @@ function drawGrassPro(ctx: CanvasRenderingContext2D, rand: () => number): void {
   )
 }
 
+/** Paper: one tile of 12 m (squares and ruled lines every 1.5 m, so all paper designs match). */
+const PAPER_TILE_PX = 384
+const PAPER_TILE_METERS = 12
+const PAPER_STEP_PX = PAPER_TILE_PX / 8
+
+interface PaperLook {
+  /** Veil colors of the soft patches [r, g, b] and strength 0–1 */
+  veil: [number, number, number]
+  strength: number
+  /** Crumpled creases (0 = none) */
+  creases: number
+  /** Brown stains (0 = none) */
+  stains: number
+  /** Fibres and specks */
+  fibres: number
+  specks: number
+  pattern: 'none' | 'grid' | 'ruled'
+  /** Line color of the pattern */
+  ink: string
+}
+
+const PAPER_LOOKS: Record<PaperTexture, PaperLook> = {
+  paper: { veil: [120, 90, 50], strength: 0.1, creases: 0, stains: 0, fibres: 500, specks: 500, pattern: 'none', ink: '' },
+  paperVintage: { veil: [110, 70, 25], strength: 0.3, creases: 0.2, stains: 0.35, fibres: 900, specks: 1400, pattern: 'none', ink: '' },
+  paperGrid: { veil: [120, 95, 55], strength: 0.08, creases: 0, stains: 0, fibres: 400, specks: 400, pattern: 'grid', ink: 'rgba(110,130,140,0.55)' },
+  paperRuled: { veil: [130, 100, 45], strength: 0.12, creases: 0, stains: 0, fibres: 400, specks: 400, pattern: 'ruled', ink: 'rgba(105,125,140,0.6)' },
+  paperNews: { veil: [95, 90, 80], strength: 0.18, creases: 0.05, stains: 0.15, fibres: 1300, specks: 1800, pattern: 'none', ink: '' },
+}
+
+function drawPaper(ctx: CanvasRenderingContext2D, rand: () => number, look: PaperLook): void {
+  const size = PAPER_TILE_PX
+  const layers = [periodicNoise(rand, 2), periodicNoise(rand, 5), periodicNoise(rand, 13)]
+  const creaseNoise = periodicNoise(rand, 4)
+  const stainNoise = periodicNoise(rand, 3)
+  const image = ctx.createImageData(size, size)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size
+      const v = y / size
+      const n = layers[0](u, v) * 0.45 + layers[1](u, v) * 0.35 + layers[2](u, v) * 0.2
+      let alpha = Math.abs(n - 0.5) * 2 * look.strength
+      let [r, g, b] = look.veil
+      if (look.creases > 0) {
+        // thin dark ridges where the noise crosses 0.5: crumpled paper
+        const ridge = Math.max(0, 1 - Math.abs(creaseNoise(u, v) - 0.5) * 22)
+        alpha += ridge * 0.22 * look.creases
+      }
+      if (look.stains > 0) {
+        const st = stainNoise(u, v)
+        if (st > 0.62) {
+          alpha += (st - 0.62) * 1.4 * look.stains
+          r = 105
+          g = 62
+          b = 20
+        }
+      }
+      const i = (y * size + x) * 4
+      data(image, i, r, g, b, Math.min(255, alpha * 255))
+    }
+  }
+  ctx.putImageData(image, 0, 0)
+  // Fibres: short curved hairs in light and dark.
+  for (let i = 0; i < look.fibres; i++) {
+    const x = rand() * size
+    const y = rand() * size
+    const len = 3 + rand() * 9
+    const a = rand() * Math.PI * 2
+    ctx.strokeStyle = rand() > 0.5 ? `rgba(255,250,235,${(0.15 + rand() * 0.2).toFixed(3)})` : `rgba(90,60,25,${(0.05 + rand() * 0.1).toFixed(3)})`
+    ctx.lineWidth = 0.6
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.quadraticCurveTo(x + Math.cos(a) * len * 0.5 + (rand() - 0.5) * 3, y + Math.sin(a) * len * 0.5 + (rand() - 0.5) * 3, x + Math.cos(a) * len, y + Math.sin(a) * len)
+    ctx.stroke()
+  }
+  specks(
+    ctx,
+    rand,
+    look.specks,
+    [0.5, 1.3],
+    (r) => `rgba(255,255,245,${(0.08 + r * 0.12).toFixed(3)})`,
+    (r) => `rgba(70,45,20,${(0.06 + r * 0.14).toFixed(3)})`,
+    size,
+  )
+  ctx.strokeStyle = look.ink
+  ctx.lineWidth = 1.2
+  if (look.pattern === 'grid') {
+    for (let k = 0; k < 8; k++) {
+      const p = k * PAPER_STEP_PX + 0.5
+      ctx.beginPath()
+      ctx.moveTo(p, 0)
+      ctx.lineTo(p, size)
+      ctx.moveTo(0, p)
+      ctx.lineTo(size, p)
+      ctx.stroke()
+    }
+  } else if (look.pattern === 'ruled') {
+    for (let k = 0; k < 8; k++) {
+      const p = k * PAPER_STEP_PX + 0.5
+      ctx.beginPath()
+      ctx.moveTo(0, p)
+      ctx.lineTo(size, p)
+      ctx.stroke()
+    }
+  }
+}
+
+function data(image: ImageData, i: number, r: number, g: number, b: number, a: number): void {
+  image.data[i] = r
+  image.data[i + 1] = g
+  image.data[i + 2] = b
+  image.data[i + 3] = a
+}
+
 /** The texture tile and how many meters it covers, or null outside the browser (e.g. in tests). */
 export function surfaceTexture(kind: SurfaceTexture): { image: HTMLCanvasElement; meters: number; px: number } | null {
   if (kind === 'grass') {
@@ -236,7 +350,21 @@ export function surfaceTexture(kind: SurfaceTexture): { image: HTMLCanvasElement
     tiles.set(kind, canvas)
     return { image: canvas, meters: PRO_TILE_METERS, px: PRO_TILE_PX }
   }
-  const meters = TILE_METERS[kind]
+  if (kind in PAPER_LOOKS) {
+    const paperKind = kind as PaperTexture
+    const cachedPaper = tiles.get(kind)
+    if (cachedPaper) return { image: cachedPaper, meters: PAPER_TILE_METERS, px: PAPER_TILE_PX }
+    if (typeof document === 'undefined') return null
+    const canvas = document.createElement('canvas')
+    canvas.width = PAPER_TILE_PX
+    canvas.height = PAPER_TILE_PX
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return null
+    drawPaper(ctx, random(7600 + Object.keys(PAPER_LOOKS).indexOf(paperKind)), PAPER_LOOKS[paperKind])
+    tiles.set(kind, canvas)
+    return { image: canvas, meters: PAPER_TILE_METERS, px: PAPER_TILE_PX }
+  }
+  const meters = TILE_METERS[kind as keyof typeof TILE_METERS]
   const cached = tiles.get(kind)
   if (cached) return { image: cached, meters, px: TILE_PX }
   if (typeof document === 'undefined') return null
@@ -246,7 +374,7 @@ export function surfaceTexture(kind: SurfaceTexture): { image: HTMLCanvasElement
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
   const seeds = { wood: 7101, asphalt: 7202, concrete: 7303, clay: 7404 }
-  const rand = random(seeds[kind])
+  const rand = random(seeds[kind as keyof typeof seeds])
   if (kind === 'wood') drawWood(ctx, rand)
   else if (kind === 'asphalt') drawAsphalt(ctx, rand)
   else if (kind === 'concrete') drawConcrete(ctx, rand)

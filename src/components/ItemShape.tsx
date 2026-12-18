@@ -11,7 +11,7 @@ import { FigureDummyShape, PoleDummyShape } from './PerspectiveDummies'
 import { BIG_GOAL, DiscPoleShape, FlagPoleShape, GoalPerspectiveShape, MINI_GOAL } from './PerspectiveEquipment'
 import { figureMirrored, OfficialFlag, PlayerFigureShape } from './PlayerFigures'
 import { CrestItem, PictureItem } from './PictureShapes'
-import { displayColor, ON_WHITE_PITCH_COLOR } from '../field/pitchStyle'
+import { displayColor, isLightPitch, ON_WHITE_PITCH_COLOR } from '../field/pitchStyle'
 import { contrastTextColor, outlineTextColor } from '../items/colors'
 import { AGILITY_SQUARE } from '../items/palette'
 import { MINIGOAL } from '../items/equipment'
@@ -101,7 +101,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
   }
   const pitchColor = useContext(PitchColorContext)
   const upright = -useContext(ViewRotationContext)
-  const onWhite = pitchColor === 'white'
+  const onWhite = isLightPitch(pitchColor)
   switch (type) {
     case 'player':
       return (
@@ -690,7 +690,7 @@ function PlainTextBox({ layout, text, background, rotation, style, typed }: { la
   const thought = style?.tailKind === 'thought'
   // Without fill the box stays grabbable: a transparent fill still counts for hits.
   const fill = style?.noFill ? 'transparent' : background
-  const textColor = style?.textColor ?? (style?.noFill ? (pitchColor === 'white' ? ON_WHITE_PITCH_COLOR : '#ffffff') : contrastTextColor(background))
+  const textColor = style?.textColor ?? (style?.noFill ? (isLightPitch(pitchColor) ? ON_WHITE_PITCH_COLOR : '#ffffff') : contrastTextColor(background))
 
   return (
     <Group rotation={rotation}>
@@ -752,7 +752,7 @@ function CoachingLabel({ layout, background, rotation, style, typed }: { layout:
   const { dash, lineCap } = dashStyle(style?.borderPattern ?? 'solid', strokeWidth)
   const fill = style?.noFill ? 'transparent' : background
   const accent = displayColor(style?.border ?? LABEL_ACCENT, pitchColor)
-  const textColor = style?.textColor ?? (style?.noFill ? (pitchColor === 'white' ? ON_WHITE_PITCH_COLOR : '#ffffff') : contrastTextColor(background))
+  const textColor = style?.textColor ?? (style?.noFill ? (isLightPitch(pitchColor) ? ON_WHITE_PITCH_COLOR : '#ffffff') : contrastTextColor(background))
   const left = -width / 2
   const top = -height / 2
   // The pointer starts in the middle of the tail's base, inside the box.

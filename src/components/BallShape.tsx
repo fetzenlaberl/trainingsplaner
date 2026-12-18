@@ -1,6 +1,7 @@
 import { Shape } from 'react-konva'
 import type { Context } from 'konva/lib/Context'
 import { BALL_GEOMETRY } from '../items/ballGeometry'
+import { ballLookOf, drawBallLook } from '../items/ballLooks'
 import { TRAINING_BALL } from '../items/palette'
 
 /** Colors of the training ball's panels */
@@ -25,11 +26,15 @@ function panelColor(color: string): string {
 export function BallShape({ color, radius }: { color: string; radius: number }) {
   const training = color === TRAINING_BALL
   const base = training ? '#ffffff' : color
+  const look = ballLookOf(color)
   return (
     <Shape
       sceneFunc={(ctx, node) => {
         const r = radius
         const c = ctx._context
+        if (look) {
+          drawBallLook(c, look, r, () => node.getLayer()?.batchDraw())
+        } else {
         c.save()
         // Base and clip to the ball
         c.beginPath()
@@ -69,6 +74,7 @@ export function BallShape({ color, radius }: { color: string; radius: number }) 
         c.fillStyle = shine
         c.fillRect(-r, -r, 2 * r, 2 * r)
         c.restore()
+        }
         // Thin outline, and the hit area for selecting
         ctx.beginPath()
         ctx.arc(0, 0, r, 0, Math.PI * 2)

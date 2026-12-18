@@ -1,7 +1,7 @@
 import type { SymbolStyle } from '../model/types'
 import { useContext } from 'react'
 import { Circle, Ellipse, Group, Line, Rect } from 'react-konva'
-import { displayColor } from '../field/pitchStyle'
+import { displayColor, isLightPitch } from '../field/pitchStyle'
 import { LADDER, SLALOM, WALL } from '../items/equipment'
 import { PitchColorContext } from './pitchColorContext'
 
@@ -21,7 +21,7 @@ interface GoalShapeProps {
 /** Goal with net; the opening faces +x. */
 export function GoalShape({ width, depth, color, rotation = 0, anchor = 'center' }: GoalShapeProps) {
   const pitchColor = useContext(PitchColorContext)
-  const onWhite = pitchColor === 'white'
+  const onWhite = isLightPitch(pitchColor)
   const halfW = width / 2
   const mesh = Math.min(0.5, width / 6)
   const postWidth = Math.min(0.25, Math.max(0.1, width * 0.05))

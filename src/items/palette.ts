@@ -1,4 +1,5 @@
 import { NEON_COLORS } from '../lines/styles'
+import { BALL_LOOK_STYLES } from './ballLooks'
 import type { FigurePose, Item, ItemType, PlayerShape } from '../model/types'
 
 export type NewItem = Pick<Item, 'type' | 'color'> &
@@ -63,6 +64,8 @@ export const BALL_STYLES: { value: string; name: string; swatch?: string }[] = [
     name: 'Trainingsball',
     swatch: 'conic-gradient(#2563eb 0 33%, #facc15 0 66%, #dc2626 0)',
   },
+  // Balls of the tip game (eras and Fetzenlaberl logos), stored as 'ball:<key>'
+  ...BALL_LOOK_STYLES,
 ]
 
 /** Coordination grid: squares per side (stored in the label) and side of one square in meters */

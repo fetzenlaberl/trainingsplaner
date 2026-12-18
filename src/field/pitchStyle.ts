@@ -41,6 +41,11 @@ export type PitchColor =
   | 'wood'
   | 'asphalt'
   | 'concrete'
+  | 'paperBeige'
+  | 'paperVintage'
+  | 'paperGrid'
+  | 'paperRuled'
+  | 'paperNews'
 
 /** Thickness of the pitch markings */
 export type PitchLineWidth = 'extraThin' | 'thin' | 'normal' | 'thick' | 'extraThick'
