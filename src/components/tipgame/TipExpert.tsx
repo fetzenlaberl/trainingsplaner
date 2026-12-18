@@ -24,7 +24,7 @@ export function TipExpertSettings({ game, onChange }: { game: TipGame; onChange:
       {expert && (
         <div className="flex flex-wrap items-center gap-3 text-sm text-slate-200">
           <label className="flex items-center gap-2">
-            Name
+            Name für die ganze Saison
             <input className={`${inputClass} w-44`} maxLength={40} value={expert.name} placeholder={EXPERT_NAME} onChange={(e) => onChange(withExpertSettings(game, { name: e.target.value }, clock()))} onBlur={(e) => !e.target.value.trim() && onChange(withExpertSettings(game, { name: EXPERT_NAME }, clock()))} />
           </label>
           <label className="flex items-center gap-2">
@@ -39,6 +39,22 @@ export function TipExpertSettings({ game, onChange }: { game: TipGame; onChange:
             />
             Punkte
           </label>
+        </div>
+      )}
+      {expert && game.days.some((d) => d.matches.some((m) => expert.tips[m.id])) && (
+        <div className="text-sm text-slate-200">
+          <p className="mb-1 text-xs font-semibold text-slate-400">Experte je Spieltag</p>
+          <ul className="flex flex-col gap-0.5">
+            {game.days
+              .filter((d) => d.matches.some((m) => expert.tips[m.id]))
+              .map((d) => (
+                <li key={d.id}>
+                  <span className="text-slate-400">{d.name}:</span> {expertNameOf(game, d)}
+                  {!expert.days?.[d.id] && expert.name === EXPERT_NAME ? <span className="text-xs text-slate-500"> (berechnet)</span> : null}
+                </li>
+              ))}
+          </ul>
+          <p className="mt-1 text-xs text-slate-500">Jede Woche kann ein anderer Experte tippen: Wer über den Expertenlink abschickt, steht hier mit seinem Namen. Von Hand änderst du den Namen beim Spieltag im Kasten „Experte dieser Woche“. Der Name oben gilt nur für Spieltage ohne eigenen Experten.</p>
         </div>
       )}
       <p className="text-xs text-slate-500">
