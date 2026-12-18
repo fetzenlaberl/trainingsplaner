@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-18g',
+    title: 'Schocken am Tisch bequemer',
+    items: [
+      '🔍 „Groß“: große Schrift und Knöpfe – das Handy kann in der Tischmitte liegen bleiben.',
+      'Der Bildschirm bleibt während des Spiels an.',
+      '🔔 Ton und Vibration, wenn jemand eine Hälfte oder das Finale verliert – auch am Handy der Mitspieler am Online-Tisch.',
+    ],
+  },
+  {
     id: '2026-12-18f',
     title: 'Online-Schocken: Einladung und Statistik',
     items: [

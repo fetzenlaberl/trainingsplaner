@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
 import { cleanCode, codeFromHash, loadJoined, saveJoined, withJoined, type JoinedTable } from '../../schocken/online'
 import { actionError, onlineConfig, OnlineError, rpc } from '../../schocken/onlineApi'
+import { unlockSound } from '../../hooks/beep'
+import { useWakeLock } from '../../hooks/useWakeLock'
+import { useLoseSignal, useSchockComfort } from './useSchockComfort'
 import { inputClass } from '../ui'
 import { OnlineTableSummary, OnlineTurnPanel, OnlineTurnRows } from './SchockenOnlineParts'
 import { SCHOCK_OPEN_EVENT, useSchockTable, type OnlineAction } from './useSchockTable'
@@ -170,6 +173,9 @@ function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }
   const turn = round ? round.turns[round.index] : undefined
   const myTurn = !!turn && turn.playerId === joined.player
   const name = (id: string) => table?.players.find((p) => p.id === id)?.name ?? '?'
+  const [comfort, setComfort] = useSchockComfort()
+  useWakeLock()
+  useLoseSignal(!!table?.ended, table ? `${joined.table}-${table.game}-${table.phase}-${table.half}` : '', comfort.sound)
 
   // buzz once when it becomes the own turn
   const turnKey = myTurn && state ? `${state.roundNo}-${round?.index}` : ''
@@ -198,9 +204,23 @@ function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }
   const fatal = error && ['gone', 'token'].includes(error.code)
   return (
     <>
-      <p className="text-sm text-slate-400">
-        Tisch <span className="font-mono font-semibold text-white">{joined.code}</span> · du spielst als <b className="text-white">{joined.name}</b>
-      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex-1 text-sm text-slate-400">
+          Tisch <span className="font-mono font-semibold text-white">{joined.code}</span> · du spielst als <b className="text-white">{joined.name}</b>
+        </p>
+        <button
+          type="button"
+          className="min-h-9 rounded-lg bg-slate-800 px-2 text-sm text-slate-300"
+          aria-pressed={comfort.sound}
+          title="Ton und Vibration, wenn jemand eine Hälfte oder das Finale verliert"
+          onClick={() => {
+            if (!comfort.sound) unlockSound()
+            setComfort({ sound: !comfort.sound })
+          }}
+        >
+          {comfort.sound ? '🔔 Ton an' : '🔕 Ton aus'}
+        </button>
+      </div>
       {error && <p className="rounded-lg bg-red-900/50 px-3 py-2 text-sm text-red-200">{error.message}</p>}
       {fatal ? (
         <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-3 text-sm" onClick={leave}>

@@ -4,7 +4,10 @@ import { balance } from '../../schocken/bank'
 import { DEFAULT_DICE_RULES } from '../../schocken/dice'
 import { createEvening } from '../../schocken/evening'
 import { euro } from '../../schocken/rules'
-import { buttonClass, inputClass } from '../ui'
+import { unlockSound } from '../../hooks/beep'
+import { useWakeLock } from '../../hooks/useWakeLock'
+import { buttonClass, inputClass, toggleButtonClass } from '../ui'
+import { useLoseSignal, useSchockComfort } from './useSchockComfort'
 import { SchockenCash } from './SchockenCash'
 import { SchockenStats, SchockenRules } from './SchockenInfo'
 import { SchockenRound } from './SchockenRound'
@@ -27,6 +30,9 @@ export function SchockenView() {
   const [tab, setTab] = useState<Tab>('game')
   const [names, setNames] = useState<string | null>(null)
   const [starter, setStarter] = useState(0)
+  const [comfort, setComfort] = useSchockComfort()
+  const ev = data?.evening
+  useLoseSignal(!!ev?.ended, ev ? `${ev.id}-${ev.game}-${ev.phase}-${ev.half}` : '', comfort.sound)
 
   if (!data) return <div className="p-4 text-slate-400">{error || 'Lädt …'}</div>
   const e = data.evening
@@ -44,6 +50,7 @@ export function SchockenView() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
+      {tab === 'game' && e && <KeepAwake />}
       <div className="flex shrink-0 flex-col gap-2 border-b border-slate-700 bg-slate-900 px-3 pt-2">
         <div className="flex flex-wrap items-center gap-2">
           <Dice roll="111" size={16} />
@@ -51,11 +58,28 @@ export function SchockenView() {
           <span className="text-xs text-slate-400">
             {e ? `${e.players.length} am Tisch · ` : ''}Sau {euro(balance(data, 'sau'))} · nur auf diesem Gerät
           </span>
-          {onlineConfig() && (
-            <button type="button" className={`${buttonClass} ml-auto`} onClick={() => openSchockTable()}>
-              🔑 Mitspielen
+          <span className="ml-auto flex flex-wrap gap-1">
+            <button type="button" className={toggleButtonClass(comfort.big)} aria-pressed={comfort.big} title="Große Schrift und Knöpfe im Spiel – das Handy kann in der Tischmitte liegen" onClick={() => setComfort({ big: !comfort.big })}>
+              🔍 Groß
             </button>
-          )}
+            <button
+              type="button"
+              className={toggleButtonClass(comfort.sound)}
+              aria-pressed={comfort.sound}
+              title="Ton und Vibration, wenn jemand eine Hälfte oder das Finale verliert"
+              onClick={() => {
+                if (!comfort.sound) unlockSound()
+                setComfort({ sound: !comfort.sound })
+              }}
+            >
+              {comfort.sound ? '🔔' : '🔕'} Ton
+            </button>
+            {onlineConfig() && (
+              <button type="button" className={buttonClass} onClick={() => openSchockTable()}>
+                🔑 Mitspielen
+              </button>
+            )}
+          </span>
         </div>
         <nav className="flex gap-1" aria-label="Schocken">
           {TABS.map((t) => (
@@ -74,7 +98,9 @@ export function SchockenView() {
           )}
           {tab === 'game' &&
             (e ? (
-              <SchockenRound evening={e} earlier={data.entries} diceRules={data.diceRules ?? DEFAULT_DICE_RULES} onChange={updateEvening} />
+              <div className={comfort.big ? 'schock-big' : undefined}>
+                <SchockenRound evening={e} earlier={data.entries} diceRules={data.diceRules ?? DEFAULT_DICE_RULES} onChange={updateEvening} />
+              </div>
             ) : (
               <section className="flex flex-col gap-3 rounded-lg border border-slate-700 bg-slate-900 p-3">
                 <b className="text-lg text-white">Neuer Abend</b>
@@ -105,4 +131,10 @@ export function SchockenView() {
       </div>
     </div>
   )
+}
+
+/** Keeps the screen on while an evening is shown on the "Spiel" tab. */
+function KeepAwake() {
+  useWakeLock()
+  return null
 }

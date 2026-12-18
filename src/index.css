@@ -180,3 +180,13 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .schock-dice-roll > * { animation: none; }
 }
+
+/* Schocken "Groß": everything on the "Spiel" tab bigger, so the phone can lie in the middle of the table */
+.schock-big {
+  zoom: 1.2;
+}
+@media (min-width: 640px) {
+  .schock-big {
+    zoom: 1.4;
+  }
+}

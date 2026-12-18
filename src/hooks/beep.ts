@@ -36,3 +36,28 @@ export function blockEndSignal(): void {
     // no sound – the vibration and the red clock remain
   }
 }
+
+/** "Lost!" – three falling tones and a long buzz (a half or the final is lost at Schocken). */
+export function loseSignal(): void {
+  navigator.vibrate?.([500, 120, 200])
+  if (!audio) return
+  try {
+    const start = audio.currentTime
+    for (const [i, freq] of [660, 520, 390].entries()) {
+      const osc = audio.createOscillator()
+      const gain = audio.createGain()
+      osc.type = 'triangle'
+      osc.frequency.value = freq
+      const t = start + i * 0.22
+      const len = i === 2 ? 0.5 : 0.2
+      gain.gain.setValueAtTime(0.0001, t)
+      gain.gain.exponentialRampToValueAtTime(0.45, t + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + len)
+      osc.connect(gain).connect(audio.destination)
+      osc.start(t)
+      osc.stop(t + len + 0.01)
+    }
+  } catch {
+    // no sound – the vibration remains
+  }
+}
