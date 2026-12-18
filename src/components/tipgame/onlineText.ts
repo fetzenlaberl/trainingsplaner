@@ -19,5 +19,6 @@ export function statusText(status: OnlineStatus): string {
   if (status.last?.newPlayers.length) parts.push(`${status.last.newPlayers.join(', ')} neu dabei`)
   if (status.last?.tips) parts.push(`${status.last.tips} neue Tipp${status.last.tips === 1 ? '' : 's'}`)
   if (status.last?.expertTips) parts.push(`🎓 ${status.last.expertName ?? 'Experte'}: ${status.last.expertTips} neue Expertentipp${status.last.expertTips === 1 ? '' : 's'}`)
+  if (status.expertError) parts.push(`⚠ 🎓 ${status.expertError}`)
   return parts.join(' · ')
 }

@@ -79,7 +79,7 @@ const isGoal = (n: unknown): n is number => typeof n === 'number' && Number.isIn
  * season's experts' ranking lists each of them. Unknown matches and unchanged tips are skipped;
  * `changed` counts the tips that are new.
  */
-export function applyExpertPull(game: TipGame, pull: ExpertPull | null | undefined, now: number): { game: TipGame; changed: number; name: string | null } {
+export function applyExpertPull(game: TipGame, pull: ExpertPull | null | undefined, now: number, fetchedAt?: string): { game: TipGame; changed: number; name: string | null } {
   const dayOf = new Map<string, string>()
   for (const d of game.days) for (const m of d.matches) dayOf.set(m.id, d.id)
   const incoming = (pull?.tips ?? []).filter((t) => t && dayOf.has(t.m) && isGoal(t.h) && isGoal(t.a))
@@ -108,7 +108,8 @@ export function applyExpertPull(game: TipGame, pull: ExpertPull | null | undefin
     }
   }
   if (!changed && !nameChanged) return { game, changed: 0, name: null }
-  return { game: { ...game, expert: { ...base, tips, ...(Object.keys(days).length ? { days } : {}) }, updatedAt: now }, changed, name: last }
+  const fetched = fetchedAt ?? base.fetched
+  return { game: { ...game, expert: { ...base, tips, ...(Object.keys(days).length ? { days } : {}), ...(fetched ? { fetched } : {}) }, updatedAt: now }, changed, name: last }
 }
 
 // ---------------------------------------------------------------- expert page
