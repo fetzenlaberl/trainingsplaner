@@ -40,6 +40,7 @@ const TABS: { key: Tab; name: string }[] = [
   { key: 'plan', name: 'Kaderplanung' },
 ]
 import { MarkBadge } from './ScoutParts'
+import { ScoutStale } from './ScoutStale'
 
 const SORT_KEY = 'trainingsplaner.scoutSort'
 
@@ -255,6 +256,7 @@ export function ScoutingView() {
           {error}
         </p>
       )}
+      {players !== null && <ScoutStale players={all} today={today} onOpen={openPlayer} />}
       {players === null ? (
         <p className="text-sm text-slate-400">Wird geladen …</p>
       ) : all.length === 0 ? (

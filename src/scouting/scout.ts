@@ -5,6 +5,7 @@
 // marks 1–5 like the squad's own assessments; level and potential 1–5 as a quick overall verdict.
 
 import { POSITIONS, type Position } from '../teams/team'
+import { videosFrom, type ScoutVideo } from './scoutVideo'
 
 export type ScoutStatus = 'watch' | 'interesting' | 'contact' | 'talks' | 'signed' | 'dropped'
 export type ScoutPriority = 'A' | 'B' | 'C'
@@ -179,6 +180,8 @@ export interface ScoutReport {
   notes: string
   /** Who watched (e.g. "Co-Trainer"); empty = me */
   observer: string
+  /** Video links with a moment (phase 6) */
+  videos?: ScoutVideo[]
 }
 
 export const MAX_REPORTS = 100
@@ -433,6 +436,7 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
       areas,
       notes: text(r.notes, MAX_TEXT),
       observer: text(r.observer, 60),
+      ...withVideos(videosFrom(r.videos)),
     })
   }
   const visits = visitsFromData(value.visits)
@@ -475,3 +479,5 @@ export const positionName = (code: Position) => POSITIONS.find((p) => p.code ===
 
 /** "ZM (Zentrales Mittelfeld), ZOM" – the first is the main position. */
 export const positionList = (list: Position[]) => list.map((c, i) => (i === 0 ? `${c} (${positionName(c)})` : c)).join(', ')
+
+const withVideos = (v: ScoutVideo[]) => (v.length ? { videos: v } : {})

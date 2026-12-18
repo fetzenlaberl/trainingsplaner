@@ -17,6 +17,8 @@ import {
 } from '../../scouting/scout'
 import { buttonClass, dangerButtonClass, inputClass } from '../ui'
 import { MarkBadge, MarkButtons } from './ScoutParts'
+import { DictateButton } from './DictateButton'
+import { appendSentence, cleanUrl, MAX_VIDEOS, parseTime, siteOf, timeText, videoLink, type ScoutVideo } from '../../scouting/scoutVideo'
 
 const field = 'flex flex-col gap-1 text-xs text-slate-400'
 const colorOf = (mark: number) => MARK_LEVELS.find((l) => l.mark === Math.round(mark))?.color ?? '#94a3b8'
@@ -98,10 +100,14 @@ export function ReportForm({ report, player, onSave, onCancel, saveLabel = 'Spei
           </div>
         ))}
       </div>
-      <label className={field}>
-        Notizen (Szenen, Auffälligkeiten)
-        <textarea className={`${inputClass} min-h-24 py-2 text-sm`} maxLength={4000} value={r.notes} onChange={(e) => set({ notes: e.target.value })} />
-      </label>
+      <div className={field}>
+        <span className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor={`notes-${r.id}`}>Notizen (Szenen, Auffälligkeiten)</label>
+          <DictateButton onText={(t) => setR((x) => ({ ...x, notes: appendSentence(x.notes, t).slice(0, 4000) }))} />
+        </span>
+        <textarea id={`notes-${r.id}`} className={`${inputClass} min-h-24 py-2 text-sm`} maxLength={4000} value={r.notes} onChange={(e) => set({ notes: e.target.value })} />
+      </div>
+      <VideoEditor videos={r.videos ?? []} onChange={(videos) => setR((x) => { const n = { ...x }; if (videos.length) n.videos = videos; else delete n.videos; return n })} />
       <div className="flex gap-2">
         <button type="submit" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`}>
           {saveLabel}
@@ -244,10 +250,75 @@ export function ScoutReports({ player, today, onChange }: { player: ScoutPlayer;
                 {r.observer && <span>👁 {r.observer}</span>}
               </p>
               {r.notes && <p className="text-sm whitespace-pre-line text-slate-300">{r.notes}</p>}
+              {r.videos && r.videos.length > 0 && <VideoLinks videos={r.videos} />}
             </li>
           ))}
         </ul>
       )}
     </section>
+  )
+}
+
+/** Videos of an observation: link, moment ("12:34") and what happens there. */
+function VideoEditor({ videos, onChange }: { videos: ScoutVideo[]; onChange: (v: ScoutVideo[]) => void }) {
+  const [url, setUrl] = useState('')
+  const [at, setAt] = useState('')
+  const [label, setLabel] = useState('')
+  const [problem, setProblem] = useState('')
+  function add() {
+    const clean = cleanUrl(url)
+    const sec = parseTime(at)
+    if (!clean) return setProblem('Bitte einen Link (https://…) einfügen.')
+    if (at.trim() && sec === null) return setProblem('Zeit wie 12:34 oder 1:02:03 schreiben.')
+    onChange([...videos, { url: clean, at: sec || null, label: label.trim().slice(0, 80) }])
+    setAt('')
+    setLabel('')
+    setProblem('')
+  }
+  return (
+    <div className="flex flex-col gap-1.5 text-xs text-slate-400">
+      <span>Videos (YouTube, Vimeo, Cloud-Link …) – mit Zeit springt der Link direkt zur Szene</span>
+      {videos.length > 0 && (
+        <ul className="flex flex-col gap-1">
+          {videos.map((v, i) => (
+            <li key={i} className="flex items-center gap-2 rounded bg-slate-800 px-2 py-1 text-sm text-slate-200">
+              <span className="min-w-0 flex-1 truncate">
+                ▶ {v.at ? `${timeText(v.at)} ` : ''}
+                {v.label || siteOf(v.url)}
+              </span>
+              <button type="button" className="rounded px-2 text-xs text-slate-300 hover:bg-slate-700" aria-label={`Video ${v.label || i + 1} entfernen`} onClick={() => onChange(videos.filter((_, k) => k !== i))}>
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {videos.length < MAX_VIDEOS && (
+        <div className="grid gap-1.5 sm:grid-cols-[1fr_6rem_10rem_auto]">
+          <input className={inputClass} type="url" inputMode="url" placeholder="https://youtu.be/…" aria-label="Video-Link" value={url} onChange={(e) => setUrl(e.target.value)} />
+          <input className={inputClass} placeholder="12:34" aria-label="Zeit im Video" inputMode="numeric" value={at} onChange={(e) => setAt(e.target.value)} />
+          <input className={inputClass} placeholder="z. B. Tor, 1-gegen-1" aria-label="Was passiert dort" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} />
+          <button type="button" className={buttonClass} disabled={!url.trim()} onClick={add}>
+            + Video
+          </button>
+        </div>
+      )}
+      {problem ? <span className="text-red-300">{problem}</span> : url.trim() && <span className="text-amber-300">Mit „+ Video“ übernehmen – sonst wird der Link nicht gespeichert.</span>}
+    </div>
+  )
+}
+
+/** The videos of a report as links that open at the moment. */
+export function VideoLinks({ videos }: { videos: ScoutVideo[] }) {
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {videos.map((v, i) => (
+        <li key={i}>
+          <a href={videoLink(v)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center gap-1 rounded-full bg-sky-900/60 px-3 text-xs text-sky-100 hover:bg-sky-800">
+            ▶ {v.at ? <b className="tabular-nums">{timeText(v.at)}</b> : null} {v.label || siteOf(v.url)}
+          </a>
+        </li>
+      ))}
+    </ul>
   )
 }

@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-18i',
+    title: 'Spieler im Fokus: Videos, Erinnerung, Diktat',
+    items: [
+      '▶ Videolinks je Sichtung mit Zeit – ein Tipp springt direkt zur Szene (YouTube, Vimeo, Cloud).',
+      '⏰ „Lange nicht gesichtet“ oben in der Liste – wählbar ab 4 bis 26 Wochen.',
+      '🎙 Notizen zur Sichtung einfach diktieren.',
+    ],
+  },
+  {
     id: '2026-12-18h',
     title: 'Tippspiel: Spieltag als Bild',
     items: [

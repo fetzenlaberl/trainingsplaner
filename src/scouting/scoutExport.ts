@@ -21,6 +21,7 @@ import {
   type ScoutPlayer,
 } from './scout'
 import { mainFit, profileName, type ProfileKey, type Weights } from './scoutFit'
+import { timeText, videoLink } from './scoutVideo'
 
 const line = (cells: (string | number | null)[]) => cells.map(safeCell).join(';')
 const num = (v: number | null) => (v === null ? '' : String(v).replace('.', ','))
@@ -246,6 +247,7 @@ export async function exportScoutPdf(p: ScoutPlayer, today: string, own: Partial
       doc.text((doc.splitTextToSize(meta, W - 2 * M - 32) as string[])[0] ?? '', M + 30, y)
       y += 4.6
       if (r.notes) para(r.notes, M + 10, W - 2 * M - 10)
+      for (const v of r.videos ?? []) para(`Video: ${v.at ? `${timeText(v.at)} ` : ''}${v.label ? `${v.label}: ` : ''}${videoLink(v)}`, M + 10, W - 2 * M - 10)
       y += 1
     }
   }
