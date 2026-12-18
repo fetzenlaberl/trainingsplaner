@@ -11,6 +11,8 @@ export interface OnlineStatus {
   error: string | null
   /** What the last fetch brought */
   last: PullSummary | null
+  /** The tips sent over an expert link could not be fetched (shown next to the status) */
+  expertError?: string
   /** The game has an expert but the server is too old to hide his tips: they are not sent */
   expertWaiting?: boolean
 }
@@ -32,6 +34,8 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
   const latest = useRef(game)
   // the expert fetch failed (e.g. expertenlink.sql not run yet): ask again only after a while
   const expertRetryAt = useRef(0)
+  // server time up to which the expert-link tips were fetched in this session, per online game
+  const expertSince = useRef(new Map<string, string>())
   const pulledRef = useRef(onPulled)
   useEffect(() => {
     latest.current = game
@@ -52,24 +56,31 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
       const pulled = applyPull(now, answer, Date.now())
       let next = pulled.game
       const summary: PullSummary = pulled.summary
-      // tips the expert sent over his own link (older servers do not know the function: skipped)
+      // Tips the expert sent over his own link (older servers do not know the function: skipped).
+      // Own "since", moved on only after a successful fetch: not tied to the players' fetch above, so a
+      // link tip is not lost when that one moved on without it (or the function was not there yet).
+      let expertError: string | undefined
       if (Date.now() >= expertRetryAt.current) {
         try {
-          const sent = await rpc<ExpertPull>('tip_expert_pull', { p_game: g.online.id, p_key: g.online.key, p_since: since })
-          const merged = applyExpertPull(next, sent, Date.now())
+          const ek = [next.expert?.fetched, expertSince.current.get(g.online.id)].filter((s): s is string => !!s).sort().at(-1)
+          const eSince = ek ? new Date(Date.parse(ek) - 5000).toISOString() : null
+          const sent = await rpc<ExpertPull>('tip_expert_pull', { p_game: g.online.id, p_key: g.online.key, p_since: eSince })
+          const merged = applyExpertPull(next, sent, Date.now(), typeof answer.now === 'string' ? answer.now : undefined)
           next = merged.game
+          if (typeof answer.now === 'string') expertSince.current.set(g.online.id, answer.now)
           if (merged.changed) {
             summary.expertTips = merged.changed
             summary.expertName = merged.name ?? next.expert?.name
           }
-        } catch (err) {
-          expertRetryAt.current = Date.now() + 10 * 60_000
+        } catch {
+          expertRetryAt.current = Date.now() + 5 * 60_000
+          expertError = 'Tipps vom Expertenlink konnten nicht geholt werden.'
         }
       }
       if (typeof answer.now === 'string') sinceOf.current.set(g.online.id, answer.now)
       // save only when something is new (every save also travels through the Google Drive sync)
       if (next.updatedAt !== now.updatedAt) pulledRef.current(next)
-      setStatus({ busy: false, at: Date.now(), error: null, last: summary.newPlayers.length || summary.tips || summary.expertTips ? summary : null })
+      setStatus({ busy: false, at: Date.now(), error: null, ...(expertError ? { expertError } : {}), last: summary.newPlayers.length || summary.tips || summary.expertTips ? summary : null })
     } catch (err) {
       setStatus((s) => ({ ...s, busy: false, error: err instanceof OnlineError ? err.message : 'Abgleich hat nicht geklappt.' }))
     }

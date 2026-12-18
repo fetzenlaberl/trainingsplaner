@@ -18,6 +18,12 @@ export interface TipExpert {
    * expert is the calculator of that week: "Experte_181226" (see expertNameOf).
    */
   days?: Record<string, string>
+  /**
+   * Server time up to which the tips sent over expert links have been taken over (ISO). The next fetch
+   * asks only for newer ones; none yet = ask for all. Independent of the fetch of players' tips, so a
+   * link tip is not lost when that fetch moved on without it.
+   */
+  fetched?: string
 }
 
 export const EXPERT_NAME = 'Experte'
@@ -40,6 +46,7 @@ export function expertFromData(v: unknown, matchIds: Set<string>): TipExpert | u
       if (home !== null && away !== null) tips[id] = { home, away }
     }
   const name = typeof v.name === 'string' ? v.name.trim().slice(0, 40) : ''
+  const fetched = typeof v.fetched === 'string' && !Number.isNaN(Date.parse(v.fetched)) ? new Date(Date.parse(v.fetched)).toISOString() : undefined
   const days: Record<string, string> = {}
   if (isRecord(v.days))
     for (const [id, n] of Object.entries(v.days)) {
@@ -47,7 +54,7 @@ export function expertFromData(v: unknown, matchIds: Set<string>): TipExpert | u
       if (dayName && id.length <= 80 && Object.keys(days).length < 200) days[id] = dayName
     }
   const bonus = typeof v.bonus === 'number' && Number.isInteger(v.bonus) ? Math.min(MAX_EXPERT_BONUS, Math.max(0, v.bonus)) : 0
-  return { name: name || EXPERT_NAME, tips, ...(bonus ? { bonus } : {}), ...(Object.keys(days).length ? { days } : {}) }
+  return { name: name || EXPERT_NAME, tips, ...(bonus ? { bonus } : {}), ...(Object.keys(days).length ? { days } : {}), ...(fetched ? { fetched } : {}) }
 }
 
 /** "181226" for 2026-12-18: the date of the match day's first match, null without dates. */

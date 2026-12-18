@@ -85,6 +85,14 @@ describe('expert link', () => {
     expect(game.expert?.days).toEqual({ d1: 'Toni' })
   })
 
+  it('remembers up to which server time the link tips were fetched', () => {
+    const { game } = applyExpertPull(sample(), { name: 'Toni', tips: [{ m: 'm1', h: 2, a: 1 }] }, 5, '2026-12-18T20:00:00.000Z')
+    expect(game.expert?.fetched).toBe('2026-12-18T20:00:00.000Z')
+    const back = tipGameFromData(JSON.parse(JSON.stringify(game)))
+    expect(back?.expert?.fetched).toBe('2026-12-18T20:00:00.000Z')
+    expect(tipGameFromData({ ...JSON.parse(JSON.stringify(game)), expert: { ...game.expert, fetched: 'nonsense' } })?.expert?.fetched).toBeUndefined()
+  })
+
   it('changes nothing when nothing is new', () => {
     const g0 = { ...sample(), expert: { name: 'Experte', tips: { m1: { home: 2, away: 1 } }, days: { d1: 'Toni' } } }
     const r = applyExpertPull(g0, { name: 'Toni', tips: [{ m: 'm1', h: 2, a: 1 }] }, 9)
