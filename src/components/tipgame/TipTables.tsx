@@ -6,6 +6,7 @@ import { buttonClass, inputClass } from '../ui'
 import { downloadTipCsv, exportTipPdf } from '../../tipgame/tipExport'
 import { competitions, leagueTable, mainCompetition, maxMatchPoints, ranking, type TableMode, type TipGame } from '../../tipgame/tipGame'
 import { TeamName } from './TipParts'
+import { TipDayImage } from './TipDayImage'
 
 const num = 'px-2 py-1.5 text-right tabular-nums'
 const head = 'px-2 pb-1.5 text-right font-semibold'
@@ -17,6 +18,7 @@ export function TipRanking({ game }: { game: TipGame }) {
   const hasDuel = !!game.expert?.bonus
   const finished = game.days.reduce((n, d) => n + d.matches.filter((m) => m.result).length, 0)
   const [message, setMessage] = useState(false)
+  const [image, setImage] = useState(false)
   const lastDay = [...game.days].reverse().find((d) => d.matches.some((m) => m.result))
   if (game.players.length === 0) return <p className="text-sm text-slate-400">Noch keine Mitspieler – unter „Einstellungen“ eintragen.</p>
   return (
@@ -30,6 +32,11 @@ export function TipRanking({ game }: { game: TipGame }) {
         <button type="button" className={buttonClass} onClick={() => setMessage(true)} title="Rangliste und letzten Spieltag als Nachricht an die Gruppe">
           💬 Rangliste senden
         </button>
+        {game.days.length > 0 && (
+          <button type="button" className={buttonClass} onClick={() => setImage(true)} title="Letzten Spieltag mit Gesamtwertung als Bild für die Gruppe">
+            🖼 Als Bild
+          </button>
+        )}
         <button
           type="button"
           className={buttonClass}
@@ -48,6 +55,7 @@ export function TipRanking({ game }: { game: TipGame }) {
         </button>
       </div>
       {message && <MessageDialog title="Rangliste an die Gruppe" initial={rankingMessage(game, lastDay)} onClose={() => setMessage(false)} />}
+      {image && <TipDayImage game={game} dayId={(lastDay ?? game.days[0]).id} onClose={() => setImage(false)} />}
       <div className="overflow-x-auto rounded-xl border border-slate-700 bg-slate-900 p-2">
         <table className="w-full text-sm text-slate-200">
           <thead className="text-xs text-slate-400">

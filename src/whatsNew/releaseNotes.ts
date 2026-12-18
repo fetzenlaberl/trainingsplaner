@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-18h',
+    title: 'Tippspiel: Spieltag als Bild',
+    items: [
+      '🖼 Beim Spieltag und in der Rangliste: der Spieltag als Bild – mit Ergebnissen, Spieltagssieger und Gesamtwertung.',
+      'Offener Spieltag: die Spiele mit Anstoß als Einladung zum Tippen. Direkt in die WhatsApp-Gruppe teilen oder als PNG speichern.',
+    ],
+  },
+  {
     id: '2026-12-18g',
     title: 'Schocken am Tisch bequemer',
     items: [

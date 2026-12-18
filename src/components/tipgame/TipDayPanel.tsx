@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createId } from '../../teams/match'
 import { tipPoints, competitionColor, competitionOf, competitions, dayPoints, dayWinners, jokerOf, kickoffText, matchPoints, MAX_COMPETITION, started, withJoker, withMatch, withoutDay, withoutMatch, withTip, type TipDay, type TipGame } from '../../tipgame/tipGame'
 import { buttonClass, dangerButtonClass, inputClass, toggleButtonClass } from '../ui'
+import { TipDayImage } from './TipDayImage'
 import { TipRepliesDialog, TipResultsDialog, TipSendDialog } from './TipDialogs'
 import { pointsClass, scoreText } from '../../tipgame/tipFormat'
 import { CompetitionChip, PlaceTag, ScoreInput, TeamBadge, TeamName, useTables } from './TipParts'
@@ -26,7 +27,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
   const [playerId, setPlayerId] = useState<string | null>(null)
   const [newHome, setNewHome] = useState('')
   const [newAway, setNewAway] = useState('')
-  const [dialog, setDialog] = useState<'send' | 'replies' | 'results' | 'fixtures' | 'amateur' | null>(null)
+  const [dialog, setDialog] = useState<'send' | 'replies' | 'results' | 'fixtures' | 'amateur' | 'image' | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [newCompetition, setNewCompetition] = useState('')
@@ -173,6 +174,9 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
           {finished} von {day.matches.length} Ergebnissen
         </span>
         <span className="flex-1" />
+        <button type="button" className={buttonClass} onClick={() => setDialog('image')} title="Spieltag als Bild für die Gruppe (teilen oder als PNG speichern)">
+          🖼 Bild
+        </button>
         <button type="button" className={toggleButtonClass(editing)} aria-pressed={editing} onClick={() => setEditing(!editing)}>
           ✎ Spiele bearbeiten
         </button>
@@ -485,6 +489,7 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
       )}
       {fixturesDialog}
       {dialog === 'send' && <TipSendDialog game={game} day={day} onClose={() => setDialog(null)} />}
+      {dialog === 'image' && <TipDayImage game={game} dayId={day.id} onClose={() => setDialog(null)} />}
       {dialog === 'replies' && (
         <TipRepliesDialog
           game={game}
