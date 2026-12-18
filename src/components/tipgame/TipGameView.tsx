@@ -13,7 +13,7 @@ import { badgeLookOf, BadgeStyleContext } from './badgeStyle'
 import { TipDayPanel } from './TipDayPanel'
 import { TipSettings } from './TipSettings'
 import { TipLeagueTable, TipRanking } from './TipTables'
-import { TipNews } from './TipNews'
+import { TipInfoBar, type InfoChange } from './TipInfoBar'
 import { TipStats } from './TipStats'
 import { TipHallOfFame } from './TipHallOfFame'
 import { TipOnlineDialog } from './TipOnlineDialog'
@@ -42,11 +42,13 @@ function seasonGuess(): string {
 }
 
 /** "🎯 Tippspiel": own competitions, kept by the game master on this device. */
-/** The game with new news text (an empty text removes it). */
-function withNews(game: TipGame, text: string): TipGame {
-  const next: TipGame = { ...game, updatedAt: Date.now() }
-  if (text.trim()) next.news = text.slice(0, MAX_NEWS)
-  else delete next.news
+/** The game with changed news, picture or link (empty values remove them). */
+function withInfo(game: TipGame, change: InfoChange): TipGame {
+  const next: TipGame = { ...game, ...change, updatedAt: Date.now() }
+  if (!next.news?.trim()) delete next.news
+  else next.news = next.news.slice(0, MAX_NEWS)
+  if (!next.picture) delete next.picture
+  if (!next.link) delete next.link
   return next
 }
 
@@ -216,7 +218,7 @@ export function TipGameView() {
 
   if (games === null) return <p className="p-4 text-sm text-slate-400">Wird geladen …</p>
 
-  const newsBlock = game ? <TipNews gameId={game.id} news={game.news ?? ''} onChange={(text) => save(withNews(game, text))} /> : null
+  const newsBlock = game ? <TipInfoBar game={game} onChange={(change) => save(withInfo(game, change))} /> : null
   const leader = game ? ranking(game).find((r) => r.rank === 1 && r.points > 0) : undefined
   return (
     <div className="flex h-full flex-col overflow-hidden">

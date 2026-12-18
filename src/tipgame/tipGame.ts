@@ -58,6 +58,11 @@ export interface TipPlayer {
   name: string
 }
 
+export interface TipLink {
+  url: string
+  label?: string
+}
+
 export interface TipGame {
   id: string
   name: string
@@ -96,6 +101,10 @@ export interface TipGame {
   badgeTint?: string
   /** Announcements of the game master for fellow players (news button; links become clickable, see tipNews.ts) */
   news?: string
+  /** Picture for fellow players ("Bild" button): small JPEG as data address (see pictureCompress.ts) */
+  picture?: string
+  /** Link for fellow players ("LINK" button): web address and optional button text */
+  link?: TipLink
   createdAt: number
   updatedAt: number
 }
@@ -244,6 +253,8 @@ export function tipGameFromData(value: unknown): TipGame | null {
   const maxPick = maxPickFromData(v.maxPick)
   const badgeTint = tintFromData(v.badgeTint)
   const news = text(v.news, MAX_NEWS).trim()
+  const picture = typeof v.picture === 'string' && v.picture.length <= MAX_PICTURE && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v.picture) ? v.picture : ''
+  const link = linkFromData(v.link)
   return {
     id: value.id as string,
     name: text(v.name, LIMITS.name) || 'Tippspiel',
@@ -267,6 +278,8 @@ export function tipGameFromData(value: unknown): TipGame | null {
     ...(maxPick ? { maxPick } : {}),
     ...(badgeTint ? { badgeTint } : {}),
     ...(news ? { news } : {}),
+    ...(picture ? { picture } : {}),
+    ...(link ? { link } : {}),
     createdAt: typeof v.createdAt === 'number' ? v.createdAt : 0,
     updatedAt: typeof v.updatedAt === 'number' ? v.updatedAt : 0,
   }
@@ -519,6 +532,30 @@ export interface TableRow {
 /** League table from the results (3 points a win, 1 a draw); all, home or away matches. */
 /** Competition of a match: its own, else the game's league, else '' (none). */
 export const competitionOf = (game: Pick<TipGame, 'league'>, m: Pick<TipMatch, 'competition'>) => m.competition || game.league || ''
+
+/** Longest picture (data address) of a tip game */
+export const MAX_PICTURE = 180_000
+
+/** "chat.whatsapp.com/x" → "https://chat.whatsapp.com/x"; null unless it is a web address (http/https only). */
+export function cleanLinkUrl(input: string): string | null {
+  const t = input.trim()
+  if (!t || /\s/.test(t) || t.length > 500) return null
+  const full = /^[a-z][a-z0-9+.-]*:/i.test(t) ? t : `https://${t}`
+  try {
+    const u = new URL(full)
+    return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname.includes('.') ? u.href : null
+  } catch {
+    return null
+  }
+}
+
+function linkFromData(v: unknown): TipLink | null {
+  if (!isRecord(v) || typeof v.url !== 'string') return null
+  const url = cleanLinkUrl(v.url)
+  if (!url) return null
+  const label = text(v.label, 30)
+  return { url, ...(label ? { label } : {}) }
+}
 
 /** Longest news text of a tip game */
 export const MAX_NEWS = 3000

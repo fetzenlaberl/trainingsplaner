@@ -32,3 +32,28 @@ describe('news in the tip game', () => {
     expect(publicGameData({ ...game, news: ' ' })).not.toHaveProperty('news')
   })
 })
+
+describe('picture and link of the tip game', () => {
+  it('cleans link addresses and refuses other schemes', async () => {
+    const { cleanLinkUrl } = await import('./tipGame')
+    expect(cleanLinkUrl('chat.whatsapp.com/abc')).toBe('https://chat.whatsapp.com/abc')
+    expect(cleanLinkUrl(' https://wa.me/43123 ')).toBe('https://wa.me/43123')
+    expect(cleanLinkUrl('javascript:alert(1)')).toBeNull()
+    expect(cleanLinkUrl('data:text/html,hi')).toBeNull()
+    expect(cleanLinkUrl('kein link')).toBeNull()
+    expect(cleanLinkUrl('')).toBeNull()
+  })
+  it('travels to fellow players, bad values fall away', async () => {
+    const { createTipGame, tipGameFromData } = await import('./tipGame')
+    const { publicGameData } = await import('./online')
+    const picture = 'data:image/jpeg;base64,/9j/4AAQ'
+    const game = { ...createTipGame('g1', 0, '2026'), picture, link: { url: 'https://wa.me/1', label: 'WhatsApp' } }
+    const data = JSON.parse(JSON.stringify(publicGameData(game)))
+    const back = tipGameFromData({ ...data, id: 'g1' })
+    expect(back?.picture).toBe(picture)
+    expect(back?.link).toEqual({ url: 'https://wa.me/1', label: 'WhatsApp' })
+    const bad = tipGameFromData({ ...data, id: 'g1', picture: 'data:image/svg+xml;base64,AAAA', link: { url: 'javascript:1' } })
+    expect(bad?.picture).toBeUndefined()
+    expect(bad?.link).toBeUndefined()
+  })
+})
