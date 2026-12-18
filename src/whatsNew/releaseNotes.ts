@@ -10,6 +10,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-18b',
+    title: 'Tippspiel: neues Einladungsbild',
+    items: ['💬 Die WhatsApp-Vorschau der Tippspiel-Einladung zeigt jetzt das runde Fetzenlaberl-Tippspiel-Logo. Am besten den Einladungslink neu kopieren, dann holt WhatsApp das neue Bild.'],
+  },
+  {
     id: '2026-12-18',
     title: 'Schocken: teilen, Rekorde, alte Daten',
     items: [
