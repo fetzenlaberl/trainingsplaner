@@ -255,6 +255,55 @@ begin
 end
 $$;
 
+-- ---------------------------------------- what the players see
+
+-- Replaces tip_member_data of tippspiel.sql. (Run this file again
+-- after running tippspiel.sql again.) The expert tips and names sent over a
+-- link are laid over the published expert data as long as the game
+-- master's app has not fetched them (sent after the last publish).
+-- So the players see them from kick-off without the app being open.
+-- Expert tips stay hidden until kick-off or a result, as before.
+create or replace function public.tip_member_data(p_game uuid)
+returns jsonb
+language sql stable security definer set search_path = '' as $$
+  with g as (
+    select id, updated_at, data from public.tip_games where id = p_game),
+  m as (
+    select g.id, g.data,
+      coalesce(g.data -> 'expert' -> 'tips', '{}'::jsonb)
+      || coalesce((
+        select jsonb_object_agg(t.match_id,
+          jsonb_build_object('home', t.home, 'away', t.away))
+        from public.tip_expert_tips t
+        where t.game_id = g.id and t.updated_at > g.updated_at),
+        '{}'::jsonb) as tips,
+      coalesce(g.data -> 'expert' -> 'days', '{}'::jsonb)
+      || coalesce((
+        select jsonb_object_agg(tm.day_id, t.name)
+        from public.tip_expert_tips t
+        join public.tip_matches tm
+          on tm.game_id = t.game_id and tm.match_id = t.match_id
+        where t.game_id = g.id and t.updated_at > g.updated_at),
+        '{}'::jsonb) as days
+    from g)
+  select case when jsonb_typeof(m.data -> 'expert') = 'object' then
+    jsonb_set(jsonb_set(m.data, '{expert,days}', m.days), '{expert,tips}',
+      coalesce((
+        select jsonb_object_agg(e.key, e.value)
+        from jsonb_each(m.tips) e
+        where exists (select 1 from public.tip_matches tm
+                      where tm.game_id = m.id and tm.match_id = e.key
+                        and tm.kickoff <= now())
+           or exists (select 1
+                      from jsonb_array_elements(m.data -> 'days') d,
+                           jsonb_array_elements(d -> 'matches') mm
+                      where mm ->> 'id' = e.key
+                        and jsonb_typeof(mm -> 'result') = 'object')
+      ), '{}'::jsonb))
+  else m.data end
+  from m
+$$;
+
 -- ---------------------------------------- who may call what
 
 revoke execute on function
@@ -266,7 +315,8 @@ revoke execute on function
   public.tip_expert_link_revoke(uuid, text, uuid),
   public.tip_expert_pull(uuid, text, timestamptz),
   public.tip_expert_open(text),
-  public.tip_expert_submit(text, text, jsonb)
+  public.tip_expert_submit(text, text, jsonb),
+  public.tip_member_data(uuid)
   from public, anon, authenticated;
 grant execute on function
   public.tip_expert_link_ok(),

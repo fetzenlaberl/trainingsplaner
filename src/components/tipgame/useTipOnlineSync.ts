@@ -30,8 +30,8 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
   // newest fetch time per online game; only saved with the game when something new came
   const sinceOf = useRef(new Map<string, string>())
   const latest = useRef(game)
-  // the server has no expert links (expertenlink.sql not run yet): do not ask again
-  const noExpertLinks = useRef(false)
+  // the expert fetch failed (e.g. expertenlink.sql not run yet): ask again only after a while
+  const expertRetryAt = useRef(0)
   const pulledRef = useRef(onPulled)
   useEffect(() => {
     latest.current = game
@@ -53,7 +53,7 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
       let next = pulled.game
       const summary: PullSummary = pulled.summary
       // tips the expert sent over his own link (older servers do not know the function: skipped)
-      if (!noExpertLinks.current) {
+      if (Date.now() >= expertRetryAt.current) {
         try {
           const sent = await rpc<ExpertPull>('tip_expert_pull', { p_game: g.online.id, p_key: g.online.key, p_since: since })
           const merged = applyExpertPull(next, sent, Date.now())
@@ -63,7 +63,7 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
             summary.expertName = merged.name ?? next.expert?.name
           }
         } catch (err) {
-          if (!(err instanceof OnlineError) || err.code === 'net') noExpertLinks.current = true
+          expertRetryAt.current = Date.now() + 10 * 60_000
         }
       }
       if (typeof answer.now === 'string') sinceOf.current.set(g.online.id, answer.now)
