@@ -6,6 +6,43 @@ body,
   height: 100%;
 }
 
+/*
+ * Phone browsers (Chrome Android): the address bar slides in and out, so the app follows the
+ * visible height (dvh) instead of the fixed one, and the keyboard shrinks the page (see the
+ * viewport meta in index.html). No pull-down-to-reload that would throw away unsaved work,
+ * no double-tap zoom delay on buttons, no automatic text enlarging in landscape.
+ */
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button,
+a,
+select,
+summary,
+[role='button'] {
+  touch-action: manipulation;
+}
+@media (pointer: coarse) and (max-width: 640px) {
+  /* 16 px stops the browser from zooming into a field when it gets focus */
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}
+
 body {
   margin: 0;
   background: var(--color-slate-900);
