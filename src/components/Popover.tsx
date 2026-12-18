@@ -96,7 +96,7 @@ export function Popover({ label, title, children, align = 'left', closeOnPick = 
           onClick={(e) => {
             if (closeOnPick && (e.target as HTMLElement).closest('button')) setOpen(false)
           }}
-          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} ${place?.up ? 'bottom-full mb-1' : 'mt-1'} z-40 flex max-h-[70vh] scheme-dark ${width} max-w-[calc(100vw-1rem)] flex-col gap-3 overflow-y-auto overscroll-contain rounded-xl border border-slate-600 bg-slate-900 p-3 shadow-2xl`}
+          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} ${place?.up ? 'bottom-full mb-1' : 'mt-1'} z-40 flex max-h-[70dvh] scheme-dark ${width} max-w-[calc(100vw-1rem)] flex-col gap-3 overflow-y-auto overscroll-contain rounded-xl border border-slate-600 bg-slate-900 p-3 shadow-2xl`}
         >
           {children}
         </div>
