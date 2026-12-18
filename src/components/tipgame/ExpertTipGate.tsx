@@ -48,7 +48,7 @@ function ExpertPage({ token }: { token: string }) {
     rpc<ExpertOpen>('tip_expert_open', { p_token: token }).then(
       (o) => {
         if (!alive) return
-        const g = expertRound(o)
+        const g = expertRound(o, now)
         if (g) {
           setOpen(o)
           setGame(g)
@@ -59,7 +59,7 @@ function ExpertPage({ token }: { token: string }) {
     return () => {
       alive = false
     }
-  }, [token])
+  }, [token, now])
 
   function close() {
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)

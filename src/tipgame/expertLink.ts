@@ -5,7 +5,7 @@
 // components/tipgame/ExpertTipGate.tsx.
 
 import { EXPERT_NAME, withExpertOn } from './tipExpert'
-import { tipGameFromData, type Score, type TipGame } from './tipGame'
+import { started, tipGameFromData, type Score, type TipGame } from './tipGame'
 
 export const EXPERT_HASH_KEY = 'experte'
 const TOKEN_RE = /^[A-Za-z0-9_-]{16,64}$/
@@ -107,9 +107,16 @@ export interface ExpertOpen {
   data: Record<string, unknown>
 }
 
-/** The round as the expert sees it: matches (only the chosen match day), no tips, no players. */
-export function expertRound(open: ExpertOpen): TipGame | null {
+/**
+ * The round as the expert sees it: no tips, no players, and only the current match day – the first
+ * one with a match that has not started (or the one match day the link was made for). Past match
+ * days stay hidden. `now` is "YYYY-MM-DDTHH:MM" (local time, as `started` wants it).
+ */
+export function expertRound(open: ExpertOpen, now: string): TipGame | null {
   const data = open.data ?? {}
-  const days = Array.isArray(data.days) ? (data.days as { id?: unknown }[]).filter((d) => open.day === null || d?.id === open.day) : []
-  return tipGameFromData({ ...data, id: open.game, days, players: [], tips: {}, jokers: {}, jokerOn: false })
+  const all = tipGameFromData({ ...data, id: open.game, days: Array.isArray(data.days) ? data.days : [], players: [], tips: {}, jokers: {}, jokerOn: false })
+  if (!all) return null
+  const days = all.days.filter((d) => d.matches.length > 0)
+  const shown = open.day !== null ? days.filter((d) => d.id === open.day) : days.filter((d) => d.matches.some((m) => !started(m, now))).slice(0, 1)
+  return { ...all, days: shown }
 }
