@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { expertLink, expertMessage, expiryText, linkState, type ExpertLinkInfo } from '../../tipgame/expertLink'
+import { applyExpertPull, expertLink, expertMessage, expiryText, linkState, reportExpertPull, type ExpertLinkInfo, type ExpertPull } from '../../tipgame/expertLink'
 import { OnlineError, rpc } from '../../tipgame/onlineApi'
 import { withExpertOn } from '../../tipgame/tipExpert'
 import type { TipGame } from '../../tipgame/tipGame'
@@ -25,6 +25,7 @@ export function TipExpertLinks({ game, onChange }: { game: TipGame; onChange: (g
   const [message, setMessage] = useState<string | null>(null)
   const [fresh, setFresh] = useState<{ link: string; expires: string; text: string } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [check, setCheck] = useState<string | null>(null)
   const days = game.days.filter((d) => d.matches.length > 0)
 
   const load = useCallback(async () => {
@@ -61,6 +62,32 @@ export function TipExpertLinks({ game, onChange }: { game: TipGame; onChange: (g
       void load()
     } catch (err) {
       setError(err instanceof OnlineError ? err.message : 'Der Link konnte nicht erzeugt werden.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** Asks the server for ALL tips sent over links, says what is there and takes them over. */
+  async function refetch() {
+    setBusy(true)
+    setError(null)
+    setCheck(null)
+    try {
+      const sent = await rpc<ExpertPull>('tip_expert_pull', { p_game: online.id, p_key: online.key, p_since: null })
+      const r = reportExpertPull(game, sent)
+      if (r.total === 0) {
+        setCheck('Auf dem Server liegt noch kein Tipp vom Expertenlink.')
+        return
+      }
+      const merged = applyExpertPull(game, sent, Date.now())
+      if (merged.game !== game) onChange(merged.game)
+      const who = r.names.length ? ` von ${r.names.join(', ')}` : ''
+      setCheck(
+        `Server: ${r.total} Tipp${r.total === 1 ? '' : 's'}${who}. ${r.known} passen zu Spielen dieses Tippspiels${r.unknown ? `, ${r.unknown} nicht (die Spiele gibt es hier nicht mehr)` : ''}. ` +
+          (merged.changed ? `${merged.changed} davon neu übernommen.` : r.known ? 'Alle schon übernommen.' : 'Nichts zu übernehmen.'),
+      )
+    } catch (err) {
+      setError(err instanceof OnlineError ? err.message : 'Abruf hat nicht geklappt.')
     } finally {
       setBusy(false)
     }
@@ -133,6 +160,16 @@ export function TipExpertLinks({ game, onChange }: { game: TipGame; onChange: (g
                 </button>
               </div>
             </div>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => void refetch()} title="Holt alle Tipps, die über Expertenlinks abgeschickt wurden, vom Server und übernimmt sie – und zeigt, was dort liegt">
+              🔍 Expertentipps neu holen
+            </button>
+          </div>
+          {check && (
+            <p role="status" className="rounded-lg bg-slate-900 px-2 py-1.5 text-xs text-slate-200">
+              {check}
+            </p>
           )}
           {notice && (
             <p role="status" className="text-xs text-emerald-300">

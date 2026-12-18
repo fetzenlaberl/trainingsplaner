@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyExpertPull, expertLink, expertRound, expertTokenFromHash, linkState } from './expertLink'
+import { applyExpertPull, expertLink, expertRound, expertTokenFromHash, linkState, reportExpertPull } from './expertLink'
 import { expertNameOf } from './tipExpert'
 import { tipGameFromData } from './tipGame'
 
@@ -91,6 +91,12 @@ describe('expert link', () => {
     const back = tipGameFromData(JSON.parse(JSON.stringify(game)))
     expect(back?.expert?.fetched).toBe('2026-12-18T20:00:00.000Z')
     expect(tipGameFromData({ ...JSON.parse(JSON.stringify(game)), expert: { ...game.expert, fetched: 'nonsense' } })?.expert?.fetched).toBeUndefined()
+  })
+
+  it('reports what the server holds against this tip game', () => {
+    const g0 = { ...sample(), expert: { name: 'Experte', tips: { m1: { home: 1, away: 1 } } } }
+    const r = reportExpertPull(g0, { name: 'Ivanov', tips: [{ m: 'm1', h: 2, a: 1 }, { m: 'm2', h: 0, a: 0, n: 'Susi' }, { m: 'weg', h: 1, a: 1 }] })
+    expect(r).toEqual({ total: 3, known: 2, unknown: 1, differing: 2, names: ['Ivanov', 'Susi'] })
   })
 
   it('changes nothing when nothing is new', () => {
