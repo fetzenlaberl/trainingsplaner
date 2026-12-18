@@ -331,6 +331,51 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     grid: 'rgba(255,255,255,0.75)',
     goalFill: 'rgba(255,255,255,0.3)',
   },
+  paperBeige: {
+    label: 'Papier beige',
+    base: '#e6d5b3',
+    stripe: null,
+    texture: 'paper',
+    line: '#3b3429',
+    grid: 'rgba(59,52,41,0.45)',
+    goalFill: 'rgba(59,52,41,0.08)',
+  },
+  paperVintage: {
+    label: 'Papier Vintage',
+    base: '#d9bf90',
+    stripe: null,
+    texture: 'paperVintage',
+    line: '#3b3429',
+    grid: 'rgba(59,52,41,0.45)',
+    goalFill: 'rgba(59,52,41,0.08)',
+  },
+  paperGrid: {
+    label: 'Papier kariert',
+    base: '#efe3c4',
+    stripe: null,
+    texture: 'paperGrid',
+    line: '#3b3429',
+    grid: 'rgba(59,52,41,0.45)',
+    goalFill: 'rgba(59,52,41,0.08)',
+  },
+  paperRuled: {
+    label: 'Papier liniert',
+    base: '#ecd9a8',
+    stripe: null,
+    texture: 'paperRuled',
+    line: '#3b3429',
+    grid: 'rgba(59,52,41,0.45)',
+    goalFill: 'rgba(59,52,41,0.08)',
+  },
+  paperNews: {
+    label: 'Papier Zeitung (schmutzig weiß)',
+    base: '#e9e4d6',
+    stripe: null,
+    texture: 'paperNews',
+    line: '#3b3429',
+    grid: 'rgba(59,52,41,0.45)',
+    goalFill: 'rgba(59,52,41,0.08)',
+  },
   white: {
     label: 'Weiß (druckfreundlich)',
     base: '#ffffff',
@@ -373,6 +418,11 @@ export const PITCH_COLOR_ORDER: PitchColor[] = [
   'wood',
   'asphalt',
   'concrete',
+  'paperBeige',
+  'paperVintage',
+  'paperGrid',
+  'paperRuled',
+  'paperNews',
   'grey',
   'anthracite',
   'black',
@@ -438,7 +488,12 @@ export function stripeColor(color: PitchColor): string {
 /** White elements would disappear on a white pitch; they are drawn in this color there. */
 export const ON_WHITE_PITCH_COLOR = '#1f2937'
 
+/** White and paper designs: light surfaces where white elements would disappear. */
+export function isLightPitch(color: PitchColor): boolean {
+  return color === 'white' || color.startsWith('paper')
+}
+
 /** Color to draw a user-chosen color with on the given pitch. */
 export function displayColor(color: string, pitchColor: PitchColor): string {
-  return pitchColor === 'white' && color.toLowerCase() === '#ffffff' ? ON_WHITE_PITCH_COLOR : color
+  return isLightPitch(pitchColor) && color.toLowerCase() === '#ffffff' ? ON_WHITE_PITCH_COLOR : color
 }

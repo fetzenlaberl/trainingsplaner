@@ -38,7 +38,7 @@ import { TrashBin } from './TrashBin'
 import { FieldQuickButtons } from './FieldQuickButtons'
 import { groundItems, UprightItems } from './UprightItems'
 import { GroundGl } from './GroundGl'
-import { hasDepth } from '../field/pitchStyle'
+import { hasDepth, isLightPitch } from '../field/pitchStyle'
 import { makeProjector } from '../perspective/upright'
 import { ZoomControls } from './ZoomControls'
 import { RulerOverlay } from './RulerOverlay'
@@ -810,7 +810,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
           fieldHeight={perspective !== null ? size.height : vr.height * layout.scale}
           containerWidth={size.width}
           containerHeight={size.height}
-          onWhitePitch={pitch.color === 'white'}
+          onWhitePitch={isLightPitch(pitch.color)}
         />
       )}
       <QuickMenu />

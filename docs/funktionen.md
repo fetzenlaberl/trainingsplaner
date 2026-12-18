@@ -167,3 +167,7 @@ Aus der CLAUDE.md ausgelagert, damit sie kurz bleibt. Bei neuen oder geänderten
 - Linien andocken: Wer ein Linienwerkzeug auf einem freien Objekt ansetzt, beginnt die Linie genau in dessen Mitte (`snapToItem` in `src/model/snap.ts`).
 - „🔗 Mitziehen“ in der Zeitleiste (Standard an): siehe CLAUDE.md, Datenmodell.
 - Titelkarte (Feld-Fenster → „Titelkarte“, je Übung gespeichert; frei gestaltbar und mit Unterkarten seit Phase J4): oben links ein kleiner Kopfzeilen-Text in Akzentfarbe, darunter groß der Titel der Übung mit Akzentpunkt und -strich, darunter die Bildunterschrift der Szene als Untertitel (dann ohne Band unten); im Editor (auch in 3D), in PNG/PDF und im Video gleich (`src/animation/titleCard.ts`).
+
+## Papier-Hintergründe und Tippspiel-Bälle (Dez. 2026)
+- Feld-Design „Papier“ (Feld-Fenster → Farbe): beige, Vintage, kariert, liniert, Zeitung (schmutziges Weiß). Alle haben gleiche Kästchen/Zeilen (1,5 m) und dunkle Linien; weiße Objekte werden dort dunkel gezeichnet wie auf Weiß (`isLightPitch`). Gezeichnet von der App selbst (`src/field/surfaceTextures.ts`, `drawPaper`), also auch in Export und 3D.
+- Bälle: im Ball-Auswähler zusätzlich alle Bälle des Tippspiels (Stoffball „Fetzenlaberl“, Schnürball 1900, 1930er, 1950er, 1970er, 1990er, Modern, Winter, Nacht, Gold) und sechs Fetzenlaberl-Logo-Bälle (`src/items/ballLooks.ts`).
