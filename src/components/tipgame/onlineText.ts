@@ -18,5 +18,6 @@ export function statusText(status: OnlineStatus): string {
   if (status.at) parts.push(`abgeglichen ${new Date(status.at).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' })}`)
   if (status.last?.newPlayers.length) parts.push(`${status.last.newPlayers.join(', ')} neu dabei`)
   if (status.last?.tips) parts.push(`${status.last.tips} neue Tipp${status.last.tips === 1 ? '' : 's'}`)
+  if (status.last?.expertTips) parts.push(`🎓 ${status.last.expertName ?? 'Experte'}: ${status.last.expertTips} neue Expertentipp${status.last.expertTips === 1 ? '' : 's'}`)
   return parts.join(' · ')
 }

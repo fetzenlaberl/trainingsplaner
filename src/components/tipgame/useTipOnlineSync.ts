@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { applyExpertPull, type ExpertPull } from '../../tipgame/expertLink'
 import { applyPull, publicGameData, type OwnerPull, type PullSummary } from '../../tipgame/online'
 import { onlineConfig, OnlineError, rpc, serverFeatures } from '../../tipgame/onlineApi'
 import type { TipGame } from '../../tipgame/tipGame'
@@ -29,6 +30,8 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
   // newest fetch time per online game; only saved with the game when something new came
   const sinceOf = useRef(new Map<string, string>())
   const latest = useRef(game)
+  // the server has no expert links (expertenlink.sql not run yet): do not ask again
+  const noExpertLinks = useRef(false)
   const pulledRef = useRef(onPulled)
   useEffect(() => {
     latest.current = game
@@ -46,11 +49,27 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
       const answer = await rpc<OwnerPull>('tip_owner_pull', { p_game: g.online.id, p_key: g.online.key, p_since: since })
       const now = latest.current
       if (!now || now.id !== g.id || !now.online) return
-      const { game: next, summary } = applyPull(now, answer, Date.now())
+      const pulled = applyPull(now, answer, Date.now())
+      let next = pulled.game
+      const summary: PullSummary = pulled.summary
+      // tips the expert sent over his own link (older servers do not know the function: skipped)
+      if (!noExpertLinks.current) {
+        try {
+          const sent = await rpc<ExpertPull>('tip_expert_pull', { p_game: g.online.id, p_key: g.online.key, p_since: since })
+          const merged = applyExpertPull(next, sent, Date.now())
+          next = merged.game
+          if (merged.changed) {
+            summary.expertTips = merged.changed
+            summary.expertName = merged.name ?? next.expert?.name
+          }
+        } catch (err) {
+          if (!(err instanceof OnlineError) || err.code === 'net') noExpertLinks.current = true
+        }
+      }
       if (typeof answer.now === 'string') sinceOf.current.set(g.online.id, answer.now)
       // save only when something is new (every save also travels through the Google Drive sync)
       if (next.updatedAt !== now.updatedAt) pulledRef.current(next)
-      setStatus({ busy: false, at: Date.now(), error: null, last: summary.newPlayers.length || summary.tips ? summary : null })
+      setStatus({ busy: false, at: Date.now(), error: null, last: summary.newPlayers.length || summary.tips || summary.expertTips ? summary : null })
     } catch (err) {
       setStatus((s) => ({ ...s, busy: false, error: err instanceof OnlineError ? err.message : 'Abgleich hat nicht geklappt.' }))
     }

@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest'
+import { applyExpertPull, expertLink, expertRound, expertTokenFromHash, linkState } from './expertLink'
+import { tipGameFromData } from './tipGame'
+
+const TOKEN = 'abcDEF123_-abcDEF123_-abcDEF12'
+
+function sample() {
+  return tipGameFromData({
+    id: 'g1',
+    name: 'Runde',
+    teams: [
+      { id: 't1', name: 'Rapid' },
+      { id: 't2', name: 'Austria' },
+    ],
+    days: [
+      { id: 'd1', name: 'Tag 1', matches: [{ id: 'm1', home: 't1', away: 't2', date: '2999-01-01', time: '20:00' }] },
+      { id: 'd2', name: 'Tag 2', matches: [{ id: 'm2', home: 't2', away: 't1' }] },
+    ],
+  })!
+}
+
+describe('expert link', () => {
+  it('reads the token from the address', () => {
+    expect(expertTokenFromHash(`#experte=${TOKEN}`)).toBe(TOKEN)
+    expect(expertTokenFromHash('#experte=kurz')).toBeNull()
+    expect(expertTokenFromHash('#tipprunde=K7M2QX')).toBeNull()
+  })
+
+  it('builds the short link with the preview version', () => {
+    expect(expertLink(TOKEN, 'https://x.github.io/app/index.html')).toBe(`https://x.github.io/app/experte/?v1#${TOKEN}`)
+  })
+
+  it('tells open, used and expired links apart', () => {
+    const base = { id: 'a', day: null, created: '2026-12-18T10:00:00Z', expires: '2026-12-20T10:00:00Z', used: null, name: null }
+    const now = Date.parse('2026-12-19T10:00:00Z')
+    expect(linkState(base, now)).toBe('open')
+    expect(linkState({ ...base, used: '2026-12-18T11:00:00Z' }, now)).toBe('used')
+    expect(linkState(base, Date.parse('2026-12-21T10:00:00Z'))).toBe('expired')
+  })
+
+  it('shows only the chosen match day to the expert and no tips', () => {
+    const open = { now: 'x', game: 'g1', day: 'd2', expires: 'x', data: { name: 'Runde', teams: sample().teams, days: sample().days } }
+    const g = expertRound(open)!
+    expect(g.days.map((d) => d.id)).toEqual(['d2'])
+    expect(g.tips).toEqual({})
+    expect(expertRound({ ...open, day: null })!.days).toHaveLength(2)
+  })
+
+  it('takes the sent tips as expert tips and switches the expert on', () => {
+    const { game, changed } = applyExpertPull(sample(), { name: ' Toni ', tips: [{ m: 'm1', h: 2, a: 1 }, { m: 'zz', h: 1, a: 1 }] }, 50)
+    expect(changed).toBe(1)
+    expect(game.expert).toEqual({ name: 'Toni', tips: { m1: { home: 2, away: 1 } } })
+    expect(game.updatedAt).toBe(50)
+  })
+
+  it('overwrites an older expert tip and keeps the others', () => {
+    const g0 = { ...sample(), expert: { name: 'Experte', tips: { m1: { home: 0, away: 0 }, m2: { home: 1, away: 1 } } } }
+    const { game, changed } = applyExpertPull(g0, { name: 'Toni', tips: [{ m: 'm1', h: 3, a: 1 }] }, 7)
+    expect(changed).toBe(1)
+    expect(game.expert?.tips).toEqual({ m1: { home: 3, away: 1 }, m2: { home: 1, away: 1 } })
+  })
+
+  it('changes nothing when nothing is new', () => {
+    const g0 = { ...sample(), expert: { name: 'Toni', tips: { m1: { home: 2, away: 1 } } } }
+    const r = applyExpertPull(g0, { name: 'Toni', tips: [{ m: 'm1', h: 2, a: 1 }] }, 9)
+    expect(r.game).toBe(g0)
+    expect(applyExpertPull(g0, { name: null, tips: [] }, 9).game).toBe(g0)
+  })
+})
