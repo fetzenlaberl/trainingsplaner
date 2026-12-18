@@ -26,8 +26,8 @@ describe('online tip game', () => {
   it('reads codes and links', () => {
     expect(cleanCode(' k7m-2qx ')).toBe('K7M2QX')
     expect(cleanCode('K7M2Q')).toBeNull()
-    expect(joinLink('K7M2QX', 'https://x.github.io/app/#tippschein=1.abc')).toBe('https://x.github.io/app/tipp/?v3#K7M2QX')
-    expect(joinLink('K7M2QX', 'https://x.github.io/app/index.html?x=1')).toBe('https://x.github.io/app/tipp/?v3#K7M2QX')
+    expect(joinLink('K7M2QX', 'https://x.github.io/app/#tippschein=1.abc')).toBe('https://x.github.io/app/tipp/?v4#K7M2QX')
+    expect(joinLink('K7M2QX', 'https://x.github.io/app/index.html?x=1')).toBe('https://x.github.io/app/tipp/?v4#K7M2QX')
     expect(codeFromHash('#tipprunde=k7m2qx')).toBe('K7M2QX')
     expect(codeFromHash('#tippschein=1.abc')).toBeNull()
   })
