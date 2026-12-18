@@ -90,7 +90,7 @@ export function TipExpertLinks({ game, onChange }: { game: TipGame; onChange: (g
     <section aria-label="Expertentipp per Link" className="flex flex-col gap-2 rounded-xl border border-amber-800/50 bg-amber-950/20 p-3">
       <h3 className="text-sm font-semibold text-amber-100">🎓 Expertentipp per Link</h3>
       <p className="text-xs text-slate-300">
-        Ein eigener Link nur für den Experten: Er öffnet ihn am Handy ohne Anmeldung, gibt seinen Namen und die Tipps ein und schickt sie ab. Der Tipp landet direkt als Expertentipp in dieser Runde. Jeder Link gilt nur für dieses Tippspiel, nur einmal und nur bis zum Anstoß bzw. bis zum Ablauf.
+        Ein eigener Link nur für den Experten: Er öffnet ihn am Handy ohne Anmeldung, gibt seinen Namen und die Tipps ein und schickt sie ab. Der Tipp landet direkt als Expertentipp in dieser Runde und überschreibt dort je Spiel einen schon vorhandenen Tipp (auch einen berechneten oder von Hand eingetragenen). Der Experte sieht nur den aktuellen Spieltag. Jeder Link gilt nur für dieses Tippspiel, nur einmal und nur bis zum Anstoß bzw. bis zum Ablauf.
       </p>
       {available === false ? (
         <p className="rounded-lg bg-amber-900/30 px-2 py-1.5 text-xs text-amber-200">

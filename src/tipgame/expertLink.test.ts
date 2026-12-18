@@ -38,12 +38,23 @@ describe('expert link', () => {
     expect(linkState(base, Date.parse('2026-12-21T10:00:00Z'))).toBe('expired')
   })
 
-  it('shows only the chosen match day to the expert and no tips', () => {
-    const open = { now: 'x', game: 'g1', day: 'd2', expires: 'x', data: { name: 'Runde', teams: sample().teams, days: sample().days } }
-    const g = expertRound(open)!
-    expect(g.days.map((d) => d.id)).toEqual(['d2'])
+  it('shows only the current match day to the expert, no tips', () => {
+    const game = tipGameFromData({
+      id: 'g1',
+      name: 'Runde',
+      teams: [],
+      days: [
+        { id: 'd0', name: 'Vorbei', matches: [{ id: 'm0', home: 't1', away: 't2', date: '2000-01-01', time: '20:00' }] },
+        { id: 'd1', name: 'Aktuell', matches: [{ id: 'm1', home: 't1', away: 't2', date: '2999-01-01', time: '20:00' }] },
+        { id: 'd2', name: 'Spaeter', matches: [{ id: 'm2', home: 't2', away: 't1', date: '2999-02-01' }] },
+      ],
+    })!
+    const open = { now: 'x', game: 'g1', day: null, expires: 'x', data: { name: 'Runde', teams: game.teams, days: game.days } }
+    const now = '2026-12-18T20:00'
+    const g = expertRound(open, now)!
+    expect(g.days.map((d) => d.id)).toEqual(['d1'])
     expect(g.tips).toEqual({})
-    expect(expertRound({ ...open, day: null })!.days).toHaveLength(2)
+    expect(expertRound({ ...open, day: 'd2' }, now)!.days.map((d) => d.id)).toEqual(['d2'])
   })
 
   it('takes the sent tips as expert tips and switches the expert on', () => {
