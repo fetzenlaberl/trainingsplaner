@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createId } from '../../teams/match'
 import { parseHonorLines, type TipGame } from '../../tipgame/tipGame'
 import { hallOfFame } from '../../tipgame/tipStats'
+import { TipAllTime } from './TipAllTime'
 import { buttonClass, dangerButtonClass, inputClass } from '../ui'
 
 const MEDALS = ['🥇', '🥈', '🥉']
@@ -22,6 +23,7 @@ export function TipHallOfFame({ games, game, onChange }: { games: TipGame[]; gam
 
   return (
     <div className="flex flex-col gap-3">
+      <TipAllTime games={games} />
       {entries.length === 0 ? (
         <p className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-sm text-slate-400">
           Noch keine Sieger. Ist eine Saison vorbei, unter „Einstellungen“ „Saison abgeschlossen“ ankreuzen – dann stehen die drei Besten hier. Frühere Saisons kannst du unten von Hand eintragen.

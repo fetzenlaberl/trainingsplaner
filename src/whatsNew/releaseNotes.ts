@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-18d',
+    title: 'Tippspiel: ewige Tabelle',
+    items: [
+      '📜 Hall of Fame → „Ewige Tabelle“: alle Mitspieler über alle Saisons – Punkte, Titel, Podestplätze, Ø je Spiel und beste Platzierung.',
+      'Frühere Saisons, die du von Hand eingetragen hast, zählen mit. Sortieren, einzelne Tippspiele abwählen, als Nachricht oder CSV.',
+    ],
+  },
+  {
     id: '2026-12-18c',
     title: 'Datensicherung mit Quiz, Darts und Schocken',
     items: [
