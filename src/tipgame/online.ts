@@ -169,6 +169,9 @@ export interface OwnerPull {
 export interface PullSummary {
   newPlayers: string[]
   tips: number
+  /** New expert tips that came in over an expert link */
+  expertTips?: number
+  expertName?: string
 }
 
 const isGoal = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 99

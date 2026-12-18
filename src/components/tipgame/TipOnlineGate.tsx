@@ -114,7 +114,7 @@ export function TipOnlineGate() {
   )
 }
 
-function Sheet({ title, onClose, closeLabel, children }: { title: string; onClose: () => void; closeLabel: string; children: React.ReactNode }) {
+export function Sheet({ title, onClose, closeLabel, children }: { title: string; onClose: () => void; closeLabel: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   return (

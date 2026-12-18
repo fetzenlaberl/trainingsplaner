@@ -6,6 +6,7 @@ import type { TipGame } from '../../tipgame/tipGame'
 import { MessageDialog } from '../MessageDialog'
 import { buttonClass, dangerButtonClass, inputClass } from '../ui'
 import { Shell } from './TipDialogs'
+import { TipExpertLinks } from './TipExpertLinks'
 import { inviteMessage, statusText } from './onlineText'
 import type { OnlineStatus } from './useTipOnlineSync'
 
@@ -156,6 +157,7 @@ export function TipOnlineDialog({
           <p className="text-xs text-slate-500">
             Die Einladung reicht einmal für die ganze Saison: neue Spieltage sehen die Mitspieler von selbst. Spiele, Termine und Ergebnisse schickt die App nach jeder Änderung mit; neue Tipps holt sie jede Minute, solange das Tippspiel offen ist. Die Rangliste (Punkte, Volltreffer, Tendenzen – keine fremden Tipps) rechnet deine App und schickt sie mit; die Mitspieler sehen sie unter „🏆 Rangliste“. Nach dem Anstoß sperrt der Server die Tipps; was du hier selbst einträgst, bleibt, bis der Mitspieler online etwas ändert.
           </p>
+          <TipExpertLinks game={game} onChange={onChange} />
           <div role="group" aria-label="Mitspieler online abmelden" className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
             <span>PIN vergessen?</span>
             <select className={`${inputClass} min-w-0 flex-1`} aria-label="Mitspieler" value={resetId} onChange={(e) => setResetId(e.target.value)}>

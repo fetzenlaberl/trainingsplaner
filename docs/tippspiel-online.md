@@ -17,6 +17,17 @@ Die URL und der Publishable key sind öffentlich gedacht. Niemand kann die Tabel
 
 Seit dem Expertentipp gibt es die Server-Funktionen `tip_member_data` und `tip_features`: Mitspieler bekommen die Tipps des Experten nur für Spiele, die angepfiffen sind oder ein Ergebnis haben. Wer das Online-Tippspiel schon vorher eingerichtet hat, führt `supabase/tippspiel.sql` **einmal neu** im SQL Editor aus. Bis dahin schickt die App die Expertentipps gar nicht mit (Hinweis im Fenster „🌐 Online“).
 
+## Expertentipp per Link
+
+Der Experte kann seine Tipps auch selbst eintragen, ohne App und ohne Anmeldung. Dafür einmal die Datei [`supabase/expertenlink.sql`](../supabase/expertenlink.sql) im SQL Editor ausführen (zusätzlich zu `tippspiel.sql`, nochmal ausführen schadet nicht):
+
+1. GitHub → Datei `supabase/expertenlink.sql` öffnen → „Raw“ → alles markieren und kopieren.
+2. Supabase → SQL Editor → New query → einfügen → „Run“.
+
+In der App: Tippspiel → „🌐 Online“ → „🎓 Expertentipp per Link“. Man wählt „alle Spiele, die noch nicht begonnen haben“ oder einen Spieltag und die Gültigkeit (1–14 Tage), bekommt einen Link `<App>/experte/?v1#TOKEN` und eine fertige WhatsApp-Nachricht. Der Experte öffnet den Link am Handy, gibt Namen und Tipps ein und schickt ab. Der Link gilt nur für dieses Tippspiel, nur einmal und nur für Spiele vor dem Anstoß; danach (oder nach Ablauf) meldet der Server „schon abgeschickt“ bzw. „abgelaufen“. Links lassen sich in der Liste zurückziehen. Die App holt den Tipp beim nächsten Abgleich und macht ihn zum Expertentipp der Runde (schaltet den Experten bei Bedarf ein und übernimmt den Namen, solange er noch „Experte“ heißt); die Mitspieler sehen ihn wie bisher erst nach dem Anstoß.
+
+Auf dem Server liegen dafür nur der Hash des Tokens, Ablauf, Name und die gesendeten Tipps (Tabellen `tip_expert_links`, `tip_expert_tips`, wie alle anderen ohne direkten Zugriff). Die Vorschau des Links (Titel „🎓 Expertentipp“, rundes Fetzenlaberl-Logo wie bei der Einladung) steht in `public/experte/index.html`; bei Änderungen `EXPERT_PREVIEW_VERSION` in `src/tipgame/expertLink.ts` erhöhen.
+
 ## Einladungslink
 
 Der Link lautet `<App>/tipp/?v4#CODE`. Die Seite `public/tipp/index.html` hat eigene Vorschau-Angaben (Titel „🎯 Tippspiel“, kurzer Text, Vorschaubild `vorschau.jpg` 1200 × 630 mit dem runden Fetzenlaberl-Tippspiel-Logo mittig und Rand, damit WhatsApp es weder im breiten noch im quadratischen Ausschnitt abschneidet; `logo.png` bleibt das Symbol der Seite) und öffnet sofort die App. Den Link selbst zeigt WhatsApp immer als Text an – ersetzen lässt er sich nicht, nur kurz halten. WhatsApp merkt sich Vorschauen eine Weile; deshalb nach jeder Änderung an Titel, Text oder Bild `INVITE_PREVIEW_VERSION` in `src/tipgame/online.ts` erhöhen – das macht den Link zu einer neuen Adresse, für die WhatsApp die Vorschau frisch holt.
