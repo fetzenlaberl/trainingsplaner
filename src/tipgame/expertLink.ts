@@ -20,7 +20,7 @@ export function expertTokenFromHash(hash: string): string | null {
  * Raise when the preview (title, text, picture in public/experte/) changes: WhatsApp keeps a
  * preview per address for a long time, and the "?v…" part makes it a new address.
  */
-export const EXPERT_PREVIEW_VERSION = 2
+export const EXPERT_PREVIEW_VERSION = 3
 
 /** Link for the expert: "<app>experte/?v1#TOKEN" (own preview in WhatsApp, opens "#experte=TOKEN"). */
 export function expertLink(token: string, base: string): string {
