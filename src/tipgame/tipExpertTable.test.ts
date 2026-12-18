@@ -63,3 +63,27 @@ describe('expert table over all tip games', () => {
     expect(duelQuote({ won: 0, draw: 0, lost: 0 })).toBeNull()
   })
 })
+
+describe('a different expert each week', () => {
+  it('lists every week as its own expert: pundit by name, calculator as Experte_date', () => {
+    const g = game('g1', '2026/27', {
+      name: 'Experte',
+      tips: { m1: { home: 2, away: 0 }, m2: { home: 1, away: 1 } },
+      days: { d1: 'Toni' },
+    })
+    const rows = expertTable([g])
+    expect(rows.map((r) => r.name).sort()).toEqual(['Experte_080826', 'Toni'])
+    expect(rows.find((r) => r.name === 'Toni')?.points).toBe(5)
+    expect(rows.find((r) => r.name === 'Experte_080826')?.points).toBe(5)
+  })
+
+  it('keeps a season-long expert with a name of his own as one row', () => {
+    const g = game('g1', '2026/27', { name: 'Bert', tips: { m1: { home: 2, away: 0 }, m2: { home: 1, away: 1 } } })
+    expect(expertTable([g]).map((r) => r.name)).toEqual(['Bert'])
+  })
+
+  it('names the title of the message', () => {
+    const g = game('g1', '2026/27', { name: 'Bert', tips: { m1: { home: 2, away: 0 } } })
+    expect(expertMessage(expertTable([g]), 'Experten der Saison 2026/27').startsWith('🎓 Experten der Saison 2026/27')).toBe(true)
+  })
+})

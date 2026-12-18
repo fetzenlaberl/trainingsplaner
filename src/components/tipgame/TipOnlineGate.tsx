@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
 import { cleanCode, codeFromHash, loadJoined, memberGame, saveJoined, standingsFromData, withJoined, type JoinedGame, type MemberState, type PublicStandings } from '../../tipgame/online'
 import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
-import { expertDayPoints } from '../../tipgame/tipExpert'
+import { expertDayPoints, expertNameOf } from '../../tipgame/tipExpert'
 import { competitionColor, competitionOf, currentDay, jokerOf, kickoffText, matchPoints, maxMatchPoints, started, type Score, type TipGame } from '../../tipgame/tipGame'
 import { inputClass } from '../ui'
 import { teamPlace } from '../../tipgame/fixtures'
@@ -426,7 +426,7 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
               </p>
               {game.expert && expertPoints !== null && day.matches.some((m) => m.result && game.tips[m.id]?.[joined.player]) && (
                 <p className="text-xs text-amber-200">
-                  🎓 Du {points} : {expertPoints} {game.expert.name}
+                  🎓 Du {points} : {expertPoints} {expertNameOf(game, day)}
                   {points > expertPoints ? ' – geschlagen! ✅' : points === expertPoints ? ' – gleichauf 🤝' : ''}
                 </p>
               )}
@@ -456,7 +456,7 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
                     )}
                     {game.expert?.tips[m.id] && (
                       <span className="text-amber-200">
-                        🎓 {game.expert.name}: {game.expert.tips[m.id].home}:{game.expert.tips[m.id].away}
+                        🎓 {expertNameOf(game, day)}: {game.expert.tips[m.id].home}:{game.expert.tips[m.id].away}
                       </span>
                     )}
                   </p>

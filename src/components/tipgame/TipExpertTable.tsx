@@ -11,21 +11,21 @@ const td = 'px-1.5 py-1 tabular-nums sm:px-2'
 const wide = 'hidden sm:table-cell'
 const dec = (n: number) => n.toLocaleString('de-AT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-/** All experts over all tip games: points, points per match and their duels with the players. */
-export function TipExpertTable({ games }: { games: TipGame[] }) {
+/** All experts over all tip games (or, with `season`, of this one tip game – a different expert each week): points, points per match and their duels with the players. */
+export function TipExpertTable({ games, season = false }: { games: TipGame[]; season?: boolean }) {
   const [message, setMessage] = useState(false)
   const rows = expertTable(games)
   if (!rows.length) return null
   return (
-    <section aria-label="Experten-Tabelle" className="flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900 p-3">
+    <section aria-label={season ? 'Experten dieser Saison' : 'Experten-Tabelle'} className="flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900 p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-base font-semibold text-white">🎓 Experten</h3>
-        <span className="text-xs text-slate-400">über alle Tippspiele</span>
+        <h3 className="text-base font-semibold text-white">🎓 {season ? 'Experten dieser Saison' : 'Experten'}</h3>
+        <span className="text-xs text-slate-400">{season ? (games[0]?.season ? `Saison ${games[0].season}` : 'dieses Tippspiel') : 'über alle Tippspiele'}</span>
         <span className="ml-auto flex flex-wrap gap-2">
           <button type="button" className={buttonClass} onClick={() => setMessage(true)}>
             💬 Nachricht
           </button>
-          <button type="button" className={buttonClass} onClick={() => downloadBlob(new Blob([expertCsv(rows)], { type: 'text/csv;charset=utf-8' }), 'tippspiel-experten.csv')}>
+          <button type="button" className={buttonClass} onClick={() => downloadBlob(new Blob([expertCsv(rows)], { type: 'text/csv;charset=utf-8' }), season ? 'tippspiel-experten-saison.csv' : 'tippspiel-experten.csv')}>
             📊 CSV
           </button>
         </span>
@@ -72,9 +72,9 @@ export function TipExpertTable({ games }: { games: TipGame[] }) {
         </table>
       </div>
       <p className="text-xs text-slate-500">
-        Gleiche Namen zählen als ein Experte. Duelle aus Sicht des Experten: gegen jeden Mitspieler an jedem fertigen Spieltag (unentschieden zählt halb in den Prozent). Sortiert nach Ø je Spiel.
+        Gleiche Namen zählen als ein Experte; jede Woche kann ein anderer tippen. Wer nur berechnet wurde, steht als „Experte_Datum“ (Datum des Spieltags) in der Tabelle. Duelle aus Sicht des Experten: gegen jeden Mitspieler an jedem fertigen Spieltag (unentschieden zählt halb in den Prozent). Sortiert nach Ø je Spiel.
       </p>
-      {message && <MessageDialog title="Experten-Tabelle an die Gruppe" initial={expertMessage(rows)} onClose={() => setMessage(false)} />}
+      {message && <MessageDialog title={season ? 'Experten der Saison an die Gruppe' : 'Experten-Tabelle an die Gruppe'} initial={expertMessage(rows, season ? `Experten der Saison${games[0]?.season ? ` ${games[0].season}` : ''}` : undefined)} onClose={() => setMessage(false)} />}
     </section>
   )
 }

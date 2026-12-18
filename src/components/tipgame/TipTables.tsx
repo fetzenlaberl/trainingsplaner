@@ -1,4 +1,5 @@
 import { TipExpertSeason } from './TipExpert'
+import { TipExpertTable } from './TipExpertTable'
 import { useState } from 'react'
 import { rankingMessage } from '../../tipgame/tipFormat'
 import { MessageDialog } from '../MessageDialog'
@@ -110,6 +111,7 @@ export function TipRanking({ game }: { game: TipGame }) {
         {game.rules.difference ? `, Tordifferenz richtig +${game.rules.difference}` : ''} (höchstens {maxMatchPoints(game.rules)}). Bei gleichen Punkten entscheiden Volltreffer, dann die Tendenzen.
       </p>
       <TipExpertSeason game={game} />
+      <TipExpertTable games={[game]} season />
     </div>
   )
 }
