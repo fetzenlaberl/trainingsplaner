@@ -32,7 +32,7 @@ export function QuizPub({ all, data, onChange }: { all: QuizQuestion[]; data: Qu
     const keys = categoryKeys(all)
     function start() {
       try {
-        const quiz = createPubQuiz(createId('quiz'), { teams: list, rounds, perRound, cats, joker }, all, ESTIMATES, Math.random, Date.now())
+        const quiz = createPubQuiz(createId('quiz'), { teams: list, rounds, perRound, cats, joker }, all, data.estimates?.length ? data.estimates : ESTIMATES, Math.random, Date.now())
         onChange((d) => ({ ...d, pub: quiz, lastTeams: quiz.teams }))
         setTeams(null)
         setError('')

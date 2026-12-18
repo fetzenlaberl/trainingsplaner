@@ -14,7 +14,11 @@ export function TipExpertSettings({ game, onChange }: { game: TipGame; onChange:
     <section aria-label="Expertentipp" className="flex flex-col gap-2 rounded-xl border border-slate-700 bg-slate-900 p-3">
       <h3 className="text-sm font-semibold text-white">🎓 Expertentipp</h3>
       <label className="flex min-h-10 items-center gap-2 text-sm text-slate-200">
-        <input type="checkbox" className="h-5 w-5 accent-amber-500" checked={!!expert} onChange={(e) => onChange(withExpertOn(game, e.target.checked, clock()))} />
+        <input type="checkbox" className="h-5 w-5 accent-amber-500" checked={!!expert} onChange={(e) => {
+            const tips = Object.keys(expert?.tips ?? {}).length
+            if (!e.target.checked && tips && !window.confirm(`Experten ausschalten? Seine ${tips} Tipps werden gelöscht und fehlen dann auch in der Experten-Tabelle der Hall of Fame. (Oben „↶ Rückgängig“ holt sie zurück, solange die Seite offen ist.)`)) return
+            onChange(withExpertOn(game, e.target.checked, clock()))
+          }} />
         Gegen einen Experten tippen – jede Runde zeigt, wer ihn geschlagen hat
       </label>
       {expert && (

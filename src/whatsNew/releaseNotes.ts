@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-18j',
+    title: 'Quiz-Fragen hochladen, Experten-Tabelle',
+    items: [
+      '📂 Eigene Quizfragen aus einer Datei laden – CSV aus Excel, PDF oder gespeicherte Fragen, mit Vorschau und Vorlage zum Ausfüllen.',
+      '🔢 Eigene Schätzfragen für den Gleichstand im Kantinenquiz.',
+      '🎓 Experten-Tabelle über alle Tippspiele in der Hall of Fame: Punkte, Schnitt und Duelle gegen die Runde.',
+    ],
+  },
+  {
     id: '2026-12-18i',
     title: 'Spieler im Fokus: Videos, Erinnerung, Diktat',
     items: [
