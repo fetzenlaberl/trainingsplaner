@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { canKeepOnline, sixesOnline, type OnlineRound, type OnlineTurn, type PublicTable } from '../../schocken/online'
-import { throwValue } from '../../schocken/rules'
+import { canCallBelly, canKeepOnline, sixesOnline, type OnlineRound, type OnlineTurn, type PublicTable } from '../../schocken/online'
+import { euro, throwValue } from '../../schocken/rules'
 import { turnRoll } from '../../schocken/dice'
 import { buttonClass } from '../ui'
 import { Cup } from './SchockenDice'
@@ -38,15 +38,20 @@ export function OnlineTurnRows({ round: r, name, members, me }: { round: OnlineR
 }
 
 /** The dice of the player whose turn it is, with the buttons (for the own turn or the host's "für … würfeln"). */
-export function OnlineTurnPanel({ round: r, who, busy, onAct }: { round: OnlineRound; who: string; busy: boolean; onAct: (action: OnlineAction, keep: boolean[]) => Promise<boolean> }) {
+export function OnlineTurnPanel({ round: r, who, busy, onAct }: { round: OnlineRound; who: string; busy: boolean; onAct: (action: OnlineAction, keep: boolean[]) => Promise<true | string> }) {
   const [pick, setPick] = useState<boolean[]>([false, false, false])
+  // the answer of the last action stays until the next tap (polling must not wipe it)
+  const [problem, setProblem] = useState('')
   const [shake, setShake] = useState(0)
   const turn = r.turns[r.index]
   if (!turn) return null
   const sixes = sixesOnline(r)
 
   async function act(action: OnlineAction) {
-    if (await onAct(action, pick)) {
+    setProblem('')
+    const answer = await onAct(action, pick)
+    if (answer !== true) setProblem(answer)
+    else {
       setPick([false, false, false])
       if (action === 'roll') {
         setShake((s) => s + 1)
@@ -92,6 +97,12 @@ export function OnlineTurnPanel({ round: r, who, busy, onAct }: { round: OnlineR
           {r.rules.keep === 'ones' ? ' (nur Einser)' : ''}.
         </p>
       )}
+      {canCallBelly(r) && (
+        <button type="button" disabled={busy} className={`${buttonClass} bg-amber-800 hover:bg-amber-700`} onClick={() => void act('belly')}>
+          🔪 Bauchstich ansagen
+        </button>
+      )}
+      {r.belly && r.index === 0 && turn.throws === 0 && <p className="text-center text-sm text-amber-200">Bauchstich: jeder genau ein Wurf, alles zählt als „aus der Hand“.</p>}
       <div className="flex flex-wrap justify-center gap-2">
         <button type="button" disabled={busy || turn.throws >= r.limit} className={`${buttonClass} bg-emerald-700 px-6 py-3 text-lg hover:bg-emerald-600`} onClick={() => void act('roll')}>
           {busy ? '🎲 …' : '🎲 Würfeln'}
@@ -108,6 +119,11 @@ export function OnlineTurnPanel({ round: r, who, busy, onAct }: { round: OnlineR
         )}
       </div>
       {turn.mustRoll && <p className="text-sm text-amber-200">Getauscht – jetzt noch einmal würfeln.</p>}
+      {problem && (
+        <p role="alert" className="rounded bg-red-950/60 px-2 py-1 text-center text-sm text-red-200">
+          {problem}
+        </p>
+      )}
     </section>
   )
 }
@@ -135,6 +151,7 @@ export function OnlineTableSummary({ table: t, me }: { table: PublicTable; me?: 
           </li>
         ))}
       </ul>
+      {t.cash && t.cash.length > 0 && <OnlineCash table={t} me={me} />}
       {t.log.length > 0 && (
         <ul className="flex flex-col gap-0.5 border-t border-slate-800 pt-2 text-xs text-slate-400" aria-label="Letzte Runden">
           {t.log.map((l, i) => (
@@ -144,6 +161,61 @@ export function OnlineTableSummary({ table: t, me }: { table: PublicTable; me?: 
           ))}
         </ul>
       )}
+    </section>
+  )
+}
+
+/** "💶 Kasse": penalties of tonight and open amounts per player (only to look at; paying stays with the host). */
+function OnlineCash({ table: t, me }: { table: PublicTable; me?: string }) {
+  const cash = t.cash ?? []
+  const name = (id: string) => t.players.find((p) => p.id === id)?.name ?? '?'
+  const sau = cash.reduce((n, c) => n + c.sau, 0)
+  const drinks = cash.reduce((n, c) => n + c.drinks, 0)
+  const mine = cash.find((c) => c.id === me)
+  return (
+    <section aria-label="Kasse" className="flex flex-col gap-1 border-t border-slate-800 pt-2">
+      <b className="text-sm text-white">💶 Kasse</b>
+      {me && (
+        <p className="text-sm text-slate-300">
+          {mine && mine.open + mine.earlier > 0 ? (
+            <>
+              Du hast <b className="text-amber-200">{euro(mine.open + mine.earlier)}</b> offen
+              {mine.earlier > 0 ? ` (davon ${euro(mine.earlier)} von früher)` : ''}.
+            </>
+          ) : (
+            'Bei dir ist nichts offen.'
+          )}
+        </p>
+      )}
+      <table className="w-full text-xs text-slate-300 sm:text-sm">
+        <thead>
+          <tr className="text-left text-slate-500">
+            <th className="py-0.5 pr-1 font-normal">Name</th>
+            <th className="px-1 text-right font-normal">🐷 Sau</th>
+            <th className="px-1 text-right font-normal">🍺 Getränke</th>
+            <th className="pl-1 text-right font-normal">offen</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cash.map((c) => (
+            <tr key={c.id} className={c.id === me ? 'font-semibold text-white' : ''}>
+              <td className="max-w-24 truncate py-0.5 pr-1">{name(c.id)}</td>
+              <td className="px-1 text-right tabular-nums">{c.sau ? euro(c.sau) : ''}</td>
+              <td className="px-1 text-right tabular-nums">{c.drinks ? euro(c.drinks) : ''}</td>
+              <td className="pl-1 text-right tabular-nums text-amber-200">{c.open + c.earlier ? euro(c.open + c.earlier) : '✓'}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="border-t border-slate-800 text-slate-400">
+            <td className="py-0.5 pr-1">Heute</td>
+            <td className="px-1 text-right tabular-nums">{euro(sau)}</td>
+            <td className="px-1 text-right tabular-nums">{euro(drinks)}</td>
+            <td />
+          </tr>
+        </tfoot>
+      </table>
+      <p className="text-xs text-slate-500">„offen“ zählt auch frühere Abende. Bezahlen trägt der Gastgeber ein.</p>
     </section>
   )
 }

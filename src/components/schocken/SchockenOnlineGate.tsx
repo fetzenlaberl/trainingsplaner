@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
 import { cleanCode, codeFromHash, loadJoined, saveJoined, withJoined, type JoinedTable } from '../../schocken/online'
-import { onlineConfig, OnlineError, rpc } from '../../schocken/onlineApi'
+import { actionError, onlineConfig, OnlineError, rpc } from '../../schocken/onlineApi'
 import { inputClass } from '../ui'
 import { OnlineTableSummary, OnlineTurnPanel, OnlineTurnRows } from './SchockenOnlineParts'
 import { SCHOCK_OPEN_EVENT, useSchockTable, type OnlineAction } from './useSchockTable'
@@ -163,7 +163,7 @@ function JoinForm({ initialCode, onOpen }: { initialCode: string; onOpen: (j: Jo
 /** The table of a member: discs, the round live, and the dice when it is the own turn. */
 function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }) {
   const load = useCallback((since: number | null) => rpc('schock_state', { p_table: joined.table, p_token: joined.token, p_since: since }), [joined.table, joined.token])
-  const { state, error, accept, setError } = useSchockTable(load)
+  const { state, error, accept } = useSchockTable(load)
   const [busy, setBusy] = useState(false)
   const round = state?.round ?? null
   const table = state?.table ?? null
@@ -177,14 +177,14 @@ function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }
     if (turnKey) navigator.vibrate?.([60, 60, 60])
   }, [turnKey])
 
-  async function act(action: OnlineAction, keep: boolean[]): Promise<boolean> {
+  async function act(action: OnlineAction, keep: boolean[]): Promise<true | string> {
     setBusy(true)
     try {
       accept(await rpc('schock_act', { p_table: joined.table, p_token: joined.token, p_action: action, p_round: state?.roundNo ?? 0, p_keep: keep }))
       return true
     } catch (err) {
-      if (err instanceof OnlineError) setError(err)
-      return false
+      const e = actionError(err, action)
+      return e instanceof OnlineError ? e.message : 'Das hat online nicht geklappt.'
     } finally {
       setBusy(false)
     }

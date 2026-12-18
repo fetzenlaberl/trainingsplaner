@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { tableStateFrom, type TableState } from '../../schocken/online'
 import { OnlineError, pollDelay } from '../../schocken/onlineApi'
 
-export type OnlineAction = 'roll' | 'sixes' | 'finish'
+export type OnlineAction = 'roll' | 'sixes' | 'finish' | 'belly'
 
 export const SCHOCK_OPEN_EVENT = 'trainingsplaner:schock-online'
 

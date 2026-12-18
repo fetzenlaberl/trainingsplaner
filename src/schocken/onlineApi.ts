@@ -1,6 +1,6 @@
 // Online-Schocken: calls the database functions of supabase/schocken.sql.
 
-import { createRpc } from '../online/rpc'
+import { createRpc, OnlineError } from '../online/rpc'
 
 export { onlineConfig, OnlineError } from '../online/rpc'
 
@@ -27,10 +27,18 @@ const MESSAGES: Record<string, string> = {
   sixes: 'Tauschen geht nur mit zwei oder drei Sechsern aus dem letzten Wurf.',
   first: 'Erst einmal würfeln.',
   'must-roll': 'Nach dem Tauschen noch einmal würfeln.',
+  belly: 'Bauchstich geht nur vor dem ersten Wurf des Starters.',
 }
 
 /** Calls one database function of supabase/schocken.sql. */
 export const rpc = createRpc(MESSAGES)
+
+/** An old server (schocken.sql not run again) does not know the action "belly" and answers "data". */
+export function actionError(err: unknown, action: string): unknown {
+  return err instanceof OnlineError && err.code === 'data' && action === 'belly'
+    ? new OnlineError('update', 'Der Online-Tisch kennt den Bauchstich noch nicht – der Gastgeber muss supabase/schocken.sql in Supabase noch einmal ausführen.')
+    : err
+}
 
 /** Polling: fast while the page is visible, slow in the background. */
 export const pollDelay = () => (typeof document !== 'undefined' && document.visibilityState === 'hidden' ? 15000 : 2000)

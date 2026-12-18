@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-18e',
+    title: 'Online-Schocken: Bauchstich und Kasse',
+    items: [
+      '🔪 Am Online-Tisch sagt der Starter den Bauchstich am eigenen Handy an – das Gerät des Gastgebers übernimmt ihn von selbst.',
+      '💶 Jeder sieht am Handy die Kasse: Strafen von heute und was noch offen ist, auch von früheren Abenden.',
+      'Gastgeber: supabase/schocken.sql einmal neu in Supabase ausführen.',
+    ],
+  },
+  {
     id: '2026-12-18d',
     title: 'Tippspiel: ewige Tabelle',
     items: [

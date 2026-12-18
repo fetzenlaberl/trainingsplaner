@@ -387,6 +387,12 @@ begin
       end if;
     end loop;
     v_turn := v_turn || jsonb_build_object('dice', to_jsonb(v_dice), 'kept', to_jsonb(v_kept), 'served', false, 'mustRoll', true);
+  elsif p_action = 'belly' then
+    -- Bauchstich: only the starter (or the host for them) before the first throw; one throw each
+    if v_idx <> 0 or v_throws > 0 or coalesce((v_r ->> 'belly')::boolean, false) then
+      return jsonb_build_object('error', 'belly');
+    end if;
+    v_r := v_r || '{"belly": true, "limit": 1, "called": true}'::jsonb;
   elsif p_action = 'finish' then
     if v_throws = 0 then
       return jsonb_build_object('error', 'first');

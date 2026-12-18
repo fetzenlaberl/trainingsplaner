@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createId } from '../../teams/match'
 import { QrCode } from '../../share/QrCode'
 import { bookDiceRound, diceRoundFrom, previewDiceRound, type DiceRules } from '../../schocken/dice'
-import { playerName, throwOrder, type Evening } from '../../schocken/evening'
+import { playerName, setBelly, throwOrder, type CashEntry, type Evening } from '../../schocken/evening'
 import { joinLink, publicTable, roundRequest, type OnlineRound } from '../../schocken/online'
-import { onlineConfig, OnlineError, rpc } from '../../schocken/onlineApi'
+import { actionError, onlineConfig, OnlineError, rpc } from '../../schocken/onlineApi'
 import { buttonClass } from '../ui'
 import { OnlineTurnPanel, OnlineTurnRows } from './SchockenOnlineParts'
 import { useSchockTable, type OnlineAction } from './useSchockTable'
@@ -12,7 +12,7 @@ import { useSchockTable, type OnlineAction } from './useSchockTable'
 type Change = (change: (e: Evening) => Evening) => boolean
 
 /** "🌐 Online-Tisch öffnen" (only when the online functions are set up). */
-export function SchockenOnlineOpen({ evening: e, disabled, onChange }: { evening: Evening; disabled: boolean; onChange: Change }) {
+export function SchockenOnlineOpen({ evening: e, earlier, disabled, onChange }: { evening: Evening; earlier: CashEntry[]; disabled: boolean; onChange: Change }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   if (!onlineConfig()) return null
@@ -21,7 +21,7 @@ export function SchockenOnlineOpen({ evening: e, disabled, onChange }: { evening
     setBusy(true)
     setError('')
     try {
-      const a = await rpc<{ id: string; code: string; key: string }>('schock_publish', { p_data: publicTable(e) })
+      const a = await rpc<{ id: string; code: string; key: string }>('schock_publish', { p_data: publicTable(e, earlier) })
       onChange((x) => ({ ...x, online: { id: a.id, code: a.code, key: a.key } }))
     } catch (err) {
       setError(err instanceof OnlineError ? err.message : 'Das hat nicht geklappt.')
@@ -48,11 +48,11 @@ export function SchockenOnlineOpen({ evening: e, disabled, onChange }: { evening
  * Publishes discs, middle and log after every change of the evening (also once a section has
  * ended, when the round panel is gone).
  */
-export function SchockenOnlineSync({ evening: e }: { evening: Evening }) {
+export function SchockenOnlineSync({ evening: e, earlier }: { evening: Evening; earlier: CashEntry[] }) {
   const online = e.online!
   const [error, setError] = useState('')
-  // Publish discs, middle and log after every change of the evening.
-  const data = JSON.stringify(publicTable(e))
+  // Publish discs, middle, log and cash after every change of the evening.
+  const data = JSON.stringify(publicTable(e, earlier))
   const sent = useRef<string | null>(null)
   useEffect(() => {
     if (sent.current === data) return
@@ -73,6 +73,24 @@ export function SchockenOnlineSync({ evening: e }: { evening: Evening }) {
       🌐 {error}
     </p>
   ) : null
+}
+
+/** Bauchstich calls already taken over, per table: round number (on this device, also after reloading the page). */
+const ADOPTED_KEY = 'trainingsplaner.schockBellyAdopted'
+const adoptedRound = (table: string): number | null => {
+  try {
+    const v = (JSON.parse(localStorage.getItem(ADOPTED_KEY) ?? '{}') as Record<string, unknown>)[table]
+    return typeof v === 'number' ? v : null
+  } catch {
+    return null
+  }
+}
+const markAdopted = (table: string, round: number) => {
+  try {
+    localStorage.setItem(ADOPTED_KEY, JSON.stringify({ [table]: round }))
+  } catch {
+    // storage blocked: only a reload could take the call over once more
+  }
 }
 
 const sameOrder = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i])
@@ -103,6 +121,28 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
   }
 
   const startRemote = (x: Evening) => call('schock_start_round', { p_round: x.ended ? null : roundRequest(x, rules) })
+
+  // Bauchstich at the table and on this device stay in step: announced on the starter's phone, the
+  // evening takes it over; changed here before anybody threw, the round at the server starts again.
+  const round0 = state?.round ?? null
+  const roundNo = state?.roundNo ?? 0
+  const handled = useRef('')
+  const tableId = online.id
+  const orderFits = !!round0 && !e.ended && sameOrder(round0.order, throwOrder(e))
+  const bellyKey = orderFits && round0 && round0.belly !== e.belly ? `${roundNo}-${round0.belly}-${e.belly}` : ''
+  const adopt = !!round0?.called && !!round0?.belly && !e.belly
+  const untouched = !!round0 && round0.turns.every((t) => t.throws === 0)
+  useEffect(() => {
+    if (!bellyKey || handled.current === bellyKey) return
+    if (adopt && adoptedRound(tableId) !== roundNo) {
+      markAdopted(tableId, roundNo)
+      onChange((x) => setBelly(x, true, Date.now()))
+      return
+    }
+    if (!untouched) return
+    handled.current = bellyKey
+    rpc('schock_start_round', { p_table: online.id, p_key: online.key, p_round: roundRequest(e, rules) }).then(accept, (err: unknown) => err instanceof OnlineError && setError(err))
+  }, [bellyKey, adopt, untouched, roundNo, tableId, e, rules, online.id, online.key, onChange, accept, setError])
 
   function close() {
     void rpc('schock_unpublish', { p_table: online.id, p_key: online.key }).catch(() => undefined)
@@ -155,7 +195,18 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
       void startRemote(box.next)
   }
 
-  const act = (action: OnlineAction, keep: boolean[]) => call('schock_act', { p_action: action, p_round: state?.roundNo ?? 0, p_keep: keep })
+  async function act(action: OnlineAction, keep: boolean[]): Promise<true | string> {
+    setBusy(true)
+    try {
+      accept(await rpc('schock_act', { p_table: online.id, p_key: online.key, p_action: action, p_round: state?.roundNo ?? 0, p_keep: keep }))
+      return true
+    } catch (err) {
+      const x = actionError(err, action)
+      return x instanceof OnlineError ? x.message : 'Das hat online nicht geklappt.'
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-3">

@@ -5,7 +5,7 @@
 // Everything here is plain data handling; the network is onlineApi.ts.
 
 import { diceRulesFrom, startRound, type DiceRound, type DiceRules, type DiceTurn } from './dice'
-import { activeIds, type Evening } from './evening'
+import { activeIds, type CashEntry, type Evening } from './evening'
 
 export const HASH_KEY = 'schockrunde'
 const CODE_RE = /^[A-Z0-9]{6}$/
@@ -64,13 +64,48 @@ export interface PublicTable {
   roundCount: number
   /** newest first */
   log: string[]
+  /** Cash of the players (only who has something): penalties of tonight and open amounts */
+  cash?: PublicCash[]
+}
+
+export interface PublicCash {
+  /** player id of tonight */
+  id: string
+  /** penalties tonight in cents: into the Sau / for drinks */
+  sau: number
+  drinks: number
+  /** not paid yet: from tonight and from earlier evenings */
+  open: number
+  earlier: number
+}
+
+const nameKey = (s: string) => s.trim().toLocaleLowerCase('de')
+
+/** Penalties of tonight per player and what each still owes from earlier evenings (matched by name). */
+export function publicCash(e: Evening, earlierEntries: CashEntry[] = []): PublicCash[] {
+  const earlier = new Map<string, number>()
+  for (const x of earlierEntries) if (!x.paid) earlier.set(nameKey(x.name), (earlier.get(nameKey(x.name)) ?? 0) + x.cents)
+  return e.players
+    .map((p) => {
+      const own = e.ledger.filter((x) => x.playerId === p.id)
+      const sum = (list: CashEntry[]) => list.reduce((n, x) => n + x.cents, 0)
+      return {
+        id: p.id,
+        sau: sum(own.filter((x) => x.fund === 'sau')),
+        drinks: sum(own.filter((x) => x.fund === 'drinks')),
+        open: sum(own.filter((x) => !x.paid)),
+        earlier: earlier.get(nameKey(p.name)) ?? 0,
+      }
+    })
+    .filter((c) => c.sau || c.drinks || c.open || c.earlier)
 }
 
 const LOG_LINES = 6
 
-/** What the host publishes: no cash, no penalties, no history. */
-export function publicTable(e: Evening): PublicTable {
+/** What the host publishes: discs, last results and the cash of the players (no movements, no history). */
+export function publicTable(e: Evening, earlierEntries: CashEntry[] = []): PublicTable {
   const active = activeIds(e)
+  const cash = publicCash(e, earlierEntries)
   return {
     date: e.date,
     players: e.players.map((p) => ({ id: p.id, name: p.name, discs: p.discs, active: active.includes(p.id) })),
@@ -83,6 +118,7 @@ export function publicTable(e: Evening): PublicTable {
     ended: e.ended,
     roundCount: e.roundCount,
     log: e.log.slice(-LOG_LINES).reverse(),
+    ...(cash.length ? { cash } : {}),
   }
 }
 
@@ -107,6 +143,13 @@ export function publicTableFrom(v: unknown): PublicTable | null {
     ended: o.ended === true,
     roundCount: num(o.roundCount),
     log: Array.isArray(o.log) ? o.log.filter((l): l is string => typeof l === 'string') : [],
+    ...(Array.isArray(o.cash)
+      ? {
+          cash: o.cash
+            .filter((c): c is Record<string, unknown> => !!c && typeof c === 'object' && typeof (c as { id?: unknown }).id === 'string')
+            .map((c) => ({ id: c.id as string, sau: num(c.sau), drinks: num(c.drinks), open: num(c.open), earlier: num(c.earlier) })),
+        }
+      : {}),
   }
 }
 
@@ -114,7 +157,8 @@ export function publicTableFrom(v: unknown): PublicTable | null {
 
 /** A turn as the server sends it: finished throws of others can come covered. */
 export type OnlineTurn = DiceTurn & { hidden?: boolean }
-export type OnlineRound = Omit<DiceRound, 'turns'> & { turns: OnlineTurn[] }
+/** `called`: Bauchstich announced at the table (by the starter's phone), not by the host's evening. */
+export type OnlineRound = Omit<DiceRound, 'turns'> & { turns: OnlineTurn[]; called?: true }
 
 const dieList = (v: unknown) => (Array.isArray(v) && v.length === 3 ? v.map((d) => (typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6 ? d : 0)) : [0, 0, 0])
 
@@ -144,8 +188,12 @@ export function onlineRoundFrom(v: unknown): OnlineRound | null {
     index: Math.min(turns.length, Math.max(0, num(r.index))),
     revealed: r.revealed === true,
     rules: diceRulesFrom(r.rules),
+    ...(r.called === true ? { called: true as const } : {}),
   }
 }
+
+/** Bauchstich can be announced now: starter's turn, nothing thrown yet. */
+export const canCallBelly = (r: OnlineRound) => !r.belly && r.index === 0 && !!r.turns[0] && r.turns[0].throws === 0 && !r.turns[0].done
 
 export interface TableState {
   version: number

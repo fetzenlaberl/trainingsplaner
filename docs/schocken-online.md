@@ -14,7 +14,11 @@ Mehr braucht es nicht: Die App kennt Adresse und Schlüssel schon über die Repo
 - **Würfeln**: Der Gastgeber startet die Runde. Wer dran ist, würfelt am eigenen Handy („Du bist dran!“, Vibration). **Der Server würfelt** (Zufallszahlen in der Datenbank) und prüft Reihenfolge, Wurfgrenze, Beiseitelegen und Sechser-Tauschen – niemand kann am eigenen Handy schummeln. Verdeckte Würfe der anderen sieht man als Becher, bis alle fertig sind; dann deckt der Server von selbst auf.
 - **Buchen**: Beim Gastgeber steht danach der bekannte Satz („Ben bekommt 6 Scheiben aus der Mitte.“) und „Runde buchen“. Gebucht wird mit denselben Regeln wie bisher; die nächste Runde startet von selbst (der Verlierer beginnt).
 - **Ohne Handy**: Für Spieler ohne eigenes Handy würfelt der Gastgeber (Würfel-Feld erscheint direkt). Bei Spielern mit Handy (📱) gibt es „Für … würfeln“, falls jemand nicht reagiert.
-- **Rückgängig, Bauchstich, Mitwürfeln** beim Gastgeber ändern die Runde – dann zeigt der Tisch „Runde neu starten“.
+- **Bauchstich**: Wer die Runde beginnt, sagt ihn vor dem ersten Wurf am eigenen Handy an („🔪 Bauchstich ansagen“); für Spieler ohne Handy der Gastgeber. Das Gerät des Gastgebers übernimmt die Ansage von selbst. Ändert der Gastgeber den Bauchstich an seinem Gerät, bevor jemand gewürfelt hat, startet die Runde von selbst neu.
+- **Kasse**: In der Tischübersicht sieht jeder „💶 Kasse“ – Strafen von heute (Sau/Getränke) und was offen ist, auch von früheren Abenden. Bezahlen trägt nur der Gastgeber ein.
+- **Rückgängig und Mitwürfeln** beim Gastgeber ändern die Runde – dann zeigt der Tisch „Runde neu starten“.
 - Alle Geräte fragen alle 2 Sekunden nach Neuem (im Hintergrund alle 15 Sekunden) und laden nur Änderungen. „Online-Tisch schließen“ löscht den Tisch am Server; Tische ohne Änderung seit 3 Tagen räumt der Server selbst weg.
 
-Spätere Phasen: O3 Bauchstich/Kasse online, O4 Einladung und Statistik.
+**Nach einem Update** (z. B. Phase O3 mit dem Bauchstich am Handy): `supabase/schocken.sql` noch einmal ganz in den SQL Editor einfügen und „Run“ drücken. Bis dahin meldet die App beim Ansagen am Handy, dass das Server-Update fehlt.
+
+Spätere Phase: O4 Einladung und Statistik.

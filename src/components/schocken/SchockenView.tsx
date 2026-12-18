@@ -74,7 +74,7 @@ export function SchockenView() {
           )}
           {tab === 'game' &&
             (e ? (
-              <SchockenRound evening={e} diceRules={data.diceRules ?? DEFAULT_DICE_RULES} onChange={updateEvening} />
+              <SchockenRound evening={e} earlier={data.entries} diceRules={data.diceRules ?? DEFAULT_DICE_RULES} onChange={updateEvening} />
             ) : (
               <section className="flex flex-col gap-3 rounded-lg border border-slate-700 bg-slate-900 p-3">
                 <b className="text-lg text-white">Neuer Abend</b>

@@ -16,6 +16,7 @@ import {
   undo,
   type Evening,
   type SchockThrow,
+  type CashEntry,
 } from '../../schocken/evening'
 import { roundFits, roundStarted, type DiceRules } from '../../schocken/dice'
 import { QUICK_ROLLS, rollKey, throwValue } from '../../schocken/rules'
@@ -29,7 +30,7 @@ const quickName = (key: string) => {
   return v.kind === 'general' ? key.split('').join('') : v.name.replace('Straße ', '')
 }
 
-export function SchockenRound({ evening: e, diceRules, onChange }: { evening: Evening; diceRules: DiceRules; onChange: (change: (e: Evening) => Evening) => boolean }) {
+export function SchockenRound({ evening: e, earlier = [], diceRules, onChange }: { evening: Evening; earlier?: CashEntry[]; diceRules: DiceRules; onChange: (change: (e: Evening) => Evening) => boolean }) {
   const [bestPick, setBestPick] = useState('')
   const [worstPick, setWorstPick] = useState('')
   const [roll, setRoll] = useState('')
@@ -108,7 +109,7 @@ export function SchockenRound({ evening: e, diceRules, onChange }: { evening: Ev
 
   return (
     <div className="flex flex-col gap-3">
-      {e.online && <SchockenOnlineSync evening={e} />}
+      {e.online && <SchockenOnlineSync evening={e} earlier={earlier} />}
       <section className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <div className="text-xs font-semibold tracking-wide text-amber-300 uppercase">
@@ -224,7 +225,7 @@ export function SchockenRound({ evening: e, diceRules, onChange }: { evening: Ev
               <SchockenOnlineHost evening={e} rules={diceRules} onChange={onChange} />
             ) : (
               <>
-                <SchockenOnlineOpen evening={e} disabled={throwing} onChange={onChange} />
+                <SchockenOnlineOpen evening={e} earlier={earlier} disabled={throwing} onChange={onChange} />
                 <SchockenDice evening={e} rules={diceRules} onChange={onChange} />
               </>
             )
