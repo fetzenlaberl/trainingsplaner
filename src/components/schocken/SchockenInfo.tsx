@@ -5,9 +5,10 @@ import { DEFAULT_DICE_RULES, type DiceRules } from '../../schocken/dice'
 import { euro, ruleTable, type Penalties } from '../../schocken/rules'
 import { buttonClass, inputClass } from '../ui'
 import { Dice } from './SchockenParts'
+import { SchockenOldImport, SchockenRecords, SchockenShare } from './SchockenData'
 
-const th = 'px-2 py-1 text-left font-semibold text-slate-400'
-const td = 'px-2 py-1'
+const th = 'px-1 py-1 text-left font-semibold text-slate-400 sm:px-2'
+const td = 'px-1 py-1 sm:px-2'
 
 /** Results of the running evening and of all evenings so far; ends the evening. */
 export function SchockenStats({ data, onChange }: { data: SchockData; onChange: (change: (d: SchockData) => SchockData) => boolean }) {
@@ -17,18 +18,19 @@ export function SchockenStats({ data, onChange }: { data: SchockData; onChange: 
   const all = allTime(data)
   return (
     <div className="flex flex-col gap-3">
+      <SchockenShare data={data} />
       {e && (
         <section className="flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-900 p-3">
           <b className="text-slate-100">Dieser Abend · {e.roundCount} Runde{e.roundCount === 1 ? '' : 'n'}</b>
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-slate-200">
+            <table className="w-full text-xs text-slate-200 sm:text-sm">
               <thead>
                 <tr>
                   <th className={th}>Name</th>
                   <th className={th} title="Verlorene Runden">Runden</th>
                   <th className={th} title="Verlorene Hälften">Hälften</th>
                   <th className={th} title="Verlorene Partien">Partien</th>
-                  <th className={th} title="Eigene Schock aus">Schock aus</th>
+                  <th className={th} title="Eigene Schock aus">Schock</th>
                   <th className={th}>Offen</th>
                   <th className={th}>Bezahlt</th>
                 </tr>
@@ -71,15 +73,15 @@ export function SchockenStats({ data, onChange }: { data: SchockData; onChange: 
           <p className="text-sm text-slate-400">Noch kein Abend gespielt.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm text-slate-200">
+            <table className="w-full text-xs text-slate-200 sm:text-sm">
               <thead>
                 <tr>
                   <th className={th}>Name</th>
                   <th className={th}>Abende</th>
-                  <th className={th}>Partien verloren</th>
+                  <th className={th}>Partien</th>
                   <th className={th}>Hälften</th>
                   <th className={th}>Runden</th>
-                  <th className={th}>Schock aus</th>
+                  <th className={th}>Schock</th>
                 </tr>
               </thead>
               <tbody>
@@ -111,6 +113,8 @@ export function SchockenStats({ data, onChange }: { data: SchockData; onChange: 
           </details>
         )}
       </section>
+      <SchockenRecords data={data} />
+      <SchockenOldImport data={data} onChange={onChange} />
     </div>
   )
 }

@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-18',
+    title: 'Schocken: teilen, Rekorde, alte Daten',
+    items: [
+      '💬 Ergebnis des Abends als Nachricht an die Runde, 💬 Erinnerung an offene Beträge in der Kasse.',
+      '📄 PDF und 📊 CSV mit Wertung und Kassenbuch.',
+      '🏅 Rekorde über alle Abende – und 📥 die Daten der bisherigen Schocken-App einlesen.',
+    ],
+  },
+  {
     id: '2026-12-17j',
     title: 'Tippspiel: Fetzenlaberl-Logos und Abzeichen',
     items: [

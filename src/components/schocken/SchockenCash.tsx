@@ -4,6 +4,8 @@ import { addMovement, allEntries, balance, changeArchived, drinksToSau, openCent
 import { addEntry, changeEntry, removeEntry, todayText, type CashEntry, type Fund } from '../../schocken/evening'
 import { euro } from '../../schocken/rules'
 import { buttonClass, inputClass } from '../ui'
+import { MessageDialog } from '../MessageDialog'
+import { debtsMessage } from '../../schocken/schockenExport'
 
 const REASONS: { text: string; cents: number; fund: Fund }[] = [
   { text: 'Würfel aus dem Becher', cents: 100, fund: 'sau' },
@@ -37,6 +39,7 @@ export function SchockenCash({ data, onChange }: { data: SchockData; onChange: (
   const [moveReason, setMoveReason] = useState('')
   const [moveDate, setMoveDate] = useState(todayText)
   const [show, setShow] = useState<'open' | 'all'>('open')
+  const [remind, setRemind] = useState(false)
 
   const who = e?.players.some((p) => p.id === person) ? person : (e?.players[0]?.id ?? '')
   const inEvening = new Set(e?.ledger.map((x) => x.id) ?? [])
@@ -120,6 +123,9 @@ export function SchockenCash({ data, onChange }: { data: SchockData; onChange: (
       <section className="flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-900 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <b className="text-slate-100">Kassenbuch</b>
+          <button type="button" className={`${buttonClass} ml-auto`} disabled={openCents(data, 'sau') + openCents(data, 'drinks') === 0} onClick={() => setRemind(true)}>
+            💬 Erinnerung
+          </button>
           <select className={inputClass} aria-label="Anzeigen" value={show} onChange={(ev) => setShow(ev.target.value as 'open' | 'all')}>
             <option value="open">Offen</option>
             <option value="all">Alle</option>
@@ -162,6 +168,7 @@ export function SchockenCash({ data, onChange }: { data: SchockData; onChange: (
             </li>
           ))}
         </ul>
+        {remind && <MessageDialog title="Offene Beträge an die Runde" initial={debtsMessage(data)} onClose={() => setRemind(false)} />}
       </section>
 
       <section className="flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-900 p-3">
