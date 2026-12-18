@@ -6,6 +6,7 @@ import { inputClass } from '../ui'
 import { CompetitionChip, ScoreInput, TeamBadge } from './TipParts'
 import { badgeLookOf, BadgeStyleContext } from './badgeStyle'
 import { Sheet } from './TipOnlineGate'
+import { LinkClosed } from './LinkClosed'
 
 function nowText(): string {
   const d = new Date()
@@ -61,9 +62,13 @@ function ExpertPage({ token }: { token: string }) {
     }
   }, [token, now])
 
+  // Came in through the one-time link: closing never falls back to the main page of the app.
+  const [closed, setClosed] = useState(false)
   function close() {
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
-    window.location.reload()
+    setClosed(true)
+    // Browsers only let a page close a window it opened itself; otherwise the closing page stays.
+    window.close()
   }
 
   async function send() {
@@ -85,6 +90,7 @@ function ExpertPage({ token }: { token: string }) {
     }
   }
 
+  if (closed) return <LinkClosed />
   if (done)
     return (
       <div role="dialog" aria-modal="true" aria-label="Fertig" className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-slate-950 p-6 text-center text-slate-100">

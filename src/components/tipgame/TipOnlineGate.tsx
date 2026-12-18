@@ -11,9 +11,33 @@ import { badgeLookOf, BadgeStyleContext } from './badgeStyle'
 import { TipOnlineRanking } from './TipOnlineRanking'
 import { OPEN_EVENT } from './tipRound'
 import { TipInfoBar } from './TipInfoBar'
+import { LinkClosed } from './LinkClosed'
+
+/** Per tab: this tip window came in through an invitation link. A reload must not drop the player into the main app. */
+const LINK_SESSION = 'trainingsplaner.tipLinkSession'
+function linkSession(): string | null {
+  try {
+    return sessionStorage.getItem(LINK_SESSION)
+  } catch {
+    return null
+  }
+}
+function setLinkSession(value: string | null) {
+  try {
+    if (value === null) sessionStorage.removeItem(LINK_SESSION)
+    else sessionStorage.setItem(LINK_SESSION, value)
+  } catch {
+    // no session storage: only the reload case is lost
+  }
+}
 
 
 type View = { kind: 'join'; code: string } | { kind: 'round'; joined: JoinedGame }
+
+function roundFor(game: string): View {
+  const known = loadJoined().find((j) => j.game === game)
+  return known ? { kind: 'round', joined: known } : { kind: 'join', code: '' }
+}
 
 function viewFor(code: string | null): View {
   const known = code ? loadJoined().find((j) => j.code === code) : undefined
@@ -34,13 +58,15 @@ export function TipOnlineGate() {
     const code = takeCode()
     return code && onlineConfig() ? code : null
   })
-  const [view, setView] = useState<View | null>(() => (start ? viewFor(start) : null))
+  // After a reload of a link window the round (or the "Fertig" page) comes back instead of the main app.
+  const [again] = useState(() => (start ? null : linkSession()))
+  const [view, setView] = useState<View | null>(() => (start ? viewFor(start) : again !== null && again !== '' ? roundFor(again) : null))
   // Came in through the invitation link: closing ends here instead of going on into the Trainingsplaner.
-  const [fromLink, setFromLink] = useState(start !== null)
+  const [fromLink, setFromLink] = useState(start !== null || again !== null)
   // saves the tips still waiting in the open round (set by Round)
   const flushRef = useRef<(() => Promise<boolean>) | null>(null)
   const [closing, setClosing] = useState(false)
-  const [done, setDone] = useState(false)
+  const [done, setDone] = useState(again === '')
   const [reopen, setReopen] = useState<View | null>(null)
   useEffect(() => {
     const onHash = () => {
@@ -63,6 +89,11 @@ export function TipOnlineGate() {
       window.removeEventListener(OPEN_EVENT, onOpen)
     }
   }, [])
+  // remember the link window for reloads: '' = already finished, otherwise the game of the open round
+  useEffect(() => {
+    if (!fromLink) setLinkSession(null)
+    else setLinkSession(done || !view ? '' : view.kind === 'round' ? view.joined.game : 'join')
+  }, [fromLink, done, view])
   /** Saves what is still open, then back to the app or – from the link – close the window if allowed. */
   async function close() {
     setClosing(true)
@@ -83,25 +114,16 @@ export function TipOnlineGate() {
   }
   if (done)
     return (
-      <div role="dialog" aria-modal="true" aria-label="Fertig" className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-4 bg-slate-950 p-6 text-center text-slate-100">
-        <span className="text-5xl" aria-hidden="true">
-          ✅
-        </span>
-        <p className="text-xl font-semibold">Fertig – deine Tipps sind gespeichert.</p>
-        <p className="max-w-sm text-sm text-slate-400">Du kannst dieses Fenster jetzt schließen. Zum Weitertippen einfach wieder den Link aus der Gruppe öffnen.</p>
-        {reopen && (
-          <button
-            type="button"
-            className="min-h-11 rounded-lg bg-slate-800 px-4 text-sm"
-            onClick={() => {
-              setDone(false)
-              setView(reopen.kind === 'round' ? { kind: 'round', joined: loadJoined().find((j) => j.game === reopen.joined.game) ?? reopen.joined } : reopen)
-            }}
-          >
-            ↩ Weiter tippen
-          </button>
-        )}
-      </div>
+      <LinkClosed
+        onAgain={
+          reopen
+            ? () => {
+                setDone(false)
+                setView(reopen.kind === 'round' ? { kind: 'round', joined: loadJoined().find((j) => j.game === reopen.joined.game) ?? reopen.joined } : reopen)
+              }
+            : undefined
+        }
+      />
     )
   if (!view) return null
   return (
