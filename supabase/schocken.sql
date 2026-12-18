@@ -1,16 +1,22 @@
--- Online Schocken ("🌐 Online-Tisch") for the Trainingsplaner.
--- Paste this whole file once into the Supabase SQL Editor (same project as the online tip game)
--- and press "Run". Running it again is safe: it only (re)creates what is missing and replaces the functions.
+-- Online Schocken for the Trainingsplaner.
+-- Paste this whole file once into the Supabase SQL Editor (same
+-- project as the online tip game) and press "Run". Running it again
+-- is safe: it only (re)creates what is missing and replaces the
+-- functions.
 --
--- The server only rolls the dice and checks whose turn it is, how often they may throw and which
--- dice they may put aside. Who wins a round and how many discs move is computed by the host's app
--- (src/schocken/evening.ts), which then publishes the new table state. There are no Schocken rules
--- about discs, halves or the cash here.
+-- The server only rolls the dice and checks whose turn it is, how
+-- often they may throw and which dice they may put aside. Who wins a
+-- round and how many discs move is computed by the host's app
+-- (src/schocken/evening.ts), which then publishes the new table
+-- state. There are no Schocken rules about discs, halves or the cash
+-- here.
 --
--- Nobody reads or writes the tables directly: Row Level Security is on without any policy, and the
--- app only calls the functions below. The host proves itself with a secret key (kept in the app),
--- a fellow player with a device token from schock_join (name + 4-digit PIN). Only hashes are stored.
--- Tables nobody touched for 3 days are removed.
+-- Nobody reads or writes the tables directly: Row Level Security is
+-- on without any policy, and the app only calls the functions below.
+-- The host proves itself with a secret key (kept in the app), a
+-- fellow player with a device token from schock_join (name + 4-digit
+-- PIN). Only hashes are stored. Tables nobody touched for 3 days are
+-- removed.
 
 create extension if not exists pgcrypto with schema extensions;
 
@@ -18,9 +24,11 @@ create table if not exists public.schock_tables (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
   owner_hash text not null,
-  -- what everybody sees: players with discs, middle, half, last results (published by the host)
+  -- what everybody sees: players with discs, middle, half, last
+  -- results (published by the host)
   data jsonb not null,
-  -- the round being thrown (same shape as DiceRound in src/schocken/dice.ts), null between rounds
+  -- the round being thrown (same shape as DiceRound in
+  -- src/schocken/dice.ts), null between rounds
   round jsonb,
   round_no int not null default 0,
   -- raised at every change, so polling devices only download news
@@ -53,7 +61,8 @@ alter table public.schock_members enable row level security;
 alter table public.schock_sessions enable row level security;
 revoke all on public.schock_tables, public.schock_members, public.schock_sessions from public, anon, authenticated;
 
--- ------------------------------------------------------------------ helpers (not callable from the app)
+-- ------------------------------------------------------------------
+-- helpers (not callable from the app)
 
 create or replace function public.schock_hash(p text) returns text
 language sql immutable set search_path = '' as $$
@@ -65,7 +74,8 @@ language sql volatile set search_path = '' as $$
   select translate(encode(extensions.gen_random_bytes(24), 'base64'), '+/=', '-_')
 $$;
 
-/** One die 1–6 from the server's crypto random numbers (no modulo bias). */
+-- One die 1-6 from the server's crypto random numbers (no modulo
+-- bias).
 create or replace function public.schock_die() returns int
 language plpgsql volatile set search_path = '' as $$
 declare
@@ -85,16 +95,15 @@ language sql stable security definer set search_path = '' as $$
   select p_key is not null and exists (select 1 from public.schock_tables t where t.id = p_table and t.owner_hash = public.schock_hash(p_key))
 $$;
 
-/** Player id of a device token, null when unknown. */
+-- Player id of a device token, null when unknown.
 create or replace function public.schock_player(p_table uuid, p_token text) returns text
 language sql stable security definer set search_path = '' as $$
   select s.player_id from public.schock_sessions s where s.table_id = p_table and s.token_hash = public.schock_hash(coalesce(p_token, ''))
 $$;
 
-/**
- * The table as one device sees it. While the round is not revealed and the rules say "hidden",
- * finished throws of other players come without dice ("hidden": true) – only the number of throws shows.
- */
+-- The table as one device sees it. While the round is not revealed
+-- and the rules say "hidden", finished throws of other players come
+-- without dice ("hidden": true) - only the number of throws shows.
 create or replace function public.schock_view(p_table uuid, p_viewer text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -116,12 +125,13 @@ language sql stable security definer set search_path = '' as $$
   from public.schock_tables t where t.id = p_table
 $$;
 
--- ------------------------------------------------------------------ host
+-- ------------------------------------------------------------------
+-- host
 
-/**
- * Puts a table online or updates what everybody sees. Without p_table a new table is created and
- * the answer carries the secret key (only this once). p_data: players [{id, name, discs}], middle, half, …
- */
+-- Puts a table online or updates what everybody sees. Without
+-- p_table a new table is created and the answer carries the secret
+-- key (only this once). p_data: players [{id, name, discs}], middle,
+-- half, ...
 create or replace function public.schock_publish(p_data jsonb, p_table uuid default null, p_key text default null) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -155,10 +165,9 @@ begin
 end
 $$;
 
-/**
- * Starts the next round (or clears it with p_round null). The host's app sends the order, the limit,
- * Bauchstich and the dice rules; the turns always start empty here.
- */
+-- Starts the next round (or clears it with p_round null). The host's
+-- app sends the order, the limit, Bauchstich and the dice rules; the
+-- turns always start empty here.
 create or replace function public.schock_start_round(p_table uuid, p_key text, p_round jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -199,7 +208,7 @@ begin
 end
 $$;
 
-/** Takes the table offline (members are logged out). */
+-- Takes the table offline (members are logged out).
 create or replace function public.schock_unpublish(p_table uuid, p_key text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 begin
@@ -211,12 +220,12 @@ begin
 end
 $$;
 
--- ------------------------------------------------------------------ everybody at the table
+-- ------------------------------------------------------------------
+-- everybody at the table
 
-/**
- * Joins a table with the code, the own name (as the host entered it for the evening) and a PIN.
- * Same name + same PIN on another phone works too. 5 wrong PINs lock the name for 15 minutes.
- */
+-- Joins a table with the code, the own name (as the host entered it
+-- for the evening) and a PIN. Same name + same PIN on another phone
+-- works too. 5 wrong PINs lock the name for 15 minutes.
 create or replace function public.schock_join(p_code text, p_name text, p_pin text) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -261,10 +270,9 @@ begin
 end
 $$;
 
-/**
- * The table for a member (token) or the host (key). With p_since = the version the device already
- * has, the answer is only {"version": …, "same": true}.
- */
+-- The table for a member (token) or the host (key). With p_since =
+-- the version the device already has, the answer is only {"version":
+-- ..., "same": true}.
 create or replace function public.schock_state(p_table uuid, p_token text default null, p_key text default null, p_since int default null) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -288,12 +296,12 @@ begin
 end
 $$;
 
-/**
- * One step of the player whose turn it is: "roll" (p_keep = three booleans: dice to put aside
- * before this throw), "sixes" (turn two/three sixes into ones) or "finish". The host (key) may act
- * for the player whose turn it is, e.g. for somebody without a phone. p_round guards against a
- * double tap reaching an already newer round. When the last player is done, the round is revealed.
- */
+-- One step of the player whose turn it is: "roll" (p_keep = three
+-- booleans: dice to put aside before this throw), "sixes" (turn
+-- two/three sixes into ones) or "finish". The host (key) may act for
+-- the player whose turn it is, e.g. for somebody without a phone.
+-- p_round guards against a double tap reaching an already newer
+-- round. When the last player is done, the round is revealed.
 create or replace function public.schock_act(p_table uuid, p_action text, p_round int, p_token text default null, p_key text default null, p_keep jsonb default null) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -388,7 +396,8 @@ begin
     end loop;
     v_turn := v_turn || jsonb_build_object('dice', to_jsonb(v_dice), 'kept', to_jsonb(v_kept), 'served', false, 'mustRoll', true);
   elsif p_action = 'belly' then
-    -- Bauchstich: only the starter (or the host for them) before the first throw; one throw each
+    -- Bauchstich: only the starter (or the host for them) before the
+    -- first throw; one throw each
     if v_idx <> 0 or v_throws > 0 or coalesce((v_r ->> 'belly')::boolean, false) then
       return jsonb_build_object('error', 'belly');
     end if;
@@ -422,7 +431,8 @@ begin
 end
 $$;
 
--- ------------------------------------------------------------------ who may call what
+-- ------------------------------------------------------------------
+-- who may call what
 
 revoke execute on function public.schock_hash(text), public.schock_secret(), public.schock_die(), public.schock_is_owner(uuid, text), public.schock_player(uuid, text), public.schock_view(uuid, text),
   public.schock_publish(jsonb, uuid, text), public.schock_start_round(uuid, text, jsonb), public.schock_unpublish(uuid, text),
