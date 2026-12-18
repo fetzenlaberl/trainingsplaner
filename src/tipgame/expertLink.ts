@@ -112,6 +112,32 @@ export function applyExpertPull(game: TipGame, pull: ExpertPull | null | undefin
   return { game: { ...game, expert: { ...base, tips, ...(Object.keys(days).length ? { days } : {}), ...(fetched ? { fetched } : {}) }, updatedAt: now }, changed, name: last }
 }
 
+/** What the server holds of the tips sent over expert links, compared with this tip game (diagnosis). */
+export interface ExpertPullReport {
+  /** Tips on the server */
+  total: number
+  /** … that belong to a match of this tip game */
+  known: number
+  /** … whose match does not exist here any more (e.g. the matches were put in again) */
+  unknown: number
+  /** … that differ from the expert tip in this tip game (they would be taken over) */
+  differing: number
+  /** Who sent them */
+  names: string[]
+}
+
+export function reportExpertPull(game: TipGame, pull: ExpertPull | null | undefined): ExpertPullReport {
+  const matchIds = new Set(game.days.flatMap((d) => d.matches.map((m) => m.id)))
+  const tips = (pull?.tips ?? []).filter((t) => t && typeof t.m === 'string')
+  const known = tips.filter((t) => matchIds.has(t.m))
+  const differing = known.filter((t) => {
+    const own = game.expert?.tips[t.m]
+    return !own || own.home !== t.h || own.away !== t.a
+  })
+  const names = [...new Set(tips.map((t) => (typeof t.n === 'string' ? t.n.trim() : '') || (typeof pull?.name === 'string' ? pull.name.trim() : '')).filter(Boolean))]
+  return { total: tips.length, known: known.length, unknown: tips.length - known.length, differing: differing.length, names }
+}
+
 // ---------------------------------------------------------------- expert page
 
 /** What the server answers when the link is opened. */
