@@ -702,6 +702,18 @@ describe('version 69: pressing marks', () => {
   })
 })
 
+describe('version 70: adjustable funnel', () => {
+  it('keeps funnel sizes, drops the usual ones and keeps odd ones in range', () => {
+    const marks = { funnel: 'center' as const, funnelDepth: 52.5, funnelEnd: 0, funnelWidth: 7.32 }
+    expect(parseDrill(serializeDrill({ ...drill, pitch: { ...drill.pitch, marks } })).pitch.marks).toEqual(marks)
+    const raw = JSON.parse(serializeDrill({ ...drill, pitch: { ...drill.pitch, marks } }))
+    raw.pitch.marks = { funnel: 'wide', funnelDepth: 500, funnelEnd: 16.5, funnelWidth: 'x' }
+    expect(parseDrill(JSON.stringify(raw)).pitch.marks).toEqual({ funnel: 'wide', funnelDepth: 52.5 })
+    raw.pitch.marks = { pressLines: true, funnelDepth: 20 }
+    expect(parseDrill(JSON.stringify(raw)).pitch.marks).toEqual({ pressLines: true })
+  })
+})
+
 describe('version 22: retreat lines, notes and crests', () => {
   it('keeps retreat lines and notes below the pitch', () => {
     const withNotes: Drill = { ...drill, pitch: { ...drill.pitch, retreatLines: true, showNotes: true, notes: 'Pressing ab der Linie' } }

@@ -35,6 +35,8 @@ import {
   type GridType,
   type PitchColor,
   type PitchStyle,
+  FUNNEL_DEFAULTS,
+  funnelSizes,
   hasMarks,
   type PitchMarks,
 } from '../field/pitchStyle'
@@ -153,8 +155,9 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 67: two-colored round players (`kit.half`), half pitch on the other side (field type 'halfRight'), numbered figure dummies.
 // Version 68: zone grids with 9, 15 and 30 zones.
 // Version 69: pressing marks `pitch.marks` (lines, zones, funnel).
+// Version 70: adjustable funnel (`funnelDepth`, `funnelEnd`, `funnelWidth`).
 // Version 66: texts and text boxes typed in during the animation (`typeIn`).
-export const FILE_VERSION = 69
+export const FILE_VERSION = 70
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -402,7 +405,18 @@ function parseMarks(value: unknown): PitchMarks | undefined {
   if (value.dir === 'left') marks.dir = 'left'
   if (value.pressLines === true) marks.pressLines = true
   if (value.pressZones === true) marks.pressZones = true
-  if (value.funnel === 'center' || value.funnel === 'wide') marks.funnel = value.funnel
+  if (value.funnel === 'center' || value.funnel === 'wide') {
+    marks.funnel = value.funnel
+    // Sizes only count with a funnel; wrong values fall back to the usual ones, odd ones are kept in range.
+    const sizes = funnelSizes({
+      funnelDepth: isNumber(value.funnelDepth) ? value.funnelDepth : undefined,
+      funnelEnd: isNumber(value.funnelEnd) ? value.funnelEnd : undefined,
+      funnelWidth: isNumber(value.funnelWidth) ? value.funnelWidth : undefined,
+    })
+    if (isNumber(value.funnelDepth) && sizes.depth !== FUNNEL_DEFAULTS.depth) marks.funnelDepth = sizes.depth
+    if (isNumber(value.funnelEnd) && sizes.end !== FUNNEL_DEFAULTS.end) marks.funnelEnd = sizes.end
+    if (isNumber(value.funnelWidth) && sizes.width !== FUNNEL_DEFAULTS.width) marks.funnelWidth = sizes.width
+  }
   return hasMarks(marks) ? marks : undefined
 }
 

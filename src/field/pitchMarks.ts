@@ -9,6 +9,29 @@ export const MARKS_OPACITY = 0.5
 /** Distance of the line labels from the touchline (meters) */
 const LINE_LABEL_INSET = 4
 
+/** Usual funnel: from the first third down to the penalty area line, goal area wide. */
+export const FUNNEL_DEFAULTS = { depth: PITCH.length / 3, end: PITCH.penaltyAreaDepth, width: PITCH.goalAreaWidth }
+export const FUNNEL_LIMITS = { depth: { min: 5, max: PITCH.length / 2 }, end: { min: 0, max: 30 }, width: { min: 2, max: PITCH.width } }
+
+/** Ready-made funnels; the corner ones leave 5 or 16 m of room beside each post. */
+export const FUNNEL_PRESETS: { label: string; depth: number; end: number; width: number }[] = [
+  { label: 'Drittel bis Strafraum', ...FUNNEL_DEFAULTS },
+  { label: 'Mittellinie bis Torstange', depth: PITCH.length / 2, end: 0, width: PITCH.goalWidth },
+  { label: 'Ecke: 5 m Raum', depth: PITCH.length / 3, end: 0, width: PITCH.goalWidth + 2 * 5 },
+  { label: 'Ecke: 16 m Raum', depth: PITCH.length / 3, end: 0, width: PITCH.goalWidth + 2 * 16 },
+]
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+
+/** Funnel sizes with the defaults filled in and kept in range (the narrow end always lies in front of the wide one). */
+export function funnelSizes(marks: PitchMarks): { depth: number; end: number; width: number } {
+  const { depth: d, end: e, width: w } = FUNNEL_LIMITS
+  const depth = clamp(marks.funnelDepth ?? FUNNEL_DEFAULTS.depth, d.min, d.max)
+  const end = clamp(marks.funnelEnd ?? FUNNEL_DEFAULTS.end, e.min, Math.min(e.max, depth - 1))
+  const width = clamp(marks.funnelWidth ?? FUNNEL_DEFAULTS.width, w.min, w.max)
+  return { depth, end, width }
+}
+
 export interface MarkLine {
   points: number[]
   color: string
@@ -41,14 +64,14 @@ export function hasMarks(marks: PitchMarks | undefined): boolean {
  * Pressing marks in meters. `dir` is the attacking direction (default right): zone 1 is the
  * attacking third (red, high pressure), 2 the middle (yellow), 3 the defensive third (green).
  * Lines sit at the thirds borders and the middle (of the visible part on half pitches). The funnel is a
- * trapezoid in the own third of the whole pitch: wide at the border to the opponent's attacking third,
- * goal-area wide at the penalty area line.
+ * trapezoid at the own goal of the whole pitch: full width at `funnelDepth` (usually a third in), narrowing
+ * to `funnelWidth` at `funnelEnd` (usually the penalty area line, goal area wide).
  */
 export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayout {
   const range = marksRange(fieldType)
   const result: MarksLayout = { areas: [], lines: [], labels: [] }
   if (!range) return result
-  const { length, width, penaltyAreaDepth, goalAreaWidth } = PITCH
+  const { length, width } = PITCH
   const span = range.x1 - range.x0
   const right = marks.dir !== 'left'
   // Position from the own goal side (0) to the attacking side (1) as x in meters.
@@ -66,11 +89,12 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
     }
   }
   if (marks.funnel) {
-    // The funnel sits at the own goal of the whole pitch: wide end a third in, narrow end at the penalty area line.
-    const wideX = right ? length / 3 : length - length / 3
-    const narrowX = right ? penaltyAreaDepth : length - penaltyAreaDepth
+    // The funnel sits at the own goal of the whole pitch: the wide end spans the pitch width, the narrow end is centred.
+    const sizes = funnelSizes(marks)
+    const wideX = right ? sizes.depth : length - sizes.depth
+    const narrowX = right ? sizes.end : length - sizes.end
     const mid = width / 2
-    const half = goalAreaWidth / 2
+    const half = sizes.width / 2
     if (marks.funnel === 'center') {
       areas(result, [wideX, 0, wideX, width, narrowX, mid + half, narrowX, mid - half], PRESS_COLORS.funnel)
     } else {
