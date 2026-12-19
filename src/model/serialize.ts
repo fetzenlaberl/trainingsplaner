@@ -150,7 +150,7 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 65: coaching label (text box shape 'label') and text boxes lying on the grass (`flat`).
 // Version 67: two-colored round players (`kit.half`), half pitch on the other side (field type 'halfRight'), numbered figure dummies.
 // Version 66: texts and text boxes typed in during the animation (`typeIn`).
-export const FILE_VERSION = 67
+export const FILE_VERSION = 68
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',

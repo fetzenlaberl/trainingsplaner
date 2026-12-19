@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PITCH } from './dimensions'
-import { fitGridToField, gridCells, gridFills, letterName, pitchGridLabels, lightingStops, screenToField, DEFAULT_PITCH_STYLE, displayColor, GRID_ORDER, resolveLighting, resolveMowing, stripeColor, customGridLayout, gridLabels, gridLines, parseGridSizes, ON_WHITE_PITCH_COLOR, PITCH_COLORS } from './pitchStyle'
+import { fitGridToField, gridCells, gridFills, letterName, pitchGridLabels, lightingStops, screenToField, DEFAULT_PITCH_STYLE, displayColor, GRID_ORDER, GRID_GROUPS, resolveLighting, resolveMowing, stripeColor, customGridLayout, gridLabels, gridLines, parseGridSizes, ON_WHITE_PITCH_COLOR, PITCH_COLORS } from './pitchStyle'
 
 const verticalXs = (lines: number[][]) => lines.filter((l) => l[0] === l[2]).map((l) => l[0])
 const horizontalYs = (lines: number[][]) => lines.filter((l) => l[1] === l[3]).map((l) => l[1])
@@ -281,5 +281,33 @@ describe('colored grids', () => {
     expect(fixedOrder).toBe(true)
     expect(cells).toHaveLength(18)
     expect(gridFills('none')).toEqual([])
+  })
+})
+
+describe('zone models 9, 15 and 30', () => {
+  it('numbers the zones from the own goal, lane by lane', () => {
+    const expected = { zones9: 9, zones15: 15, zones30: 30 } as const
+    for (const grid of ['zones9', 'zones15', 'zones30'] as const) {
+      const { cells, fixedOrder } = gridCells(grid)
+      expect(cells).toHaveLength(expected[grid])
+      expect(fixedOrder).toBe(true)
+      expect(gridLabels(grid).map((l) => l.text)).toEqual(cells.map((_, i) => String(i + 1)))
+      const area = cells.reduce((sum, c) => sum + (c.x2 - c.x1) * (c.y2 - c.y1), 0)
+      expect(area).toBeCloseTo(PITCH.length * PITCH.width, 6)
+    }
+  })
+
+  it('uses the thirds and the five lanes along the penalty and goal area sides', () => {
+    const lines15 = gridLines('zones15')
+    expect(verticalXs(lines15)).toEqual(verticalXs(gridLines('thirds')))
+    expect(horizontalYs(lines15)).toEqual(horizontalYs(gridLines('lanes')))
+    expect(verticalXs(gridLines('zones30'))).toHaveLength(5)
+    expect(horizontalYs(gridLines('zones9'))).toHaveLength(2)
+  })
+
+  it('lists every grid exactly once in the dialog groups', () => {
+    const listed = GRID_GROUPS.flatMap((g) => g.grids)
+    expect(new Set(listed).size).toBe(listed.length)
+    expect([...listed].sort()).toEqual([...GRID_ORDER].sort())
   })
 })

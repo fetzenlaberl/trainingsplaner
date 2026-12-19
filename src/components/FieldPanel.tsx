@@ -7,7 +7,7 @@ import {
   GRID_LABEL_POSITIONS,
   GRID_LABEL_SIZES,
   GRID_LABELS,
-  GRID_ORDER,
+  GRID_GROUPS,
   LIGHT_SOURCES,
   LIGHTING_OPTIONS,
   MOWING_OPTIONS,
@@ -286,10 +286,14 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
               else setGrid(grid)
             }}
           >
-            {GRID_ORDER.map((g) => (
-              <option key={g} value={g}>
-                {GRID_LABELS[g]}
-              </option>
+            {GRID_GROUPS.map((group) => (
+              <optgroup key={group.label} label={group.label}>
+                {group.grids.map((g) => (
+                  <option key={g} value={g}>
+                    {GRID_LABELS[g]}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
           {pitch.grid === 'custom' && (
