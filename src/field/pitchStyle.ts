@@ -236,6 +236,12 @@ export interface PitchMarks {
   pressZones?: boolean
   /** Defensive funnel: guides the opponent into the centre or out to the touchline */
   funnel?: FunnelKind
+  /** Funnel: distance of the wide end from the own goal line in meters (missing = 35) */
+  funnelDepth?: number
+  /** Funnel: distance of the narrow end from the own goal line in meters (missing = 16,5) */
+  funnelEnd?: number
+  /** Funnel: width of the narrow end in meters (missing = goal area width 18,32) */
+  funnelWidth?: number
 }
 
 /** How the pitch is drawn; saved with the drill. */

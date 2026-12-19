@@ -16,6 +16,9 @@ import {
   PITCH_COLORS,
   PITCH_LINE_COLORS,
   PITCH_LINE_WIDTHS,
+  FUNNEL_LIMITS,
+  FUNNEL_PRESETS,
+  funnelSizes,
   marksRange,
   resolveLighting,
   type FunnelKind,
@@ -57,6 +60,29 @@ const FUNNEL_OPTIONS: { value: FunnelKind | undefined; label: string }[] = [
   { value: 'center', label: 'Ins Zentrum' },
   { value: 'wide', label: 'Nach außen' },
 ]
+
+/** Number field in meters; the value counts on leaving the field or pressing Enter, so typing is not interrupted. */
+function MeterField({ label: text, value, min, max, onCommit }: { label: string; value: number; min: number; max: number; onCommit: (value: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    const n = Number((draft ?? '').replace(',', '.'))
+    if (draft !== null && draft.trim() !== '' && Number.isFinite(n)) onCommit(Math.min(max, Math.max(min, n)))
+    setDraft(null)
+  }
+  return (
+    <label className="flex flex-col gap-1 text-xs text-slate-400">
+      {text}
+      <input
+        className="min-h-9 w-full rounded-md border border-slate-700 bg-slate-800 px-2 text-sm text-slate-200"
+        inputMode="decimal"
+        value={draft ?? String(Math.round(value * 100) / 100).replace('.', ',')}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => e.key === 'Enter' && commit()}
+      />
+    </label>
+  )
+}
 
 const ORIENTATIONS: Orientation[] = ['landscape', 'portrait']
 const BACKGROUND_OPACITIES = [
@@ -104,6 +130,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
       return next
     })
 
+  const funnel = funnelSizes(pitch.marks ?? {})
   const marksPossible = marksRange(fieldType) !== null
   const marksSummary =
     [pitch.marks?.pressLines && 'Pressinglinien', pitch.marks?.pressZones && 'Zonen', pitch.marks?.funnel && 'Trichter'].filter(Boolean).join(', ') || undefined
@@ -322,6 +349,28 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
               </button>
             ))}
           </div>
+          {pitch.marks?.funnel && (
+            <>
+              <div className="flex flex-wrap gap-1">
+                {FUNNEL_PRESETS.map((p) => (
+                  <button
+                    key={p.label}
+                    type="button"
+                    className={chip(funnel.depth === p.depth && funnel.end === p.end && funnel.width === p.width)}
+                    onClick={() => setPitchMarks({ funnelDepth: p.depth, funnelEnd: p.end, funnelWidth: p.width })}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <MeterField label="Tiefe (breites Ende)" value={funnel.depth} min={FUNNEL_LIMITS.depth.min} max={FUNNEL_LIMITS.depth.max} onCommit={(v) => setPitchMarks({ funnelDepth: v })} />
+                <MeterField label="Enges Ende ab Torlinie" value={funnel.end} min={FUNNEL_LIMITS.end.min} max={FUNNEL_LIMITS.end.max} onCommit={(v) => setPitchMarks({ funnelEnd: v })} />
+                <MeterField label="Breite am engen Ende" value={funnel.width} min={FUNNEL_LIMITS.width.min} max={FUNNEL_LIMITS.width.max} onCommit={(v) => setPitchMarks({ funnelWidth: v })} />
+              </div>
+              <p className="text-xs text-slate-400">Alle Maße in Metern, vom eigenen Tor aus gemessen.</p>
+            </>
+          )}
           <span className={label}>Angriffsrichtung</span>
           <div className="flex flex-wrap gap-1">
             {(['right', 'left'] as const).map((dir) => (

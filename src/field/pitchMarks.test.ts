@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PITCH } from './dimensions'
-import { hasMarks, marksLayout, marksRange } from './pitchMarks'
+import { FUNNEL_DEFAULTS, FUNNEL_PRESETS, funnelSizes, hasMarks, marksLayout, marksRange } from './pitchMarks'
 
 describe('pitch marks', () => {
   it('is only available on the big pitch and the half pitches', () => {
@@ -53,5 +53,22 @@ describe('pitch marks', () => {
         expect(all.every((v) => v >= 0 && v <= PITCH.length)).toBe(true)
       }
     }
+  })
+
+  it('sets the funnel depth, end and width, kept in range', () => {
+    expect(funnelSizes({})).toEqual(FUNNEL_DEFAULTS)
+    expect(funnelSizes({ funnelDepth: 1000, funnelEnd: 99, funnelWidth: 1 })).toEqual({ depth: PITCH.length / 2, end: 30, width: 2 })
+    expect(funnelSizes({ funnelDepth: 10, funnelEnd: 20 }).end).toBe(9)
+    const [area] = marksLayout({ funnel: 'center', funnelDepth: PITCH.length / 2, funnelEnd: 0, funnelWidth: PITCH.goalWidth }, 'full').areas
+    expect(area.points).toEqual([PITCH.length / 2, 0, PITCH.length / 2, PITCH.width, 0, PITCH.width / 2 + PITCH.goalWidth / 2, 0, PITCH.width / 2 - PITCH.goalWidth / 2])
+    const [left] = marksLayout({ dir: 'left', funnel: 'center', funnelDepth: 20, funnelEnd: 0 }, 'full').areas
+    expect(left.points[0]).toBe(PITCH.length - 20)
+    expect(left.points[4]).toBe(PITCH.length)
+  })
+
+  it('offers the corner presets with 5 and 16 m beside each post', () => {
+    const corner = FUNNEL_PRESETS.filter((p) => p.label.startsWith('Ecke'))
+    expect(corner.map((p) => (p.width - PITCH.goalWidth) / 2)).toEqual([5, 16])
+    expect(corner.every((p) => p.end === 0)).toBe(true)
   })
 })
