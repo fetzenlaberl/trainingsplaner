@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
 import { useTipTitle } from '../../hooks/useTipTitle'
-import { cleanCode, codeFromHash, loadJoined, memberGame, saveJoined, standingsFromData, withJoined, type JoinedGame, type MemberState, type PublicStandings } from '../../tipgame/online'
+import { cleanCode, codeFromHash, HASH_KEY, loadJoined, memberGame, saveJoined, standingsFromData, withJoined, type JoinedGame, type MemberState, type PublicStandings } from '../../tipgame/online'
 import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
 import { expertDayPoints, expertNameOf } from '../../tipgame/tipExpert'
 import { competitionColor, competitionOf, currentDay, jokerOf, kickoffText, matchPoints, maxMatchPoints, started, type Score, type TipGame } from '../../tipgame/tipGame'
@@ -96,6 +96,17 @@ export function TipOnlineGate() {
     else setLinkSession(done || !view ? '' : view.kind === 'round' ? view.joined.game : 'join')
   }, [fromLink, done, view])
   useTipTitle(done || view !== null)
+  // A bookmark saves the address as it is now: while a round is open it carries the invitation code
+  // ("#tipprunde=CODE"), so the bookmark leads straight back into the tip game, not into the app.
+  const bookmarkCode = !done && view ? (view.kind === 'round' ? view.joined.code : cleanCode(view.code)) : ''
+  useEffect(() => {
+    const { pathname, search, hash } = window.location
+    if (bookmarkCode) {
+      window.history.replaceState(window.history.state, '', `${pathname}${search}#${HASH_KEY}=${bookmarkCode}`)
+    } else if (codeFromHash(hash)) {
+      window.history.replaceState(window.history.state, '', pathname + search)
+    }
+  }, [bookmarkCode])
   /** Saves what is still open, then back to the app or – from the link – close the window if allowed. */
   async function close() {
     setClosing(true)
