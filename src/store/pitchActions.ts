@@ -1,6 +1,6 @@
 import { MAX_SURROUND_TEXT, type PitchSurround } from '../field/surround'
 import { MAX_AREA, MIN_AREA } from '../field/dimensions'
-import { cleanFunctional, FUNNEL_DEFAULTS, marksAlpha, funnelLook, funnelSizes, hasMarks, MARKS_OPACITY, PRESS_COLORS, type PitchMarks, type PitchStyle } from '../field/pitchStyle'
+import { cleanFunctional, cleanTweaks, FUNNEL_DEFAULTS, marksAlpha, funnelLook, funnelSizes, hasMarks, MARKS_OPACITY, PRESS_COLORS, type PitchMarks, type PitchStyle } from '../field/pitchStyle'
 import { emptyDrill } from '../model/serialize'
 import { withSection } from '../model/drillSections'
 import { applyDesign as applyDesignToDrill, setPlayerNames } from '../design/design'
@@ -85,6 +85,9 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
       const functional = cleanFunctional(marks.functional)
       if (functional.length > 0) marks.functional = functional
       else delete marks.functional
+      const tweaks = cleanTweaks(marks.tweaks)
+      if (tweaks) marks.tweaks = tweaks
+      else delete marks.tweaks
       if (marks.alpha === undefined || Math.abs(marksAlpha(marks) - MARKS_OPACITY) < 1e-9) delete marks.alpha
       else marks.alpha = marksAlpha(marks)
       if (!marks.funnel) {

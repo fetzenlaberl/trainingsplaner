@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PITCH } from './dimensions'
-import { cleanFunctional, marksAlpha, funnelLook, FUNNEL_DEFAULTS, FUNNEL_PRESETS, funnelSizes, hasMarks, marksLayout, marksRange } from './pitchMarks'
+import { cleanFunctional, cleanTweaks, marksAlpha, funnelLook, FUNNEL_DEFAULTS, FUNNEL_PRESETS, funnelSizes, hasMarks, marksLayout, marksRange } from './pitchMarks'
 
 describe('pitch marks', () => {
   it('is only available on the big pitch and the half pitches', () => {
@@ -123,5 +123,56 @@ describe('pitch marks', () => {
     expect(marksAlpha({ alpha: 3 })).toBe(1)
     const [zone] = marksLayout({ pressZones: true, alpha: 0.25 }, 'full').areas
     expect(zone.opacity).toBe(0.25)
+  })
+})
+
+describe('mark labels with own text and place', () => {
+  it('keeps the labels of neighbouring pressing lines apart', () => {
+    const labels = marksLayout({ pressLines: true }, 'half').labels
+    expect(new Set(labels.map((l) => l.y)).size).toBe(3)
+  })
+
+  it('applies own text and shift to a label', () => {
+    const usual = marksLayout({ pressZones: true }, 'full').labels.find((l) => l.id === 'zone1')!
+    const own = marksLayout({ pressZones: true, tweaks: { zone1: { text: 'Hoch pressen', dx: -3, dy: 2 } } }, 'full').labels.find((l) => l.id === 'zone1')!
+    expect(own.text).toBe('Hoch pressen')
+    expect(own.x).toBeCloseTo(usual.x - 3)
+    expect(own.y).toBeCloseTo(usual.y + 2)
+  })
+
+  it('cleans tweaks: unknown labels, empty values and outliers drop out', () => {
+    expect(cleanTweaks({ zone1: { text: '  Press  ', dx: 99, dy: 0 }, nope: { text: 'x' }, line1: {} })).toEqual({ zone1: { text: 'Press', dx: 60 } })
+    expect(cleanTweaks(undefined)).toBeUndefined()
+  })
+})
+
+describe('moving marks and line thickness', () => {
+  it('moves a line and its label together', () => {
+    const usual = marksLayout({ pressLines: true }, 'full')
+    const own = marksLayout({ pressLines: true, tweaks: { line1: { mx: 4, my: 1 } } }, 'full')
+    expect(own.lines[0].points[0]).toBeCloseTo(usual.lines[0].points[0] + 4)
+    expect(own.lines[0].points[3]).toBeCloseTo(usual.lines[0].points[3] + 1)
+    expect(own.labels[0].x).toBeCloseTo(usual.labels[0].x + 4)
+    expect(own.lines[1]).toEqual(usual.lines[1])
+  })
+
+  it('moves a zone and gives it an outline', () => {
+    const usual = marksLayout({ functional: ['zone14'] }, 'full').areas[0]
+    const own = marksLayout({ functional: ['zone14'], tweaks: { zone14: { mx: -5, w: 1.5 } } }, 'full').areas[0]
+    expect(own.points[0]).toBeCloseTo(usual.points[0] - 5)
+    expect(own.weight).toBe(1.5)
+    expect(usual.weight).toBeUndefined()
+  })
+
+  it('moves the funnel', () => {
+    const usual = marksLayout({ funnel: 'center' }, 'full').areas[0]
+    const own = marksLayout({ funnel: 'center', tweaks: { funnel: { my: 2 } } }, 'full').areas[0]
+    expect(own.points[1]).toBeCloseTo(usual.points[1] + 2)
+  })
+
+  it('cleans shifts and thickness: usual thickness and odd values drop out', () => {
+    expect(cleanTweaks({ line1: { mx: 2, w: 1 }, zone14: { w: 1.5 }, half1: { w: 3 }, near: { mx: 5, w: 2.5 } })).toEqual({ line1: { mx: 2 }, zone14: { w: 1.5 } })
+    expect(cleanTweaks({ line2: { w: 0 } })).toEqual({ line2: { w: 0 } })
+    expect(cleanTweaks({ funnel: { my: 99 } })).toEqual({ funnel: { my: 60 } })
   })
 })

@@ -1,3 +1,4 @@
+import { MarkLabelEditor } from './MarkLabelEditor'
 import { TitleCardSection } from './TitleCardSection'
 import { useState, type ReactNode } from 'react'
 import { FIELD_TYPE_LABELS, FIELD_TYPES } from '../field/dimensions'
@@ -456,6 +457,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
               </div>
             </>
           )}
+          <MarkLabelEditor />
           <span className={label}>Trainer-Zonen</span>
           <select
             className={selectClass}

@@ -226,6 +226,8 @@ export interface GridLabel {
   cell?: { x1: number; y1: number; x2: number; y2: number }
   /** Drawn on a light badge (colored grids) */
   badge?: boolean
+  /** Name of a pressing mark label (see `pitchMarks.ts`); only these can be renamed and moved */
+  id?: string
 }
 
 type ColorGrid = 'pressThirds' | 'pressLanes' | 'zones12' | 'zones18'
