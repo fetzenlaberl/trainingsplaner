@@ -43,6 +43,7 @@ import { AreaInputs } from './EmptyFieldControls'
 import { GradientDialog } from './GradientDialog'
 import { LightingDialog } from './LightingDialog'
 import { buttonClass } from './ui'
+import { TRAINER_ZONE_SETS, trainerZones } from '../model/extraTemplates/trainerZones'
 import { ColorSwatches } from './controls'
 
 const SECTIONS_KEY = 'trainingsplaner.fieldPanelSections'
@@ -125,6 +126,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
   const setOrientation = useDrillStore((s) => s.setOrientation)
   const setPitchLines = useDrillStore((s) => s.setPitchLines)
   const setPitchMarks = useDrillStore((s) => s.setPitchMarks)
+  const insertPlacedCopies = useDrillStore((s) => s.insertPlacedCopies)
   const setPitchBackground = useDrillStore((s) => s.setPitchBackground)
   const close = () => useLayoutStore.getState().setFieldPanel(false)
   const [open, setOpenState] = useState(loadOpen)
@@ -453,6 +455,25 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
               </div>
             </>
           )}
+          <span className={label}>Trainer-Zonen</span>
+          <select
+            className={selectClass}
+            aria-label="Trainer-Zonen einfügen"
+            title="Legt die Kreise als normale Zonen in die aktuelle Szene (verschiebbar, umfärbbar). Lage und Größe sind eine Rekonstruktion."
+            value=""
+            onChange={(e) => {
+              const set = TRAINER_ZONE_SETS.find((t) => t.key === e.target.value)
+              if (set) insertPlacedCopies({ items: [], lines: [], zones: trainerZones(set, pitch.marks?.dir === 'left') })
+            }}
+          >
+            <option value="">Trainer-Zonen einfügen …</option>
+            {TRAINER_ZONE_SETS.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.name} ({t.circles.length} Kreise)
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-slate-400">Die Kreise kommen in die aktuelle Szene und sind danach ausgewählt; ziehen, vergrößern und umfärben wie jede Zone. Lage und Größe sind eine Rekonstruktion.</p>
           <span className={label}>Angriffsrichtung</span>
           <div className="flex flex-wrap gap-1">
             {(['right', 'left'] as const).map((dir) => (

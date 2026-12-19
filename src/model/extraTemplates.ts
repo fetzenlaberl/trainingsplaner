@@ -93,9 +93,11 @@ import {
   fourPitches,
 } from './extraTemplates/youth'
 import { diagonalZones, lanesWithBoxes, middleBlock, zonesGrid } from './extraTemplates/zoning'
+import { TRAINER_ZONE_SETS, trainerZoneDrill } from './extraTemplates/trainerZones'
 import type { Drill } from './types'
 export * from './extraTemplates/helpers'
 export * from './extraTemplates/zoning'
+export * from './extraTemplates/trainerZones'
 export * from './extraTemplates/running'
 export * from './extraTemplates/games'
 export * from './extraTemplates/tactics'
@@ -106,10 +108,11 @@ export * from './extraTemplates/youth'
 export * from './extraTemplates/perspective'
 export * from './extraTemplates/perspectiveFields'
 
-export type ExtraGroup = 'zoning' | 'phases' | 'youth' | 'running' | 'rondos' | 'games' | 'pressing' | 'tactics' | 'perspective' | 'perspectiveFields'
+export type ExtraGroup = 'zoning' | 'trainerZones' | 'phases' | 'youth' | 'running' | 'rondos' | 'games' | 'pressing' | 'tactics' | 'perspective' | 'perspectiveFields'
 
 export const EXTRA_GROUPS: { group: ExtraGroup; title: string }[] = [
   { group: 'zoning', title: 'Raumaufteilung Großfeld' },
+  { group: 'trainerZones', title: 'Raumaufteilung der Trainer (Kreise)' },
   { group: 'phases', title: 'Phase of Play – Spielfelder' },
   { group: 'youth', title: 'Halle, Kinder- und Jugendfelder' },
   { group: 'running', title: 'Laufübungen' },
@@ -134,6 +137,13 @@ export const EXTRA_TEMPLATES: ExtraTemplate[] = [
   { key: 'lanesBoxes', group: 'zoning', name: 'Korridore mit Flügelkästen', hint: '5 Korridore zwischen den Strafräumen', build: lanesWithBoxes },
   { key: 'diagonal', group: 'zoning', name: 'Zonen mit Schräglinien zum Tor', hint: 'Gefährliche Räume vor dem Tor', build: diagonalZones },
   { key: 'middleBlock', group: 'zoning', name: 'Mittlerer Block', hint: 'Kompakt verteidigen, verschieben', build: middleBlock },
+  ...TRAINER_ZONE_SETS.map((set) => ({
+    key: `trainerZones-${set.key}`,
+    group: 'trainerZones' as const,
+    name: `${set.name}: Räume als Kreise`,
+    hint: `${set.circles.length} Kreise, frei verschiebbar (Rekonstruktion)`,
+    build: (name: string) => trainerZoneDrill(set.key, name),
+  })),
   { key: 'phaseTwoThirds', group: 'phases', name: '2/3-Feld: Tor gegen 3 Minitore', hint: 'Aufbau vom Torwart, 70 m', build: phaseTwoThirds },
   { key: 'phaseFiveLanes', group: 'phases', name: 'Tor gegen 3 Minitore, 5 Korridore', hint: '60 m, Flügel, Halbräume, Zentrum', build: phaseFiveLanes },
   { key: 'phaseEndZones', group: 'phases', name: 'Endzonen mit je 3 Minitoren', hint: '60 m, Torwart in jeder Endzone', build: phaseEndZones },
