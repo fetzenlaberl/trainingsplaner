@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
+import { refreshApp } from '../../pwa/refreshApp'
 import { useTipManifest } from '../../hooks/useTipManifest'
 import { useTipTitle } from '../../hooks/useTipTitle'
 import { cleanCode, codeFromHash, HASH_KEY, loadJoined, memberGame, saveJoined, standingsFromData, withJoined, type JoinedGame, type MemberState, type PublicStandings } from '../../tipgame/online'
@@ -119,6 +120,17 @@ export function TipOnlineGate() {
     if (ok) finish()
   }
 
+  /** Saves open tips, then loads the newest app version and games file. */
+  async function reload() {
+    setClosing(true)
+    const ok = (await flushRef.current?.()) ?? true
+    if (!ok) {
+      setClosing(false)
+      return
+    }
+    await refreshApp()
+  }
+
   function finish() {
     const last = view
     setView(null)
@@ -143,7 +155,23 @@ export function TipOnlineGate() {
     )
   if (!view) return null
   return (
-    <Sheet onClose={() => void close()} closeLabel={closing ? 'Speichert …' : fromLink ? '✕ Schließen' : 'Schließen'} title={view.kind === 'round' ? 'Tippspiel' : '🔑 Mittippen'}>
+    <Sheet
+      onClose={() => void close()}
+      closeLabel={closing ? 'Speichert …' : fromLink ? '✕ Schließen' : 'Schließen'}
+      title={view.kind === 'round' ? 'Tippspiel' : '🔑 Mittippen'}
+      extra={
+        <>
+          <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-3 text-sm" title="Neueste App-Version und Spiele laden" disabled={closing} onClick={() => void reload()}>
+            ⟳ Neu holen
+          </button>
+          {bookmarkCode ? (
+            <a className="flex min-h-11 items-center rounded-lg bg-slate-800 px-3 text-sm" title="Als eigene App mit Fetzenlaberl-Symbol auf den Startbildschirm" href={`${import.meta.env.BASE_URL}tipp/app/?c=${bookmarkCode}`}>
+              📲 Als App
+            </a>
+          ) : null}
+        </>
+      }
+    >
       {view.kind === 'join' ? (
         <JoinForm initialCode={view.code} onJoined={(joined) => setView({ kind: 'round', joined })} onOpen={(joined) => setView({ kind: 'round', joined })} />
       ) : (
@@ -153,7 +181,7 @@ export function TipOnlineGate() {
   )
 }
 
-export function Sheet({ title, onClose, closeLabel, children }: { title: string; onClose: () => void; closeLabel: string; children: React.ReactNode }) {
+export function Sheet({ title, onClose, closeLabel, extra, children }: { title: string; onClose: () => void; closeLabel: string; extra?: React.ReactNode; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   return (
@@ -168,6 +196,7 @@ export function Sheet({ title, onClose, closeLabel, children }: { title: string;
     >
       <header className="flex items-center gap-2 border-b border-slate-800 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">🎯 {title}</h2>
+        {extra}
         <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-3 text-sm" onClick={onClose}>
           {closeLabel}
         </button>

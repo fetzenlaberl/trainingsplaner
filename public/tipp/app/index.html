@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Installable entry page of the online tip game: own name and icon on the home screen
+         (iPhone/iPad: Teilen → Zum Home-Bildschirm, Android: Menü → App installieren).
+         "?c=CODE" carries the tip round; opened as an installed app it goes straight into the round. -->
+    <title>Fetzenlaberl Tippspiel</title>
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Fetzenlaberl Tippspiel" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <link rel="icon" href="../logo.png" />
+    <link id="mf" rel="manifest" href="manifest.webmanifest" />
+    <style>
+      body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; text-align: center; }
+      main { max-width: 22rem; padding: 1.5rem; }
+      img { width: 8rem; height: 8rem; border-radius: 1.5rem; }
+      h1 { font-size: 1.4rem; margin: 1rem 0 0.25rem; }
+      a.open, button { display: block; width: 100%; box-sizing: border-box; margin-top: 0.75rem; padding: 0.8rem; border: 0; border-radius: 0.75rem; background: #059669; color: #fff; font-size: 1rem; text-decoration: none; }
+      button { background: #334155; }
+      ol { text-align: left; padding-left: 1.2rem; line-height: 1.5; }
+      [hidden] { display: none; }
+    </style>
+    <script>
+      var code = (new URLSearchParams(location.search).get('c') || location.hash.replace(/^#/, '')).toUpperCase().replace(/[^A-Z0-9]/g, '')
+      var app = new URL('../../', location.href).href
+      var target = app + (code ? '#tipprunde=' + code : '')
+      var standalone = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)
+      if (standalone) {
+        // installed: straight into the tip round
+        location.replace(target)
+      } else if (code && window.Blob && URL.createObjectURL) {
+        // Chrome/Android: the manifest of this page starts in this round (a fixed one cannot carry the code)
+        var base = location.origin + location.pathname
+        var mf = {
+          id: app + '?tippspiel', name: 'Fetzenlaberl Tippspiel', short_name: 'Tippspiel', lang: 'de', display: 'standalone',
+          start_url: base + '?c=' + code, scope: app, theme_color: '#0f172a', background_color: '#ffffff',
+          icons: [
+            { src: app + 'tipp/icon-192.png', sizes: '192x192', type: 'image/png' },
+            { src: app + 'tipp/icon-512.png', sizes: '512x512', type: 'image/png' },
+            { src: app + 'tipp/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+          ]
+        }
+        document.getElementById('mf').href = URL.createObjectURL(new Blob([JSON.stringify(mf)], { type: 'application/manifest+json' }))
+      }
+      var deferred = null
+      addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault()
+        deferred = e
+        document.getElementById('install').hidden = false
+      })
+      addEventListener('DOMContentLoaded', function () {
+        document.getElementById('open').href = target
+        document.getElementById('install').onclick = function () { if (deferred) deferred.prompt() }
+        var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+        document.getElementById(ios ? 'ios' : 'other').hidden = false
+      })
+    </script>
+  </head>
+  <body>
+    <main>
+      <img src="../icon-512.png" alt="" />
+      <h1>Fetzenlaberl Tippspiel</h1>
+      <p>Als App auf den Startbildschirm legen:</p>
+      <ol id="ios" hidden>
+        <li>Unten auf <b>Teilen</b> tippen (Quadrat mit Pfeil)</li>
+        <li><b>Zum Home-Bildschirm</b> wählen</li>
+        <li>Name „Fetzenlaberl Tippspiel“ bestätigen</li>
+      </ol>
+      <ol id="other" hidden>
+        <li>Browser-Menü (⋮) öffnen</li>
+        <li><b>App installieren</b> bzw. <b>Zum Startbildschirm hinzufügen</b> wählen</li>
+      </ol>
+      <button id="install" type="button" hidden>Als App installieren</button>
+      <a id="open" class="open" href="../../">Tippspiel jetzt öffnen</a>
+    </main>
+  </body>
+</html>
