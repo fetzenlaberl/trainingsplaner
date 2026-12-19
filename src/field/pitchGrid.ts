@@ -34,6 +34,9 @@ export const GRID_LABELS: Record<GridType, string> = {
   positional: 'Positionsspiel-Raster (20 Zonen)',
   zones20: 'Zonenraster 1–20 (nummeriert)',
   zones20Plain: 'Zonenraster 20 Zonen (ohne Nummern)',
+  zones9: 'Zonenraster 9 Zonen (3 Drittel × 3 Streifen)',
+  zones15: 'Zonenraster 15 Zonen (3 Drittel × 5 Korridore)',
+  zones30: 'Zonenraster 30 Zonen (6 Querzonen × 5 Korridore)',
   pressThirds: 'Farbig: 3 Drittel (Pressinghöhe)',
   pressLanes: 'Farbig: 5 Längskorridore (Außen, Halbraum, Zentrum)',
   zones12: 'Farbig: 12 Zonen (3 Drittel × 4 Korridore)',
@@ -65,6 +68,9 @@ export const GRID_ORDER: GridType[] = [
   'positional',
   'zones20',
   'zones20Plain',
+  'zones9',
+  'zones15',
+  'zones30',
   'pressThirds',
   'pressLanes',
   'zones12',
@@ -78,6 +84,18 @@ export const GRID_ORDER: GridType[] = [
   'squares10',
   'squares15',
   'custom',
+]
+
+/** Groups of the grid choice in the field dialog (same values as GRID_ORDER, only sorted). */
+export const GRID_GROUPS: { label: string; grids: GridType[] }[] = [
+  { label: 'Ohne Raster', grids: ['none'] },
+  { label: 'Drittel und Korridore', grids: ['thirds', 'lanes', 'lanesCross'] },
+  { label: 'Zonenmodelle', grids: ['positional', 'zones9', 'zones15', 'zones20', 'zones20Plain', 'zones30'] },
+  { label: 'Farbig (Pressing und Analyse)', grids: ['pressThirds', 'pressLanes', 'zones12', 'zones18'] },
+  { label: 'Buchstaben', grids: ['lettersLong', 'lettersAcross', 'letters3x2'] },
+  { label: 'Strafraum', grids: ['penalty', 'penaltyFine'] },
+  { label: 'Quadrate', grids: ['squares5', 'squares10', 'squares15'] },
+  { label: 'Eigenes Raster', grids: ['custom'] },
 ]
 
 /**
@@ -163,6 +181,39 @@ function zones20Layout() {
     zone(20, oppBox, length, wingBottom, width),
   ]
   return { lines, labels }
+}
+
+type ModelGrid = 'zones9' | 'zones15' | 'zones30'
+
+export function isModelGrid(grid: GridType): grid is ModelGrid {
+  return grid === 'zones9' || grid === 'zones15' || grid === 'zones30'
+}
+
+/**
+ * Zone models counted from the own goal, lane by lane: 9 = 3 thirds × 3 strips, 15 = 3 thirds ×
+ * 5 lanes (along the penalty and goal area sides), 30 = 6 cross zones × 5 lanes (Cruyff model).
+ */
+function modelGridLayout(grid: ModelGrid) {
+  const { length, width, penaltyAreaWidth, goalAreaWidth } = PITCH
+  const mid = width / 2
+  const steps = grid === 'zones30' ? 6 : 3
+  const xs = Array.from({ length: steps + 1 }, (_, i) => (i / steps) * length)
+  const ys =
+    grid === 'zones9'
+      ? [0, width / 3, (2 * width) / 3, width]
+      : [0, mid - penaltyAreaWidth / 2, mid - goalAreaWidth / 2, mid + goalAreaWidth / 2, mid + penaltyAreaWidth / 2, width]
+  const lanes = ys.length - 1
+  const lines = [...xs.slice(1, -1).map((x) => [x, 0, x, width]), ...ys.slice(1, -1).map((y) => [0, y, length, y])]
+  const labels: GridLabel[] = []
+  const cells: { x1: number; y1: number; x2: number; y2: number }[] = []
+  for (let c = 0; c < steps; c++) {
+    for (let l = 0; l < lanes; l++) {
+      const cell = { x1: xs[c], y1: ys[l], x2: xs[c + 1], y2: ys[l + 1] }
+      cells.push(cell)
+      labels.push({ text: String(c * lanes + l + 1), x: (cell.x1 + cell.x2) / 2, y: (cell.y1 + cell.y2) / 2, cell })
+    }
+  }
+  return { lines, labels, cells }
 }
 
 export interface GridLabel {
@@ -320,6 +371,7 @@ export function parseGridSizes(text: string): number[] | null {
 export function gridLabels(grid: GridType): GridLabel[] {
   if (grid === 'zones20')
     return zones20Layout().labels.map((l) => ({ text: String(l.number), x: l.x, y: l.y, cell: l.cell }))
+  if (isModelGrid(grid)) return modelGridLayout(grid).labels
   if (grid === 'lettersLong' || grid === 'lettersAcross' || grid === 'letters3x2') return letterLayout(grid).labels
   if (isColorGrid(grid)) return colorGridLayout(grid).labels
   return []
@@ -338,6 +390,7 @@ export function gridCells(
 ): { cells: Cell[]; fixedOrder: boolean } {
   if (grid === 'none') return { cells: [], fixedOrder: false }
   if (grid === 'zones20' || grid === 'zones20Plain') return { cells: zones20Layout().labels.map((l) => l.cell), fixedOrder: true }
+  if (isModelGrid(grid)) return { cells: modelGridLayout(grid).cells, fixedOrder: true }
   // Numbered zones keep their count from the own goal.
   if (grid === 'zones12' || grid === 'zones18') return { cells: colorGridLayout(grid).fills.map(({ color: _c, ...cell }) => cell), fixedOrder: true }
   const bounds =
@@ -494,6 +547,10 @@ export function gridLines(grid: GridType, custom: CustomGrid = DEFAULT_CUSTOM_GR
     case 'zones20':
     case 'zones20Plain':
       return zones20Layout().lines
+    case 'zones9':
+    case 'zones15':
+    case 'zones30':
+      return modelGridLayout(grid).lines
     case 'pressThirds':
     case 'pressLanes':
     case 'zones12':
