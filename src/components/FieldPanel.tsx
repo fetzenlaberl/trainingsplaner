@@ -16,12 +16,15 @@ import {
   PITCH_COLORS,
   PITCH_LINE_COLORS,
   PITCH_LINE_WIDTHS,
+  FUNCTIONAL_ZONES,
   FUNNEL_ALPHAS,
   FUNNEL_COLORS,
   FUNNEL_LIMITS,
   funnelLook,
   FUNNEL_PRESETS,
   funnelSizes,
+  marksAlpha,
+  MARKS_ALPHAS,
   marksRange,
   resolveLighting,
   type FunnelKind,
@@ -88,6 +91,12 @@ function MeterField({ label: text, value, min, max, onCommit }: { label: string;
   )
 }
 
+const BALL_SIDE_OPTIONS: { value: 'top' | 'bottom' | undefined; label: string }[] = [
+  { value: undefined, label: 'Aus' },
+  { value: 'top', label: 'Ballnah oben' },
+  { value: 'bottom', label: 'Ballnah unten' },
+]
+
 const ORIENTATIONS: Orientation[] = ['landscape', 'portrait']
 const BACKGROUND_OPACITIES = [
   { value: 1, label: 'Deckend' },
@@ -138,7 +147,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
   const funnelLookNow = funnelLook(pitch.marks ?? {})
   const marksPossible = marksRange(fieldType) !== null
   const marksSummary =
-    [pitch.marks?.pressLines && 'Pressinglinien', pitch.marks?.pressZones && 'Zonen', pitch.marks?.funnel && 'Trichter'].filter(Boolean).join(', ') || undefined
+    [pitch.marks?.pressLines && 'Pressinglinien', pitch.marks?.pressZones && 'Zonen', pitch.marks?.funnel && 'Trichter', pitch.marks?.halfSpaces && 'Halbräume', pitch.marks?.ballSide && 'Ballnah/ballfern', (pitch.marks?.functional?.length ?? 0) > 0 && 'Funktionszonen'].filter(Boolean).join(', ') || undefined
   const lighting = resolveLighting(pitch)
   const lightingSummary =
     lighting === 'none'
@@ -339,6 +348,59 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
             >
               Pressingzonen
             </button>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <button
+              type="button"
+              aria-pressed={pitch.marks?.halfSpaces === true}
+              title="Die beiden Halbräume zwischen Strafraum- und Torraumseite, über die ganze Länge"
+              className={chip(pitch.marks?.halfSpaces === true)}
+              onClick={() => setPitchMarks({ halfSpaces: !pitch.marks?.halfSpaces })}
+            >
+              Halbräume
+            </button>
+          </div>
+          <span className={label}>Ballnah / ballfern</span>
+          <div className="flex flex-wrap gap-1">
+            {BALL_SIDE_OPTIONS.map((o) => (
+              <button
+                key={o.label}
+                type="button"
+                aria-pressed={pitch.marks?.ballSide === o.value}
+                className={chip(pitch.marks?.ballSide === o.value)}
+                onClick={() => setPitchMarks({ ballSide: o.value })}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <span className={label}>Funktionszonen</span>
+          <div className="flex flex-wrap gap-1">
+            {FUNCTIONAL_ZONES.map((z) => {
+              const on = pitch.marks?.functional?.includes(z.value) === true
+              return (
+                <button
+                  key={z.value}
+                  type="button"
+                  aria-pressed={on}
+                  title={`${z.hint} (eigene Rekonstruktion)`}
+                  className={chip(on)}
+                  onClick={() =>
+                    setPitchMarks({ functional: on ? (pitch.marks?.functional ?? []).filter((f) => f !== z.value) : [...(pitch.marks?.functional ?? []), z.value] })
+                  }
+                >
+                  {z.label}
+                </button>
+              )
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className={`${label} mr-1`}>Deckkraft der Flächen</span>
+            {MARKS_ALPHAS.map((a) => (
+              <button key={a} type="button" aria-pressed={Math.abs(marksAlpha(pitch.marks ?? {}) - a) < 1e-9} className={chip(Math.abs(marksAlpha(pitch.marks ?? {}) - a) < 1e-9)} onClick={() => setPitchMarks({ alpha: a })}>
+                {Math.round(a * 100)} %
+              </button>
+            ))}
           </div>
           <span className={label}>Defensiver Trichter</span>
           <div className="flex flex-wrap gap-1">

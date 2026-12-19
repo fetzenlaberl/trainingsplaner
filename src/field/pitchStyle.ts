@@ -225,6 +225,7 @@ export type GridType =
   | 'custom'
 
 export type FunnelKind = 'center' | 'wide'
+export type FunctionalZone = 'zone14' | 'golden' | 'cutback' | 'red' | 'rest'
 
 /** Pressing marks over the pitch (independent of the grid); everything optional, missing = off. */
 export interface PitchMarks {
@@ -246,6 +247,14 @@ export interface PitchMarks {
   funnelColor?: string
   /** Funnel: opacity 0,1–1 (missing = 0,5) */
   funnelAlpha?: number
+  /** The two half-spaces along the whole length */
+  halfSpaces?: boolean
+  /** Ball side / far side: one lengthwise half is the ball side (top or bottom as seen in landscape) */
+  ballSide?: 'top' | 'bottom'
+  /** Functional zones (own reconstruction, see pitchMarks.ts) */
+  functional?: FunctionalZone[]
+  /** Opacity of the areas 0,1–1 (missing = 0,5); the funnel has its own */
+  alpha?: number
 }
 
 /** How the pitch is drawn; saved with the drill. */
