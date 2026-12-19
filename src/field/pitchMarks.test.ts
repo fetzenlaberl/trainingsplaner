@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PITCH } from './dimensions'
-import { FUNNEL_DEFAULTS, FUNNEL_PRESETS, funnelSizes, hasMarks, marksLayout, marksRange } from './pitchMarks'
+import { funnelLook, FUNNEL_DEFAULTS, FUNNEL_PRESETS, funnelSizes, hasMarks, marksLayout, marksRange } from './pitchMarks'
 
 describe('pitch marks', () => {
   it('is only available on the big pitch and the half pitches', () => {
@@ -70,5 +70,17 @@ describe('pitch marks', () => {
     const corner = FUNNEL_PRESETS.filter((p) => p.label.startsWith('Ecke'))
     expect(corner.map((p) => (p.width - PITCH.goalWidth) / 2)).toEqual([5, 16])
     expect(corner.every((p) => p.end === 0)).toBe(true)
+  })
+
+  it('has a funnel from the halfway line to the goal area', () => {
+    const preset = FUNNEL_PRESETS.find((p) => p.label === 'Mittellinie bis 5-m-Raum')
+    expect(preset).toEqual({ label: 'Mittellinie bis 5-m-Raum', depth: PITCH.length / 2, end: PITCH.goalAreaDepth, width: PITCH.goalAreaWidth })
+  })
+
+  it('colors the funnel and sets its opacity, with sane fallbacks', () => {
+    expect(funnelLook({})).toEqual({ color: '#f59e0b', alpha: 0.5 })
+    expect(funnelLook({ funnelColor: 'red', funnelAlpha: 5 })).toEqual({ color: '#f59e0b', alpha: 1 })
+    const [area] = marksLayout({ funnel: 'center', funnelColor: '#2f80ed', funnelAlpha: 0.25 }, 'full').areas
+    expect(area).toMatchObject({ color: '#2f80ed', opacity: 0.25 })
   })
 })

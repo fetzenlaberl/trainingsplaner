@@ -17,6 +17,7 @@ export const FUNNEL_LIMITS = { depth: { min: 5, max: PITCH.length / 2 }, end: { 
 export const FUNNEL_PRESETS: { label: string; depth: number; end: number; width: number }[] = [
   { label: 'Drittel bis Strafraum', ...FUNNEL_DEFAULTS },
   { label: 'Mittellinie bis Torstange', depth: PITCH.length / 2, end: 0, width: PITCH.goalWidth },
+  { label: 'Mittellinie bis 5-m-Raum', depth: PITCH.length / 2, end: PITCH.goalAreaDepth, width: PITCH.goalAreaWidth },
   { label: 'Ecke: 5 m Raum', depth: PITCH.length / 3, end: 0, width: PITCH.goalWidth + 2 * 5 },
   { label: 'Ecke: 16 m Raum', depth: PITCH.length / 3, end: 0, width: PITCH.goalWidth + 2 * 16 },
 ]
@@ -32,6 +33,24 @@ export function funnelSizes(marks: PitchMarks): { depth: number; end: number; wi
   return { depth, end, width }
 }
 
+export const FUNNEL_COLORS = [
+  { value: PRESS_COLORS.funnel, name: 'Orange' },
+  { value: '#eb3b3b', name: 'Rot' },
+  { value: '#2f80ed', name: 'Blau' },
+  { value: '#22c55e', name: 'Grün' },
+  { value: '#a855f7', name: 'Violett' },
+  { value: '#ffffff', name: 'Weiß' },
+]
+export const FUNNEL_ALPHAS = [0.25, 0.5, 0.75, 1]
+const HEX = /^#[0-9a-fA-F]{6}$/
+
+export function funnelLook(marks: PitchMarks): { color: string; alpha: number } {
+  return {
+    color: marks.funnelColor && HEX.test(marks.funnelColor) ? marks.funnelColor : PRESS_COLORS.funnel,
+    alpha: clamp(marks.funnelAlpha ?? MARKS_OPACITY, 0.1, 1),
+  }
+}
+
 export interface MarkLine {
   points: number[]
   color: string
@@ -40,6 +59,8 @@ export interface MarkArea {
   /** Flat list x1, y1, x2, y2 … in meters */
   points: number[]
   color: string
+  /** Opacity (missing = usual opacity of the marks) */
+  opacity?: number
 }
 export interface MarksLayout {
   areas: MarkArea[]
@@ -95,11 +116,12 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
     const narrowX = right ? sizes.end : length - sizes.end
     const mid = width / 2
     const half = sizes.width / 2
+    const look = funnelLook(marks)
     if (marks.funnel === 'center') {
-      areas(result, [wideX, 0, wideX, width, narrowX, mid + half, narrowX, mid - half], PRESS_COLORS.funnel)
+      areas(result, [wideX, 0, wideX, width, narrowX, mid + half, narrowX, mid - half], look)
     } else {
-      areas(result, [wideX, 0, narrowX, 0, narrowX, mid - half], PRESS_COLORS.funnel)
-      areas(result, [wideX, width, narrowX, width, narrowX, mid + half], PRESS_COLORS.funnel)
+      areas(result, [wideX, 0, narrowX, 0, narrowX, mid - half], look)
+      areas(result, [wideX, width, narrowX, width, narrowX, mid + half], look)
     }
   }
   if (marks.pressLines) {
@@ -115,6 +137,6 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
   return result
 }
 
-function areas(result: MarksLayout, points: number[], color: string) {
-  result.areas.push({ points, color })
+function areas(result: MarksLayout, points: number[], look: string | { color: string; alpha: number }) {
+  result.areas.push(typeof look === 'string' ? { points, color: look } : { points, color: look.color, opacity: look.alpha })
 }

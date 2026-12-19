@@ -1,6 +1,6 @@
 import { MAX_SURROUND_TEXT, type PitchSurround } from '../field/surround'
 import { MAX_AREA, MIN_AREA } from '../field/dimensions'
-import { FUNNEL_DEFAULTS, funnelSizes, hasMarks, type PitchMarks, type PitchStyle } from '../field/pitchStyle'
+import { FUNNEL_DEFAULTS, funnelLook, funnelSizes, hasMarks, MARKS_OPACITY, PRESS_COLORS, type PitchMarks, type PitchStyle } from '../field/pitchStyle'
 import { emptyDrill } from '../model/serialize'
 import { withSection } from '../model/drillSections'
 import { applyDesign as applyDesignToDrill, setPlayerNames } from '../design/design'
@@ -85,6 +85,8 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
         delete marks.funnelDepth
         delete marks.funnelEnd
         delete marks.funnelWidth
+        delete marks.funnelColor
+        delete marks.funnelAlpha
       } else {
         // Sizes are kept in range; the usual values are left out.
         const sizes = funnelSizes(marks)
@@ -95,6 +97,11 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
         else marks.funnelEnd = sizes.end
         if (marks.funnelWidth === undefined || same(sizes.width, FUNNEL_DEFAULTS.width)) delete marks.funnelWidth
         else marks.funnelWidth = sizes.width
+        const look = funnelLook(marks)
+        if (marks.funnelColor === undefined || look.color.toLowerCase() === PRESS_COLORS.funnel) delete marks.funnelColor
+        else marks.funnelColor = look.color.toLowerCase()
+        if (marks.funnelAlpha === undefined || same(look.alpha, MARKS_OPACITY)) delete marks.funnelAlpha
+        else marks.funnelAlpha = look.alpha
       }
       const pitch = { ...s.pitch }
       if (hasMarks(marks)) pitch.marks = marks

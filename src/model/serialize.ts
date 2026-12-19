@@ -36,7 +36,10 @@ import {
   type PitchColor,
   type PitchStyle,
   FUNNEL_DEFAULTS,
+  funnelLook,
   funnelSizes,
+  MARKS_OPACITY,
+  PRESS_COLORS,
   hasMarks,
   type PitchMarks,
 } from '../field/pitchStyle'
@@ -156,8 +159,9 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 68: zone grids with 9, 15 and 30 zones.
 // Version 69: pressing marks `pitch.marks` (lines, zones, funnel).
 // Version 70: adjustable funnel (`funnelDepth`, `funnelEnd`, `funnelWidth`).
+// Version 71: funnel color and opacity (`funnelColor`, `funnelAlpha`).
 // Version 66: texts and text boxes typed in during the animation (`typeIn`).
-export const FILE_VERSION = 70
+export const FILE_VERSION = 71
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -416,6 +420,12 @@ function parseMarks(value: unknown): PitchMarks | undefined {
     if (isNumber(value.funnelDepth) && sizes.depth !== FUNNEL_DEFAULTS.depth) marks.funnelDepth = sizes.depth
     if (isNumber(value.funnelEnd) && sizes.end !== FUNNEL_DEFAULTS.end) marks.funnelEnd = sizes.end
     if (isNumber(value.funnelWidth) && sizes.width !== FUNNEL_DEFAULTS.width) marks.funnelWidth = sizes.width
+    const look = funnelLook({
+      funnelColor: typeof value.funnelColor === 'string' ? value.funnelColor : undefined,
+      funnelAlpha: isNumber(value.funnelAlpha) ? value.funnelAlpha : undefined,
+    })
+    if (typeof value.funnelColor === 'string' && HEX_COLOR.test(value.funnelColor) && look.color.toLowerCase() !== PRESS_COLORS.funnel) marks.funnelColor = look.color.toLowerCase()
+    if (isNumber(value.funnelAlpha) && look.alpha !== MARKS_OPACITY) marks.funnelAlpha = look.alpha
   }
   return hasMarks(marks) ? marks : undefined
 }

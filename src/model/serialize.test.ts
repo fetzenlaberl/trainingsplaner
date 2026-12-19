@@ -714,6 +714,18 @@ describe('version 70: adjustable funnel', () => {
   })
 })
 
+describe('version 71: funnel color and opacity', () => {
+  it('keeps color and opacity, leaves out the usual ones and ignores wrong values', () => {
+    const marks = { funnel: 'center' as const, funnelColor: '#2f80ed', funnelAlpha: 0.25 }
+    expect(parseDrill(serializeDrill({ ...drill, pitch: { ...drill.pitch, marks } })).pitch.marks).toEqual(marks)
+    const raw = JSON.parse(serializeDrill({ ...drill, pitch: { ...drill.pitch, marks } }))
+    raw.pitch.marks = { funnel: 'wide', funnelColor: 'blue', funnelAlpha: 0.5 }
+    expect(parseDrill(JSON.stringify(raw)).pitch.marks).toEqual({ funnel: 'wide' })
+    raw.pitch.marks = { funnel: 'wide', funnelAlpha: 7 }
+    expect(parseDrill(JSON.stringify(raw)).pitch.marks).toEqual({ funnel: 'wide', funnelAlpha: 1 })
+  })
+})
+
 describe('version 22: retreat lines, notes and crests', () => {
   it('keeps retreat lines and notes below the pitch', () => {
     const withNotes: Drill = { ...drill, pitch: { ...drill.pitch, retreatLines: true, showNotes: true, notes: 'Pressing ab der Linie' } }

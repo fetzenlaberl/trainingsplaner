@@ -242,6 +242,10 @@ export interface PitchMarks {
   funnelEnd?: number
   /** Funnel: width of the narrow end in meters (missing = goal area width 18,32) */
   funnelWidth?: number
+  /** Funnel: color as #rrggbb (missing = orange) */
+  funnelColor?: string
+  /** Funnel: opacity 0,1–1 (missing = 0,5) */
+  funnelAlpha?: number
 }
 
 /** How the pitch is drawn; saved with the drill. */

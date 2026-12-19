@@ -16,7 +16,10 @@ import {
   PITCH_COLORS,
   PITCH_LINE_COLORS,
   PITCH_LINE_WIDTHS,
+  FUNNEL_ALPHAS,
+  FUNNEL_COLORS,
   FUNNEL_LIMITS,
+  funnelLook,
   FUNNEL_PRESETS,
   funnelSizes,
   marksRange,
@@ -37,6 +40,7 @@ import { AreaInputs } from './EmptyFieldControls'
 import { GradientDialog } from './GradientDialog'
 import { LightingDialog } from './LightingDialog'
 import { buttonClass } from './ui'
+import { ColorSwatches } from './controls'
 
 const SECTIONS_KEY = 'trainingsplaner.fieldPanelSections'
 type SectionKey = 'type' | 'look' | 'surround' | 'lines' | 'press' | 'grid' | 'extras' | 'footnote' | 'titleCard'
@@ -131,6 +135,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
     })
 
   const funnel = funnelSizes(pitch.marks ?? {})
+  const funnelLookNow = funnelLook(pitch.marks ?? {})
   const marksPossible = marksRange(fieldType) !== null
   const marksSummary =
     [pitch.marks?.pressLines && 'Pressinglinien', pitch.marks?.pressZones && 'Zonen', pitch.marks?.funnel && 'Trichter'].filter(Boolean).join(', ') || undefined
@@ -369,6 +374,21 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
                 <MeterField label="Breite am engen Ende" value={funnel.width} min={FUNNEL_LIMITS.width.min} max={FUNNEL_LIMITS.width.max} onCommit={(v) => setPitchMarks({ funnelWidth: v })} />
               </div>
               <p className="text-xs text-slate-400">Alle Maße in Metern, vom eigenen Tor aus gemessen.</p>
+              <ColorSwatches label="Farbe" colors={FUNNEL_COLORS} value={funnelLookNow.color} custom onSelect={(c) => setPitchMarks({ funnelColor: c })} />
+              <div className="flex flex-wrap items-center gap-1">
+                <span className={`${label} mr-1`}>Sichtbarkeit</span>
+                {FUNNEL_ALPHAS.map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    aria-pressed={Math.abs(funnelLookNow.alpha - a) < 1e-9}
+                    className={chip(Math.abs(funnelLookNow.alpha - a) < 1e-9)}
+                    onClick={() => setPitchMarks({ funnelAlpha: a })}
+                  >
+                    {Math.round(a * 100)} %
+                  </button>
+                ))}
+              </div>
             </>
           )}
           <span className={label}>Angriffsrichtung</span>
