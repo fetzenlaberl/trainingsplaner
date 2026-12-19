@@ -691,6 +691,17 @@ describe('fileNameFromTitle', () => {
   })
 })
 
+describe('version 69: pressing marks', () => {
+  it('keeps the marks and leaves them out when nothing is on', () => {
+    const marked: Drill = { ...drill, pitch: { ...drill.pitch, marks: { dir: 'left', pressLines: true, pressZones: true, funnel: 'wide' } } }
+    expect(parseDrill(serializeDrill(marked)).pitch.marks).toEqual({ dir: 'left', pressLines: true, pressZones: true, funnel: 'wide' })
+    const raw = JSON.parse(serializeDrill({ ...drill, pitch: { ...drill.pitch, marks: { dir: 'left' } } }))
+    raw.pitch.marks = { dir: 'left', funnel: 'sideways', pressLines: 'yes' }
+    expect(parseDrill(JSON.stringify(raw)).pitch.marks).toBeUndefined()
+    expect(parseDrill(serializeDrill(drill)).pitch.marks).toBeUndefined()
+  })
+})
+
 describe('version 22: retreat lines, notes and crests', () => {
   it('keeps retreat lines and notes below the pitch', () => {
     const withNotes: Drill = { ...drill, pitch: { ...drill.pitch, retreatLines: true, showNotes: true, notes: 'Pressing ab der Linie' } }

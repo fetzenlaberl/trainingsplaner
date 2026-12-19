@@ -35,6 +35,8 @@ import {
   type GridType,
   type PitchColor,
   type PitchStyle,
+  hasMarks,
+  type PitchMarks,
 } from '../field/pitchStyle'
 import { clampItemSize, PLAYER_SHAPES } from '../items/palette'
 import {
@@ -149,8 +151,10 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 64: spotlights under items and as soft circle zones (`spot`).
 // Version 65: coaching label (text box shape 'label') and text boxes lying on the grass (`flat`).
 // Version 67: two-colored round players (`kit.half`), half pitch on the other side (field type 'halfRight'), numbered figure dummies.
+// Version 68: zone grids with 9, 15 and 30 zones.
+// Version 69: pressing marks `pitch.marks` (lines, zones, funnel).
 // Version 66: texts and text boxes typed in during the animation (`typeIn`).
-export const FILE_VERSION = 68
+export const FILE_VERSION = 69
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -391,6 +395,17 @@ function isNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+/** Pressing marks (version 69): unknown values drop out, nothing on = no marks. */
+function parseMarks(value: unknown): PitchMarks | undefined {
+  if (!isRecord(value)) return undefined
+  const marks: PitchMarks = {}
+  if (value.dir === 'left') marks.dir = 'left'
+  if (value.pressLines === true) marks.pressLines = true
+  if (value.pressZones === true) marks.pressZones = true
+  if (value.funnel === 'center' || value.funnel === 'wide') marks.funnel = value.funnel
+  return hasMarks(marks) ? marks : undefined
+}
+
 function isFieldArea(value: unknown): value is FieldArea {
   return (
     isRecord(value) &&
@@ -419,6 +434,7 @@ export function parsePitchStyle(value: unknown): PitchStyle {
   }
   const customGrid = value.customGrid === undefined ? undefined : parseCustomGrid(value.customGrid)
   const surround = parseSurround(value.surround)
+  const marks = parseMarks(value.marks)
   // Background picture: version 19.
   if (
     !(value.background === undefined || typeof value.background === 'string') ||
@@ -457,6 +473,7 @@ export function parsePitchStyle(value: unknown): PitchStyle {
     ...(typeof value.lineColor === 'string' ? { lineColor: value.lineColor } : {}),
     ...(value.roundedCorners === true ? { roundedCorners: true } : {}),
     ...(value.retreatLines === true ? { retreatLines: true } : {}),
+    ...(marks ? { marks } : {}),
     ...(value.showNotes === true ? { showNotes: true } : {}),
     ...(typeof value.notes === 'string' && value.notes !== '' ? { notes: value.notes } : {}),
     ...(typeof value.mowing === 'string' ? { mowing: value.mowing as Mowing } : {}),

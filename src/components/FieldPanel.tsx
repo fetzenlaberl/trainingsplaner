@@ -16,7 +16,9 @@ import {
   PITCH_COLORS,
   PITCH_LINE_COLORS,
   PITCH_LINE_WIDTHS,
+  marksRange,
   resolveLighting,
+  type FunnelKind,
   type GridLabelStyle,
   type GridType,
   type Mowing,
@@ -34,8 +36,8 @@ import { LightingDialog } from './LightingDialog'
 import { buttonClass } from './ui'
 
 const SECTIONS_KEY = 'trainingsplaner.fieldPanelSections'
-type SectionKey = 'type' | 'look' | 'surround' | 'lines' | 'grid' | 'extras' | 'footnote' | 'titleCard'
-const DEFAULT_OPEN: Record<SectionKey, boolean> = { type: true, look: true, surround: false, lines: false, grid: false, extras: false, footnote: false, titleCard: false }
+type SectionKey = 'type' | 'look' | 'surround' | 'lines' | 'press' | 'grid' | 'extras' | 'footnote' | 'titleCard'
+const DEFAULT_OPEN: Record<SectionKey, boolean> = { type: true, look: true, surround: false, lines: false, press: false, grid: false, extras: false, footnote: false, titleCard: false }
 
 function loadOpen(): Record<SectionKey, boolean> {
   try {
@@ -49,6 +51,12 @@ function loadOpen(): Record<SectionKey, boolean> {
     return DEFAULT_OPEN
   }
 }
+
+const FUNNEL_OPTIONS: { value: FunnelKind | undefined; label: string }[] = [
+  { value: undefined, label: 'Aus' },
+  { value: 'center', label: 'Ins Zentrum' },
+  { value: 'wide', label: 'Nach außen' },
+]
 
 const ORIENTATIONS: Orientation[] = ['landscape', 'portrait']
 const BACKGROUND_OPACITIES = [
@@ -77,6 +85,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
   const setGrid = useDrillStore((s) => s.setGrid)
   const setOrientation = useDrillStore((s) => s.setOrientation)
   const setPitchLines = useDrillStore((s) => s.setPitchLines)
+  const setPitchMarks = useDrillStore((s) => s.setPitchMarks)
   const setPitchBackground = useDrillStore((s) => s.setPitchBackground)
   const close = () => useLayoutStore.getState().setFieldPanel(false)
   const [open, setOpenState] = useState(loadOpen)
@@ -95,6 +104,9 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
       return next
     })
 
+  const marksPossible = marksRange(fieldType) !== null
+  const marksSummary =
+    [pitch.marks?.pressLines && 'Pressinglinien', pitch.marks?.pressZones && 'Zonen', pitch.marks?.funnel && 'Trichter'].filter(Boolean).join(', ') || undefined
   const lighting = resolveLighting(pitch)
   const lightingSummary =
     lighting === 'none'
@@ -271,6 +283,58 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
             >
               Rückzugslinien 22 m
             </button>
+            <button
+              type="button"
+              aria-pressed={pitch.marks?.pressLines === true}
+              title="Drei gestrichelte Linien: Angriff (rot), Mittelfeld (gelb), Abwehr (grün). Nur Ganzfeld und Halbfeld."
+              className={chip(pitch.marks?.pressLines === true)}
+              onClick={() => setPitchMarks({ pressLines: !pitch.marks?.pressLines })}
+            >
+              Pressinglinien
+            </button>
+          </div>
+        </Section>
+
+        <Section title="Pressing und Räume" summary={marksSummary} open={open.press} onToggle={() => toggle('press')}>
+          {!marksPossible && <p className="text-xs text-slate-400">Pressing-Markierungen gibt es nur auf Ganzfeld und Halbfeld.</p>}
+          <div className="flex flex-wrap gap-1">
+            <button
+              type="button"
+              aria-pressed={pitch.marks?.pressZones === true}
+              title="Drei Flächen hintereinander: 1 Angriffsdrittel (rot, hoher Druck), 2 Mitte (gelb), 3 Abwehr (grün)"
+              className={chip(pitch.marks?.pressZones === true)}
+              onClick={() => setPitchMarks({ pressZones: !pitch.marks?.pressZones })}
+            >
+              Pressingzonen
+            </button>
+          </div>
+          <span className={label}>Defensiver Trichter</span>
+          <div className="flex flex-wrap gap-1">
+            {FUNNEL_OPTIONS.map((o) => (
+              <button
+                key={o.label}
+                type="button"
+                aria-pressed={pitch.marks?.funnel === o.value}
+                className={chip(pitch.marks?.funnel === o.value)}
+                onClick={() => setPitchMarks({ funnel: o.value })}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <span className={label}>Angriffsrichtung</span>
+          <div className="flex flex-wrap gap-1">
+            {(['right', 'left'] as const).map((dir) => (
+              <button
+                key={dir}
+                type="button"
+                aria-pressed={(pitch.marks?.dir ?? 'right') === dir}
+                className={chip((pitch.marks?.dir ?? 'right') === dir)}
+                onClick={() => setPitchMarks({ dir })}
+              >
+                {dir === 'right' ? 'Nach rechts' : 'Nach links'}
+              </button>
+            ))}
           </div>
         </Section>
 

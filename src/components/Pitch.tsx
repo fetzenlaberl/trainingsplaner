@@ -26,6 +26,10 @@ import {
   resolveLighting,
   resolveMowing,
   RETREAT_LINE_DISTANCE,
+  MARKS_OPACITY,
+  hasMarks,
+  marksLayout,
+  marksRange,
   ROUNDED_CORNER_RADIUS,
   stripeColor,
   type PitchStyle,
@@ -106,6 +110,7 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
   const boards = getFieldBoards(fieldType)
   // Retreat lines belong to the big pitch (the small fields are too short for them).
   const retreat = pitch.retreatLines === true && size.length === PITCH.length && fieldType !== 'empty'
+  const marks = hasMarks(pitch.marks) && marksRange(fieldType) ? marksLayout(pitch.marks!, fieldType) : null
   const fit = fitGridToField(pitch.grid, size)
   const fitPoints = (points: number[]) => {
     const a = fit.point(points[0], points[1])
@@ -154,6 +159,11 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
         const b = fit.point(f.x2, f.y2)
         return <Rect key={`fill-${i}`} x={a.x} y={a.y} width={b.x - a.x} height={b.y - a.y} fill={f.color} opacity={COLOR_GRID_OPACITY} />
       })}
+
+      {/* Pressing zones and funnel lie under the pitch markings, like the colored grid */}
+      {marks?.areas.map((a, i) => (
+        <Line key={`mark-area-${i}`} points={a.points} closed fill={a.color} opacity={MARKS_OPACITY} />
+      ))}
 
       {boards && (
         <Rect
@@ -219,6 +229,12 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
           // The own grid is an exercise field: solid lines; other grids are dashed guides.
           dash={pitch.grid === 'custom' ? undefined : [gridWidth * 6, gridWidth * 4]}
         />
+      ))}
+      {marks?.lines.map((l, i) => (
+        <Line key={`mark-line-${i}`} points={l.points} stroke={l.color} strokeWidth={lineWidth * 1.5} dash={[lineWidth * 8, lineWidth * 6]} lineCap="butt" />
+      ))}
+      {marks?.labels.map((label) => (
+        <GridBadge key={`mark-${label.text}`} label={label} size={labelSize} upright={upright} />
       ))}
       {pitchGridLabels(pitch, upright, size)
         .map((label) => fitGridLabel(label, fit, label.cell ? CORNER_LABEL_SIZE : labelSize))

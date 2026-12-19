@@ -4,6 +4,7 @@ import type { Orientation } from './orientation'
 
 export * from './pitchColors'
 export * from './pitchGrid'
+export * from './pitchMarks'
 
 export type PitchColor =
   | 'grass'
@@ -223,6 +224,20 @@ export type GridType =
   | 'squares15'
   | 'custom'
 
+export type FunnelKind = 'center' | 'wide'
+
+/** Pressing marks over the pitch (independent of the grid); everything optional, missing = off. */
+export interface PitchMarks {
+  /** Attacking direction (missing = right) */
+  dir?: 'right' | 'left'
+  /** Three dashed lines: attack (red), midfield (yellow), defence (green) */
+  pressLines?: boolean
+  /** Three areas 1 (attack), 2, 3 (defence) with labels */
+  pressZones?: boolean
+  /** Defensive funnel: guides the opponent into the centre or out to the touchline */
+  funnel?: FunnelKind
+}
+
 /** How the pitch is drawn; saved with the drill. */
 export interface PitchStyle {
   color: PitchColor
@@ -239,6 +254,8 @@ export interface PitchStyle {
   roundedCorners?: boolean
   /** Dashed retreat lines 22 m in front of both goal lines (big pitch only) */
   retreatLines?: boolean
+  /** Pressing lines, zones and funnel (big pitch and half pitches only) */
+  marks?: PitchMarks
   /** Notes area below the pitch is shown */
   showNotes?: boolean
   /** Text of the notes below the pitch */
