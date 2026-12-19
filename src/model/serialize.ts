@@ -36,6 +36,7 @@ import {
   type PitchColor,
   type PitchStyle,
   cleanFunctional,
+  cleanTweaks,
   FUNNEL_DEFAULTS,
   funnelLook,
   marksAlpha,
@@ -164,7 +165,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 71: funnel color and opacity (`funnelColor`, `funnelAlpha`).
 // Version 72: half-spaces, ball side / far side, functional zones and opacity of the marks (`halfSpaces`, `ballSide`, `functional`, `alpha`).
 // Version 66: texts and text boxes typed in during the animation (`typeIn`).
-export const FILE_VERSION = 72
+// Version 73: own text and place of the mark labels (`marks.tweaks`).
+export const FILE_VERSION = 73
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -416,6 +418,8 @@ function parseMarks(value: unknown): PitchMarks | undefined {
   if (value.ballSide === 'top' || value.ballSide === 'bottom') marks.ballSide = value.ballSide
   const functional = cleanFunctional(value.functional)
   if (functional.length > 0) marks.functional = functional
+  const tweaks = cleanTweaks(value.tweaks)
+  if (tweaks) marks.tweaks = tweaks
   if (isNumber(value.alpha) && marksAlpha({ alpha: value.alpha }) !== MARKS_OPACITY) marks.alpha = marksAlpha({ alpha: value.alpha })
   if (value.funnel === 'center' || value.funnel === 'wide') {
     marks.funnel = value.funnel

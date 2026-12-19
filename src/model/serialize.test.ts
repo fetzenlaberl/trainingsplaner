@@ -807,3 +807,11 @@ describe('title card look and info cards (version 53)', () => {
     expect(old).toEqual({ kicker: 'Alt', accent: '#38bdf8' })
   })
 })
+
+describe('version 73: own text and place of mark labels', () => {
+  it('keeps clean tweaks and drops unknown ones', () => {
+    const raw = JSON.parse(serializeDrill(drill))
+    raw.pitch.marks = { pressZones: true, tweaks: { zone1: { text: 'Hoch', dx: 2 }, nope: { text: 'x' } } }
+    expect(parseDrill(JSON.stringify(raw)).pitch.marks).toEqual({ pressZones: true, tweaks: { zone1: { text: 'Hoch', dx: 2 } } })
+  })
+})
