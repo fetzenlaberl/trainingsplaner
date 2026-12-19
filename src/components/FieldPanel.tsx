@@ -45,6 +45,7 @@ import { LightingDialog } from './LightingDialog'
 import { buttonClass } from './ui'
 import { TRAINER_ZONE_SETS, trainerZones } from '../model/extraTemplates/trainerZones'
 import { ColorSwatches } from './controls'
+import { MyZoneSets } from './MyZoneSets'
 
 const SECTIONS_KEY = 'trainingsplaner.fieldPanelSections'
 type SectionKey = 'type' | 'look' | 'surround' | 'lines' | 'press' | 'grid' | 'extras' | 'footnote' | 'titleCard'
@@ -474,6 +475,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
             ))}
           </select>
           <p className="text-xs text-slate-400">Die Kreise kommen in die aktuelle Szene und sind danach ausgewählt; ziehen, vergrößern und umfärben wie jede Zone. Lage und Größe sind eine Rekonstruktion.</p>
+          <MyZoneSets />
           <span className={label}>Angriffsrichtung</span>
           <div className="flex flex-wrap gap-1">
             {(['right', 'left'] as const).map((dir) => (
