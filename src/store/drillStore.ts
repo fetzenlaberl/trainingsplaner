@@ -5,7 +5,7 @@ import type { FieldArea, FieldType } from '../field/dimensions'
 import type { Orientation } from '../field/orientation'
 import type { PitchSurround } from '../field/surround'
 import type { LinePattern, LineWeight } from '../lines/styles'
-import type { CustomGrid, GridType, PitchColor, PitchStyle } from '../field/pitchStyle'
+import type { CustomGrid, GridType, PitchColor, PitchMarks, PitchStyle } from '../field/pitchStyle'
 import type { NewItem } from '../items/palette'
 import type { ZoneTemplate } from '../items/zones'
 import type { DrillInfo } from '../model/drillInfo'
@@ -129,6 +129,8 @@ export interface DrillState extends DrillContent {
   /** Running track or boards around the pitch; null = none */
   setPitchSurround: (surround: PitchSurround | null) => void
   /** Thickness, color and corners of the pitch markings, as one undo step. */
+  /** Pressing lines, zones, funnel and direction (a value of undefined switches it off), as one undo step. */
+  setPitchMarks: (change: Partial<PitchMarks>) => void
   /** Lines, mowing and lighting of the pitch (undefined = default), as one undo step. */
   setPitchLines: (
     change: Partial<

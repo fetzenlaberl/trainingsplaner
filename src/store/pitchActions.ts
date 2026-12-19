@@ -1,6 +1,6 @@
 import { MAX_SURROUND_TEXT, type PitchSurround } from '../field/surround'
 import { MAX_AREA, MIN_AREA } from '../field/dimensions'
-import type { PitchStyle } from '../field/pitchStyle'
+import { hasMarks, type PitchMarks, type PitchStyle } from '../field/pitchStyle'
 import { emptyDrill } from '../model/serialize'
 import { withSection } from '../model/drillSections'
 import { applyDesign as applyDesignToDrill, setPlayerNames } from '../design/design'
@@ -8,7 +8,7 @@ import { createId, turnTailTip, recorded, type SetDrill, type GetDrill } from '.
 import type { DrillState } from './drillStore'
 
 /** Title, description, info and the look of the field (pitch style, background, orientation, design). */
-export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setSection' | 'replaceSections' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchSurround' | 'setPitchLines' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote' | 'setStepTiming' | 'setFaceRun' | 'setTitleCard'> {
+export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setSection' | 'replaceSections' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchSurround' | 'setPitchMarks' | 'setPitchLines' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote' | 'setStepTiming' | 'setFaceRun' | 'setTitleCard'> {
   return {
   setTitle: (title) => set({ title }),
   setDescription: (description) => set({ description }),
@@ -71,6 +71,19 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
         if (surround.kind === 'boards' && surround.crest) next.crest = surround.crest
         pitch.surround = next
       } else delete pitch.surround
+      return { ...recorded(s), pitch }
+    }),
+  setPitchMarks: (change) =>
+    set((s) => {
+      const marks: PitchMarks = { ...s.pitch.marks, ...change }
+      // Default values are left out, so files stay as before.
+      if (marks.dir !== 'left') delete marks.dir
+      if (!marks.pressLines) delete marks.pressLines
+      if (!marks.pressZones) delete marks.pressZones
+      if (!marks.funnel) delete marks.funnel
+      const pitch = { ...s.pitch }
+      if (hasMarks(marks)) pitch.marks = marks
+      else delete pitch.marks
       return { ...recorded(s), pitch }
     }),
   setPitchLines: (change) =>
