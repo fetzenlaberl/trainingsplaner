@@ -164,6 +164,9 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
       {marks?.areas.map((a, i) => (
         <Line key={`mark-area-${i}`} points={a.points} closed fill={a.color} opacity={a.opacity ?? MARKS_OPACITY} />
       ))}
+      {marks?.areas.map((a, i) =>
+        a.weight ? <Line key={`mark-outline-${i}`} points={a.points} closed stroke={a.color} strokeWidth={lineWidth * 1.5 * a.weight} lineJoin="round" /> : null,
+      )}
 
       {boards && (
         <Rect
@@ -231,7 +234,7 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
         />
       ))}
       {marks?.lines.map((l, i) => (
-        <Line key={`mark-line-${i}`} points={l.points} stroke={l.color} strokeWidth={lineWidth * 1.5} dash={[lineWidth * 8, lineWidth * 6]} lineCap="butt" />
+        <Line key={`mark-line-${i}`} points={l.points} stroke={l.color} strokeWidth={lineWidth * 1.5 * (l.weight ?? 1)} dash={[lineWidth * 8, lineWidth * 6]} lineCap="butt" />
       ))}
       {marks?.labels.map((label, i) => (
         <GridBadge key={`mark-${i}-${label.id ?? label.text}`} label={label} size={labelSize} upright={upright} />

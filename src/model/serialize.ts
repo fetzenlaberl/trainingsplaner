@@ -166,7 +166,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 72: half-spaces, ball side / far side, functional zones and opacity of the marks (`halfSpaces`, `ballSide`, `functional`, `alpha`).
 // Version 66: texts and text boxes typed in during the animation (`typeIn`).
 // Version 73: own text and place of the mark labels (`marks.tweaks`).
-export const FILE_VERSION = 73
+// Version 74: marks can be moved and have a line thickness (`mx`, `my`, `w` in `marks.tweaks`).
+export const FILE_VERSION = 74
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',

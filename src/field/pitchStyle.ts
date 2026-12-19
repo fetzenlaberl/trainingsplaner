@@ -259,11 +259,16 @@ export interface PitchMarks {
   tweaks?: Record<string, MarkTweak>
 }
 
-/** Own text and shift (meters along / across the pitch) of one label of the marks; missing = as it comes. */
+/** Own text, place, shift and thickness of one mark (label ids, see `MARK_LABEL_IDS`); missing = as it comes. */
 export interface MarkTweak {
   text?: string
   dx?: number
   dy?: number
+  /** Shift of the mark itself (its label goes along), meters along / across the pitch */
+  mx?: number
+  my?: number
+  /** Thickness factor of the line, or of the outline of an area (0 = none; missing = usual: lines 1, areas 0) */
+  w?: number
 }
 
 /** How the pitch is drawn; saved with the drill. */

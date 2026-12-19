@@ -29,9 +29,23 @@ export const MARK_LABEL_IDS: { id: string; text: string }[] = [
   { id: 'red', text: 'Red Zones' },
   { id: 'rest', text: 'Restverteidigung' },
 ]
-const MARK_LABEL_KNOWN = new Set(MARK_LABEL_IDS.map((l) => l.id))
+const MARK_LABEL_KNOWN = new Set([...MARK_LABEL_IDS.map((l) => l.id), 'funnel'])
 export const MARK_TEXT_MAX = 30
 export const MARK_SHIFT_MAX = 60
+
+/** Marks that can be moved and get an outline / thickness: id and name. Each has a label of the same id, except the funnel. */
+export const MARK_SHAPE_IDS = ['line1', 'line2', 'line3', 'zone1', 'zone2', 'zone3', 'half1', 'half2', 'zone14', 'golden', 'cutback', 'red', 'rest', 'funnel']
+const MARK_SHAPE_KNOWN = new Set(MARK_SHAPE_IDS)
+/** Thickness factors to choose; 0 = no outline (areas only). */
+export const MARK_WEIGHTS: { value: number; label: string }[] = [
+  { value: 0, label: 'Ohne' },
+  { value: 0.5, label: 'Dünn' },
+  { value: 1, label: 'Normal' },
+  { value: 1.5, label: 'Dick' },
+  { value: 2.5, label: 'Extra dick' },
+]
+/** Usual thickness of a mark: the pressing lines are drawn normal, areas without an outline. */
+export const markDefaultWeight = (id: string) => (id.startsWith('line') ? 1 : 0)
 
 /** Tweaks kept clean: known labels only, text trimmed and shortened, shifts rounded and in range; empty ones drop out. */
 export function cleanTweaks(value: unknown): Record<string, MarkTweak> | undefined {
@@ -49,6 +63,16 @@ export function cleanTweaks(value: unknown): Record<string, MarkTweak> | undefin
         const v = Math.round(clamp(n, -MARK_SHIFT_MAX, MARK_SHIFT_MAX) * 10) / 10
         if (v !== 0) tweak[key] = v
       }
+    }
+    if (MARK_SHAPE_KNOWN.has(id)) {
+      for (const key of ['mx', 'my'] as const) {
+        const n = t[key]
+        if (typeof n === 'number' && Number.isFinite(n)) {
+          const v = Math.round(clamp(n, -MARK_SHIFT_MAX, MARK_SHIFT_MAX) * 10) / 10
+          if (v !== 0) tweak[key] = v
+        }
+      }
+      if (typeof t.w === 'number' && MARK_WEIGHTS.some((w) => w.value === t.w) && t.w !== markDefaultWeight(id)) tweak.w = t.w
     }
     if (Object.keys(tweak).length > 0) result[id] = tweak
   }
@@ -100,6 +124,10 @@ export function funnelLook(marks: PitchMarks): { color: string; alpha: number } 
 export interface MarkLine {
   points: number[]
   color: string
+  /** Name of the mark (see `MARK_SHAPE_IDS`) */
+  id?: string
+  /** Thickness factor (1 = usual) */
+  weight?: number
 }
 export interface MarkArea {
   /** Flat list x1, y1, x2, y2 … in meters */
@@ -107,6 +135,9 @@ export interface MarkArea {
   color: string
   /** Opacity (missing = usual opacity of the marks) */
   opacity?: number
+  id?: string
+  /** Thickness factor of an outline in the color of the area (missing or 0 = no outline) */
+  weight?: number
 }
 export interface MarksLayout {
   areas: MarkArea[]
@@ -186,14 +217,14 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
   const mid = width / 2
   // Rectangle by distance from the own goal line (d1, d2) and lanes (y1, y2); `rect` draws it in the attacking direction.
   const x = (d: number) => (right ? d : length - d)
-  const rect = (d1: number, d2: number, y1: number, y2: number, color: string) => {
+  const rect = (d1: number, d2: number, y1: number, y2: number, color: string, id?: string) => {
     const a = x(d1)
     const b = x(d2)
-    areas(result, [Math.min(a, b), y1, Math.max(a, b), y1, Math.max(a, b), y2, Math.min(a, b), y2], { color, alpha })
+    areas(result, [Math.min(a, b), y1, Math.max(a, b), y1, Math.max(a, b), y2, Math.min(a, b), y2], { color, alpha }, id)
   }
   // Lengthwise strips cover the visible part (range), not the whole pitch.
-  const strip = (y1: number, y2: number, color: string) =>
-    areas(result, [range.x0, y1, range.x1, y1, range.x1, y2, range.x0, y2], { color, alpha })
+  const strip = (y1: number, y2: number, color: string, id?: string) =>
+    areas(result, [range.x0, y1, range.x1, y1, range.x1, y2, range.x0, y2], { color, alpha }, id)
   const inner = penaltyAreaWidth / 2
   const outer = goalAreaWidth / 2
 
@@ -210,13 +241,13 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
       const b = at((i + 1) / 3)
       const x1 = Math.min(a, b)
       const x2 = Math.max(a, b)
-      areas(result, [x1, 0, x2, 0, x2, width, x1, width], { color: colors[i], alpha })
+      areas(result, [x1, 0, x2, 0, x2, width, x1, width], { color: colors[i], alpha }, `zone${3 - i}`)
       result.labels.push({ id: `zone${3 - i}`, text: `Pressingzone ${3 - i}`, x: (a + b) / 2, y: width / 2, badge: true })
     }
   }
   if (marks.halfSpaces) {
-    strip(mid - inner, mid - outer, HALF_SPACE_COLOR)
-    strip(mid + outer, mid + inner, HALF_SPACE_COLOR)
+    strip(mid - inner, mid - outer, HALF_SPACE_COLOR, 'half1')
+    strip(mid + outer, mid + inner, HALF_SPACE_COLOR, 'half2')
     ;[mid - (inner + outer) / 2, mid + (inner + outer) / 2].forEach((y, i) => result.labels.push({ id: `half${i + 1}`, text: 'Halbraum', x: at(0.5), y, badge: true }))
   }
   const functional = cleanFunctional(marks.functional)
@@ -225,21 +256,21 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
     const name = FUNCTIONAL_ZONES.find((z) => z.value === zone)!.label
     const label = (d: number, y: number, text = name) => result.labels.push({ id: zone, text, x: x(d), y, badge: true })
     if (zone === 'zone14') {
-      rect(length - penaltyAreaDepth - 16.5, length - penaltyAreaDepth, mid - 10, mid + 10, color)
+      rect(length - penaltyAreaDepth - 16.5, length - penaltyAreaDepth, mid - 10, mid + 10, color, zone)
       label(length - penaltyAreaDepth - 8.25, mid)
     } else if (zone === 'golden') {
-      rect(length - 13, length - goalAreaDepth, mid - outer, mid + outer, color)
+      rect(length - 13, length - goalAreaDepth, mid - outer, mid + outer, color, zone)
       label(length - 9, mid)
     } else if (zone === 'cutback') {
-      rect(length - penaltyAreaDepth, length, mid - inner, mid - outer, color)
-      rect(length - penaltyAreaDepth, length, mid + outer, mid + inner, color)
+      rect(length - penaltyAreaDepth, length, mid - inner, mid - outer, color, zone)
+      rect(length - penaltyAreaDepth, length, mid + outer, mid + inner, color, zone)
       label(length - penaltyAreaDepth / 2, mid - (inner + outer) / 2)
     } else if (zone === 'red') {
-      rect((2 * length) / 3, length, mid - inner, mid - outer, color)
-      rect((2 * length) / 3, length, mid + outer, mid + inner, color)
+      rect((2 * length) / 3, length, mid - inner, mid - outer, color, zone)
+      rect((2 * length) / 3, length, mid + outer, mid + inner, color, zone)
       label((5 * length) / 6, mid - (inner + outer) / 2)
     } else {
-      rect(penaltyAreaDepth, length / 3, mid - inner, mid + inner, color)
+      rect(penaltyAreaDepth, length / 3, mid - inner, mid + inner, color, zone)
       label((penaltyAreaDepth + length / 3) / 2, mid)
     }
   }
@@ -251,10 +282,10 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
     const half = sizes.width / 2
     const look = funnelLook(marks)
     if (marks.funnel === 'center') {
-      areas(result, [wideX, 0, wideX, width, narrowX, mid + half, narrowX, mid - half], look)
+      areas(result, [wideX, 0, wideX, width, narrowX, mid + half, narrowX, mid - half], look, 'funnel')
     } else {
-      areas(result, [wideX, 0, narrowX, 0, narrowX, mid - half], look)
-      areas(result, [wideX, width, narrowX, width, narrowX, mid + half], look)
+      areas(result, [wideX, 0, narrowX, 0, narrowX, mid - half], look, 'funnel')
+      areas(result, [wideX, width, narrowX, width, narrowX, mid + half], look, 'funnel')
     }
   }
   if (marks.pressLines) {
@@ -263,7 +294,7 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
     const lineColors = [PRESS_COLORS.attack, PRESS_COLORS.middle, PRESS_COLORS.defence]
     fractions.forEach((f, i) => {
       const x = at(f)
-      result.lines.push({ points: [x, 0, x, width], color: lineColors[i] })
+      result.lines.push({ points: [x, 0, x, width], color: lineColors[i], id: `line${i + 1}` })
       // The labels sit at different heights, so neighbouring lines (close together on a half pitch) do not overlap.
       result.labels.push({ id: `line${i + 1}`, text: `Pressinglinie ${i + 1}`, x, y: LINE_LABEL_INSET + i * LINE_LABEL_STEP, badge: true })
     })
@@ -272,15 +303,25 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
   return result
 }
 
-function areas(result: MarksLayout, points: number[], look: string | { color: string; alpha: number }) {
-  result.areas.push(typeof look === 'string' ? { points, color: look } : { points, color: look.color, opacity: look.alpha })
+function areas(result: MarksLayout, points: number[], look: string | { color: string; alpha: number }, id?: string) {
+  result.areas.push(typeof look === 'string' ? { points, color: look, id } : { points, color: look.color, opacity: look.alpha, id })
 }
 
 /** Own text and shift of the labels (the shift is along / across the pitch; across keeps its direction in the attacking direction). */
 function applyTweaks(result: MarksLayout, tweaks: Record<string, MarkTweak> | undefined) {
   if (!tweaks) return
+  const move = (points: number[], t: MarkTweak) => points.map((v, i) => v + (i % 2 === 0 ? (t.mx ?? 0) : (t.my ?? 0)))
+  result.areas = result.areas.map((a) => {
+    const t = a.id ? tweaks[a.id] : undefined
+    return t ? { ...a, points: move(a.points, t), weight: t.w ?? a.weight } : a
+  })
+  result.lines = result.lines.map((l) => {
+    const t = l.id ? tweaks[l.id] : undefined
+    return t ? { ...l, points: move(l.points, t), weight: t.w ?? l.weight } : l
+  })
+  // A label moves along with its mark.
   result.labels = result.labels.map((l) => {
     const t = l.id ? tweaks[l.id] : undefined
-    return t ? { ...l, text: t.text ?? l.text, x: l.x + (t.dx ?? 0), y: l.y + (t.dy ?? 0) } : l
+    return t ? { ...l, text: t.text ?? l.text, x: l.x + (t.mx ?? 0) + (t.dx ?? 0), y: l.y + (t.my ?? 0) + (t.dy ?? 0) } : l
   })
 }

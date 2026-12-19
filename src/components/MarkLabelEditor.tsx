@@ -1,46 +1,83 @@
 import { useDrillStore } from '../store/drillStore'
-import { marksLayout, marksRange, MARK_SHIFT_MAX, MARK_TEXT_MAX } from '../field/pitchMarks'
+import { marksLayout, marksRange, markDefaultWeight, MARK_SHAPE_IDS, MARK_SHIFT_MAX, MARK_TEXT_MAX, MARK_WEIGHTS } from '../field/pitchMarks'
 import type { MarkTweak } from '../field/pitchStyle'
 
 const STEP = 1
 const small = 'min-h-9 min-w-9 rounded-md bg-slate-800 px-2 text-sm text-slate-200 hover:bg-slate-700 disabled:opacity-40'
+const clampShift = (v: number) => Math.max(-MARK_SHIFT_MAX, Math.min(MARK_SHIFT_MAX, v))
 
-/** Own text and place for the labels of pressing lines, zones and functional zones (field window). */
+type Key = 'dx' | 'dy' | 'mx' | 'my'
+
+/** Own text, place and line thickness of the pressing lines, zones and functional zones (field window). */
 export function MarkLabelEditor() {
   const marks = useDrillStore((s) => s.pitch.marks)
   const fieldType = useDrillStore((s) => s.fieldType)
   const setPitchMarks = useDrillStore((s) => s.setPitchMarks)
   if (!marks || !marksRange(fieldType)) return null
-  // Usual texts and places, without the own changes.
-  const usual = marksLayout({ ...marks, tweaks: undefined }, fieldType).labels.filter((l) => l.id)
-  if (usual.length === 0) return null
+  // Usual texts, without the own changes; the funnel has a mark but no label.
+  const rows: { id: string; text: string | null }[] = marksLayout({ ...marks, tweaks: undefined }, fieldType)
+    .labels.filter((l) => l.id)
+    .map((l) => ({ id: l.id!, text: l.text }))
+  if (marks.funnel) rows.push({ id: 'funnel', text: null })
+  if (rows.length === 0) return null
   const tweaks = marks.tweaks ?? {}
   const change = (id: string, patch: Partial<MarkTweak>) => setPitchMarks({ tweaks: { ...tweaks, [id]: { ...tweaks[id], ...patch } } })
-  const nudge = (id: string, key: 'dx' | 'dy', delta: number) => {
-    const now = tweaks[id]?.[key] ?? 0
-    change(id, { [key]: Math.max(-MARK_SHIFT_MAX, Math.min(MARK_SHIFT_MAX, now + delta)) })
-  }
+  const nudge = (id: string, key: Key, delta: number) => change(id, { [key]: clampShift((tweaks[id]?.[key] ?? 0) + delta) })
+  const arrows = (id: string, kx: Key, ky: Key, what: string) => (
+    <>
+      <button type="button" className={small} aria-label={`${what} nach links`} title={`${what} nach links`} onClick={() => nudge(id, kx, -STEP)}>←</button>
+      <button type="button" className={small} aria-label={`${what} nach rechts`} title={`${what} nach rechts`} onClick={() => nudge(id, kx, STEP)}>→</button>
+      <button type="button" className={small} aria-label={`${what} nach oben`} title={`${what} nach oben`} onClick={() => nudge(id, ky, -STEP)}>↑</button>
+      <button type="button" className={small} aria-label={`${what} nach unten`} title={`${what} nach unten`} onClick={() => nudge(id, ky, STEP)}>↓</button>
+    </>
+  )
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Beschriftungen</span>
-      <p className="text-xs text-slate-400">Text ändern (leer = Standard) und das Schild verschieben (Pfeile, je 1 m).</p>
-      {usual.map((l) => {
-        const t = tweaks[l.id!]
+      <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Beschriftungen und Verschieben</span>
+      <p className="text-xs text-slate-400">Text ändern (leer = Standard), Schild und Linie bzw. Fläche mit den Pfeilen verschieben (je 1 m, das Schild geht mit der Fläche mit) und Linienstärke wählen.</p>
+      {rows.map((r) => {
+        const t = tweaks[r.id]
+        const shape = MARK_SHAPE_IDS.includes(r.id)
+        const weight = t?.w ?? markDefaultWeight(r.id)
         return (
-          <div key={l.id} className="flex flex-wrap items-center gap-1">
-            <input
-              aria-label={`Text für ${l.text}`}
-              className="min-h-9 min-w-0 flex-1 basis-36 rounded-md border border-slate-700 bg-slate-800 px-2 text-sm text-slate-200"
-              maxLength={MARK_TEXT_MAX}
-              placeholder={l.text}
-              value={t?.text ?? ''}
-              onChange={(e) => change(l.id!, { text: e.target.value })}
-            />
-            <button type="button" className={small} aria-label="Nach links" title="Nach links" onClick={() => nudge(l.id!, 'dx', -STEP)}>←</button>
-            <button type="button" className={small} aria-label="Nach rechts" title="Nach rechts" onClick={() => nudge(l.id!, 'dx', STEP)}>→</button>
-            <button type="button" className={small} aria-label="Nach oben" title="Nach oben" onClick={() => nudge(l.id!, 'dy', -STEP)}>↑</button>
-            <button type="button" className={small} aria-label="Nach unten" title="Nach unten" onClick={() => nudge(l.id!, 'dy', STEP)}>↓</button>
-            <button type="button" className={small} aria-label="Zurücksetzen" title="Text und Platz zurücksetzen" disabled={!t} onClick={() => setPitchMarks({ tweaks: { ...tweaks, [l.id!]: {} } })}>⟲</button>
+          <div key={r.id} className="flex flex-col gap-1 rounded-md border border-slate-800 p-1.5">
+            {r.text !== null && (
+              <div className="flex flex-wrap items-center gap-1">
+                <input
+                  aria-label={`Text für ${r.text}`}
+                  className="min-h-9 min-w-0 flex-1 basis-36 rounded-md border border-slate-700 bg-slate-800 px-2 text-sm text-slate-200"
+                  maxLength={MARK_TEXT_MAX}
+                  placeholder={r.text}
+                  value={t?.text ?? ''}
+                  onChange={(e) => change(r.id, { text: e.target.value })}
+                />
+                {arrows(r.id, 'dx', 'dy', 'Schild')}
+              </div>
+            )}
+            {shape && (
+              <div className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 text-xs text-slate-400">{r.text === null ? 'Trichter' : r.id.startsWith('line') ? 'Linie' : 'Fläche'}</span>
+                {arrows(r.id, 'mx', 'my', r.text ?? 'Trichter')}
+                <select
+                  aria-label={`Stärke ${r.text ?? 'Trichter'}`}
+                  title={r.id.startsWith('line') ? 'Linienstärke' : 'Rand der Fläche'}
+                  className="min-h-9 rounded-md border border-slate-700 bg-slate-800 px-2 text-sm text-slate-200"
+                  value={weight}
+                  onChange={(e) => change(r.id, { w: Number(e.target.value) })}
+                >
+                  {MARK_WEIGHTS.map((w) => (
+                    <option key={w.value} value={w.value}>
+                      {w.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <div className="flex justify-end">
+              <button type="button" className={small} title="Text, Platz und Stärke zurücksetzen" disabled={!t} onClick={() => setPitchMarks({ tweaks: { ...tweaks, [r.id]: {} } })}>
+                ⟲ Zurücksetzen
+              </button>
+            </div>
           </div>
         )
       })}
