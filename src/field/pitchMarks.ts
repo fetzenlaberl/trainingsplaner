@@ -1,5 +1,5 @@
 import { PITCH, type FieldType } from './dimensions'
-import type { GridLabel, PitchMarks } from './pitchStyle'
+import type { FunctionalZone, GridLabel, PitchMarks } from './pitchStyle'
 
 /* Pressing marks of the pitch: lines, zones and the defensive funnel (independent of the grid). */
 
@@ -77,8 +77,44 @@ export function marksRange(fieldType: FieldType): { x0: number; x1: number } | n
   return null
 }
 
+export const FUNCTIONAL_ZONES: { value: FunctionalZone; label: string; hint: string }[] = [
+  { value: 'zone14', label: 'Zone 14', hint: 'Mittige Zone direkt vor dem gegnerischen Strafraum (16,5 m tief, 20 m breit)' },
+  { value: 'golden', label: 'Golden Zone', hint: 'Mittige Zone vor dem Tor zwischen Fünfmeterraum und Elfmeterpunkt' },
+  { value: 'cutback', label: 'Cutback-Zonen', hint: 'Die beiden Zonen neben dem Torraum, in die zurückgelegt wird' },
+  { value: 'red', label: 'Red Zones', hint: 'Gefährliche Halbräume im Angriffsdrittel' },
+  { value: 'rest', label: 'Restverteidigung', hint: 'Mittige Absicherungszone vor dem eigenen Strafraum' },
+]
+const FUNCTIONAL_ORDER = FUNCTIONAL_ZONES.map((z) => z.value)
+export const FUNCTIONAL_COLORS: Record<FunctionalZone, string> = {
+  zone14: '#eab308',
+  golden: '#f59e0b',
+  cutback: '#06b6d4',
+  red: '#dc2626',
+  rest: '#a855f7',
+}
+export const HALF_SPACE_COLOR = '#06b6d4'
+export const BALL_SIDE_COLORS = { near: '#eb3b3b', far: '#2f80ed' }
+export const MARKS_ALPHAS = [0.25, 0.5, 0.75, 1]
+
+/** Known functional zones of a list, once each, in the usual order. */
+export function cleanFunctional(list: unknown): FunctionalZone[] {
+  return Array.isArray(list) ? FUNCTIONAL_ORDER.filter((z) => list.includes(z)) : []
+}
+
+export function marksAlpha(marks: PitchMarks): number {
+  return clamp(marks.alpha ?? MARKS_OPACITY, 0.1, 1)
+}
+
 export function hasMarks(marks: PitchMarks | undefined): boolean {
-  return !!marks && (marks.pressLines === true || marks.pressZones === true || marks.funnel !== undefined)
+  return (
+    !!marks &&
+    (marks.pressLines === true ||
+      marks.pressZones === true ||
+      marks.funnel !== undefined ||
+      marks.halfSpaces === true ||
+      marks.ballSide !== undefined ||
+      (marks.functional?.length ?? 0) > 0)
+  )
 }
 
 /**
@@ -99,14 +135,66 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
   const at = (fraction: number) => (right ? range.x0 + fraction * span : range.x1 - fraction * span)
   const colors = [PRESS_COLORS.defence, PRESS_COLORS.middle, PRESS_COLORS.attack]
 
+  const alpha = marksAlpha(marks)
+  const { penaltyAreaWidth, goalAreaWidth, penaltyAreaDepth, goalAreaDepth } = PITCH
+  const mid = width / 2
+  // Rectangle by distance from the own goal line (d1, d2) and lanes (y1, y2); `rect` draws it in the attacking direction.
+  const x = (d: number) => (right ? d : length - d)
+  const rect = (d1: number, d2: number, y1: number, y2: number, color: string) => {
+    const a = x(d1)
+    const b = x(d2)
+    areas(result, [Math.min(a, b), y1, Math.max(a, b), y1, Math.max(a, b), y2, Math.min(a, b), y2], { color, alpha })
+  }
+  // Lengthwise strips cover the visible part (range), not the whole pitch.
+  const strip = (y1: number, y2: number, color: string) =>
+    areas(result, [range.x0, y1, range.x1, y1, range.x1, y2, range.x0, y2], { color, alpha })
+  const inner = penaltyAreaWidth / 2
+  const outer = goalAreaWidth / 2
+
+  if (marks.ballSide) {
+    const top = marks.ballSide === 'top'
+    strip(0, mid, top ? BALL_SIDE_COLORS.near : BALL_SIDE_COLORS.far)
+    strip(mid, width, top ? BALL_SIDE_COLORS.far : BALL_SIDE_COLORS.near)
+    result.labels.push({ text: 'Ballnah', x: at(0.12), y: top ? width / 4 : (3 * width) / 4, badge: true })
+    result.labels.push({ text: 'Ballfern', x: at(0.12), y: top ? (3 * width) / 4 : width / 4, badge: true })
+  }
   if (marks.pressZones) {
     for (let i = 0; i < 3; i++) {
       const a = at(i / 3)
       const b = at((i + 1) / 3)
       const x1 = Math.min(a, b)
       const x2 = Math.max(a, b)
-      areas(result, [x1, 0, x2, 0, x2, width, x1, width], colors[i])
+      areas(result, [x1, 0, x2, 0, x2, width, x1, width], { color: colors[i], alpha })
       result.labels.push({ text: `Pressingzone ${3 - i}`, x: (a + b) / 2, y: width / 2, badge: true })
+    }
+  }
+  if (marks.halfSpaces) {
+    strip(mid - inner, mid - outer, HALF_SPACE_COLOR)
+    strip(mid + outer, mid + inner, HALF_SPACE_COLOR)
+    for (const y of [mid - (inner + outer) / 2, mid + (inner + outer) / 2]) result.labels.push({ text: 'Halbraum', x: at(0.5), y, badge: true })
+  }
+  const functional = cleanFunctional(marks.functional)
+  for (const zone of functional) {
+    const color = FUNCTIONAL_COLORS[zone]
+    const name = FUNCTIONAL_ZONES.find((z) => z.value === zone)!.label
+    const label = (d: number, y: number, text = name) => result.labels.push({ text, x: x(d), y, badge: true })
+    if (zone === 'zone14') {
+      rect(length - penaltyAreaDepth - 16.5, length - penaltyAreaDepth, mid - 10, mid + 10, color)
+      label(length - penaltyAreaDepth - 8.25, mid)
+    } else if (zone === 'golden') {
+      rect(length - 13, length - goalAreaDepth, mid - outer, mid + outer, color)
+      label(length - 9, mid)
+    } else if (zone === 'cutback') {
+      rect(length - penaltyAreaDepth, length, mid - inner, mid - outer, color)
+      rect(length - penaltyAreaDepth, length, mid + outer, mid + inner, color)
+      label(length - penaltyAreaDepth / 2, mid - (inner + outer) / 2)
+    } else if (zone === 'red') {
+      rect((2 * length) / 3, length, mid - inner, mid - outer, color)
+      rect((2 * length) / 3, length, mid + outer, mid + inner, color)
+      label((5 * length) / 6, mid - (inner + outer) / 2)
+    } else {
+      rect(penaltyAreaDepth, length / 3, mid - inner, mid + inner, color)
+      label((penaltyAreaDepth + length / 3) / 2, mid)
     }
   }
   if (marks.funnel) {
@@ -114,7 +202,6 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
     const sizes = funnelSizes(marks)
     const wideX = right ? sizes.depth : length - sizes.depth
     const narrowX = right ? sizes.end : length - sizes.end
-    const mid = width / 2
     const half = sizes.width / 2
     const look = funnelLook(marks)
     if (marks.funnel === 'center') {

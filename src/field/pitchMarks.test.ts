@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PITCH } from './dimensions'
-import { funnelLook, FUNNEL_DEFAULTS, FUNNEL_PRESETS, funnelSizes, hasMarks, marksLayout, marksRange } from './pitchMarks'
+import { cleanFunctional, marksAlpha, funnelLook, FUNNEL_DEFAULTS, FUNNEL_PRESETS, funnelSizes, hasMarks, marksLayout, marksRange } from './pitchMarks'
 
 describe('pitch marks', () => {
   it('is only available on the big pitch and the half pitches', () => {
@@ -82,5 +82,46 @@ describe('pitch marks', () => {
     expect(funnelLook({ funnelColor: 'red', funnelAlpha: 5 })).toEqual({ color: '#f59e0b', alpha: 1 })
     const [area] = marksLayout({ funnel: 'center', funnelColor: '#2f80ed', funnelAlpha: 0.25 }, 'full').areas
     expect(area).toMatchObject({ color: '#2f80ed', opacity: 0.25 })
+  })
+
+  it('lays the half-spaces between the penalty and goal area sides over the visible length', () => {
+    const { areas } = marksLayout({ halfSpaces: true }, 'full')
+    expect(areas).toHaveLength(2)
+    const mid = PITCH.width / 2
+    expect(areas[0].points).toEqual([0, mid - PITCH.penaltyAreaWidth / 2, PITCH.length, mid - PITCH.penaltyAreaWidth / 2, PITCH.length, mid - PITCH.goalAreaWidth / 2, 0, mid - PITCH.goalAreaWidth / 2])
+    const half = marksLayout({ halfSpaces: true }, 'half').areas[0].points
+    expect(Math.max(...half.filter((_, i) => i % 2 === 0))).toBe(PITCH.length / 2)
+  })
+
+  it('colors the ball side and the far side', () => {
+    const { areas, labels } = marksLayout({ ballSide: 'top' }, 'full')
+    expect(areas.map((a) => a.color)).toEqual(['#eb3b3b', '#2f80ed'])
+    expect(labels.map((l) => l.text)).toEqual(['Ballnah', 'Ballfern'])
+    expect(labels[0].y).toBeLessThan(PITCH.width / 2)
+    expect(marksLayout({ ballSide: 'bottom' }, 'full').labels[0].y).toBeGreaterThan(PITCH.width / 2)
+  })
+
+  it('places the functional zones at the attacked goal, mirrored for the other direction', () => {
+    const zones = ['zone14', 'golden', 'cutback', 'red', 'rest'] as const
+    for (const zone of zones) {
+      const right = marksLayout({ functional: [zone] }, 'full').areas
+      const left = marksLayout({ functional: [zone], dir: 'left' }, 'full').areas
+      expect(right.length).toBeGreaterThan(0)
+      expect(left.map((a) => a.points.filter((_, i) => i % 2 === 0).map((v) => PITCH.length - v).sort((p, q) => p - q))).toEqual(
+        right.map((a) => a.points.filter((_, i) => i % 2 === 0).sort((p, q) => p - q)),
+      )
+    }
+    const [zone14] = marksLayout({ functional: ['zone14'] }, 'full').areas
+    expect(Math.max(...zone14.points.filter((_, i) => i % 2 === 0))).toBeCloseTo(PITCH.length - PITCH.penaltyAreaDepth)
+  })
+
+  it('cleans the zone list and the opacity', () => {
+    expect(cleanFunctional(['rest', 'x', 'zone14', 'rest'])).toEqual(['zone14', 'rest'])
+    expect(cleanFunctional('zone14')).toEqual([])
+    expect(marksAlpha({})).toBe(0.5)
+    expect(marksAlpha({ alpha: 0 })).toBe(0.1)
+    expect(marksAlpha({ alpha: 3 })).toBe(1)
+    const [zone] = marksLayout({ pressZones: true, alpha: 0.25 }, 'full').areas
+    expect(zone.opacity).toBe(0.25)
   })
 })

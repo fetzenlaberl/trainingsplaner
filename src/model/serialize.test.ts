@@ -726,6 +726,18 @@ describe('version 71: funnel color and opacity', () => {
   })
 })
 
+describe('version 72: rooms', () => {
+  it('keeps half-spaces, ball side, functional zones and opacity and ignores wrong values', () => {
+    const marks = { halfSpaces: true, ballSide: 'bottom' as const, functional: ['zone14' as const, 'rest' as const], alpha: 0.75 }
+    expect(parseDrill(serializeDrill({ ...drill, pitch: { ...drill.pitch, marks } })).pitch.marks).toEqual(marks)
+    const raw = JSON.parse(serializeDrill({ ...drill, pitch: { ...drill.pitch, marks } }))
+    raw.pitch.marks = { halfSpaces: 'yes', ballSide: 'left', functional: ['rest', 'nope', 'rest'], alpha: 0.5 }
+    expect(parseDrill(JSON.stringify(raw)).pitch.marks).toEqual({ functional: ['rest'] })
+    raw.pitch.marks = { halfSpaces: false, ballSide: 'left', functional: [], alpha: 0.75 }
+    expect(parseDrill(JSON.stringify(raw)).pitch.marks).toBeUndefined()
+  })
+})
+
 describe('version 22: retreat lines, notes and crests', () => {
   it('keeps retreat lines and notes below the pitch', () => {
     const withNotes: Drill = { ...drill, pitch: { ...drill.pitch, retreatLines: true, showNotes: true, notes: 'Pressing ab der Linie' } }
