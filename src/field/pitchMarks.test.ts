@@ -57,7 +57,7 @@ describe('pitch marks', () => {
 
   it('sets the funnel depth, end and width, kept in range', () => {
     expect(funnelSizes({})).toEqual(FUNNEL_DEFAULTS)
-    expect(funnelSizes({ funnelDepth: 1000, funnelEnd: 99, funnelWidth: 1 })).toEqual({ depth: PITCH.length / 2, end: 30, width: 2 })
+    expect(funnelSizes({ funnelDepth: 1000, funnelEnd: 99, funnelWidth: 1 })).toEqual({ depth: PITCH.length, end: 30, width: 2 })
     expect(funnelSizes({ funnelDepth: 10, funnelEnd: 20 }).end).toBe(9)
     const [area] = marksLayout({ funnel: 'center', funnelDepth: PITCH.length / 2, funnelEnd: 0, funnelWidth: PITCH.goalWidth }, 'full').areas
     expect(area.points).toEqual([PITCH.length / 2, 0, PITCH.length / 2, PITCH.width, 0, PITCH.width / 2 + PITCH.goalWidth / 2, 0, PITCH.width / 2 - PITCH.goalWidth / 2])

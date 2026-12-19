@@ -708,7 +708,7 @@ describe('version 70: adjustable funnel', () => {
     expect(parseDrill(serializeDrill({ ...drill, pitch: { ...drill.pitch, marks } })).pitch.marks).toEqual(marks)
     const raw = JSON.parse(serializeDrill({ ...drill, pitch: { ...drill.pitch, marks } }))
     raw.pitch.marks = { funnel: 'wide', funnelDepth: 500, funnelEnd: 16.5, funnelWidth: 'x' }
-    expect(parseDrill(JSON.stringify(raw)).pitch.marks).toEqual({ funnel: 'wide', funnelDepth: 52.5 })
+    expect(parseDrill(JSON.stringify(raw)).pitch.marks).toEqual({ funnel: 'wide', funnelDepth: 105 })
     raw.pitch.marks = { pressLines: true, funnelDepth: 20 }
     expect(parseDrill(JSON.stringify(raw)).pitch.marks).toEqual({ pressLines: true })
   })

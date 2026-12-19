@@ -81,7 +81,7 @@ export function cleanTweaks(value: unknown): Record<string, MarkTweak> | undefin
 
 /** Usual funnel: from the first third down to the penalty area line, goal area wide. */
 export const FUNNEL_DEFAULTS = { depth: PITCH.length / 3, end: PITCH.penaltyAreaDepth, width: PITCH.goalAreaWidth }
-export const FUNNEL_LIMITS = { depth: { min: 5, max: PITCH.length / 2 }, end: { min: 0, max: 30 }, width: { min: 2, max: PITCH.width } }
+export const FUNNEL_LIMITS = { depth: { min: 5, max: PITCH.length }, end: { min: 0, max: 30 }, width: { min: 2, max: PITCH.width } }
 
 /** Ready-made funnels; the corner ones leave 5 or 16 m of room beside each post. */
 export const FUNNEL_PRESETS: { label: string; depth: number; end: number; width: number }[] = [
