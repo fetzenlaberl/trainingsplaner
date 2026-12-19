@@ -145,3 +145,34 @@ describe('mark labels with own text and place', () => {
     expect(cleanTweaks(undefined)).toBeUndefined()
   })
 })
+
+describe('moving marks and line thickness', () => {
+  it('moves a line and its label together', () => {
+    const usual = marksLayout({ pressLines: true }, 'full')
+    const own = marksLayout({ pressLines: true, tweaks: { line1: { mx: 4, my: 1 } } }, 'full')
+    expect(own.lines[0].points[0]).toBeCloseTo(usual.lines[0].points[0] + 4)
+    expect(own.lines[0].points[3]).toBeCloseTo(usual.lines[0].points[3] + 1)
+    expect(own.labels[0].x).toBeCloseTo(usual.labels[0].x + 4)
+    expect(own.lines[1]).toEqual(usual.lines[1])
+  })
+
+  it('moves a zone and gives it an outline', () => {
+    const usual = marksLayout({ functional: ['zone14'] }, 'full').areas[0]
+    const own = marksLayout({ functional: ['zone14'], tweaks: { zone14: { mx: -5, w: 1.5 } } }, 'full').areas[0]
+    expect(own.points[0]).toBeCloseTo(usual.points[0] - 5)
+    expect(own.weight).toBe(1.5)
+    expect(usual.weight).toBeUndefined()
+  })
+
+  it('moves the funnel', () => {
+    const usual = marksLayout({ funnel: 'center' }, 'full').areas[0]
+    const own = marksLayout({ funnel: 'center', tweaks: { funnel: { my: 2 } } }, 'full').areas[0]
+    expect(own.points[1]).toBeCloseTo(usual.points[1] + 2)
+  })
+
+  it('cleans shifts and thickness: usual thickness and odd values drop out', () => {
+    expect(cleanTweaks({ line1: { mx: 2, w: 1 }, zone14: { w: 1.5 }, half1: { w: 3 }, near: { mx: 5, w: 2.5 } })).toEqual({ line1: { mx: 2 }, zone14: { w: 1.5 } })
+    expect(cleanTweaks({ line2: { w: 0 } })).toEqual({ line2: { w: 0 } })
+    expect(cleanTweaks({ funnel: { my: 99 } })).toEqual({ funnel: { my: 60 } })
+  })
+})
