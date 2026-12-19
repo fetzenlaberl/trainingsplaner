@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PITCH } from './dimensions'
-import { cleanFunctional, marksAlpha, funnelLook, FUNNEL_DEFAULTS, FUNNEL_PRESETS, funnelSizes, hasMarks, marksLayout, marksRange } from './pitchMarks'
+import { cleanFunctional, cleanTweaks, marksAlpha, funnelLook, FUNNEL_DEFAULTS, FUNNEL_PRESETS, funnelSizes, hasMarks, marksLayout, marksRange } from './pitchMarks'
 
 describe('pitch marks', () => {
   it('is only available on the big pitch and the half pitches', () => {
@@ -123,5 +123,25 @@ describe('pitch marks', () => {
     expect(marksAlpha({ alpha: 3 })).toBe(1)
     const [zone] = marksLayout({ pressZones: true, alpha: 0.25 }, 'full').areas
     expect(zone.opacity).toBe(0.25)
+  })
+})
+
+describe('mark labels with own text and place', () => {
+  it('keeps the labels of neighbouring pressing lines apart', () => {
+    const labels = marksLayout({ pressLines: true }, 'half').labels
+    expect(new Set(labels.map((l) => l.y)).size).toBe(3)
+  })
+
+  it('applies own text and shift to a label', () => {
+    const usual = marksLayout({ pressZones: true }, 'full').labels.find((l) => l.id === 'zone1')!
+    const own = marksLayout({ pressZones: true, tweaks: { zone1: { text: 'Hoch pressen', dx: -3, dy: 2 } } }, 'full').labels.find((l) => l.id === 'zone1')!
+    expect(own.text).toBe('Hoch pressen')
+    expect(own.x).toBeCloseTo(usual.x - 3)
+    expect(own.y).toBeCloseTo(usual.y + 2)
+  })
+
+  it('cleans tweaks: unknown labels, empty values and outliers drop out', () => {
+    expect(cleanTweaks({ zone1: { text: '  Press  ', dx: 99, dy: 0 }, nope: { text: 'x' }, line1: {} })).toEqual({ zone1: { text: 'Press', dx: 60 } })
+    expect(cleanTweaks(undefined)).toBeUndefined()
   })
 })

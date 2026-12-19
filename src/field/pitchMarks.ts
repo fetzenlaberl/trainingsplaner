@@ -1,5 +1,5 @@
 import { PITCH, type FieldType } from './dimensions'
-import type { FunctionalZone, GridLabel, PitchMarks } from './pitchStyle'
+import type { FunctionalZone, GridLabel, MarkTweak, PitchMarks } from './pitchStyle'
 
 /* Pressing marks of the pitch: lines, zones and the defensive funnel (independent of the grid). */
 
@@ -8,6 +8,52 @@ export const PRESS_COLORS = { attack: '#eb3b3b', middle: '#f2c94c', defence: '#2
 export const MARKS_OPACITY = 0.5
 /** Distance of the line labels from the touchline (meters) */
 const LINE_LABEL_INSET = 4
+/** Height difference between the labels of neighbouring lines (meters) */
+const LINE_LABEL_STEP = 5
+
+/** Labels of the marks that can get an own text and place, with their usual text. */
+export const MARK_LABEL_IDS: { id: string; text: string }[] = [
+  { id: 'line1', text: 'Pressinglinie 1' },
+  { id: 'line2', text: 'Pressinglinie 2' },
+  { id: 'line3', text: 'Pressinglinie 3' },
+  { id: 'zone1', text: 'Pressingzone 1' },
+  { id: 'zone2', text: 'Pressingzone 2' },
+  { id: 'zone3', text: 'Pressingzone 3' },
+  { id: 'half1', text: 'Halbraum' },
+  { id: 'half2', text: 'Halbraum' },
+  { id: 'near', text: 'Ballnah' },
+  { id: 'far', text: 'Ballfern' },
+  { id: 'zone14', text: 'Zone 14' },
+  { id: 'golden', text: 'Golden Zone' },
+  { id: 'cutback', text: 'Cutback-Zonen' },
+  { id: 'red', text: 'Red Zones' },
+  { id: 'rest', text: 'Restverteidigung' },
+]
+const MARK_LABEL_KNOWN = new Set(MARK_LABEL_IDS.map((l) => l.id))
+export const MARK_TEXT_MAX = 30
+export const MARK_SHIFT_MAX = 60
+
+/** Tweaks kept clean: known labels only, text trimmed and shortened, shifts rounded and in range; empty ones drop out. */
+export function cleanTweaks(value: unknown): Record<string, MarkTweak> | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const result: Record<string, MarkTweak> = {}
+  for (const [id, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!MARK_LABEL_KNOWN.has(id) || typeof raw !== 'object' || raw === null) continue
+    const t = raw as Record<string, unknown>
+    const tweak: MarkTweak = {}
+    const text = typeof t.text === 'string' ? t.text.trim().slice(0, MARK_TEXT_MAX) : ''
+    if (text) tweak.text = text
+    for (const key of ['dx', 'dy'] as const) {
+      const n = t[key]
+      if (typeof n === 'number' && Number.isFinite(n)) {
+        const v = Math.round(clamp(n, -MARK_SHIFT_MAX, MARK_SHIFT_MAX) * 10) / 10
+        if (v !== 0) tweak[key] = v
+      }
+    }
+    if (Object.keys(tweak).length > 0) result[id] = tweak
+  }
+  return Object.keys(result).length > 0 ? result : undefined
+}
 
 /** Usual funnel: from the first third down to the penalty area line, goal area wide. */
 export const FUNNEL_DEFAULTS = { depth: PITCH.length / 3, end: PITCH.penaltyAreaDepth, width: PITCH.goalAreaWidth }
@@ -155,8 +201,8 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
     const top = marks.ballSide === 'top'
     strip(0, mid, top ? BALL_SIDE_COLORS.near : BALL_SIDE_COLORS.far)
     strip(mid, width, top ? BALL_SIDE_COLORS.far : BALL_SIDE_COLORS.near)
-    result.labels.push({ text: 'Ballnah', x: at(0.12), y: top ? width / 4 : (3 * width) / 4, badge: true })
-    result.labels.push({ text: 'Ballfern', x: at(0.12), y: top ? (3 * width) / 4 : width / 4, badge: true })
+    result.labels.push({ id: 'near', text: 'Ballnah', x: at(0.12), y: top ? width / 4 : (3 * width) / 4, badge: true })
+    result.labels.push({ id: 'far', text: 'Ballfern', x: at(0.12), y: top ? (3 * width) / 4 : width / 4, badge: true })
   }
   if (marks.pressZones) {
     for (let i = 0; i < 3; i++) {
@@ -165,19 +211,19 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
       const x1 = Math.min(a, b)
       const x2 = Math.max(a, b)
       areas(result, [x1, 0, x2, 0, x2, width, x1, width], { color: colors[i], alpha })
-      result.labels.push({ text: `Pressingzone ${3 - i}`, x: (a + b) / 2, y: width / 2, badge: true })
+      result.labels.push({ id: `zone${3 - i}`, text: `Pressingzone ${3 - i}`, x: (a + b) / 2, y: width / 2, badge: true })
     }
   }
   if (marks.halfSpaces) {
     strip(mid - inner, mid - outer, HALF_SPACE_COLOR)
     strip(mid + outer, mid + inner, HALF_SPACE_COLOR)
-    for (const y of [mid - (inner + outer) / 2, mid + (inner + outer) / 2]) result.labels.push({ text: 'Halbraum', x: at(0.5), y, badge: true })
+    ;[mid - (inner + outer) / 2, mid + (inner + outer) / 2].forEach((y, i) => result.labels.push({ id: `half${i + 1}`, text: 'Halbraum', x: at(0.5), y, badge: true }))
   }
   const functional = cleanFunctional(marks.functional)
   for (const zone of functional) {
     const color = FUNCTIONAL_COLORS[zone]
     const name = FUNCTIONAL_ZONES.find((z) => z.value === zone)!.label
-    const label = (d: number, y: number, text = name) => result.labels.push({ text, x: x(d), y, badge: true })
+    const label = (d: number, y: number, text = name) => result.labels.push({ id: zone, text, x: x(d), y, badge: true })
     if (zone === 'zone14') {
       rect(length - penaltyAreaDepth - 16.5, length - penaltyAreaDepth, mid - 10, mid + 10, color)
       label(length - penaltyAreaDepth - 8.25, mid)
@@ -218,12 +264,23 @@ export function marksLayout(marks: PitchMarks, fieldType: FieldType): MarksLayou
     fractions.forEach((f, i) => {
       const x = at(f)
       result.lines.push({ points: [x, 0, x, width], color: lineColors[i] })
-      result.labels.push({ text: `Pressinglinie ${i + 1}`, x, y: LINE_LABEL_INSET, badge: true })
+      // The labels sit at different heights, so neighbouring lines (close together on a half pitch) do not overlap.
+      result.labels.push({ id: `line${i + 1}`, text: `Pressinglinie ${i + 1}`, x, y: LINE_LABEL_INSET + i * LINE_LABEL_STEP, badge: true })
     })
   }
+  applyTweaks(result, marks.tweaks)
   return result
 }
 
 function areas(result: MarksLayout, points: number[], look: string | { color: string; alpha: number }) {
   result.areas.push(typeof look === 'string' ? { points, color: look } : { points, color: look.color, opacity: look.alpha })
+}
+
+/** Own text and shift of the labels (the shift is along / across the pitch; across keeps its direction in the attacking direction). */
+function applyTweaks(result: MarksLayout, tweaks: Record<string, MarkTweak> | undefined) {
+  if (!tweaks) return
+  result.labels = result.labels.map((l) => {
+    const t = l.id ? tweaks[l.id] : undefined
+    return t ? { ...l, text: t.text ?? l.text, x: l.x + (t.dx ?? 0), y: l.y + (t.dy ?? 0) } : l
+  })
 }

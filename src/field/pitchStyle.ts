@@ -255,6 +255,15 @@ export interface PitchMarks {
   functional?: FunctionalZone[]
   /** Opacity of the areas 0,1–1 (missing = 0,5); the funnel has its own */
   alpha?: number
+  /** Own text and place of single labels, by label id (see `MARK_LABEL_IDS` in pitchMarks.ts) */
+  tweaks?: Record<string, MarkTweak>
+}
+
+/** Own text and shift (meters along / across the pitch) of one label of the marks; missing = as it comes. */
+export interface MarkTweak {
+  text?: string
+  dx?: number
+  dy?: number
 }
 
 /** How the pitch is drawn; saved with the drill. */
