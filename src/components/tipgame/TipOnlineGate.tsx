@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
+import { useTipTitle } from '../../hooks/useTipTitle'
 import { cleanCode, codeFromHash, loadJoined, memberGame, saveJoined, standingsFromData, withJoined, type JoinedGame, type MemberState, type PublicStandings } from '../../tipgame/online'
 import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
 import { expertDayPoints, expertNameOf } from '../../tipgame/tipExpert'
@@ -94,6 +95,7 @@ export function TipOnlineGate() {
     if (!fromLink) setLinkSession(null)
     else setLinkSession(done || !view ? '' : view.kind === 'round' ? view.joined.game : 'join')
   }, [fromLink, done, view])
+  useTipTitle(done || view !== null)
   /** Saves what is still open, then back to the app or – from the link – close the window if allowed. */
   async function close() {
     setClosing(true)
