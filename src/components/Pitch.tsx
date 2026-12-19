@@ -162,7 +162,7 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
 
       {/* Pressing zones and funnel lie under the pitch markings, like the colored grid */}
       {marks?.areas.map((a, i) => (
-        <Line key={`mark-area-${i}`} points={a.points} closed fill={a.color} opacity={MARKS_OPACITY} />
+        <Line key={`mark-area-${i}`} points={a.points} closed fill={a.color} opacity={a.opacity ?? MARKS_OPACITY} />
       ))}
 
       {boards && (
