@@ -1,3 +1,4 @@
+import { useTipTitle } from '../../hooks/useTipTitle'
 import { useEffect, useState } from 'react'
 import { expertRound, expertTokenFromHash, expiryText, type ExpertOpen } from '../../tipgame/expertLink'
 import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
@@ -35,6 +36,7 @@ export function ExpertTipGate() {
 const LAST_NAME = 'trainingsplaner.expertName'
 
 function ExpertPage({ token }: { token: string }) {
+  useTipTitle(true)
   const [open, setOpen] = useState<ExpertOpen | null>(null)
   const [game, setGame] = useState<TipGame | null>(null)
   const [error, setError] = useState<string | null>(null)
