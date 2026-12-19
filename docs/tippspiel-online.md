@@ -43,3 +43,6 @@ Kostenlose Supabase-Projekte schlafen nach 7 Tagen ohne Zugriff ein. Der Veröff
 - Beim Mitspieler: nur die Anmeldung je Tipprunde im Browser (localStorage).
 
 Online-Schocken (Online-Tisch) nutzt dasselbe Projekt: zusätzlich einmal [`supabase/schocken.sql`](../supabase/schocken.sql) im SQL Editor ausführen – siehe `docs/schocken-online.md`.
+
+## Verknüpfung auf dem Startbildschirm
+Solange das Tippfenster offen ist, tauscht `src/hooks/useTipManifest.ts` das Manifest gegen eines mit Name „Fetzenlaberl Tippspiel“ und Startadresse `…/#tipprunde=CODE` (eigene `id`, damit es neben der App bestehen kann). Chrome-Menü „Zum Startbildschirm hinzufügen“ soll so direkt ins Tippspiel führen. Nicht auf einem Handy getestet; liest Chrome das Manifest nur beim Laden der Seite, bleibt es beim Namen „Trainingsplaner“ (Ausweg: Link `…/tipp/?v4#CODE` als Lesezeichen/Verknüpfung, oder ein statisches Manifest in `public/tipp/`).

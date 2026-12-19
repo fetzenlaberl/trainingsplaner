@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
+import { useTipManifest } from '../../hooks/useTipManifest'
 import { useTipTitle } from '../../hooks/useTipTitle'
 import { cleanCode, codeFromHash, HASH_KEY, loadJoined, memberGame, saveJoined, standingsFromData, withJoined, type JoinedGame, type MemberState, type PublicStandings } from '../../tipgame/online'
 import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
@@ -99,6 +100,8 @@ export function TipOnlineGate() {
   // A bookmark saves the address as it is now: while a round is open it carries the invitation code
   // ("#tipprunde=CODE"), so the bookmark leads straight back into the tip game, not into the app.
   const bookmarkCode = !done && view ? (view.kind === 'round' ? view.joined.code : cleanCode(view.code)) : ''
+  // shortcut on the home screen: own name and start address with the code (Chrome on Android)
+  useTipManifest(bookmarkCode || null)
   useEffect(() => {
     const { pathname, search, hash } = window.location
     if (bookmarkCode) {

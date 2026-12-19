@@ -6,8 +6,7 @@ export const TIP_TITLE = 'Fetzenlaberl Tippspiel'
 /**
  * While the tip game window is open, the browser tab (and with it the suggested name of a bookmark and
  * of the iOS home screen shortcut) is called "Fetzenlaberl Tippspiel"; afterwards the app name returns.
- * Limit: the web app manifest is static, so Chrome's "Zum Startbildschirm hinzufügen" on Android may still
- * suggest "Trainingsplaner".
+ * The Android shortcut name and start address come from useTipManifest.
  */
 export function useTipTitle(active: boolean) {
   useEffect(() => {
