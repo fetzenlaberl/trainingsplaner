@@ -77,6 +77,25 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day?.id])
 
+  // while the page stays open: ask again every 5 minutes (and when the tab comes back), as long as a match waits for its result
+  const fetchingRef = useRef(false)
+  fetchingRef.current = fetching
+  useEffect(() => {
+    if (!day) return
+    const again = () => {
+      if (document.visibilityState === 'hidden' || !navigator.onLine || fetchingRef.current) return
+      if (!waitingForResult(gameRef.current, Date.now(), day.id).length) return
+      void fetchResults(true)
+    }
+    const timer = window.setInterval(again, 5 * 60000)
+    document.addEventListener('visibilitychange', again)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', again)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day?.id])
+
   function addDay() {
     const id = createId('td')
     onChange({ ...game, days: [...game.days, { id, name: `${game.days.length + 1}. Spieltag`, matches: [] }], updatedAt: clock() })
