@@ -134,6 +134,14 @@ export function TipOnlineRanking({
                     </td>
                     <td className="px-2 py-1.5 text-right font-semibold tabular-nums">
                       {r.pts}
+                      {r.xb ? (
+                        <span
+                          className="block text-[10px] font-normal text-amber-200"
+                          title="Bonus für Spieltage, an denen der Experte geschlagen wurde (in den Punkten enthalten)"
+                        >
+                          davon +{r.xb} 🎓
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-2 py-1.5 text-right tabular-nums">
                       {r.ex}
@@ -151,6 +159,11 @@ export function TipOnlineRanking({
               </tbody>
             </table>
           </div>
+          {standings.rows.some((r) => r.xb) && (
+            <p className="text-xs text-amber-200">
+              🎓 = Bonus für Spieltage, an denen jemand den Experten geschlagen hat
+            </p>
+          )}
           {standings.expert && (
             <p className="text-xs text-amber-200">
               🎓 {standings.expert.name} (läuft außer Konkurrenz):{" "}
@@ -268,6 +281,14 @@ function DayRanking({
                     <td className="max-w-[10rem] truncate px-2 py-1.5">
                       {r.r === 1 && r.pts > 0 ? "🏅 " : ""}
                       {r.n}
+                      {r.xw ? (
+                        <span
+                          className="ml-1 text-xs"
+                          title="Hat den Experten an diesem Spieltag geschlagen"
+                        >
+                          🎓
+                        </span>
+                      ) : null}
                     </td>
                     <td className="px-2 py-1.5 text-right font-semibold tabular-nums">
                       {r.pts}

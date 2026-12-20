@@ -263,6 +263,28 @@ describe("online api", () => {
     ).toHaveLength(2);
   });
 
+  it("marks expert bonus in the ranking and the days beaten", () => {
+    const g = sample();
+    g.players = [...g.players, { id: "p2", name: "Bertl" }];
+    g.days[0].matches.forEach((m) => {
+      m.result = { home: 2, away: 0 };
+      g.tips[m.id] = { p1: { home: 2, away: 0 }, p2: { home: 0, away: 3 } };
+    });
+    g.expert = { name: "Ivanov", tips: {}, bonus: 3 };
+    const s = standingsOf(g);
+    const hansi = s.rows.find((r) => r.p === "p1")!;
+    const bertl = s.rows.find((r) => r.p === "p2")!;
+    expect(hansi.xb).toBe(3);
+    expect(bertl.xb).toBeUndefined();
+    expect(s.days![0].rows.find((r) => r.p === "p1")!.xw).toBe(1);
+    expect(s.days![0].rows.find((r) => r.p === "p2")!.xw).toBeUndefined();
+    const back = standingsFromData(JSON.parse(JSON.stringify(s)))!;
+    expect(back.rows.find((r) => r.p === "p1")!.xb).toBe(3);
+    expect(back.days![0].rows.find((r) => r.p === "p1")!.xw).toBe(1);
+    g.expert.bonus = 0;
+    expect(standingsOf(g).rows.every((r) => r.xb === undefined)).toBe(true);
+  });
+
   it("reads the ranking defensively", () => {
     expect(standingsFromData(undefined)).toBeNull();
     expect(standingsFromData({ rows: "x" })).toBeNull();
