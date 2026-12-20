@@ -3,6 +3,7 @@ import { Group, Image as KonvaImage, Line, Rect } from 'react-konva'
 import type { Rect as ViewRect } from '../field/dimensions'
 import {
   BOARD_COLOR,
+  DEFAULT_BOARD_TEXT_COLOR,
   boardLayout,
   boardSlot,
   boardStrips,
@@ -93,15 +94,48 @@ function Boards({
   const slot = boardSlot(depth, text, hasCrest)
   const strips = boardStrips(viewport, size, offset, depth, slot)
   const font = depth * 0.6
-  const textWidth = text.length * font * 0.62
+  const textWidth = text.length * font * 0.7
   const crestHeight = depth * 0.78
   const crestWidth = crest ? (crestHeight * (crest.naturalWidth || 1)) / (crest.naturalHeight || 1) : 0
   const space = text && hasCrest ? font * 0.6 : 0
   const total = textWidth + crestWidth + space
+  // Rounded ring: only when all four sides are in view; one stroked rounded rectangle instead of four strips.
+  const ring = surround.rounded && strips.length === 4
+  const outer = { x: -offset - depth, y: -offset - depth, width: size.length + 2 * (offset + depth), height: size.width + 2 * (offset + depth) }
+  const radius = Math.min(depth * 4.5, outer.height / 4)
   return (
     <>
+      {ring && (
+        <>
+          <Rect
+            x={outer.x + depth / 2}
+            y={outer.y + depth / 2}
+            width={outer.width - depth}
+            height={outer.height - depth}
+            cornerRadius={radius - depth / 2}
+            stroke={BOARD_COLOR}
+            strokeWidth={depth}
+          />
+          <Rect
+            x={-offset}
+            y={-offset}
+            width={size.length + 2 * offset}
+            height={size.width + 2 * offset}
+            cornerRadius={Math.max(0, radius - depth)}
+            stroke={BOARD_ACCENT}
+            strokeWidth={Math.max(0.08, depth * 0.08)}
+          />
+        </>
+      )}
       {strips.map((strip, i) => {
         const { rect } = strip
+        const slots = ring
+          ? strip.slots.filter((p) =>
+              rect.width >= rect.height
+                ? p.x >= outer.x + radius + total / 2 && p.x <= outer.x + outer.width - radius - total / 2
+                : p.y >= outer.y + radius + total / 2 && p.y <= outer.y + outer.height - radius - total / 2,
+            )
+          : strip.slots
         const horizontal = rect.width >= rect.height
         // Accent on the side that faces the playing area
         const accent = horizontal
@@ -114,10 +148,10 @@ function Boards({
         const rotation = readableRotation(strip.rotation, upright)
         return (
           <Group key={`strip-${i}`}>
-            <Rect {...rect} fill={BOARD_COLOR} />
-            <Line points={accent} stroke={BOARD_ACCENT} strokeWidth={Math.max(0.08, depth * 0.08)} />
+            {!ring && <Rect {...rect} fill={BOARD_COLOR} />}
+            {!ring && <Line points={accent} stroke={BOARD_ACCENT} strokeWidth={Math.max(0.08, depth * 0.08)} />}
             {(text || hasCrest) &&
-              strip.slots.map((p, j) => (
+              slots.map((p, j) => (
                 <Group key={j} x={p.x} y={p.y} rotation={rotation}>
                   {crest && (
                     <KonvaImage image={crest} x={-total / 2} y={-crestHeight / 2} width={crestWidth} height={crestHeight} />
@@ -133,7 +167,7 @@ function Boards({
                       fontSize={font}
                       fontStyle="bold"
                       letterSpacing={font * 0.04}
-                      fill="#f8fafc"
+                      fill={surround.textColor ?? DEFAULT_BOARD_TEXT_COLOR}
                       wrap="none"
                     />
                   )}

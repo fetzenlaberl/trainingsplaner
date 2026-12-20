@@ -169,7 +169,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 74: marks can be moved and have a line thickness (`mx`, `my`, `w` in `marks.tweaks`).
 // Version 75: designs `grassKaro` (big check, darker rows), `grassLightFlat`, `grassLightStripes` and `grassDarkStripes` (12 stripes), the check pattern has cells of a fixed size in meters, standing cone `coneFigure`, goal views `frontLeft`/`frontRight`.
 // Version 76: stadium around the pitch (`pitch.surround.kind` 'stadium' with `lanes`, `track`, `stand`, `colors`).
-export const FILE_VERSION = 76
+// Version 77: board text color `surround.textColor`, rounded board ring `surround.rounded`, design `darkKaro`.
+export const FILE_VERSION = 77
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',

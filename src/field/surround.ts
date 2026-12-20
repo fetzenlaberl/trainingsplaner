@@ -17,11 +17,19 @@ export interface PitchSurround {
   track?: false
   stand?: false
   board?: false
+  /** Color of the board text (#rrggbb, missing = white) */
+  textColor?: string
+  /** Boards only: the board ring has rounded corners */
+  rounded?: true
   /** Stadium only: the two colors of the stand (missing = blue and yellow) */
   colors?: [string, string]
 }
 
 export const MAX_SURROUND_TEXT = 40
+/** Standard text on new boards */
+export const DEFAULT_BOARD_TEXT = 'Fetzenlaberl.com'
+export const DEFAULT_BOARD_TEXT_COLOR = '#f8fafc'
+export const BOARD_TEXT_COLORS = ['#f8fafc', '#a3e635', '#facc15', '#38bdf8', '#f87171']
 
 export const SURROUND_OPTIONS: { value: SurroundKind | null; label: string }[] = [
   { value: null, label: 'Keine' },
@@ -135,7 +143,7 @@ export function boardLayout(viewport: Rect, size: { length: number; width: numbe
 /** Label length on a board (meters): crest and text side by side with some room around. */
 export function boardSlot(depth: number, text: string, crest: boolean): number {
   const font = depth * 0.6
-  const textWidth = text.length * font * 0.62
+  const textWidth = text.length * font * 0.7
   const crestWidth = crest ? depth * 0.85 : 0
   const inner = textWidth + crestWidth + (text && crest ? font * 0.6 : 0)
   return Math.max(10, inner + depth * 3)
@@ -151,6 +159,8 @@ export function parseSurround(value: unknown): PitchSurround | undefined {
   if (v.kind === 'boards' || v.kind === 'stadium') {
     if (typeof v.text === 'string' && v.text.trim() !== '') result.text = v.text.slice(0, MAX_SURROUND_TEXT)
     if (typeof v.crest === 'string' && v.crest !== '') result.crest = v.crest
+    if (typeof v.textColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.textColor) && v.textColor.toLowerCase() !== DEFAULT_BOARD_TEXT_COLOR) result.textColor = v.textColor
   }
+  if (v.kind === 'boards' && v.rounded === true) result.rounded = true
   return result
 }

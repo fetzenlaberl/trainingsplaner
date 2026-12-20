@@ -47,6 +47,18 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     grid: 'rgba(255,255,255,0.6)',
     goalFill: 'rgba(255,255,255,0.25)',
   },
+  darkKaro: {
+    label: 'Dunkles Karo (Arena)',
+    // Dark slate plaid like on a night-time tactics board: big cells, every second row a bit darker.
+    base: '#262b36',
+    stripe: '#303644',
+    pattern: 'check',
+    darkRows: ['#222732', '#2a303c'],
+    lighting: true,
+    line: '#e8ecf4',
+    grid: 'rgba(255,255,255,0.5)',
+    goalFill: 'rgba(255,255,255,0.18)',
+  },
   grassKaro: {
     label: 'Rasen Karo groß hell',
     // Measured from the reference picture: cells 11.5 × 10.2 m, every second row darker.
@@ -444,6 +456,7 @@ export const PITCH_COLOR_ORDER: PitchColor[] = [
   'grassFine',
   'grassCheck',
   'grassKaro',
+  'darkKaro',
   'grassLightFlat',
   'grassLightStripes',
   'grassDarkStripes',

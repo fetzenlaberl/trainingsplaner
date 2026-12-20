@@ -1,4 +1,4 @@
-import { MAX_SURROUND_TEXT, type PitchSurround } from '../field/surround'
+import { DEFAULT_BOARD_TEXT_COLOR, MAX_SURROUND_TEXT, type PitchSurround } from '../field/surround'
 import { parseStadium } from '../field/stadium'
 import { MAX_AREA, MIN_AREA } from '../field/dimensions'
 import { cleanFunctional, cleanTweaks, FUNNEL_DEFAULTS, marksAlpha, funnelLook, funnelSizes, hasMarks, MARKS_OPACITY, PRESS_COLORS, type PitchMarks, type PitchStyle } from '../field/pitchStyle'
@@ -71,7 +71,11 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
         const hasBoards = surround.kind === 'boards' || (surround.kind === 'stadium' && surround.board !== false)
         if (hasBoards && text && text.trim() !== '') next.text = text
         if (hasBoards && surround.crest) next.crest = surround.crest
+        if (hasBoards && surround.textColor) next.textColor = surround.textColor
+        if (surround.kind === 'boards' && surround.rounded) next.rounded = true
         if (surround.kind === 'stadium') Object.assign(next, parseStadium({ ...surround }))
+        if (next.textColor && !/^#[0-9a-fA-F]{6}$/.test(next.textColor)) delete next.textColor
+        if (next.textColor?.toLowerCase() === DEFAULT_BOARD_TEXT_COLOR) delete next.textColor
         pitch.surround = next
       } else delete pitch.surround
       return { ...recorded(s), pitch }
