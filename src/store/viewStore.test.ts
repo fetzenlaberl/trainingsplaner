@@ -1,8 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { isTeamGame, loadTeamGame, TAB_ORDER, useViewStore } from './viewStore'
 
 describe('view store', () => {
-  beforeEach(() => localStorage.clear())
+  beforeEach(() => {
+    const data = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) })
+  })
 
   it('orders the tabs as wished, games last', () => {
     expect(TAB_ORDER).toEqual(['editor', 'library', 'board', 'journal', 'teams', 'scouting', 'sessions', 'tipgame', 'teambuilding'])
