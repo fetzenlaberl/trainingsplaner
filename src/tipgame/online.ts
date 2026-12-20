@@ -3,7 +3,7 @@
 // The game master's app sends the game (without tips) to the server after changes and fetches
 // new members and their tips. Everything here is plain data handling; the network is onlineApi.ts.
 
-import { expertTotal } from "./tipExpert";
+import { dayDuel, expertBonusPoints, expertTotal } from "./tipExpert";
 import {
   dayPoints,
   matchPoints,
@@ -92,6 +92,8 @@ export interface PublicStanding {
   t: number;
   /** match days won */
   dw: number;
+  /** expert bonus points contained in `pts` (missing = none) */
+  xb?: number;
   /** points on the last match day with a result (only when the player tipped there) */
   last?: number;
 }
@@ -105,6 +107,8 @@ export interface PublicDayRow {
   pts: number;
   ex: number;
   td: number;
+  /** beat the expert on this (finished) day */
+  xw?: 1;
 }
 
 /** The ranking of one match day that has at least one result. */
@@ -145,6 +149,7 @@ export function standingsOf(game: TipGame): PublicStandings {
           .flatMap((m) => Object.keys(game.tips[m.id] ?? {}))
       : [],
   );
+  const xb = expertBonusPoints(game);
   const rows = ranking(game).map(
     (r): PublicStanding => ({
       p: r.playerId,
@@ -155,6 +160,7 @@ export function standingsOf(game: TipGame): PublicStandings {
       td: r.tendencies,
       t: r.tipped,
       dw: r.dayWins,
+      ...(xb[r.playerId] ? { xb: xb[r.playerId] } : {}),
       ...(tippedLast.has(r.playerId)
         ? { last: lastPoints[r.playerId] ?? 0 }
         : {}),
@@ -183,6 +189,8 @@ const MAX_DAYS = 60;
 /** Ranking of one match day: points, then exact hits, then tendencies, then name (only players who tipped on it). */
 export function dayStandingOf(game: TipGame, day: TipDay): PublicDay {
   const done = day.matches.filter((m) => m.result);
+  const duel = dayDuel(game, day);
+  const beat = duel?.finished && game.expert?.bonus ? duel : null;
   const rows = game.players
     .filter((pl) => day.matches.some((m) => game.tips[m.id]?.[pl.id]))
     .map((pl) => {
@@ -197,7 +205,8 @@ export function dayStandingOf(game: TipGame, day: TipDay): PublicDay {
         if (r.exact) ex++;
         if (r.tendency) td++;
       }
-      return { p: pl.id, n: pl.name, r: 0, pts, ex, td };
+      const xw = beat?.players[pl.id]?.outcome === "won" ? (1 as const) : undefined;
+      return { p: pl.id, n: pl.name, r: 0, pts, ex, td, ...(xw ? { xw } : {}) };
     })
     .sort(
       (a, b) =>
@@ -240,6 +249,7 @@ export function standingsFromData(v: unknown): PublicStandings | null {
       td: count(r.td),
       t: count(r.t),
       dw: count(r.dw),
+      ...(count(r.xb, 1000) ? { xb: count(r.xb, 1000) } : {}),
       ...(typeof r.last === "number" ? { last: count(r.last) } : {}),
     });
   }
@@ -266,6 +276,7 @@ export function standingsFromData(v: unknown): PublicStandings | null {
           pts: count(r.pts),
           ex: count(r.ex),
           td: count(r.td),
+          ...(r.xw === 1 ? { xw: 1 as const } : {}),
         });
       }
       days.push({
