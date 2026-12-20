@@ -115,8 +115,11 @@ export function takeIncoming(list: ScoutPlayer[], inc: Incoming, now: number, ne
   const reports = byId(k.reports, p.reports)
   const visits = byId(k.visits, p.visits)
   const references = byId(k.references, p.references)
+  const stats = byId(k.stats, p.stats)
   if (reports.length) merged.reports = reports
   else delete merged.reports
+  if (stats.length) merged.stats = stats
+  else delete merged.stats
   if (references.length) merged.references = references
   else delete merged.references
   if (visits.length) merged.visits = visits
