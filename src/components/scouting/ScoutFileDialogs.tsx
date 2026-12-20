@@ -84,7 +84,7 @@ export function ScoutShareDialog({ players, initial, onClose }: { players: Scout
       </div>
       {opt('reports', 'mit Sichtungsberichten')}
       {opt('photo', 'mit Foto')}
-      {opt('private', 'mit Ansprechpartner, Vertrag und geplanten Sichtungen (vertraulich)')}
+      {opt('private', 'mit Ansprechpartner, Vertrag, Referenzen und geplanten Sichtungen (vertraulich)')}
       <button
         type="button"
         className={PRIMARY}
