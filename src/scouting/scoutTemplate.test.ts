@@ -29,7 +29,7 @@ describe('Vorlage Im Fokus (CSV)', () => {
   })
 
   it('ohne Name nicht übernehmbar, ohne Kopfzeile eine klare Meldung', () => {
-    expect(parseTemplateCsv('Verein\nX\n', []).error).toContain('Name')
+    expect(parseTemplateCsv('Verein\nX\n', []).rows[0].unusable).toBe(true)
     expect(parseTemplateCsv('Name;Verein\n;SV\n', []).rows[0].unusable).toBe(true)
     expect(parseTemplateCsv('', []).error).toBeDefined()
   })
@@ -92,5 +92,24 @@ describe('Vorlage Im Fokus (PDF-Felder)', () => {
 
   it('meldet ein fremdes PDF verständlich', () => {
     expect(readFormSheets([[{ name: 'foo', value: 'x' }]], []).error).toContain('Erfassungsblatt')
+  })
+})
+
+describe('Import fremder CSV-Dateien', () => {
+  it('erkennt Komma und Tab, Vorname/Nachname und fremde Spaltennamen', () => {
+    const r = parseTemplateCsv('Vorname,Nachname,Club,Geburtstag,Hauptposition\nMax,Muster,SV Nord,14.03.2008,ZM\n', [])
+    expect(r.rows[0].patch).toMatchObject({ name: 'Max Muster', club: 'SV Nord', born: '2008-03-14', positions: ['ZM'] })
+    const t = parseTemplateCsv('Spieler\tJg\nAnna Test\t2009\n', [])
+    expect(t.rows[0].patch).toMatchObject({ name: 'Anna Test', born: '2009' })
+  })
+
+  it('bietet unbekannte Spalten zur Zuordnung an und nimmt die Zuordnung', () => {
+    const csv = 'Kicker;Heimatverein\nMax;SV Nord\n'
+    const first = parseTemplateCsv(csv, [])
+    expect(first.unmapped?.map((u) => u.header)).toEqual(['Kicker', 'Heimatverein'])
+    expect(first.rows).toHaveLength(0)
+    const second = parseTemplateCsv(csv, [], { 0: 'name', 1: 'club' })
+    expect(second.rows[0].patch).toMatchObject({ name: 'Max', club: 'SV Nord' })
+    expect(second.unmapped).toEqual([])
   })
 })

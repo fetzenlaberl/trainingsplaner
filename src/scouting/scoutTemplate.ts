@@ -29,25 +29,25 @@ export interface TemplateColumn {
 }
 
 export const TEMPLATE_COLUMNS: TemplateColumn[] = [
-  { key: 'name', header: 'Name', hint: 'Pflicht', example: 'Max Muster', aliases: ['spieler', 'vor und nachname', 'player'] },
-  { key: 'born', header: 'Geboren', hint: 'TT.MM.JJJJ oder nur JJJJ', example: '14.03.2008', aliases: ['geburtsdatum', 'jahrgang', 'jg', 'geburtsjahr', 'born', 'geb'] },
-  { key: 'club', header: 'Verein', hint: 'aktueller Verein', example: 'SV Nordtal', aliases: ['club', 'klub'] },
-  { key: 'squad', header: 'Mannschaft', hint: 'z. B. U17, KM', example: 'U17', aliases: ['team', 'altersklasse', 'kader'] },
-  { key: 'league', header: 'Liga', hint: 'Spielklasse', example: 'Landesliga', aliases: ['klasse', 'spielklasse', 'liga klasse'] },
-  { key: 'height', header: 'Größe (cm)', hint: '100 bis 230', example: '178', aliases: ['groesse', 'grosse', 'height', 'koerpergroesse'] },
+  { key: 'name', header: 'Name', hint: 'Pflicht', example: 'Max Muster', aliases: ['spieler', 'spielername', 'vor und nachname', 'vollstaendiger name', 'player', 'player name', 'full name'] },
+  { key: 'born', header: 'Geboren', hint: 'TT.MM.JJJJ oder nur JJJJ', example: '14.03.2008', aliases: ['geburtsdatum', 'jahrgang', 'jg', 'geburtsjahr', 'born', 'geb', 'geburtstag', 'geb datum', 'geb dat', 'dob', 'birthday', 'date of birth', 'year of birth', 'jahr'] },
+  { key: 'club', header: 'Verein', hint: 'aktueller Verein', example: 'SV Nordtal', aliases: ['club', 'klub', 'aktueller verein', 'vereinsname', 'verein aktuell', 'current club'] },
+  { key: 'squad', header: 'Mannschaft', hint: 'z. B. U17, KM', example: 'U17', aliases: ['team', 'altersklasse', 'kader', 'age group', 'squad'] },
+  { key: 'league', header: 'Liga', hint: 'Spielklasse', example: 'Landesliga', aliases: ['klasse', 'spielklasse', 'liga klasse', 'league', 'meisterschaft'] },
+  { key: 'height', header: 'Größe (cm)', hint: '100 bis 230', example: '178', aliases: ['groesse', 'grosse', 'height', 'koerpergroesse', 'cm', 'groesse cm'] },
   { key: 'foot', header: 'Fuß', hint: 'Rechts, Links oder Beidfüßig', example: 'Rechts', aliases: ['fuss', 'starker fuss', 'foot'] },
   { key: 'build', header: 'Körperbau', hint: 'Zierlich, Schlank, Athletisch oder Kräftig', example: 'Athletisch', aliases: ['koerperbau', 'statur', 'build'] },
-  { key: 'positions', header: 'Positionen', hint: 'Kürzel, die erste ist die Hauptposition (z. B. ZM, ZOM)', example: 'ZM, ZOM', aliases: ['position', 'pos', 'positionen'] },
+  { key: 'positions', header: 'Positionen', hint: 'Kürzel, die erste ist die Hauptposition (z. B. ZM, ZOM)', example: 'ZM, ZOM', aliases: ['position', 'pos', 'positionen', 'hauptposition', 'spielposition', 'positions'] },
   { key: 'level', header: 'Niveau', hint: '1 bis 5', example: '4', aliases: ['level', 'aktuelles niveau', 'staerke'] },
   { key: 'potential', header: 'Potenzial', hint: '1 bis 5', example: '5', aliases: ['potential', 'entwicklungspotenzial'] },
-  { key: 'status', header: 'Status', hint: 'z. B. Beobachten, Interessant, Kontakt', example: 'Interessant', aliases: [] },
+  { key: 'status', header: 'Status', hint: 'z. B. Beobachten, Interessant, Kontakt', example: 'Interessant', aliases: ['stand', 'beobachtungsstatus'] },
   { key: 'priority', header: 'Priorität', hint: 'A, B oder C', example: 'B', aliases: ['prioritaet', 'prio', 'priority'] },
   { key: 'strengths', header: 'Stärken', hint: 'mehrere mit | trennen', example: 'Passspiel | Spielübersicht', aliases: ['staerken', 'strengths'], long: true },
   { key: 'weaknesses', header: 'Schwächen', hint: 'mehrere mit | trennen', example: 'Kopfball | schwacher linker Fuß', aliases: ['schwaechen', 'weaknesses'], long: true },
   { key: 'availability', header: 'Vertrag/Wechsel', hint: 'Vertrag, Wechselbereitschaft, Kosten', example: 'Vertrag bis 06/2027', aliases: ['vertrag', 'wechsel', 'verfuegbarkeit', 'vertrag wechsel'], long: true },
-  { key: 'contact', header: 'Ansprechpartner', hint: 'nur was nötig ist', example: 'Trainer Huber', aliases: ['kontakt', 'contact'], long: true },
-  { key: 'links', header: 'Link', hint: 'Web-Adresse mit https://, mehrere mit |', example: 'https://example.org/max-muster', aliases: ['links', 'url', 'web'] },
-  { key: 'notes', header: 'Notizen', hint: 'freier Text', example: 'Gesehen beim Turnier in Krems', aliases: ['notiz', 'bemerkung', 'bemerkungen', 'anmerkung', 'notes'], long: true },
+  { key: 'contact', header: 'Ansprechpartner', hint: 'nur was nötig ist', example: 'Trainer Huber', aliases: ['kontakt', 'contact', 'telefon', 'ansprechperson'], long: true },
+  { key: 'links', header: 'Link', hint: 'Web-Adresse mit https://, mehrere mit |', example: 'https://example.org/max-muster', aliases: ['links', 'url', 'web', 'transfermarkt', 'profil', 'homepage', 'website'] },
+  { key: 'notes', header: 'Notizen', hint: 'freier Text', example: 'Gesehen beim Turnier in Krems', aliases: ['notiz', 'bemerkung', 'bemerkungen', 'anmerkung', 'notes', 'kommentar', 'info', 'comment', 'beschreibung'], long: true },
 ]
 
 const LISTS: TemplateKey[] = ['positions', 'strengths', 'weaknesses', 'links']
@@ -70,6 +70,17 @@ const HEADER_LOOKUP = new Map<string, TemplateKey>(TEMPLATE_COLUMNS.flatMap((c) 
 
 /** Which template column a header belongs to (null = unknown). */
 export const columnOfHeader = (header: string): TemplateKey | null => HEADER_LOOKUP.get(foldHeader(header)) ?? null
+
+/** Name split over two columns (first and last name) is joined to "Vorname Nachname". */
+export type NameKey = 'firstName' | 'lastName'
+export type ColumnTarget = TemplateKey | NameKey
+const FIRST = new Set(['vorname', 'first name', 'firstname', 'given name'])
+const LAST = new Set(['nachname', 'familienname', 'zuname', 'last name', 'lastname', 'surname', 'family name'])
+const targetOfHeader = (header: string): ColumnTarget | null => {
+  const f = foldHeader(header)
+  return columnOfHeader(header) ?? (FIRST.has(f) ? 'firstName' : LAST.has(f) ? 'lastName' : null)
+}
+export const targetName = (t: ColumnTarget) => (t === 'firstName' ? 'Vorname' : t === 'lastName' ? 'Nachname' : TEMPLATE_COLUMNS.find((c) => c.key === t)!.header)
 
 // --- reading one value ---------------------------------------------------
 
@@ -179,6 +190,8 @@ export interface ImportRead {
   rows: ImportRow[]
   /** Columns that were not recognised (ignored) */
   ignored: string[]
+  /** The same columns with position in the file and sample values, so the user can assign them by hand (CSV only) */
+  unmapped?: { index: number; header: string; samples: string[] }[]
   /** The whole file cannot be used */
   error?: string
   /** Lines or sheets without any content, left out */
@@ -220,31 +233,39 @@ export function rowsFromRecords(records: { line: number; cells: Partial<Record<T
   return { rows, empty }
 }
 
-/** Reads the CSV text (semicolon, comma or tab; with or without BOM; lines starting with # are comments). */
-export function parseTemplateCsv(text: string, existing: ScoutPlayer[]): ImportRead {
-  const clean = text.replace(/^﻿/, '')
+/** Reads the CSV text (semicolon, comma or tab; with or without BOM; lines starting with # are comments).
+ *  `mapping` assigns columns the header did not reveal (index in the file → target; null = ignore). */
+export function parseTemplateCsv(text: string, existing: ScoutPlayer[], mapping: Record<number, ColumnTarget | null> = {}): ImportRead {
+  const clean = text.replace(/^\uFEFF/, '')
   if (!clean.trim()) return { rows: [], ignored: [], empty: 0, error: 'Die Datei ist leer.' }
-  const all = parseCsvRows(clean, detectSeparator(clean))
-  const headerAt = all.findIndex((r) => r.some((c) => columnOfHeader(c) === 'name'))
-  if (headerAt < 0) {
-    return { rows: [], ignored: [], empty: 0, error: 'Die Kopfzeile fehlt oder hat keine Spalte „Name“. Am besten die Vorlage verwenden („📋 Vorlage → CSV-Vorlage“).' }
-  }
+  const all = parseCsvRows(clean, detectSeparator(clean)).filter((r) => !r[0]?.trim().startsWith('#'))
+  // the header is the first line with a known column name; otherwise the first line with content
+  let headerAt = all.findIndex((r) => r.some((c) => targetOfHeader(c)))
+  if (headerAt < 0) headerAt = all.findIndex((r) => r.some((c) => c.trim()))
+  if (headerAt < 0) return { rows: [], ignored: [], empty: 0, error: 'Die Datei ist leer.' }
   const header = all[headerAt]
-  const keys = header.map((h) => columnOfHeader(h))
-  const ignored = header.filter((h, i) => h.trim() && !keys[i])
+  const targets = header.map((h, i) => (i in mapping ? mapping[i] : targetOfHeader(h)))
+  const body = all.slice(headerAt + 1)
+  const unmapped = header
+    .map((h, index) => ({ index, header: h.trim() || `Spalte ${index + 1}`, samples: body.map((r) => (r[index] ?? '').trim()).filter(Boolean).slice(0, 2) }))
+    .filter((c) => !targets[c.index] && (header[c.index].trim() || c.samples.length))
+  const ignored = unmapped.map((c) => c.header)
   const records: { line: number; cells: Partial<Record<TemplateKey, string>> }[] = []
-  for (let i = headerAt + 1; i < all.length; i++) {
-    const row = all[i]
-    if (row.every((c) => !c.trim()) || row[0].trim().startsWith('#')) continue
+  body.forEach((row, n) => {
+    if (row.every((c) => !c.trim())) return
     const cells: Partial<Record<TemplateKey, string>> = {}
-    keys.forEach((k, c) => {
-      if (k && row[c] !== undefined) cells[k] = row[c]
+    const names: Partial<Record<NameKey, string>> = {}
+    targets.forEach((k, c) => {
+      if (!k || row[c] === undefined) return
+      if (k === 'firstName' || k === 'lastName') names[k] = row[c].trim()
+      else cells[k] = row[c]
     })
-    records.push({ line: i + 1, cells })
-  }
-  if (!records.length) return { rows: [], ignored, empty: 0, error: 'In der Datei steht kein Spieler (nur die Kopfzeile).' }
+    if (!cells.name?.trim() && (names.firstName || names.lastName)) cells.name = [names.firstName, names.lastName].filter(Boolean).join(' ')
+    records.push({ line: headerAt + n + 2, cells })
+  })
+  if (!records.length) return { rows: [], ignored, unmapped, empty: 0, error: 'In der Datei steht kein Spieler (nur die Kopfzeile).' }
   const r = rowsFromRecords(records, existing)
-  return { ...r, ignored }
+  return { ...r, ignored, unmapped }
 }
 
 // --- writing -------------------------------------------------------------
