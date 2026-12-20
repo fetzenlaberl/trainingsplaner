@@ -31,6 +31,7 @@ import { downloadScoutsCsv } from '../../scouting/scoutExport'
 import { FocusFileError, parseScoutFile } from '../../scouting/scoutFile'
 import { ScoutAppointments } from './ScoutAppointments'
 import { ScoutImportDialog, ScoutShareDialog } from './ScoutFileDialogs'
+import { ScoutTemplateDialog } from './ScoutTemplateDialog'
 
 type Tab = 'players' | 'dates' | 'compare' | 'plan'
 const TABS: { key: Tab; name: string }[] = [
@@ -118,6 +119,7 @@ export function ScoutingView() {
   const [weighting, setWeighting] = useState(false)
   const [sharing, setSharing] = useState<string[] | null>(null)
   const [incoming, setIncoming] = useState<ScoutPlayer[] | null>(null)
+  const [templating, setTemplating] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   async function openFile(file: File) {
@@ -354,6 +356,9 @@ export function ScoutingView() {
           if (f) void openFile(f)
         }}
       />
+      <button type="button" className={buttonClass} onClick={() => setTemplating(true)} title="Vorlage (CSV/PDF) laden und ausgefüllt wieder hochladen">
+        📋 Vorlage
+      </button>
       <button type="button" className={buttonClass} onClick={() => setWeighting(true)} title="Gewichtung der Merkmale je Positionsprofil für die Eignung">
         ⚖ Gewichtung
       </button>
@@ -365,6 +370,18 @@ export function ScoutingView() {
   const weightsDialog = (
     <>
       {weighting && <ScoutWeights own={weights} onChange={setWeights} onClose={() => setWeighting(false)} />}
+      {templating && (
+        <ScoutTemplateDialog
+          players={all}
+          today={today}
+          onClose={() => setTemplating(false)}
+          onApply={(list, summary) => {
+            for (const p of list) save(p)
+            setTemplating(false)
+            setNotice(`Übernommen: ${summary}`)
+          }}
+        />
+      )}
       {sharing && <ScoutShareDialog players={sortScouts(all, 'name')} initial={sharing} onClose={() => setSharing(null)} />}
       {incoming && (
         <ScoutImportDialog
