@@ -25,6 +25,7 @@ import { fitOf, profileName, profileOf, weightsFor, type ProfileKey, type Weight
 import { exportScoutPdf } from '../../scouting/scoutExport'
 import { ScoutPhoto } from './ScoutPhoto'
 import { ScoutVisits } from './ScoutVisits'
+import { ScoutReferences } from './ScoutReferences'
 import { rolesFor, MAX_ROLES } from '../../scouting/scoutRoles'
 
 const box = 'flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3'
@@ -340,6 +341,7 @@ export function ScoutEditor({
 
       <ScoutVisits player={player} today={today} onChange={onChange} />
       <ScoutReports player={player} today={today} onChange={onChange} />
+      <ScoutReferences player={player} today={today} onChange={onChange} />
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Section title="Stärken und Schwächen">

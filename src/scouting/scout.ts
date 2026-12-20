@@ -6,6 +6,7 @@
 
 import { POSITIONS, type Position } from '../teams/team'
 import { videosFrom, type ScoutVideo } from './scoutVideo'
+import { referencesFrom, type ScoutReference } from './scoutRefs'
 import { MAX_ROLES, ROLE_KEYS, rolesText } from './scoutRoles'
 
 export type ScoutStatus = 'watch' | 'interesting' | 'contact' | 'talks' | 'signed' | 'dropped'
@@ -189,6 +190,8 @@ export interface ScoutPlayer {
   notes: string
   /** Observations, newest first not guaranteed (see `sortedReports`) */
   reports?: ScoutReport[]
+  /** Personal references and other pieces of information (see `scoutRefs`) */
+  references?: ScoutReference[]
   /** Planned observations (Sichtung geplant) */
   visits?: ScoutVisit[]
   /** Small photo as JPEG data URL (stays on the device) */
@@ -446,7 +449,7 @@ export function filterScouts(list: ScoutPlayer[], f: ScoutFilter): ScoutPlayer[]
     if (f.status === 'open' && (p.status === 'signed' || p.status === 'dropped')) return false
     if (f.status !== 'open' && f.status !== 'all' && p.status !== f.status) return false
     if (f.position && !p.positions.includes(f.position)) return false
-    const hay = [p.name, p.club, p.squad, p.league, p.nationality ?? '', p.origin ?? '', p.highestLeague ?? '', rolesText(p.roles ?? []), ...p.strengths, ...p.weaknesses, ...p.traits, p.notes, p.character, ...(p.reports ?? []).flatMap((r) => [r.match, r.notes])].join(' ').toLowerCase()
+    const hay = [p.name, p.club, p.squad, p.league, p.nationality ?? '', p.origin ?? '', p.highestLeague ?? '', rolesText(p.roles ?? []), ...p.strengths, ...p.weaknesses, ...p.traits, p.notes, p.character, ...(p.reports ?? []).flatMap((r) => [r.match, r.notes]), ...(p.references ?? []).flatMap((r) => [r.source, r.role, r.quote])].join(' ').toLowerCase()
     return words.every((w) => hay.includes(w))
   })
 }
@@ -491,6 +494,7 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
     })
   }
   const visits = visitsFromData(value.visits)
+  const references = referencesFrom(value.references, CRITERION_KEYS)
   const born = typeof value.born === 'string' && /^\d{4}(-\d{2}-\d{2})?$/.test(value.born) ? value.born : ''
   const height = typeof value.height === 'number' && Number.isInteger(value.height) && value.height >= 100 && value.height <= 230 ? value.height : null
   const positions = Array.isArray(value.positions) ? [...new Set(value.positions.filter((p): p is Position => SCOUT_POSITIONS.includes(p as Position)))] : []
@@ -528,6 +532,7 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
     ...(linkOk(value.tmLink) ? { tmLink: value.tmLink } : {}),
     ...(linkOk(value.videoLink) ? { videoLink: value.videoLink } : {}),
     ...(reports.length ? { reports } : {}),
+    ...(references.length ? { references } : {}),
     ...(visits.length ? { visits } : {}),
     ...(photoOk(value.photo) ? { photo: value.photo } : {}),
     createdAt: typeof value.createdAt === 'number' ? value.createdAt : 0,

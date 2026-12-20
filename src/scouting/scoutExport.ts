@@ -21,6 +21,7 @@ import {
   type ScoutPlayer,
 } from './scout'
 import { rolesText } from './scoutRoles'
+import { referenceConflicts, sortedReferences } from './scoutRefs'
 import { clubSinceText } from './scout'
 import { mainFit, profileName, type ProfileKey, type Weights } from './scoutFit'
 import { timeText, videoLink } from './scoutVideo'
@@ -274,6 +275,23 @@ export async function exportScoutPdf(p: ScoutPlayer, today: string, own: Partial
       y += 4.6
       if (r.notes) para(r.notes, M + 10, W - 2 * M - 10)
       for (const v of r.videos ?? []) para(`Video: ${v.at ? `${timeText(v.at)} ` : ''}${v.label ? `${v.label}: ` : ''}${videoLink(v)}`, M + 10, W - 2 * M - 10)
+      y += 1
+    }
+  }
+  const refs = sortedReferences(p.references ?? [])
+  if (refs.length) {
+    heading(`Referenzen (${refs.length})`)
+    const conflicts = referenceConflicts(refs)
+    if (conflicts.length) para(`Widersprüchliche Einschätzung: ${conflicts.map((c) => `${AREAS.flatMap((a) => a.criteria).find((x) => x.key === c.criterion)?.name ?? c.criterion} (${c.low} bis ${c.high})`).join(', ')}`)
+    for (const r of refs) {
+      need(9)
+      doc.setFont('helvetica', 'bold')
+      doc.text(`[${r.kind}] ${[r.source, r.role].filter(Boolean).join(', ') || 'Referenz'}${r.date ? ` · ${dateText(r.date)}` : ''}${r.period ? ` · ${r.period}` : ''}`, M, y)
+      doc.setFont('helvetica', 'normal')
+      y += 4.6
+      if (r.quote) para(`„${r.quote}“`, M + 4, W - 2 * M - 4)
+      const abilities = Object.entries(r.criteria).map(([k, m]) => `${AREAS.flatMap((a) => a.criteria).find((x) => x.key === k)?.name ?? k}${m ? ` ${m}` : ''}`)
+      if (abilities.length || r.reliability) para(`${abilities.length ? `Betrifft: ${abilities.join(', ')}` : ''}${abilities.length && r.reliability ? ' · ' : ''}${r.reliability ? `Verlässlichkeit ${r.reliability}/5` : ''}`, M + 4, W - 2 * M - 4)
       y += 1
     }
   }
