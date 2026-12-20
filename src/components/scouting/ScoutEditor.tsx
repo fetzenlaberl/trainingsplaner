@@ -26,6 +26,7 @@ import { exportScoutPdf } from '../../scouting/scoutExport'
 import { ScoutPhoto } from './ScoutPhoto'
 import { ScoutVisits } from './ScoutVisits'
 import { ScoutReferences } from './ScoutReferences'
+import { ScoutStats } from './ScoutStats'
 import { rolesFor, MAX_ROLES } from '../../scouting/scoutRoles'
 
 const box = 'flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3'
@@ -339,6 +340,7 @@ export function ScoutEditor({
         </p>
       </Section>
 
+      <ScoutStats player={player} onChange={onChange} />
       <ScoutVisits player={player} today={today} onChange={onChange} />
       <ScoutReports player={player} today={today} onChange={onChange} />
       <ScoutReferences player={player} today={today} onChange={onChange} />

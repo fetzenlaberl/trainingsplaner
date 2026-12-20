@@ -8,11 +8,17 @@ import { safeCell } from '../teams/tagExport'
 import { rolesFromText, roleName } from './scoutRoles'
 import { BUILDS, createScout, FEET, linkOk, parseBorn, parseClubSince, clubSinceText, PRIORITIES, SCOUT_POSITIONS, STATUSES, type ScoutPlayer } from './scout'
 import { findKnown } from './scoutFile'
+import { careerValue, withCareerValue, type StatKey } from './scoutStats'
 
 export const MAX_IMPORT_ROWS = 500
 
 /** The fields a template can fill (a part of `ScoutPlayer`). */
-export type TemplatePatch = Partial<Pick<ScoutPlayer, 'name' | 'born' | 'club' | 'squad' | 'league' | 'height' | 'foot' | 'build' | 'positions' | 'level' | 'potential' | 'status' | 'priority' | 'strengths' | 'weaknesses' | 'availability' | 'contact' | 'links' | 'notes' | 'nationality' | 'origin' | 'highestLeague' | 'clubSince' | 'roles' | 'oefbLink' | 'tmLink' | 'videoLink'>>
+/** Template columns that fill the career line "Pflichtspiele gesamt" of the statistics. */
+export const STAT_COLUMNS = { careerGames: 'games', careerGoals: 'goals', careerMinutes: 'minutes', careerAssists: 'assists', careerYellow: 'yellow', careerYellowRed: 'yellowRed', careerRed: 'red' } as const satisfies Record<string, StatKey>
+export type StatTemplateKey = keyof typeof STAT_COLUMNS
+const isStatKey = (k: string): k is StatTemplateKey => k in STAT_COLUMNS
+
+export type TemplatePatch = Partial<Record<StatTemplateKey, number>> & Partial<Pick<ScoutPlayer, 'name' | 'born' | 'club' | 'squad' | 'league' | 'height' | 'foot' | 'build' | 'positions' | 'level' | 'potential' | 'status' | 'priority' | 'strengths' | 'weaknesses' | 'availability' | 'contact' | 'links' | 'notes' | 'nationality' | 'origin' | 'highestLeague' | 'clubSince' | 'roles' | 'oefbLink' | 'tmLink' | 'videoLink'>>
 
 export type TemplateKey = keyof TemplatePatch
 
@@ -51,6 +57,13 @@ export const TEMPLATE_COLUMNS: TemplateColumn[] = [
   { key: 'oefbLink', header: 'ÖFB-Profil', hint: 'Web-Adresse mit https://', example: 'https://www.ofb.at/…', aliases: ['oefb', 'oefb link', 'oefb profil link', 'ofb profil', 'ofb'] },
   { key: 'tmLink', header: 'Transfermarkt-Profil', hint: 'Web-Adresse mit https://', example: 'https://www.transfermarkt.at/…', aliases: ['transfermarkt link', 'tm profil', 'tm link', 'transfermarkt profil'] },
   { key: 'videoLink', header: 'Video-/Highlight-Link', hint: 'Web-Adresse mit https://', example: 'https://www.youtube.com/…', aliases: ['video', 'video link', 'highlights', 'highlight link', 'highlight', 'video highlight link'] },
+  { key: 'careerGames', header: 'Pflichtspiele Karriere', hint: 'Zahl', example: '262', aliases: ['pflichtspiele', 'spiele karriere', 'einsaetze', 'einsaetze karriere', 'appearances'] },
+  { key: 'careerGoals', header: 'Pflichtspieltore Karriere', hint: 'Zahl', example: '173', aliases: ['pflichtspieltore', 'tore karriere', 'tore', 'goals'] },
+  { key: 'careerMinutes', header: 'Pflichtspielminuten Karriere', hint: 'Zahl', example: '22264', aliases: ['pflichtspielminuten', 'minuten karriere', 'minuten', 'minutes'] },
+  { key: 'careerAssists', header: 'Assists Karriere', hint: 'Zahl', example: '40', aliases: ['assists', 'vorlagen', 'torvorlagen'] },
+  { key: 'careerYellow', header: 'Gelbe Karten Karriere', hint: 'Zahl', example: '37', aliases: ['gelbe karten', 'gelb', 'gelbe'] },
+  { key: 'careerYellowRed', header: 'Gelb-Rote Karten Karriere', hint: 'Zahl', example: '4', aliases: ['gelb rote karten', 'gelb rot', 'gelbrote'] },
+  { key: 'careerRed', header: 'Rote Karten Karriere', hint: 'Zahl', example: '2', aliases: ['rote karten', 'rot', 'rote'] },
   { key: 'strengths', header: 'Stärken', hint: 'mehrere mit | trennen', example: 'Passspiel | Spielübersicht', aliases: ['staerken', 'strengths'], long: true },
   { key: 'weaknesses', header: 'Schwächen', hint: 'mehrere mit | trennen', example: 'Kopfball | schwacher linker Fuß', aliases: ['schwaechen', 'weaknesses'], long: true },
   { key: 'availability', header: 'Vertrag/Wechsel', hint: 'Vertrag, Wechselbereitschaft, Kosten', example: 'Vertrag bis 06/2027', aliases: ['vertrag', 'wechsel', 'verfuegbarkeit', 'vertrag wechsel'], long: true },
@@ -130,6 +143,16 @@ function readValue(key: TemplateKey, raw: string): { value: unknown } | { proble
     case 'tmLink':
     case 'videoLink':
       return linkOk(v) ? { value: v } : bad('nur eine Web-Adresse mit http:// oder https://')
+    case 'careerGames':
+    case 'careerGoals':
+    case 'careerMinutes':
+    case 'careerAssists':
+    case 'careerYellow':
+    case 'careerYellowRed':
+    case 'careerRed': {
+      const n = Number(v.replace(/[.\s]/g, '').replace(',', '.'))
+      return Number.isInteger(n) && n >= 0 && n <= 100_000 ? { value: n } : bad('ganze Zahl ab 0 erwartet')
+    }
     case 'availability':
       return { value: v.slice(0, 1000) }
     case 'contact':
@@ -327,6 +350,16 @@ export function cellText(p: ScoutPlayer, key: TemplateKey): string {
       return p.positions.join(', ')
     case 'clubSince':
       return p.clubSince ? clubSinceText(p.clubSince) : ''
+    case 'careerGames':
+    case 'careerGoals':
+    case 'careerMinutes':
+    case 'careerAssists':
+    case 'careerYellow':
+    case 'careerYellowRed':
+    case 'careerRed': {
+      const v = careerValue(p.stats ?? [], STAT_COLUMNS[key])
+      return v === undefined ? '' : String(v)
+    }
     case 'roles':
       return (p.roles ?? []).map(roleName).join(' | ')
     case 'level':
@@ -363,15 +396,30 @@ export type KnownMode = 'skip' | 'fill' | 'overwrite'
 const isEmpty = (v: unknown) => v === '' || v === null || v === undefined || v === 0 || (Array.isArray(v) && !v.length)
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+/** The current value of a template field of a player (statistics columns: the career line). */
+function valueOf(p: ScoutPlayer, k: TemplateKey): unknown {
+  return isStatKey(k) ? careerValue(p.stats ?? [], STAT_COLUMNS[k]) : p[k]
+}
+
 /** Fields that would change when the patch is applied to a known player. */
 export function changedFields(base: ScoutPlayer, patch: TemplatePatch, mode: KnownMode): TemplateKey[] {
   if (mode === 'skip') return []
-  return (Object.keys(patch) as TemplateKey[]).filter((k) => !same(base[k], patch[k]) && (mode === 'overwrite' || isEmpty(base[k])))
+  return (Object.keys(patch) as TemplateKey[]).filter((k) => !same(valueOf(base, k), patch[k]) && (mode === 'overwrite' || isEmpty(valueOf(base, k))))
+}
+
+/** Puts the values of the statistics columns into the career line. */
+function withStats(p: ScoutPlayer, patch: TemplatePatch, keys: TemplateKey[], newId: () => string): ScoutPlayer {
+  let lines = p.stats ?? []
+  for (const k of keys) if (isStatKey(k) && patch[k] !== undefined) lines = withCareerValue(lines, STAT_COLUMNS[k], patch[k]!, newId)
+  return lines === (p.stats ?? []) ? p : { ...p, stats: lines }
 }
 
 /** A new player from a row. */
 export function newFromRow(patch: TemplatePatch, id: string, now: number): ScoutPlayer {
-  return { ...createScout(id, now), ...patch, positions: patch.positions ?? [] }
+  const plain: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(patch)) if (!isStatKey(k)) plain[k] = v
+  const base = { ...createScout(id, now), ...plain, positions: patch.positions ?? [] } as ScoutPlayer
+  return withStats(base, patch, Object.keys(patch) as TemplateKey[], () => `st-${id}`)
 }
 
 /** The known player with the row applied: only fields that are in the file, nothing is ever cleared. */
@@ -379,8 +427,8 @@ export function applyRow(base: ScoutPlayer, patch: TemplatePatch, mode: KnownMod
   const keys = changedFields(base, patch, mode)
   if (!keys.length) return base
   const next: Record<string, unknown> = { ...base, updatedAt: now }
-  for (const k of keys) next[k] = patch[k]
-  return next as unknown as ScoutPlayer
+  for (const k of keys) if (!isStatKey(k)) next[k] = patch[k]
+  return withStats(next as unknown as ScoutPlayer, patch, keys, () => `st-${base.id}`)
 }
 
 export const fieldName = (key: TemplateKey) => TEMPLATE_COLUMNS.find((c) => c.key === key)!.header

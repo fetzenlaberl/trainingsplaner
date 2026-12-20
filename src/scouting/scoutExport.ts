@@ -21,6 +21,7 @@ import {
   type ScoutPlayer,
 } from './scout'
 import { rolesText } from './scoutRoles'
+import { careerLines, derive, formCompare, sumValues, STAT_COMPETITIONS, STAT_SCOPES } from './scoutStats'
 import { referenceConflicts, sortedReferences } from './scoutRefs'
 import { clubSinceText } from './scout'
 import { mainFit, profileName, type ProfileKey, type Weights } from './scoutFit'
@@ -64,6 +65,9 @@ export function scoutsCsv(players: ScoutPlayer[], today: string, own: Partial<Re
       'Transfermarkt-Profil',
       'Video-/Highlight-Link',
       'Zuletzt aktualisiert',
+      'Pflichtspiele Karriere',
+      'Pflichtspieltore Karriere',
+      'Pflichtspielminuten Karriere',
     ]),
   ]
   for (const p of players) {
@@ -103,6 +107,10 @@ export function scoutsCsv(players: ScoutPlayer[], today: string, own: Partial<Re
         p.tmLink ?? '',
         p.videoLink ?? '',
         p.updatedAt ? dateText(new Date(p.updatedAt).toISOString().slice(0, 10)) : '',
+        ...(() => {
+          const c = sumValues(careerLines(p.stats ?? []))
+          return [c.games ?? '', c.goals ?? '', c.minutes ?? '']
+        })(),
       ]),
     )
   }
@@ -276,6 +284,34 @@ export async function exportScoutPdf(p: ScoutPlayer, today: string, own: Partial
       if (r.notes) para(r.notes, M + 10, W - 2 * M - 10)
       for (const v of r.videos ?? []) para(`Video: ${v.at ? `${timeText(v.at)} ` : ''}${v.label ? `${v.label}: ` : ''}${videoLink(v)}`, M + 10, W - 2 * M - 10)
       y += 1
+    }
+  }
+  const stats = p.stats ?? []
+  if (stats.length) {
+    heading('Statistik')
+    const n = (v: number | null | undefined, d = 2) => (v === null || v === undefined ? '–' : String(Number(v.toFixed(d))).replace('.', ','))
+    const career = careerLines(stats)
+    if (career.length) {
+      const sum = sumValues(career)
+      const d = derive(sum)
+      para(`Karriere (Pflichtspiele): ${n(sum.games, 0)} Spiele, ${n(sum.goals, 0)} Tore, ${n(sum.minutes, 0)} Min. · Tore/Spiel ${n(d.goalsPerGame)} · Tore/90 ${n(d.goalsPer90)} · Min./Tor ${n(d.minutesPerGoal, 0)}`)
+    }
+    const form = formCompare(stats)
+    if (form.length > 1) para(`Formvergleich (Tore/90): ${form.map((f) => `${f.label} ${n(f.goalsPer90)}`).join(' · ')}`)
+    for (const scope of STAT_SCOPES) {
+      for (const l of stats.filter((x) => x.scope === scope.key)) {
+        const v = l.values
+        const d = derive(v)
+        const parts = [
+          v.games !== undefined ? `${v.games} Sp.` : '',
+          v.goals !== undefined ? `${v.goals} Tore` : '',
+          v.assists !== undefined ? `${v.assists} Ass.` : '',
+          v.minutes !== undefined ? `${v.minutes} Min.` : '',
+          d.goalsPer90 !== null ? `${n(d.goalsPer90)} Tore/90` : '',
+          v.yellow !== undefined || v.yellowRed !== undefined || v.red !== undefined ? `Karten ${v.yellow ?? 0}/${v.yellowRed ?? 0}/${v.red ?? 0}` : '',
+        ].filter(Boolean)
+        para(`${scope.name} ${l.label || ''} · ${STAT_COMPETITIONS.find((c) => c.key === l.competition)?.name}${l.kind ? ` [${l.kind}]` : ''}: ${parts.join(', ') || 'keine Zahlen'}`)
+      }
     }
   }
   const refs = sortedReferences(p.references ?? [])
