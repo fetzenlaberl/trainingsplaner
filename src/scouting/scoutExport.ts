@@ -21,6 +21,7 @@ import {
   type ScoutPlayer,
 } from './scout'
 import { rolesText } from './scoutRoles'
+import { dealCosts, ELIGIBILITY, euro, OUTCOMES, PIPELINE, pipelineProgress, TRIAL_STATES } from './scoutDeal'
 import { fitGrade, FIT_RATINGS, gradeText, loadScenario, loadTransferWeights, principleName, SCENARIOS, TRANSFER_CRITERIA, transferGrade, weightsOf } from './scoutTransfer'
 import { careerLines, derive, formCompare, sumValues, STAT_COMPETITIONS, STAT_SCOPES } from './scoutStats'
 import { referenceConflicts, sortedReferences } from './scoutRefs'
@@ -300,6 +301,32 @@ export async function exportScoutPdf(p: ScoutPlayer, today: string, own: Partial
     heading(`Transfernote ${gradeText(tr.grade)} · Datenabdeckung ${tr.coverage} % · ${SCENARIOS.find((s) => s.key === scenario)?.name}`)
     para(TRANSFER_CRITERIA.map((c) => `${c.name} ${weights[c.key]} %: ${p.transferGrades?.[c.key] ?? 'offen'}`).join(' · '))
     para('Schulnoten: 1 = sehr gut, 5 = schwach. Offene Kriterien zählen nicht.')
+  }
+  const prog = pipelineProgress(p.pipeline)
+  const d = p.deal
+  if (d || prog.done > 0 || p.pipeline?.outcome || p.pipeline?.followUp) {
+    heading(`Transfer (Schritt ${prog.done} von ${prog.total}${p.pipeline?.outcome ? `, ${OUTCOMES.find((o) => o.key === p.pipeline?.outcome)?.name}` : ''})`)
+    if (prog.done) para(PIPELINE.map((st) => `${p.pipeline?.steps && st.key in p.pipeline.steps ? '[x]' : '[ ]'} ${st.name}`).join(' · '))
+    const yn = (v?: string) => (v === 'yes' ? 'ja' : v === 'no' ? 'nein' : 'offen')
+    if (d) {
+      para(
+        [
+          `Periode ${d.period ?? 'offen'}`,
+          `Vertrag ${d.contractLength ?? 'offen'}`,
+          `Training ${d.trainingsPerWeek !== undefined ? `${d.trainingsMin ? 'mind. ' : ''}${d.trainingsPerWeek}× pro Woche` : 'offen'}`,
+          `Individuell ${yn(d.individualTraining)}`,
+          `Wintervorbereitung ${yn(d.winterPrep)}`,
+          `Wechselbereitschaft ${yn(d.willingToMove)}`,
+          `Sofort verfügbar ${yn(d.availableNow)}`,
+          `Spielberechtigung ${ELIGIBILITY.find((e) => e.key === d.eligibility)?.name ?? 'offen'}`,
+          `Probetraining ${TRIAL_STATES.find((t) => t.key === d.trial)?.name ?? 'offen'}`,
+        ].join(' · '),
+      )
+      const c = dealCosts(d)
+      para(`Ablöse ${d.fee !== undefined ? euro(d.fee) : 'offen'} · Gehalt ${d.salary !== undefined ? euro(d.salary) : 'offen'}/Monat · Punkteprämie ${d.pointsBonus !== undefined ? euro(d.pointsBonus) : 'offen'} · Fahrtkosten ${d.travel !== undefined ? euro(d.travel) : 'offen'}`)
+      if (c.halfSeason !== null) para(`Kosten: Halbserie ${euro(c.halfSeason)} · Saison ${euro(c.season)} · pro geplantem Einsatz ${euro(c.perPlannedGame)}${c.perPlayedGame !== null ? ` · pro absolviertem Spiel ${euro(c.perPlayedGame)}` : ''}`)
+    }
+    if (p.pipeline?.followUp) para(`Wiedervorlage ${dateText(p.pipeline.followUp.date)}: ${p.pipeline.followUp.note}`)
   }
   const stats = p.stats ?? []
   if (stats.length) {

@@ -29,7 +29,8 @@ export async function buildFormPdf(sheets: FormValues[] = Array.from({ length: F
   doc.setProperties({ title: 'Spieler im Fokus – Erfassungsblatt' })
   const short = TEMPLATE_COLUMNS.filter((c) => !c.long && c.key !== 'links')
   const wide = TEMPLATE_COLUMNS.filter((c) => c.long || c.key === 'links')
-  const COLS = 3
+  const COLS = 4
+  const ROW = 11.5
   const colW = (W - 2 * M - 6 * (COLS - 1)) / COLS
 
   sheets.forEach((values, sheet) => {
@@ -54,8 +55,8 @@ export async function buildFormPdf(sheets: FormValues[] = Array.from({ length: F
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(7)
       doc.setTextColor(110)
-      const hint = (doc.splitTextToSize(c.hint, w - labelW - 3) as string[])[0] ?? ''
-      doc.text(hint, x + labelW + 2, yy)
+      // the hint only where there is room beside the label
+      if (w - labelW - 3 > 14) doc.text((doc.splitTextToSize(c.hint, w - labelW - 3) as string[])[0] ?? '', x + labelW + 2, yy)
       doc.setDrawColor(150)
       doc.rect(x, yy + 1.2, w, h)
       const f = new AcroFormTextField()
@@ -74,13 +75,13 @@ export async function buildFormPdf(sheets: FormValues[] = Array.from({ length: F
 
     short.forEach((c, i) => {
       const x = M + (i % COLS) * (colW + 6)
-      field(c, x, y + Math.floor(i / COLS) * 13, colW, 8)
+      field(c, x, y + Math.floor(i / COLS) * ROW, colW, 7.5)
     })
-    y += Math.ceil(short.length / COLS) * 13 + 2
+    y += Math.ceil(short.length / COLS) * ROW + 2
     for (const c of wide) {
-      const h = c.long ? 14 : 8
+      const h = c.long ? 12 : 7.5
       field(c, M, y, W - 2 * M, h)
-      y += h + 6.5
+      y += h + 6
     }
   })
   doc.setTextColor(0)

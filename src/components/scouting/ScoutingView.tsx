@@ -25,6 +25,8 @@ import { ScoutEditor } from './ScoutEditor'
 import { ReportForm } from './ScoutReports'
 import { ScoutCompare } from './ScoutCompare'
 import { ScoutPlan } from './ScoutPlan'
+import { ScoutRanking } from './ScoutRanking'
+import { followUpDue } from '../../scouting/scoutDeal'
 import { ScoutWeights } from './ScoutWeights'
 import { loadWeights, saveWeights, type ProfileKey, type Weights } from '../../scouting/scoutFit'
 import { downloadScoutsCsv } from '../../scouting/scoutExport'
@@ -33,11 +35,12 @@ import { ScoutAppointments } from './ScoutAppointments'
 import { ScoutImportDialog, ScoutShareDialog } from './ScoutFileDialogs'
 import { ScoutTemplateDialog } from './ScoutTemplateDialog'
 
-type Tab = 'players' | 'dates' | 'compare' | 'plan'
+type Tab = 'players' | 'dates' | 'compare' | 'ranking' | 'plan'
 const TABS: { key: Tab; name: string }[] = [
   { key: 'players', name: 'Spieler' },
   { key: 'dates', name: 'Termine' },
   { key: 'compare', name: 'Vergleich' },
+  { key: 'ranking', name: 'Rangliste' },
   { key: 'plan', name: 'Kaderplanung' },
 ]
 import { MarkBadge } from './ScoutParts'
@@ -87,6 +90,11 @@ function ScoutCard({ p, today, active, onOpen }: { p: ScoutPlayer; today: string
         {(p.level > 0 || p.potential > 0) && (
           <span>
             Niveau {p.level || '–'} · Potenzial {p.potential || '–'}
+          </span>
+        )}
+        {followUpDue(p.pipeline, today) && (
+          <span className="text-amber-300" title={p.pipeline?.followUp?.note || 'Wiedervorlage fällig'}>
+            ⏰ fällig
           </span>
         )}
         {seen.count > 0 && (
@@ -425,6 +433,8 @@ export function ScoutingView() {
       <ScoutAppointments players={all} today={today} onChange={save} onOpen={openPlayer} />
     ) : tab === 'compare' ? (
       <ScoutCompare players={all.filter((p) => p.status !== 'dropped')} today={today} weights={weights} initial={openId ? [openId] : []} onOpen={openPlayer} />
+    ) : tab === 'ranking' ? (
+      <ScoutRanking players={all} today={today} onOpen={openPlayer} />
     ) : tab === 'plan' ? (
       <ScoutPlan players={all} weights={weights} onOpen={openPlayer} />
     ) : null

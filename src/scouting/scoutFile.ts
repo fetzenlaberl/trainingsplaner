@@ -30,6 +30,8 @@ export function scoutsToFile(list: ScoutPlayer[], options: FocusFileOptions, exp
       out.availability = ''
       delete out.visits
       delete out.references
+      delete out.deal
+      delete out.pipeline
     }
     return out
   })

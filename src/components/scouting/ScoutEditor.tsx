@@ -28,6 +28,7 @@ import { ScoutVisits } from './ScoutVisits'
 import { ScoutReferences } from './ScoutReferences'
 import { ScoutStats } from './ScoutStats'
 import { ScoutTransfer } from './ScoutTransfer'
+import { ScoutDeal } from './ScoutDeal'
 import { rolesFor, MAX_ROLES } from '../../scouting/scoutRoles'
 
 const box = 'flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3'
@@ -342,6 +343,7 @@ export function ScoutEditor({
       </Section>
 
       <ScoutTransfer player={player} onChange={onChange} />
+      <ScoutDeal player={player} today={today} onChange={onChange} />
       <ScoutStats player={player} onChange={onChange} />
       <ScoutVisits player={player} today={today} onChange={onChange} />
       <ScoutReports player={player} today={today} onChange={onChange} />
