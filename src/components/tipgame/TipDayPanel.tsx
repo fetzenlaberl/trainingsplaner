@@ -10,7 +10,7 @@ import { expertNameOf } from '../../tipgame/tipExpert'
 import { TipExpertDuel, TipExpertTips } from './TipExpert'
 import { TipScheduleImport } from './TipScheduleImport'
 import { TipFixturesDialog } from './TipFixturesDialog'
-import { applyFixtureResults, fetchFixtures, resultRange, resultsDueAt, teamPlace, waitingForResult } from '../../tipgame/fixtures'
+import { applyFixtureResults, fetchFixtures, fetchStampText, loadFetchStamp, saveFetchStamp, resultRange, resultsDueAt, teamPlace, waitingForResult } from '../../tipgame/fixtures'
 import { AMATEUR_PREFIX, amateurFixtures, loadAmateur } from '../../tipgame/amateurFixtures'
 
 const clock = () => Date.now()
@@ -39,6 +39,9 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
   const place = (m: TipDay['matches'][number], id: string) => teamPlace(tables, team(id), competitionOf(game, m))
   const player = game.players.find((p) => p.id === playerId) ?? game.players[0]
   const [fetching, setFetching] = useState(false)
+  // when results were last fetched successfully (time of the fetch, not of the display) and whether the latest try failed
+  const [fetchStamp, setFetchStamp] = useState(loadFetchStamp)
+  const [fetchFailed, setFetchFailed] = useState(false)
   const gameRef = useRef(game)
   gameRef.current = game
   const autoTried = useRef(new Set<string>())
@@ -56,12 +59,18 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
       // pasted amateur lists answer from the device, the others online
       const load = waiting.some((m) => !m.ext!.startsWith(AMATEUR_PREFIX)) ? await fetchFixtures(range.from, range.to, undefined, resultsDueAt(waiting, Date.now())) : null
       const res = applyFixtureResults(gameRef.current, [...(load?.fixtures ?? []), ...amateurFixtures(loadAmateur())], Date.now())
+      // the feed's own time when it came from the feed file, else now (asked the sources just now)
+      const stamp = load?.fetchedAt || new Date().toISOString()
+      saveFetchStamp(stamp)
+      setFetchStamp(stamp)
+      setFetchFailed(false)
       if (res.count) onChange(res.game, true)
       // where the data came from helps to see why a result is still missing
       const stand = load?.fetchedAt ? ` (Datenstand ${new Date(load.fetchedAt).toLocaleString('de-AT', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })})` : load ? ' (gerade aus dem Internet geholt)' : ''
       if (res.count || !auto) setNotice(res.count ? `${res.count} Ergebnis${res.count === 1 ? '' : 'se'} ${auto ? 'automatisch ' : ''}übernommen${stand}.` : `Noch keine neuen Ergebnisse${stand}.`)
     } catch (err) {
       console.error(err)
+      setFetchFailed(true)
       if (!auto) setNotice('Ergebnisse konnten nicht geholt werden. Bist du online?')
     } finally {
       setFetching(false)
@@ -254,6 +263,12 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
             </button>
           )}
         </div>
+        {day.matches.some((m) => m.ext) && (fetchStamp || fetchFailed) && (
+          <p role="status" className={`px-3 pt-2 text-xs ${fetchFailed ? 'text-amber-300' : 'text-slate-400'}`}>
+            {fetchFailed && 'Abruf gerade nicht möglich. '}
+            {fetchStamp ? `Ergebnisse zuletzt erfolgreich geholt: ${fetchStampText(fetchStamp)}` : 'Noch nie erfolgreich geholt.'}
+          </p>
+        )}
         {day.matches.length === 0 && <p className="px-3 py-2 text-sm text-slate-400">Noch keine Spiele – unten eintragen („✎ Spiele bearbeiten“).</p>}
         <ul className="divide-y divide-slate-800">
           {day.matches.map((m) => (

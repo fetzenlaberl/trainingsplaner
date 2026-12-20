@@ -26,6 +26,34 @@ async function fetchJson(url: string): Promise<unknown> {
   return res.json()
 }
 
+const FETCH_STAMP_KEY = 'trainingsplaner.tipResultsFetchedAt'
+
+/** "20.12.2026, 21:03 Uhr" in Vienna time; empty for a missing or broken time. */
+export function fetchStampText(iso: string): string {
+  const t = Date.parse(iso)
+  if (!Number.isFinite(t)) return ''
+  const p = zonedParts(t, APP_TZ)
+  const [y, m, d] = p.date.split('-')
+  return `${d}.${m}.${y}, ${p.time} Uhr`
+}
+
+/** Time of the last successful fetch of results (ISO), kept on the device; empty = never. */
+export function loadFetchStamp(): string {
+  try {
+    return localStorage.getItem(FETCH_STAMP_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function saveFetchStamp(iso: string): void {
+  try {
+    localStorage.setItem(FETCH_STAMP_KEY, iso)
+  } catch {
+    // private mode: the stamp then only lives until the page is closed
+  }
+}
+
 /** A match is taken as over this long after kick-off (90 min, half-time, stoppage time) */
 export const MATCH_DONE_MS = 2.25 * 3600000
 
