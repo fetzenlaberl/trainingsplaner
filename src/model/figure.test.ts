@@ -63,7 +63,7 @@ describe('player figures', () => {
     const loaded = parseDrill(serializeDrill(views)).scenes[0].items
     expect(loaded[0].view).toBe('left')
     expect('view' in loaded[1]).toBe(false)
-    expect(ITEM_TEMPLATES.filter((t) => t.item.type === 'goalFront').map((t) => t.item.view)).toEqual([undefined, 'back', 'right'])
+    expect(ITEM_TEMPLATES.filter((t) => t.item.type === 'goalFront').map((t) => t.item.view)).toEqual([undefined, 'back', 'right', 'frontLeft', 'frontRight'])
     const symbols = emptyDrill()
     symbols.scenes[0].items.push({ ...figure, type: 'player', pose: undefined, symbol: 'outline' }, { ...figure, id: 'm1', type: 'minigoalFront', pose: undefined, view: 'back' })
     const loadedSymbols = parseDrill(serializeDrill(symbols)).scenes[0].items

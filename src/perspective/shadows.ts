@@ -25,6 +25,7 @@ const SHADOWS: Partial<Record<ItemType, ShadowShape>> = {
   assistant: DISC,
   ball: BALL,
   medicineBall: BALL,
+  coneFigure: { cx: 0.2, cy: 0.5, rx: 0.8, ry: 0.26 },
   cone: { cx: 0.12, cy: 0.38, rx: 0.62, ry: 0.22 },
   marker: { cx: 0.15, cy: 0.62, rx: 0.85, ry: 0.32 },
 }

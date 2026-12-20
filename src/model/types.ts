@@ -10,6 +10,7 @@ export type ItemType =
   | 'player'
   | 'ball'
   | 'cone'
+  | 'coneFigure'
   | 'goal'
   | 'minigoal'
   | 'pole'
@@ -96,7 +97,7 @@ export type FigurePose =
 export type PoleLean = 'left' | 'right' | 'front' | 'back'
 
 /** From where the goal is seen (only types 'goalFront' and 'minigoalFront'; left/right = side view, opening to that side). */
-export type GoalView = 'front' | 'back' | 'left' | 'right'
+export type GoalView = 'front' | 'back' | 'left' | 'right' | 'frontLeft' | 'frontRight'
 
 /** Player symbol filled with a white border (missing), filled without border, or only its outline. */
 export type SymbolStyle = 'flat' | 'outline'

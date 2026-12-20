@@ -18,6 +18,7 @@ export const STANDING_TYPES: readonly ItemType[] = [
   'assistantFigure',
   'ball',
   'cone',
+  'coneFigure',
   'pole',
   'flag',
   'dummy',
