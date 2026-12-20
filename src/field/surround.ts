@@ -16,6 +16,7 @@ export interface PitchSurround {
   lanes?: number
   track?: false
   stand?: false
+  board?: false
   /** Stadium only: the two colors of the stand (missing = blue and yellow) */
   colors?: [string, string]
 }

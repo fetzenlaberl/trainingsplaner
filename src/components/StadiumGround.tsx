@@ -90,8 +90,12 @@ export function StadiumGround({
           )
         })}
       {/* Boards */}
-      <Line points={ring(layout.boardOffset + BOARD_THICKNESS / 2)} closed stroke="#0b1220" strokeWidth={BOARD_THICKNESS} />
-      <Line points={ring(layout.boardOffset + 0.04)} closed stroke={BOARD_ACCENT} strokeWidth={0.08} />
+      {layout.board && (
+        <>
+          <Line points={ring(layout.boardOffset + BOARD_THICKNESS / 2)} closed stroke="#0b1220" strokeWidth={BOARD_THICKNESS} />
+          <Line points={ring(layout.boardOffset + 0.04)} closed stroke={BOARD_ACCENT} strokeWidth={0.08} />
+        </>
+      )}
       {/* Track of red sand */}
       {layout.lanes > 0 && (
         <>

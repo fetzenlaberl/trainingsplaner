@@ -72,6 +72,13 @@ describe('stadium', () => {
     expect(parseSurround({ kind: 'track', lanes: 6, stand: false })).toEqual({ kind: 'track' })
   })
 
+  it('knows the board switch', () => {
+    expect(stadiumLayout(FULL).board).toBe(true)
+    expect(stadiumLayout(FULL, { board: false }).board).toBe(false)
+    expect(parseSurround({ kind: 'stadium', board: false })).toEqual({ kind: 'stadium', board: false })
+    expect(parseSurround({ kind: 'stadium', board: true })).toEqual({ kind: 'stadium' })
+  })
+
   it('shades colors', () => {
     expect(shade('#808080', 0.5)).toBe('#404040')
     expect(shade('#000000', 2)).toBe('#ffffff')

@@ -116,7 +116,7 @@ export function drawStadium(ctx: CanvasRenderingContext2D, project: FieldProject
   ctx.save()
   ctx.lineJoin = 'round'
   if (layout.stand) drawStand(ctx, layout, project, lift, colorA, colorB)
-  drawBoards(ctx, layout, project, lift, options)
+  if (layout.board) drawBoards(ctx, layout, project, lift, options)
   ctx.restore()
 }
 

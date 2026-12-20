@@ -68,7 +68,7 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
       if (surround) {
         const next: PitchSurround = { kind: surround.kind }
         const text = surround.text?.slice(0, MAX_SURROUND_TEXT)
-        const hasBoards = surround.kind === 'boards' || surround.kind === 'stadium'
+        const hasBoards = surround.kind === 'boards' || (surround.kind === 'stadium' && surround.board !== false)
         if (hasBoards && text && text.trim() !== '') next.text = text
         if (hasBoards && surround.crest) next.crest = surround.crest
         if (surround.kind === 'stadium') Object.assign(next, parseStadium({ ...surround }))

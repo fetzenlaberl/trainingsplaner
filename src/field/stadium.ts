@@ -40,6 +40,7 @@ export interface StadiumOptions {
   lanes?: number
   track?: boolean
   stand?: boolean
+  board?: boolean
 }
 
 /** Shape of the stadium: the inner edge of the track is a capsule (two half circles and two straights). */
@@ -61,6 +62,7 @@ export interface StadiumLayout {
   /** Offset of the outer edge of everything */
   outer: number
   stand: boolean
+  board: boolean
 }
 
 export const STAND_DEPTH = 10
@@ -108,6 +110,7 @@ export function stadiumLayout(size: { length: number; width: number }, options: 
     standDepth,
     outer: standOffset + standDepth + STAND_MARGIN,
     stand,
+    board: options.board !== false,
   }
 }
 
@@ -168,11 +171,12 @@ export function startLineX(layout: StadiumLayout): number {
 }
 
 /** Checks the stadium values read from a file. */
-export function parseStadium(v: Record<string, unknown>): { lanes?: number; track?: false; stand?: false; colors?: [string, string] } {
-  const result: { lanes?: number; track?: false; stand?: false; colors?: [string, string] } = {}
+export function parseStadium(v: Record<string, unknown>): { lanes?: number; track?: false; stand?: false; board?: false; colors?: [string, string] } {
+  const result: { lanes?: number; track?: false; stand?: false; board?: false; colors?: [string, string] } = {}
   if (typeof v.lanes === 'number' && (STADIUM_LANE_OPTIONS as readonly number[]).includes(v.lanes) && v.lanes !== DEFAULT_LANES) result.lanes = v.lanes
   if (v.track === false) result.track = false
   if (v.stand === false) result.stand = false
+  if (v.board === false) result.board = false
   if (Array.isArray(v.colors) && v.colors.length === 2 && v.colors.every((c) => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c))) {
     const colors: [string, string] = [v.colors[0] as string, v.colors[1] as string]
     if (colors[0] !== DEFAULT_STAND_COLORS[0] || colors[1] !== DEFAULT_STAND_COLORS[1]) result.colors = colors
