@@ -45,8 +45,8 @@ export function Timeline() {
   const setSpeed = usePlaybackStore((s) => s.setSpeed)
   // The camera belongs to the drill (or to the selected scene if it has an own one): saved with it and used by the video.
   const perspectiveOn = useDrillStore((s) => sceneCamera(currentScene(s), s.camera).on)
-  const tilt = useDrillStore((s) => sceneCamera(currentScene(s), s.camera).tilt)
-  const turn = useDrillStore((s) => sceneCamera(currentScene(s), s.camera).turn)
+  const tilt = useDrillStore((s) => Math.round(sceneCamera(currentScene(s), s.camera).tilt))
+  const turn = useDrillStore((s) => Math.round(sceneCamera(currentScene(s), s.camera).turn))
   const distance = useDrillStore((s) => sceneCamera(currentScene(s), s.camera).distance)
   const setCamera = useDrillStore((s) => s.setCamera)
   const setPerspectiveOn = (on: boolean) => setCamera({ on })
@@ -139,7 +139,7 @@ export function Timeline() {
         <FollowButton />
         <CameraPresets />
         {perspectiveOn && (
-          <label className="flex items-center gap-1.5 text-sm text-slate-400">
+          <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-slate-400">
             Neigung
             <input
               type="range"
@@ -150,12 +150,12 @@ export function Timeline() {
               value={tilt}
               onChange={(e) => setTilt(Number(e.target.value))}
             />
-            <span className="w-9 text-right tabular-nums">{tilt}°</span>
+            <span className="inline-block w-10 shrink-0 text-right tabular-nums">{tilt}°</span>
           </label>
         )}
         {perspectiveOn && (
           <label
-            className="flex items-center gap-1.5 text-sm text-slate-400"
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-slate-400"
             title="Kamera-Abstand: kleiner = näher dran, das Feld wird nach hinten stärker schmaler. „Standard“ = wie bisher."
           >
             Abstand
@@ -169,7 +169,7 @@ export function Timeline() {
               aria-valuetext={distance === undefined ? 'Standard' : distanceText(distance)}
               onChange={(e) => setCamera({ distance: Number(e.target.value) })}
             />
-            <span className="w-16 text-right tabular-nums">{distance === undefined ? 'Standard' : distanceText(distance)}</span>
+            <span className="inline-block w-16 shrink-0 overflow-hidden text-ellipsis text-right tabular-nums">{distance === undefined ? 'Standard' : distanceText(distance)}</span>
           </label>
         )}
         {perspectiveOn && (
@@ -182,7 +182,7 @@ export function Timeline() {
             <button type="button" className={buttonClass} aria-label="45° nach links drehen" onClick={() => setTurn(turn - 45)}>
               ⟲ 45°
             </button>
-            <label className="flex items-center gap-1.5">
+            <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
               Drehung
               <input
                 type="range"
@@ -193,7 +193,7 @@ export function Timeline() {
                 value={turn}
                 onChange={(e) => setTurn(Number(e.target.value))}
               />
-              <span className="w-11 text-right tabular-nums">{turn}°</span>
+              <span className="inline-block w-12 shrink-0 text-right tabular-nums">{turn}°</span>
             </label>
             <button type="button" className={buttonClass} aria-label="45° nach rechts drehen" onClick={() => setTurn(turn + 45)}>
               ⟳ 45°
