@@ -6,6 +6,7 @@
 
 import { POSITIONS, type Position } from '../teams/team'
 import { videosFrom, type ScoutVideo } from './scoutVideo'
+import { fitFrom, gradesFrom, type FitRating, type TransferKey } from './scoutTransfer'
 import { statsFrom, type ScoutStatLine } from './scoutStats'
 import { referencesFrom, type ScoutReference } from './scoutRefs'
 import { MAX_ROLES, ROLE_KEYS, rolesText } from './scoutRoles'
@@ -191,6 +192,9 @@ export interface ScoutPlayer {
   notes: string
   /** Observations, newest first not guaranteed (see `sortedReports`) */
   reports?: ScoutReport[]
+  /** Trainer-Fit: rating per principle of play (missing = open) and school grades 1–5 of the transfer criteria (see `scoutTransfer`) */
+  fit?: Record<string, FitRating>
+  transferGrades?: Partial<Record<TransferKey, number>>
   /** Performance statistics: career, seasons, last games (see `scoutStats`) */
   stats?: ScoutStatLine[]
   /** Personal references and other pieces of information (see `scoutRefs`) */
@@ -498,6 +502,8 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
   }
   const visits = visitsFromData(value.visits)
   const stats = statsFrom(value.stats)
+  const fit = fitFrom(value.fit)
+  const transferGrades = gradesFrom(value.transferGrades)
   const references = referencesFrom(value.references, CRITERION_KEYS)
   const born = typeof value.born === 'string' && /^\d{4}(-\d{2}-\d{2})?$/.test(value.born) ? value.born : ''
   const height = typeof value.height === 'number' && Number.isInteger(value.height) && value.height >= 100 && value.height <= 230 ? value.height : null
@@ -536,6 +542,8 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
     ...(linkOk(value.tmLink) ? { tmLink: value.tmLink } : {}),
     ...(linkOk(value.videoLink) ? { videoLink: value.videoLink } : {}),
     ...(reports.length ? { reports } : {}),
+    ...(Object.keys(fit).length ? { fit } : {}),
+    ...(Object.keys(transferGrades).length ? { transferGrades } : {}),
     ...(stats.length ? { stats } : {}),
     ...(references.length ? { references } : {}),
     ...(visits.length ? { visits } : {}),
