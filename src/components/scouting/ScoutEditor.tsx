@@ -4,6 +4,9 @@ import {
   areaAverage,
   AREAS,
   bornInput,
+  clubSinceText,
+  dateText,
+  parseClubSince,
   BUILDS,
   FEET,
   MARK_NAMES,
@@ -22,6 +25,7 @@ import { fitOf, profileName, profileOf, weightsFor, type ProfileKey, type Weight
 import { exportScoutPdf } from '../../scouting/scoutExport'
 import { ScoutPhoto } from './ScoutPhoto'
 import { ScoutVisits } from './ScoutVisits'
+import { rolesFor, MAX_ROLES } from '../../scouting/scoutRoles'
 
 const box = 'flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3'
 const field = 'flex flex-col gap-1 text-xs text-slate-400'
@@ -57,6 +61,23 @@ export function ScoutEditor({
   const [bornText, setBornText] = useState(bornInput(player.born))
   const change = (c: Partial<ScoutPlayer>) => onChange({ ...player, ...c, updatedAt: Date.now() })
   const bornOk = bornText.trim() === '' || parseBorn(bornText) !== ''
+  const [sinceText, setSinceText] = useState(player.clubSince ? clubSinceText(player.clubSince) : '')
+  const sinceOk = sinceText.trim() === '' || parseClubSince(sinceText) !== ''
+  const link = (key: 'oefbLink' | 'tmLink' | 'videoLink', value: string) => {
+    const next: ScoutPlayer = { ...player, updatedAt: Date.now() }
+    const v = value.trim()
+    if (/^https?:\/\/\S+$/i.test(v)) next[key] = v
+    else delete next[key]
+    onChange(next)
+  }
+  const optional = (key: 'nationality' | 'origin' | 'highestLeague', value: string) => {
+    const next: ScoutPlayer = { ...player, updatedAt: Date.now() }
+    if (value.trim()) next[key] = value
+    else delete next[key]
+    onChange(next)
+  }
+  const roleOffers = rolesFor(player.positions)
+  const roles = player.roles ?? []
   const overall = overallAverage(player)
   const fitProfiles = [...new Set(player.positions.flatMap((p) => profileOf(p) ?? []))]
 
@@ -137,6 +158,38 @@ export function ScoutEditor({
             Liga / Klasse
             <input className={inputClass} value={player.league} maxLength={80} onChange={(e) => change({ league: e.target.value })} />
           </label>
+          <label className={field}>
+            Höchste gespielte Liga
+            <input className={inputClass} value={player.highestLeague ?? ''} maxLength={80} onChange={(e) => optional('highestLeague', e.target.value)} />
+          </label>
+          <label className={field}>
+            Beim Verein seit
+            <input
+              className={`${inputClass} ${sinceOk ? '' : 'border-red-500'}`}
+              placeholder="07.2021 oder 2021"
+              value={sinceText}
+              inputMode="numeric"
+              onChange={(e) => {
+                setSinceText(e.target.value)
+                const v = parseClubSince(e.target.value)
+                if (v || e.target.value.trim() === '') {
+                  const next: ScoutPlayer = { ...player, updatedAt: Date.now() }
+                  if (v) next.clubSince = v
+                  else delete next.clubSince
+                  onChange(next)
+                }
+              }}
+            />
+            {!sinceOk && <span className="text-red-300">So schreiben: 07.2021 oder 2021</span>}
+          </label>
+          <label className={field}>
+            Nationalität
+            <input className={inputClass} value={player.nationality ?? ''} maxLength={60} onChange={(e) => optional('nationality', e.target.value)} />
+          </label>
+          <label className={field}>
+            Herkunftsort (Heimat/Wohnort; Entfernung zählt nicht negativ)
+            <input className={inputClass} value={player.origin ?? ''} maxLength={80} onChange={(e) => optional('origin', e.target.value)} />
+          </label>
         </div>
         <div className="flex flex-wrap gap-4">
           <div className={field}>
@@ -166,6 +219,34 @@ export function ScoutEditor({
         <Section title="Positionen">
           <PositionPicker value={player.positions} onChange={(positions) => change({ positions })} />
           <p className="text-xs text-slate-500">Antippen wählt eine Position aus oder ab. Die zuerst gewählte ist die Hauptposition (★).</p>
+          {roleOffers.map((g) => (
+            <div key={g.group} className={field} role="group" aria-label={`Spielertyp ${g.group}`}>
+              Spielertyp · {g.group}
+              <div className="flex flex-wrap gap-1">
+                {g.roles.map((r) => {
+                  const on = roles.includes(r.key)
+                  return (
+                    <button
+                      key={r.key}
+                      type="button"
+                      aria-pressed={on}
+                      className={toggleButtonClass(on)}
+                      onClick={() => {
+                        const list = on ? roles.filter((x) => x !== r.key) : [...roles, r.key].slice(0, MAX_ROLES)
+                        const next: ScoutPlayer = { ...player, updatedAt: Date.now() }
+                        if (list.length) next.roles = list
+                        else delete next.roles
+                        onChange(next)
+                      }}
+                    >
+                      {r.name}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+          {roleOffers.length > 0 && <p className="text-xs text-slate-500">Mehrere Rollen sind möglich.</p>}
         </Section>
         <Section title="Status">
           <div role="radiogroup" aria-label="Status" className="flex flex-wrap gap-1">
@@ -285,7 +366,19 @@ export function ScoutEditor({
 
       <Section title="Notizen und Links">
         <textarea className={`${inputClass} min-h-20 py-2 text-sm`} aria-label="Notizen" maxLength={4000} value={player.notes} onChange={(e) => change({ notes: e.target.value })} />
-        <LinesField key={`l-${player.id}`} label="🔗 Links (Video, Spielerprofil; eine pro Zeile, mit https://)" placeholder="https://…" value={player.links} onChange={(links) => change({ links: links.filter((l) => /^https?:\/\//i.test(l)) })} />
+        <div className="grid gap-2 sm:grid-cols-3">
+          {([
+            ['oefbLink', 'ÖFB-Profil'],
+            ['tmLink', 'Transfermarkt-Profil'],
+            ['videoLink', 'Video-/Highlight-Link'],
+          ] as const).map(([key, label]) => (
+            <label key={key} className={field}>
+              {label}
+              <input className={inputClass} placeholder="https://…" maxLength={400} defaultValue={player[key] ?? ''} key={`${key}-${player.id}`} onBlur={(e) => link(key, e.target.value)} />
+            </label>
+          ))}
+        </div>
+        <LinesField key={`l-${player.id}`} label="🔗 Weitere Links (Video, Spielerprofil; eine pro Zeile, mit https://)" placeholder="https://…" value={player.links} onChange={(links) => change({ links: links.filter((l) => /^https?:\/\//i.test(l)) })} />
         {player.links.length > 0 && (
           <ul className="flex flex-col gap-0.5 text-sm">
             {player.links.map((l) => (
@@ -300,7 +393,7 @@ export function ScoutEditor({
       </Section>
 
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-slate-500">Bleibt nur auf diesem Gerät (nicht im Google-Drive-Abgleich, aber in der Datensicherung). Bitte nur sportliche Eindrücke festhalten.</p>
+        <p className="text-xs text-slate-500">{player.updatedAt ? `Zuletzt aktualisiert ${dateText(new Date(player.updatedAt).toISOString().slice(0, 10))}. ` : ''}Bleibt nur auf diesem Gerät (nicht im Google-Drive-Abgleich, aber in der Datensicherung). Bitte nur sportliche Eindrücke festhalten.</p>
         <button type="button" className={dangerButtonClass} onClick={onDelete}>
           🗑 Löschen
         </button>

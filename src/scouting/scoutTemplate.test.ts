@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createScout } from './scout'
-import { applyRow, changedFields, columnOfHeader, newFromRow, parseTemplateCsv, playersToTemplateCsv, templateCsv, TEMPLATE_COLUMNS } from './scoutTemplate'
+import { applyRow, changedFields, columnOfHeader, newFromRow, parseTemplateCsv, playersToTemplateCsv, templateCsv } from './scoutTemplate'
 import { readFormSheets } from './scoutTemplatePdf'
 
-const head = TEMPLATE_COLUMNS.map((c) => c.header).join(';')
 
 describe('Vorlage Im Fokus (CSV)', () => {
   it('liest die eigene Vorlage ohne Beispielzeile', () => {
@@ -13,7 +12,7 @@ describe('Vorlage Im Fokus (CSV)', () => {
   })
 
   it('liest Spieler mit allen Feldern', () => {
-    const csv = `${head}\r\nMax Muster;14.03.2008;SV Nordtal;U17;Landesliga;178;Rechts;Athletisch;ZM, ZOM;4;5;Interessant;a;Pass | Übersicht;Kopfball;Vertrag bis 2027;Trainer Huber;https://example.org/x;Notiz\r\n`
+    const csv = `Name;Geboren;Verein;Mannschaft;Liga;Größe (cm);Fuß;Körperbau;Positionen;Niveau;Potenzial;Status;Priorität;Stärken;Schwächen;Vertrag/Wechsel;Ansprechpartner;Link;Notizen\r\nMax Muster;14.03.2008;SV Nordtal;U17;Landesliga;178;Rechts;Athletisch;ZM, ZOM;4;5;Interessant;a;Pass | Übersicht;Kopfball;Vertrag bis 2027;Trainer Huber;https://example.org/x;Notiz\r\n`
     const r = parseTemplateCsv(csv, [])
     expect(r.rows).toHaveLength(1)
     expect(r.rows[0].problems).toEqual([])
@@ -111,5 +110,27 @@ describe('Import fremder CSV-Dateien', () => {
     const second = parseTemplateCsv(csv, [], { 0: 'name', 1: 'club' })
     expect(second.rows[0].patch).toMatchObject({ name: 'Max', club: 'SV Nord' })
     expect(second.unmapped).toEqual([])
+  })
+})
+
+describe('Vorlage Im Fokus: Stammdaten und Rolle', () => {
+  it('liest Nationalität, Herkunft, höchste Liga, Verein seit, Rollen und Profil-Links', () => {
+    const csv = 'Name;Nationalität;Herkunftsort;Höchste Liga;Beim Verein seit;Spielertyp;ÖFB-Profil;Transfermarkt-Profil;Video-/Highlight-Link\nKevin Seiter;Österreich;Eggenburg;Regionalliga;7/2021;Tiefenstürmer | Pressingstürmer;https://www.ofb.at/x;https://www.transfermarkt.at/y;https://youtu.be/z\n'
+    const r = parseTemplateCsv(csv, [])
+    expect(r.ignored).toEqual([])
+    expect(r.rows[0].problems).toEqual([])
+    expect(r.rows[0].patch).toMatchObject({ nationality: 'Österreich', origin: 'Eggenburg', highestLeague: 'Regionalliga', clubSince: '2021-07', roles: ['st-deep', 'st-press'], oefbLink: 'https://www.ofb.at/x', tmLink: 'https://www.transfermarkt.at/y', videoLink: 'https://youtu.be/z' })
+  })
+
+  it('meldet unbekannte Rolle, falsches Datum und Link verständlich', () => {
+    const r = parseTemplateCsv('Name;Spielertyp;Beim Verein seit;ÖFB-Profil\nA;Zauberer;13.2021;ofb.at\n', [])
+    expect(r.rows[0].problems).toHaveLength(3)
+    expect(r.rows[0].patch).toEqual({ name: 'A' })
+  })
+
+  it('schreibt die neuen Felder in die eigene CSV und liest sie wieder', () => {
+    const p = { ...createScout('a', 1), name: 'Dominik', nationality: 'Österreich', clubSince: '2020-01', roles: ['am-playmaker'], tmLink: 'https://tm.example/x' }
+    const back = parseTemplateCsv(playersToTemplateCsv([p]), [])
+    expect(back.rows[0].patch).toMatchObject({ nationality: 'Österreich', clubSince: '2020-01', roles: ['am-playmaker'], tmLink: 'https://tm.example/x' })
   })
 })

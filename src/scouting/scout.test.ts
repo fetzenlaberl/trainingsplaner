@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageOf, ageText, areaAverage, bornInput, createReport, createScout, dateText, daysBetween, filterScouts, linesOf, overallAverage, parseBorn, positionList, reportSummary, scoutFromData, sortedReports, sortScouts, type ScoutPlayer, type ScoutReport } from './scout'
+import { ageOf, ageText, areaAverage, bornInput, clubSinceText, createReport, createScout, dateText, daysBetween, filterScouts, linesOf, overallAverage, parseBorn, parseClubSince, positionList, reportSummary, scoutFromData, sortedReports, sortScouts, type ScoutPlayer, type ScoutReport } from './scout'
 
 const p = (id: string, c: Partial<ScoutPlayer> = {}): ScoutPlayer => ({ ...createScout(id, 1), ...c })
 
@@ -87,5 +87,35 @@ describe('observation reports', () => {
     const x = scoutFromData(JSON.parse(JSON.stringify(raw)))!
     expect(x.reports).toEqual([{ ...r('1', '2026-10-01', 4), minutes: null, position: null, areas: { tactics: 2 } }])
     expect('reports' in scoutFromData(JSON.parse(JSON.stringify(p('b'))))!).toBe(false)
+  })
+})
+
+describe('Stammdaten und Rollen', () => {
+  it('prüft die neuen Felder beim Laden', () => {
+    const x = scoutFromData({ id: 'a', name: 'A', nationality: ' Österreich ', origin: 'Krems', clubSince: '2021-07', roles: ['st-deep', 'quatsch'], oefbLink: 'https://ofb.at/x', tmLink: 'javascript:alert(1)', videoLink: 5 })!
+    expect(x).toMatchObject({ nationality: 'Österreich', origin: 'Krems', clubSince: '2021-07', roles: ['st-deep'], oefbLink: 'https://ofb.at/x' })
+    expect(x.tmLink).toBeUndefined()
+    expect(x.videoLink).toBeUndefined()
+    expect(scoutFromData({ id: 'b', clubSince: '2021-13' })!.clubSince).toBeUndefined()
+  })
+
+  it('liest alte Spieler ohne die neuen Felder unverändert', () => {
+    const old = scoutFromData({ id: 'o', name: 'Alt', club: 'SV' })!
+    expect(old.roles).toBeUndefined()
+    expect(old.nationality).toBeUndefined()
+  })
+
+  it('liest Verein-seit-Angaben', () => {
+    expect(parseClubSince('7/2021')).toBe('2021-07')
+    expect(parseClubSince('07.2021')).toBe('2021-07')
+    expect(parseClubSince('2021')).toBe('2021')
+    expect(parseClubSince('13.2021')).toBe('')
+    expect(clubSinceText('2021-07')).toBe('07.2021')
+  })
+
+  it('findet nach Nationalität und Rolle', () => {
+    const list = [p('a', { name: 'A', nationality: 'Slowakei' }), p('b', { name: 'B', roles: ['am-playmaker'] })]
+    expect(filterScouts(list, { text: 'slowakei', status: 'all', position: '' }).map((x) => x.id)).toEqual(['a'])
+    expect(filterScouts(list, { text: 'spielmacher', status: 'all', position: '' }).map((x) => x.id)).toEqual(['b'])
   })
 })

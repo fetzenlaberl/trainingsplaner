@@ -29,7 +29,8 @@ export async function buildFormPdf(sheets: FormValues[] = Array.from({ length: F
   doc.setProperties({ title: 'Spieler im Fokus – Erfassungsblatt' })
   const short = TEMPLATE_COLUMNS.filter((c) => !c.long && c.key !== 'links')
   const wide = TEMPLATE_COLUMNS.filter((c) => c.long || c.key === 'links')
-  const colW = (W - 2 * M - 6) / 2
+  const COLS = 3
+  const colW = (W - 2 * M - 6 * (COLS - 1)) / COLS
 
   sheets.forEach((values, sheet) => {
     if (sheet > 0) doc.addPage()
@@ -72,10 +73,10 @@ export async function buildFormPdf(sheets: FormValues[] = Array.from({ length: F
     }
 
     short.forEach((c, i) => {
-      const x = M + (i % 2) * (colW + 6)
-      field(c, x, y + Math.floor(i / 2) * 13, colW, 8)
+      const x = M + (i % COLS) * (colW + 6)
+      field(c, x, y + Math.floor(i / COLS) * 13, colW, 8)
     })
-    y += Math.ceil(short.length / 2) * 13 + 2
+    y += Math.ceil(short.length / COLS) * 13 + 2
     for (const c of wide) {
       const h = c.long ? 14 : 8
       field(c, M, y, W - 2 * M, h)
