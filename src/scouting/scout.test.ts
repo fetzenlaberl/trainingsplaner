@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageOf, ageText, areaAverage, bornInput, clubSinceText, createReport, createScout, dateText, daysBetween, filterScouts, linesOf, overallAverage, parseBorn, parseClubSince, positionList, reportSummary, scoutFromData, sortedReports, sortScouts, type ScoutPlayer, type ScoutReport } from './scout'
+import { AREAS, ageOf, ageText, areaAverage, bornInput, clubSinceText, createReport, createScout, dateText, daysBetween, filterScouts, linesOf, overallAverage, parseBorn, parseClubSince, positionList, reportSummary, scoutFromData, sortedReports, sortScouts, type ScoutPlayer, type ScoutReport } from './scout'
 
 const p = (id: string, c: Partial<ScoutPlayer> = {}): ScoutPlayer => ({ ...createScout(id, 1), ...c })
 
@@ -117,5 +117,26 @@ describe('Stammdaten und Rollen', () => {
     const list = [p('a', { name: 'A', nationality: 'Slowakei' }), p('b', { name: 'B', roles: ['am-playmaker'] })]
     expect(filterScouts(list, { text: 'slowakei', status: 'all', position: '' }).map((x) => x.id)).toEqual(['a'])
     expect(filterScouts(list, { text: 'spielmacher', status: 'all', position: '' }).map((x) => x.id)).toEqual(['b'])
+  })
+})
+
+describe('Fähigkeitskatalog nach der Vorlage', () => {
+  it('hat fünf Bereiche mit eindeutigen Merkmalen', () => {
+    expect(AREAS.map((a) => a.key)).toEqual(['technique', 'tactics', 'athletics', 'defence', 'personality'])
+    const keys = AREAS.flatMap((a) => a.criteria.map((c) => c.key))
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(keys).toEqual(expect.arrayContaining(['setPieces', 'oneTwo', 'runsBehind', 'counterPressing', 'winner', 'repeatSprint']))
+  })
+
+  it('nicht bewertete Bereiche und Merkmale zählen nicht mit', () => {
+    const x = p('a', { ratings: { firstTouch: 4, passing: 4 } })
+    expect(areaAverage(x, 'defence')).toBeNull()
+    expect(overallAverage(x)).toBe(4)
+  })
+
+  it('lädt alte Noten und neue Merkmale, unbekannte fallen weg', () => {
+    const x = scoutFromData({ id: 'a', ratings: { passing: 5, pressing: 2, setPieces: 1, quatsch: 3 }, reports: [{ id: 'r', date: '2026-01-02', areas: { defence: 4, technique: 3 } }] })!
+    expect(x.ratings).toEqual({ passing: 5, pressing: 2, setPieces: 1 })
+    expect(x.reports![0].areas).toEqual({ technique: 3, defence: 4 })
   })
 })

@@ -44,7 +44,7 @@ export const BUILDS: { key: Build; name: string }[] = [
 /** Positions offered for scouting (the basic ones; the squad knows finer roles). */
 export const SCOUT_POSITIONS: Position[] = ['TW', 'IV', 'LV', 'RV', 'ZDM', 'ZM', 'ZOM', 'LM', 'RM', 'LA', 'RA', 'ST']
 
-export type AreaKey = 'technique' | 'tactics' | 'athletics' | 'personality'
+export type AreaKey = 'technique' | 'tactics' | 'athletics' | 'defence' | 'personality'
 
 export interface Criterion {
   key: string
@@ -61,7 +61,9 @@ export const AREAS: { key: AreaKey; name: string; criteria: Criterion[] }[] = [
       { key: 'dribbling', name: 'Dribbling / 1 gegen 1' },
       { key: 'finishing', name: 'Abschluss' },
       { key: 'heading', name: 'Kopfball' },
-      { key: 'weakFoot', name: 'Schwächerer Fuß' },
+      { key: 'weakFoot', name: 'Schwächerer Fuß / Beidfüßigkeit' },
+      { key: 'shielding', name: 'Ballbehauptung' },
+      { key: 'setPieces', name: 'Standards' },
     ],
   },
   {
@@ -73,6 +75,10 @@ export const AREAS: { key: AreaKey; name: string; criteria: Criterion[] }[] = [
       { key: 'defending', name: 'Verhalten gegen den Ball' },
       { key: 'transition', name: 'Umschalten' },
       { key: 'decisions', name: 'Entscheidungen unter Druck' },
+      { key: 'movement', name: 'Freilaufverhalten' },
+      { key: 'runsBehind', name: 'Tiefenläufe' },
+      { key: 'oneTwo', name: 'Steil-Klatsch-Spiel' },
+      { key: 'tacticalDiscipline', name: 'Positionsdisziplin' },
     ],
   },
   {
@@ -84,6 +90,20 @@ export const AREAS: { key: AreaKey; name: string; criteria: Criterion[] }[] = [
       { key: 'strength', name: 'Kraft / Zweikampf' },
       { key: 'agility', name: 'Beweglichkeit' },
       { key: 'jumping', name: 'Sprungkraft' },
+      { key: 'robustness', name: 'Robustheit' },
+      { key: 'repeatSprint', name: 'Wiederholungssprints' },
+    ],
+  },
+  {
+    key: 'defence',
+    name: 'Defensivverhalten',
+    criteria: [
+      { key: 'pressing', name: 'Pressing' },
+      { key: 'counterPressing', name: 'Gegenpressing' },
+      { key: 'tracking', name: 'Rückwärtsbewegung' },
+      { key: 'duels', name: 'Zweikampfverhalten' },
+      { key: 'passLanes', name: 'Passwege schließen' },
+      { key: 'defWork', name: 'Defensive Laufbereitschaft' },
     ],
   },
   {
@@ -95,6 +115,8 @@ export const AREAS: { key: AreaKey; name: string; criteria: Criterion[] }[] = [
       { key: 'teamwork', name: 'Teamfähigkeit' },
       { key: 'discipline', name: 'Disziplin / Zuverlässigkeit' },
       { key: 'resilience', name: 'Umgang mit Fehlern und Druck' },
+      { key: 'winner', name: 'Siegeswille' },
+      { key: 'learning', name: 'Lernbereitschaft' },
     ],
   },
 ]
