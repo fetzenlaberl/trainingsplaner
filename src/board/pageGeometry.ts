@@ -91,7 +91,7 @@ export function pageAreas(bg: BoardBackground, orientation: PageOrientation): Pa
 }
 
 function fieldInCell(fieldType: FieldType, pitch: PitchStyle, cell: Rect, orientation: PageOrientation, margin: number) {
-  const viewport = getViewport(fieldType, pitch.area)
+  const viewport = getViewport(fieldType, pitch.area, pitch.surround)
   const fit = fitInPage(viewRect(viewport, orientation), cell, margin)
   return { viewport, fit: { ...fit, x: fit.x + cell.x, y: fit.y + cell.y } }
 }

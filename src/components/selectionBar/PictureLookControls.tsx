@@ -21,7 +21,7 @@ function baseWidth(type: 'image' | 'crest'): number {
 export function PictureLookControls({ item, type }: { item: Item; type: 'image' | 'crest' }) {
   const setItemSize = useDrillStore((s) => s.setItemSize)
   const setPictureFlat = useDrillStore((s) => s.setPictureFlat)
-  const fieldWidth = useDrillStore((s) => getViewport(s.fieldType, s.pitch.area).height)
+  const fieldWidth = useDrillStore((s) => getViewport(s.fieldType, s.pitch.area, s.pitch.surround).height)
   const size = useLiveStep()
   const ids = [item.id]
   const max = maxItemSize(type)

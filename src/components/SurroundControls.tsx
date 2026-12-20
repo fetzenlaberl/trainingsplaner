@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { MAX_SURROUND_TEXT, SURROUND_OPTIONS } from '../field/surround'
+import { DEFAULT_LANES, DEFAULT_STAND_COLORS, STADIUM_LANE_OPTIONS } from '../field/stadium'
 import { importPictureFile, ImportError } from '../import/fileImport'
 import { useDrillStore } from '../store/drillStore'
 
@@ -27,7 +28,7 @@ export function SurroundControls() {
       const store = useDrillStore.getState()
       const before = store.snapshot()
       const id = store.addImage(picture.src)
-      store.setPitchSurround({ ...surround, kind: 'boards', crest: id })
+      store.setPitchSurround({ ...surround, crest: id })
       store.pushHistory(before)
     } catch (err) {
       console.error(err)
@@ -49,7 +50,50 @@ export function SurroundControls() {
           </button>
         ))}
       </div>
-      {surround?.kind === 'boards' && (
+      {surround?.kind === 'stadium' && (
+        <>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 text-xs font-medium text-slate-400">Laufbahn</span>
+            <button type="button" className={chip(surround.track !== false)} onClick={() => setSurround({ ...surround, track: surround.track === false ? undefined : false })}>
+              {surround.track === false ? 'Aus' : 'Rote Sandbahn'}
+            </button>
+            {surround.track !== false &&
+              STADIUM_LANE_OPTIONS.map((n) => (
+                <button key={n} type="button" className={chip((surround.lanes ?? DEFAULT_LANES) === n)} onClick={() => setSurround({ ...surround, lanes: n })}>
+                  {n} Spuren
+                </button>
+              ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 text-xs font-medium text-slate-400">Tribüne</span>
+            <button type="button" className={chip(surround.stand !== false)} onClick={() => setSurround({ ...surround, stand: surround.stand === false ? undefined : false })}>
+              {surround.stand === false ? 'Aus' : 'Ein'}
+            </button>
+            {surround.stand !== false &&
+              [0, 1].map((i) => (
+                <label key={i} className="flex items-center gap-1 text-xs text-slate-400">
+                  {i === 0 ? 'Farbe 1' : 'Farbe 2'}
+                  <input
+                    type="color"
+                    className="h-8 w-8 cursor-pointer rounded border border-slate-700 bg-slate-800"
+                    value={(surround.colors ?? DEFAULT_STAND_COLORS)[i]}
+                    onChange={(e) => {
+                      const colors: [string, string] = [...(surround.colors ?? DEFAULT_STAND_COLORS)]
+                      colors[i] = e.target.value
+                      setSurround({ ...surround, colors })
+                    }}
+                  />
+                </label>
+              ))}
+            {surround.colors && (
+              <button type="button" className={chip(false)} onClick={() => setSurround({ ...surround, colors: undefined })}>
+                Blau-Gelb
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {(surround?.kind === 'boards' || surround?.kind === 'stadium') && (
         <>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-slate-400">Text auf der Bande</span>
@@ -78,7 +122,11 @@ export function SurroundControls() {
           {error && <p className="text-xs text-rose-400">{error}</p>}
         </>
       )}
-      <p className="text-xs text-slate-500">Liegt flach im Rand ums Feld und geht in der 3D-Ansicht mit.</p>
+      <p className="text-xs text-slate-500">
+        {surround?.kind === 'stadium'
+          ? 'Stadion zeigt sich im Ganzfeld, Futsal, Halle und Leerfeld. Hohe Bande und Tribüne stehen in der 3D-Ansicht auf; von oben sieht man sie flach.'
+          : 'Liegt flach im Rand ums Feld und geht in der 3D-Ansicht mit.'}
+      </p>
     </div>
   )
 }

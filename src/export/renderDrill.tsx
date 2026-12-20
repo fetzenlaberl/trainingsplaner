@@ -4,6 +4,7 @@ import { Layer, Stage } from 'react-konva'
 import type { ReactNode } from 'react'
 import { FieldView } from '../components/FieldView'
 import { groundItems, UprightItems } from '../components/UprightItems'
+import { StadiumUpright } from '../components/StadiumUpright'
 import { cameraDistance, DISTANCE_FACTOR } from '../perspective/perspective'
 import { makeProjector } from '../perspective/upright'
 import { warpCanvas } from '../perspective/warpCanvas'
@@ -41,7 +42,7 @@ export async function renderSceneToCanvas(
 ): Promise<HTMLCanvasElement> {
   // Pictures must be loaded before drawing, or they would be missing in the export.
   await preloadImages(Object.values(images))
-  const viewport = getViewport(fieldType, pitch.area)
+  const viewport = getViewport(fieldType, pitch.area, pitch.surround)
   const { width, height } = exportSize(viewRect(viewport, pitch.orientation), pxPerMeter)
 
   const container = document.createElement('div')
@@ -110,7 +111,7 @@ export async function renderScenePerspective(
   // The flat picture shows exactly the visible field area, so the drill's own distance refers to it.
   const dist = cameraDistance(flat.width, flat.height, distance ?? DISTANCE_FACTOR)
   const out = warpCanvas(flat, tilt, background, turn, dist, { depth: hasDepth(pitch) })
-  const viewport = getViewport(fieldType, pitch.area)
+  const viewport = getViewport(fieldType, pitch.area, pitch.surround)
   const project = makeProjector(
     { viewport, orientation: pitch.orientation, scale: pxPerMeter, offsetX: 0, offsetY: 0, width: flat.width, height: flat.height },
     tilt,
@@ -120,7 +121,10 @@ export async function renderScenePerspective(
     dist,
   )
   const overlay = await renderOffscreen(out.width, out.height, (
+    <>
+    {pitch.surround?.kind === 'stadium' && <StadiumUpright surround={pitch.surround} field={fieldSize(fieldType, pitch.area)} project={project} images={images} />}
     <UprightItems items={scene.items} project={project} pitchColor={pitch.color} orientation={pitch.orientation} images={images} field={fieldSize(fieldType, pitch.area)} />
+    </>
   ))
   out.getContext('2d')?.drawImage(overlay, 0, 0)
   return out

@@ -9,6 +9,7 @@ import { Layer, Stage } from 'react-konva'
 import { frameAt, totalDuration } from '../animation/interpolate'
 import { FieldView } from '../components/FieldView'
 import { groundItems, UprightItems } from '../components/UprightItems'
+import { StadiumUpright } from '../components/StadiumUpright'
 import { cameraDistance, DISTANCE_FACTOR } from '../perspective/perspective'
 import { makeProjector } from '../perspective/upright'
 import { fieldSize, getViewport, type FieldType } from '../field/dimensions'
@@ -78,7 +79,7 @@ export async function recordAnimation({
 
   const animationMs = totalDuration(scenes)
   const lengthMs = recordingLength(animationMs, speed)
-  const viewport = getViewport(fieldType, pitch.area)
+  const viewport = getViewport(fieldType, pitch.area, pitch.surround)
   const { width, height, pxPerMeter } = videoSize(viewRect(viewport, pitch.orientation))
 
   // Recording canvas: the Konva layer is copied into it, independent of the screen's pixel ratio.
@@ -154,6 +155,7 @@ export async function recordAnimation({
             }}
           >
             <Layer>
+              {pitch.surround?.kind === 'stadium' && <StadiumUpright surround={pitch.surround} field={fieldSize(fieldType, pitch.area)} project={project} images={images} />}
               <UprightItems items={frame.items} project={project} pitchColor={pitch.color} orientation={pitch.orientation} images={images} field={fieldSize(fieldType, pitch.area)} />
             </Layer>
           </Stage>

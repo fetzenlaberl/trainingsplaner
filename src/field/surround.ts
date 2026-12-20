@@ -2,8 +2,9 @@
 // crest in the run-off around the playing area. Pure geometry (meters); drawn in Pitch.tsx.
 
 import type { Rect } from './dimensions'
+import { parseStadium } from './stadium'
 
-export type SurroundKind = 'track' | 'boards'
+export type SurroundKind = 'track' | 'boards' | 'stadium'
 
 export interface PitchSurround {
   kind: SurroundKind
@@ -11,6 +12,12 @@ export interface PitchSurround {
   text?: string
   /** Crest on the boards: picture id in Drill.images */
   crest?: string
+  /** Stadium only: lanes of the track (missing = 8), false = no track / no stand (missing = with) */
+  lanes?: number
+  track?: false
+  stand?: false
+  /** Stadium only: the two colors of the stand (missing = blue and yellow) */
+  colors?: [string, string]
 }
 
 export const MAX_SURROUND_TEXT = 40
@@ -19,6 +26,7 @@ export const SURROUND_OPTIONS: { value: SurroundKind | null; label: string }[] =
   { value: null, label: 'Keine' },
   { value: 'track', label: 'Laufbahn' },
   { value: 'boards', label: 'Bande' },
+  { value: 'stadium', label: 'Stadion' },
 ]
 
 /** Colors of the track and the boards. */
@@ -136,9 +144,10 @@ export function boardSlot(depth: number, text: string, crest: boolean): number {
 export function parseSurround(value: unknown): PitchSurround | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const v = value as Record<string, unknown>
-  if (v.kind !== 'track' && v.kind !== 'boards') return undefined
+  if (v.kind !== 'track' && v.kind !== 'boards' && v.kind !== 'stadium') return undefined
   const result: PitchSurround = { kind: v.kind }
-  if (v.kind === 'boards') {
+  if (v.kind === 'stadium') Object.assign(result, parseStadium(v))
+  if (v.kind === 'boards' || v.kind === 'stadium') {
     if (typeof v.text === 'string' && v.text.trim() !== '') result.text = v.text.slice(0, MAX_SURROUND_TEXT)
     if (typeof v.crest === 'string' && v.crest !== '') result.crest = v.crest
   }

@@ -37,6 +37,7 @@ import { TextBoxDialog } from './TextBoxDialog'
 import { TrashBin } from './TrashBin'
 import { FieldQuickButtons } from './FieldQuickButtons'
 import { groundItems, UprightItems } from './UprightItems'
+import { StadiumUpright } from './StadiumUpright'
 import { GroundGl } from './GroundGl'
 import { hasDepth, isLightPitch } from '../field/pitchStyle'
 import { makeProjector } from '../perspective/upright'
@@ -169,7 +170,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
 
   useEffect(() => () => cleanupRef.current?.(), [])
 
-  const viewport = getViewport(fieldType, pitch.area)
+  const viewport = getViewport(fieldType, pitch.area, pitch.surround)
   // Fitting and zooming work on the (possibly rotated) view of the field.
   const vr = viewRect(viewport, pitch.orientation)
   // Rulers (editing only, flat view) take a strip on every side, so the field moves in.
@@ -757,6 +758,30 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
         <div className="pointer-events-none absolute inset-0">
           <Stage width={size.width} height={size.height} listening={false}>
             <Layer listening={false}>
+              {pitch.surround?.kind === 'stadium' && (
+                <StadiumUpright
+                  surround={pitch.surround}
+                  field={fieldSize(fieldType, pitch.area)}
+                  images={images}
+                  project={makeProjector(
+                    {
+                      viewport,
+                      orientation: pitch.orientation,
+                      scale: layout.scale,
+                      offsetX: layout.offsetX,
+                      offsetY: layout.offsetY,
+                      width: size.width,
+                      height: size.height,
+                    },
+                    perspective,
+                    size.width,
+                    size.height,
+                    turn,
+                    cameraDist,
+                    fitArea,
+                  )}
+                />
+              )}
               <UprightItems
                 items={items}
                 pitchColor={pitch.color}
