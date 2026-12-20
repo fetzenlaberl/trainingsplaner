@@ -8,6 +8,7 @@ import { FIELD_TYPE_LABELS } from './field/dimensions'
 import { useDrillStore } from './store/drillStore'
 import { NotesPanel } from './components/NotesPanel'
 import { FileBar } from './components/FileBar'
+import { startNewDrill } from './library/startNewDrill'
 import { ItemSidebar } from './components/ItemSidebar'
 import { LibraryView } from './components/LibraryView'
 import { LineToolbar } from './components/LineToolbar'
@@ -134,6 +135,14 @@ function DesktopApp() {
               )
             })}
           </nav>
+          <button
+            type="button"
+            className="min-h-9 rounded-md bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-500"
+            title="Neue leere Übung im Editor anlegen (Vorlagen und „Datei öffnen“ im Menü „Datei“ des Editors)"
+            onClick={startNewDrill}
+          >
+            + Neu
+          </button>
           {editor && <FileBar />}
           <div className="ml-auto flex items-center gap-1.5">
             {editor && (

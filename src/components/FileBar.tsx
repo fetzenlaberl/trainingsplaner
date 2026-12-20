@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type ChangeEvent } from 'react'
 import { importFile, type ImportTarget } from '../import/importActions'
 import { downloadBlob } from '../export/download'
 import { isEditorDirty, saveToLibraryWithFeedback, unlinkEditor } from '../library/libraryActions'
+import { startNewDrill } from '../library/startNewDrill'
 import { useLibraryLink } from '../library/libraryStore'
 import { DrillFileError, fileNameFromTitle, parseDrill, serializeDrill } from '../model/serialize'
 import { currentDrill, useDrillStore } from '../store/drillStore'
@@ -57,10 +58,7 @@ export function FileBar() {
   const exportMenu = useExportMenu()
 
   function handleNew() {
-    if (isEditorDirty() && !window.confirm(DISCARD_QUESTION)) return
-    usePlaybackStore.getState().stop()
-    useDrillStore.getState().newDrill()
-    unlinkEditor(serializeDrill(currentDrill(useDrillStore.getState())))
+    startNewDrill()
   }
 
   function handleTemplate(template: DrillTemplate) {
