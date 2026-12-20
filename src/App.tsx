@@ -46,21 +46,20 @@ import { UI_THEMES, useUiTheme } from './settings/uiTheme'
 import { SELECTION_LOOKS, useSelectionLookStore } from './settings/selectionLook'
 import { togglePlayback } from './store/playbackActions'
 import { usePlaybackStore } from './store/playbackStore'
-import { useViewStore, type View } from './store/viewStore'
+import { isTeamGame, TAB_ORDER, useViewStore } from './store/viewStore'
+import { TeambuildingBar } from './components/TeambuildingBar'
 
-const VIEWS: { view: View; label: string }[] = [
-  { view: 'editor', label: 'Editor' },
-  { view: 'library', label: 'Bibliothek' },
-  { view: 'sessions', label: 'Einheiten' },
-  { view: 'teams', label: 'Mannschaft' },
-  { view: 'journal', label: 'Journal' },
-  { view: 'board', label: 'Zeichenbrett' },
-  { view: 'tipgame', label: 'Tippspiel' },
-  { view: 'scouting', label: 'Im Fokus' },
-  { view: 'schocken', label: 'Schocken' },
-  { view: 'quiz', label: 'Quiz' },
-  { view: 'darts', label: 'Darts' },
-]
+const TAB_LABELS: Record<(typeof TAB_ORDER)[number], string> = {
+  editor: 'Editor',
+  library: 'Bibliothek',
+  board: 'Zeichenbrett',
+  journal: 'Journal',
+  teams: 'Mannschaft',
+  scouting: 'Im Fokus',
+  sessions: 'Einheiten',
+  tipgame: 'Tippspiel',
+  teambuilding: 'Teambuilding',
+}
 
 export default function App() {
   const phone = useIsPhone()
@@ -87,6 +86,7 @@ function DesktopApp() {
   const dropTargetRef = useRef<DropTarget | null>(null)
   const view = useViewStore((s) => s.view)
   const setView = useViewStore((s) => s.setView)
+  const teamGame = useViewStore((s) => s.teamGame)
   const fullscreen = useFullscreen()
   useKeyboardShortcuts(view === 'editor')
   const collapsed = useLayoutStore((s) => s.collapsed)
@@ -113,22 +113,26 @@ function DesktopApp() {
       ) : (
         <header className="flex flex-wrap items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
           <nav aria-label="Bereich" className="flex gap-0.5 rounded-lg bg-slate-800 p-1">
-            {VIEWS.map((v) => (
-              <button
-                key={v.view}
-                type="button"
-                aria-current={v.view === view ? 'page' : undefined}
-                onClick={() => {
-                  usePlaybackStore.getState().stop()
-                  setView(v.view)
-                }}
-                className={`min-h-9 rounded-md px-2.5 text-sm font-semibold ${
-                  v.view === view ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-700'
-                }`}
-              >
-                {v.label}
-              </button>
-            ))}
+            {TAB_ORDER.map((tab) => {
+              const target = tab === 'teambuilding' ? teamGame : tab
+              const active = tab === 'teambuilding' ? isTeamGame(view) : tab === view
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => {
+                    usePlaybackStore.getState().stop()
+                    setView(target)
+                  }}
+                  className={`min-h-9 rounded-md px-2.5 text-sm font-semibold ${
+                    active ? 'bg-emerald-600 text-white' : 'text-slate-300 hover:bg-slate-700'
+                  }`}
+                >
+                  {TAB_LABELS[tab]}
+                </button>
+              )
+            })}
           </nav>
           {editor && <FileBar />}
           <div className="ml-auto flex items-center gap-1.5">
@@ -274,7 +278,9 @@ function DesktopApp() {
           </main>
         </div>
       ) : (
-        <main className="min-h-0 flex-1">
+        <main className="flex min-h-0 flex-1 flex-col">
+          {isTeamGame(view) && <TeambuildingBar />}
+          <div className="min-h-0 flex-1">
           {view === 'library' ? (
             <LibraryView />
           ) : view === 'sessions' ? (
@@ -296,6 +302,7 @@ function DesktopApp() {
           ) : (
             <TeamsView />
           )}
+        </div>
         </main>
       )}
       <UpdateBanner />

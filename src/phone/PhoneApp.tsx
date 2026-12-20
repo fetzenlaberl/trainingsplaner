@@ -32,12 +32,12 @@ type Tab = 'library' | 'sessions' | 'week' | 'team' | 'journal' | 'tip' | 'focus
 
 const TABS: { tab: Tab; label: string; icon: string }[] = [
   { tab: 'library', label: 'Bibliothek', icon: '▦' },
+  { tab: 'journal', label: 'Journal', icon: '✎' },
+  { tab: 'team', label: 'Team', icon: '👥' },
+  { tab: 'focus', label: 'Fokus', icon: '🔭' },
   { tab: 'sessions', label: 'Einheiten', icon: '☰' },
   { tab: 'week', label: 'Woche', icon: '▤' },
-  { tab: 'team', label: 'Team', icon: '👥' },
-  { tab: 'journal', label: 'Journal', icon: '✎' },
   { tab: 'tip', label: 'Spiele', icon: '🎯' },
-  { tab: 'focus', label: 'Fokus', icon: '🔭' },
 ]
 
 /**
