@@ -6,6 +6,7 @@
 
 import { POSITIONS, type Position } from '../teams/team'
 import { videosFrom, type ScoutVideo } from './scoutVideo'
+import { MAX_ROLES, ROLE_KEYS, rolesText } from './scoutRoles'
 
 export type ScoutStatus = 'watch' | 'interesting' | 'contact' | 'talks' | 'signed' | 'dropped'
 export type ScoutPriority = 'A' | 'B' | 'C'
@@ -130,6 +131,17 @@ export interface ScoutPlayer {
   /** Team of the club, e.g. "KM", "U17" */
   squad: string
   league: string
+  /** Nationality, place of origin (home town), highest league played, member of the club since (JJJJ or JJJJ-MM); all optional */
+  nationality?: string
+  origin?: string
+  highestLeague?: string
+  clubSince?: string
+  /** Role profiles (keys of `scoutRoles`), e.g. 'st-deep' */
+  roles?: string[]
+  /** Profile links (ÖFB, Transfermarkt, video/highlights); only http(s) */
+  oefbLink?: string
+  tmLink?: string
+  videoLink?: string
   /** Height in cm (null = unknown) */
   height: number | null
   foot: Foot | null
@@ -211,6 +223,23 @@ export function visitsFromData(value: unknown): ScoutVisit[] {
     out.push({ id: v.id, date: v.date, time: typeof v.time === 'string' && /^\d{2}:\d{2}$/.test(v.time) ? v.time : '', match: text(v.match, 120), place: text(v.place, 120), notes: text(v.notes, 1000) })
   }
   return out
+}
+
+/** Month or year the player joined the club: JJJJ or JJJJ-MM. */
+export const clubSinceOk = (v: unknown): v is string => typeof v === 'string' && /^(19|20)\d{2}(-(0[1-9]|1[0-2]))?$/.test(v)
+export const linkOk = (v: unknown): v is string => typeof v === 'string' && v.length <= MAX_LINE * 2 && /^https?:\/\/\S+$/i.test(v)
+
+/** "03.2021" or "2021" */
+export const clubSinceText = (v: string) => (v.length === 7 ? `${v.slice(5)}.${v.slice(0, 4)}` : v)
+
+/** "03.2021", "3/2021", "2021" → stored form ('' if not readable). */
+export function parseClubSince(input: string): string {
+  const t = input.trim()
+  const m = /^(?:(\d{1,2})[./-])?((?:19|20)\d{2})$/.exec(t)
+  if (!m) return ''
+  if (!m[1]) return m[2]
+  const mo = Number(m[1])
+  return mo >= 1 && mo <= 12 ? `${m[2]}-${String(mo).padStart(2, '0')}` : ''
 }
 
 /** A photo is kept only as a JPEG/PNG/WebP data URL of a sensible size. */
@@ -395,7 +424,7 @@ export function filterScouts(list: ScoutPlayer[], f: ScoutFilter): ScoutPlayer[]
     if (f.status === 'open' && (p.status === 'signed' || p.status === 'dropped')) return false
     if (f.status !== 'open' && f.status !== 'all' && p.status !== f.status) return false
     if (f.position && !p.positions.includes(f.position)) return false
-    const hay = [p.name, p.club, p.squad, p.league, ...p.strengths, ...p.weaknesses, ...p.traits, p.notes, p.character, ...(p.reports ?? []).flatMap((r) => [r.match, r.notes])].join(' ').toLowerCase()
+    const hay = [p.name, p.club, p.squad, p.league, p.nationality ?? '', p.origin ?? '', p.highestLeague ?? '', rolesText(p.roles ?? []), ...p.strengths, ...p.weaknesses, ...p.traits, p.notes, p.character, ...(p.reports ?? []).flatMap((r) => [r.match, r.notes])].join(' ').toLowerCase()
     return words.every((w) => hay.includes(w))
   })
 }
@@ -443,6 +472,7 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
   const born = typeof value.born === 'string' && /^\d{4}(-\d{2}-\d{2})?$/.test(value.born) ? value.born : ''
   const height = typeof value.height === 'number' && Number.isInteger(value.height) && value.height >= 100 && value.height <= 230 ? value.height : null
   const positions = Array.isArray(value.positions) ? [...new Set(value.positions.filter((p): p is Position => SCOUT_POSITIONS.includes(p as Position)))] : []
+  const roles = list(value.roles).filter((r) => ROLE_KEYS.has(r)).slice(0, MAX_ROLES)
   return {
     id: value.id,
     name: text(value.name, 80),
@@ -467,6 +497,14 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
     contact: text(value.contact, 500),
     links: list(value.links).filter((l) => /^https?:\/\//i.test(l)),
     notes: text(value.notes, MAX_TEXT),
+    ...optionalText('nationality', value.nationality, 60),
+    ...optionalText('origin', value.origin, 80),
+    ...optionalText('highestLeague', value.highestLeague, 80),
+    ...(clubSinceOk(value.clubSince) ? { clubSince: value.clubSince } : {}),
+    ...(roles.length ? { roles } : {}),
+    ...(linkOk(value.oefbLink) ? { oefbLink: value.oefbLink } : {}),
+    ...(linkOk(value.tmLink) ? { tmLink: value.tmLink } : {}),
+    ...(linkOk(value.videoLink) ? { videoLink: value.videoLink } : {}),
     ...(reports.length ? { reports } : {}),
     ...(visits.length ? { visits } : {}),
     ...(photoOk(value.photo) ? { photo: value.photo } : {}),
@@ -479,5 +517,10 @@ export const positionName = (code: Position) => POSITIONS.find((p) => p.code ===
 
 /** "ZM (Zentrales Mittelfeld), ZOM" – the first is the main position. */
 export const positionList = (list: Position[]) => list.map((c, i) => (i === 0 ? `${c} (${positionName(c)})` : c)).join(', ')
+
+const optionalText = (key: string, v: unknown, max: number) => {
+  const t = text(v, max).trim()
+  return t ? { [key]: t } : {}
+}
 
 const withVideos = (v: ScoutVideo[]) => (v.length ? { videos: v } : {})

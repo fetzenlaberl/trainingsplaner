@@ -20,6 +20,8 @@ import {
   STATUSES,
   type ScoutPlayer,
 } from './scout'
+import { rolesText } from './scoutRoles'
+import { clubSinceText } from './scout'
 import { mainFit, profileName, type ProfileKey, type Weights } from './scoutFit'
 import { timeText, videoLink } from './scoutVideo'
 
@@ -52,6 +54,15 @@ export function scoutsCsv(players: ScoutPlayer[], today: string, own: Partial<Re
       'Schwächen',
       'Charakter',
       'Vertrag/Wechsel',
+      'Nationalität',
+      'Herkunftsort',
+      'Höchste Liga',
+      'Beim Verein seit',
+      'Spielertyp',
+      'ÖFB-Profil',
+      'Transfermarkt-Profil',
+      'Video-/Highlight-Link',
+      'Zuletzt aktualisiert',
     ]),
   ]
   for (const p of players) {
@@ -82,6 +93,15 @@ export function scoutsCsv(players: ScoutPlayer[], today: string, own: Partial<Re
         p.weaknesses.join(', '),
         [...p.traits, p.character].filter(Boolean).join(', '),
         p.availability,
+        p.nationality ?? '',
+        p.origin ?? '',
+        p.highestLeague ?? '',
+        p.clubSince ? clubSinceText(p.clubSince) : '',
+        rolesText(p.roles ?? []),
+        p.oefbLink ?? '',
+        p.tmLink ?? '',
+        p.videoLink ?? '',
+        p.updatedAt ? dateText(new Date(p.updatedAt).toISOString().slice(0, 10)) : '',
       ]),
     )
   }
@@ -156,6 +176,12 @@ export async function exportScoutPdf(p: ScoutPlayer, today: string, own: Partial
     ['Verein', [p.club, p.squad].filter(Boolean).join(' ') || '–'],
     ['Liga', p.league || '–'],
     ['Positionen', positionList(p.positions) || '–'],
+    ['Spielertyp', rolesText(p.roles ?? []) || '–'],
+    ['Nationalität', p.nationality || '–'],
+    ['Herkunftsort', p.origin || '–'],
+    ['Höchste Liga', p.highestLeague || '–'],
+    ['Beim Verein seit', p.clubSince ? clubSinceText(p.clubSince) : '–'],
+    ['Aktualisiert', p.updatedAt ? dateText(new Date(p.updatedAt).toISOString().slice(0, 10)) : '–'],
     ['Status', `${STATUSES.find((s) => s.key === p.status)!.name} · Priorität ${PRIORITIES.find((x) => x.key === p.priority)!.name}`],
   ]
   facts.forEach(([k, v], i) => {

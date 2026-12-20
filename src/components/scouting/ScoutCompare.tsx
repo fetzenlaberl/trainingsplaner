@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { rolesText } from '../../scouting/scoutRoles'
 import { ageText, areaAverage, AREAS, FEET, overallAverage, positionList, reportSummary, sortScouts, STATUSES, type ScoutPlayer } from '../../scouting/scout'
 import { bestMarks, fitOf, profileOf, PROFILES, weightsFor, type ProfileKey, type Weights } from '../../scouting/scoutFit'
 import { inputClass } from '../ui'
@@ -92,6 +93,9 @@ export function ScoutCompare({ players, today, weights, initial, onOpen }: { pla
               {row('Größe / Fuß', (p) => [p.height ? `${p.height} cm` : '', FEET.find((f) => f.key === p.foot)?.name ?? ''].filter(Boolean).join(' · ') || '–')}
               {row('Verein', (p) => [p.club, p.squad, p.league].filter(Boolean).join(' · ') || '–')}
               {row('Positionen', (p) => positionList(p.positions) || '–')}
+              {row('Spielertyp', (p) => rolesText(p.roles ?? []) || '–')}
+              {row('Nationalität / Herkunft', (p) => [p.nationality, p.origin].filter(Boolean).join(' · ') || '–')}
+              {row('Höchste Liga', (p) => p.highestLeague || '–')}
               {row('Status', (p) => `${STATUSES.find((s) => s.key === p.status)!.icon} ${STATUSES.find((s) => s.key === p.status)!.name} · ${p.priority}`)}
               {row(
                 `Eignung ${PROFILES.find((x) => x.key === profile)!.name}`,

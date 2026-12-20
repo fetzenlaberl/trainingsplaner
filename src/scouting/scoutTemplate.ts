@@ -5,13 +5,14 @@
 import { parsePosition, parseCsvRows, detectSeparator } from '../teams/teamCsv'
 import type { Position } from '../teams/team'
 import { safeCell } from '../teams/tagExport'
-import { BUILDS, createScout, FEET, parseBorn, PRIORITIES, SCOUT_POSITIONS, STATUSES, type ScoutPlayer } from './scout'
+import { rolesFromText, roleName } from './scoutRoles'
+import { BUILDS, createScout, FEET, linkOk, parseBorn, parseClubSince, clubSinceText, PRIORITIES, SCOUT_POSITIONS, STATUSES, type ScoutPlayer } from './scout'
 import { findKnown } from './scoutFile'
 
 export const MAX_IMPORT_ROWS = 500
 
 /** The fields a template can fill (a part of `ScoutPlayer`). */
-export type TemplatePatch = Partial<Pick<ScoutPlayer, 'name' | 'born' | 'club' | 'squad' | 'league' | 'height' | 'foot' | 'build' | 'positions' | 'level' | 'potential' | 'status' | 'priority' | 'strengths' | 'weaknesses' | 'availability' | 'contact' | 'links' | 'notes'>>
+export type TemplatePatch = Partial<Pick<ScoutPlayer, 'name' | 'born' | 'club' | 'squad' | 'league' | 'height' | 'foot' | 'build' | 'positions' | 'level' | 'potential' | 'status' | 'priority' | 'strengths' | 'weaknesses' | 'availability' | 'contact' | 'links' | 'notes' | 'nationality' | 'origin' | 'highestLeague' | 'clubSince' | 'roles' | 'oefbLink' | 'tmLink' | 'videoLink'>>
 
 export type TemplateKey = keyof TemplatePatch
 
@@ -34,14 +35,22 @@ export const TEMPLATE_COLUMNS: TemplateColumn[] = [
   { key: 'club', header: 'Verein', hint: 'aktueller Verein', example: 'SV Nordtal', aliases: ['club', 'klub', 'aktueller verein', 'vereinsname', 'verein aktuell', 'current club'] },
   { key: 'squad', header: 'Mannschaft', hint: 'z. B. U17, KM', example: 'U17', aliases: ['team', 'altersklasse', 'kader', 'age group', 'squad'] },
   { key: 'league', header: 'Liga', hint: 'Spielklasse', example: 'Landesliga', aliases: ['klasse', 'spielklasse', 'liga klasse', 'league', 'meisterschaft'] },
+  { key: 'nationality', header: 'Nationalität', hint: 'z. B. Österreich', example: 'Österreich', aliases: ['nationalitaet', 'staatsbuergerschaft', 'staatsangehoerigkeit', 'nation', 'land', 'nationality'] },
+  { key: 'origin', header: 'Herkunftsort', hint: 'Heimatort / Wohnort', example: 'Krems', aliases: ['herkunft', 'wohnort', 'heimatort', 'ort', 'geburtsort', 'hometown', 'residence'] },
+  { key: 'highestLeague', header: 'Höchste Liga', hint: 'höchste gespielte Spielklasse', example: 'Regionalliga', aliases: ['hoechste liga', 'hoechste spielklasse', 'hoechste gespielte liga', 'highest league'] },
+  { key: 'clubSince', header: 'Beim Verein seit', hint: 'MM.JJJJ oder JJJJ', example: '07.2021', aliases: ['seit', 'vereinszugehoerigkeit', 'im verein seit', 'club since', 'joined'] },
   { key: 'height', header: 'Größe (cm)', hint: '100 bis 230', example: '178', aliases: ['groesse', 'grosse', 'height', 'koerpergroesse', 'cm', 'groesse cm'] },
   { key: 'foot', header: 'Fuß', hint: 'Rechts, Links oder Beidfüßig', example: 'Rechts', aliases: ['fuss', 'starker fuss', 'foot'] },
   { key: 'build', header: 'Körperbau', hint: 'Zierlich, Schlank, Athletisch oder Kräftig', example: 'Athletisch', aliases: ['koerperbau', 'statur', 'build'] },
   { key: 'positions', header: 'Positionen', hint: 'Kürzel, die erste ist die Hauptposition (z. B. ZM, ZOM)', example: 'ZM, ZOM', aliases: ['position', 'pos', 'positionen', 'hauptposition', 'spielposition', 'positions'] },
+  { key: 'roles', header: 'Spielertyp', hint: 'Rollen mit | trennen, z. B. Tiefenstürmer', example: 'Tiefenstürmer | Pressingstürmer', long: true, aliases: ['rolle', 'rollen', 'rollenprofil', 'spielertyp rolle', 'role', 'roles', 'player type'] },
   { key: 'level', header: 'Niveau', hint: '1 bis 5', example: '4', aliases: ['level', 'aktuelles niveau', 'staerke'] },
   { key: 'potential', header: 'Potenzial', hint: '1 bis 5', example: '5', aliases: ['potential', 'entwicklungspotenzial'] },
   { key: 'status', header: 'Status', hint: 'z. B. Beobachten, Interessant, Kontakt', example: 'Interessant', aliases: ['stand', 'beobachtungsstatus'] },
   { key: 'priority', header: 'Priorität', hint: 'A, B oder C', example: 'B', aliases: ['prioritaet', 'prio', 'priority'] },
+  { key: 'oefbLink', header: 'ÖFB-Profil', hint: 'Web-Adresse mit https://', example: 'https://www.ofb.at/…', aliases: ['oefb', 'oefb link', 'oefb profil link', 'ofb profil', 'ofb'] },
+  { key: 'tmLink', header: 'Transfermarkt-Profil', hint: 'Web-Adresse mit https://', example: 'https://www.transfermarkt.at/…', aliases: ['transfermarkt link', 'tm profil', 'tm link', 'transfermarkt profil'] },
+  { key: 'videoLink', header: 'Video-/Highlight-Link', hint: 'Web-Adresse mit https://', example: 'https://www.youtube.com/…', aliases: ['video', 'video link', 'highlights', 'highlight link', 'highlight', 'video highlight link'] },
   { key: 'strengths', header: 'Stärken', hint: 'mehrere mit | trennen', example: 'Passspiel | Spielübersicht', aliases: ['staerken', 'strengths'], long: true },
   { key: 'weaknesses', header: 'Schwächen', hint: 'mehrere mit | trennen', example: 'Kopfball | schwacher linker Fuß', aliases: ['schwaechen', 'weaknesses'], long: true },
   { key: 'availability', header: 'Vertrag/Wechsel', hint: 'Vertrag, Wechselbereitschaft, Kosten', example: 'Vertrag bis 06/2027', aliases: ['vertrag', 'wechsel', 'verfuegbarkeit', 'vertrag wechsel'], long: true },
@@ -50,7 +59,7 @@ export const TEMPLATE_COLUMNS: TemplateColumn[] = [
   { key: 'notes', header: 'Notizen', hint: 'freier Text', example: 'Gesehen beim Turnier in Krems', aliases: ['notiz', 'bemerkung', 'bemerkungen', 'anmerkung', 'notes', 'kommentar', 'info', 'comment', 'beschreibung'], long: true },
 ]
 
-const LISTS: TemplateKey[] = ['positions', 'strengths', 'weaknesses', 'links']
+const LISTS: TemplateKey[] = ['positions', 'strengths', 'weaknesses', 'links', 'roles']
 
 /** Lower case, no accents or punctuation, no bracket part: "Größe (cm)" → "groesse". */
 export const foldHeader = (s: string) =>
@@ -104,6 +113,23 @@ function readValue(key: TemplateKey, raw: string): { value: unknown } | { proble
       return { value: v.slice(0, 40) }
     case 'league':
       return { value: v.slice(0, 80) }
+    case 'nationality':
+      return { value: v.slice(0, 60) }
+    case 'origin':
+    case 'highestLeague':
+      return { value: v.slice(0, 80) }
+    case 'clubSince': {
+      const since = parseClubSince(v.replace(/,0+$/, '').replace(/[ T]00:00(:00)?$/, ''))
+      return since ? { value: since } : bad('nicht lesbar (MM.JJJJ oder JJJJ erwartet)')
+    }
+    case 'roles': {
+      const { keys, unknown } = rolesFromText(v)
+      return unknown.length ? bad(`unbekannt: ${unknown.join(', ')}`) : { value: keys }
+    }
+    case 'oefbLink':
+    case 'tmLink':
+    case 'videoLink':
+      return linkOk(v) ? { value: v } : bad('nur eine Web-Adresse mit http:// oder https://')
     case 'availability':
       return { value: v.slice(0, 1000) }
     case 'contact':
@@ -299,6 +325,10 @@ export function cellText(p: ScoutPlayer, key: TemplateKey): string {
       return BUILDS.find((b) => b.key === p.build)?.name ?? ''
     case 'positions':
       return p.positions.join(', ')
+    case 'clubSince':
+      return p.clubSince ? clubSinceText(p.clubSince) : ''
+    case 'roles':
+      return (p.roles ?? []).map(roleName).join(' | ')
     case 'level':
     case 'potential':
       return p[key] ? String(p[key]) : ''
@@ -308,6 +338,13 @@ export function cellText(p: ScoutPlayer, key: TemplateKey): string {
     case 'weaknesses':
     case 'links':
       return p[key].join(' | ')
+    case 'nationality':
+    case 'origin':
+    case 'highestLeague':
+    case 'oefbLink':
+    case 'tmLink':
+    case 'videoLink':
+      return p[key] ?? ''
     default:
       return p[key]
   }
