@@ -14,6 +14,7 @@ import {
 } from '../field/surround'
 import { useLoadedImage } from '../import/imageCache'
 import { MeterText } from './MeterText'
+import { StadiumGround } from './StadiumGround'
 import { ImagesContext } from './imagesContext'
 
 /** Accent line on the field side of the boards */
@@ -25,7 +26,19 @@ const LANE_WIDTH = 1.22
  * Track or boards in the run-off around the pitch, lying flat on the ground (so they follow the
  * 3D view). Drawn above the grass and under the markings.
  */
-export function PitchSurround({
+export function PitchSurround(props: SurroundProps) {
+  if (props.surround.kind === 'stadium') return <StadiumGround {...props} />
+  return <FlatSurround {...props} />
+}
+
+interface SurroundProps {
+  surround: Surround
+  viewport: ViewRect
+  size: { length: number; width: number }
+  upright: number
+}
+
+function FlatSurround({
   surround,
   viewport,
   size,

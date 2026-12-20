@@ -40,7 +40,7 @@ export function DrillPlayer({ drill }: { drill: Drill }) {
     return () => cancelAnimationFrame(frame)
   }, [drill, run, length])
 
-  const viewport = getViewport(drill.fieldType, drill.pitch.area)
+  const viewport = getViewport(drill.fieldType, drill.pitch.area, drill.pitch.surround)
   const vr = viewRect(viewport, drill.pitch.orientation)
   const scale = size.width > 0 && size.height > 0 ? Math.min(size.width / vr.width, size.height / vr.height) : 0
   const frame = frameAt(drill.scenes, Math.min(time, length), { steps: drill.stepTiming === true, face: drill.faceRun === true })
