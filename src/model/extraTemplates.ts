@@ -82,7 +82,7 @@ import {
   widthAndDepth,
 } from './extraTemplates/tactics'
 import { compactSquare, finishingPerspective, pressureBeforeBox, preparationPerspective, wingOneVsOne } from './extraTemplates/perspective'
-import { perspectiveEndZones, perspectiveKaroFull, perspectiveKaroGoal, perspectiveKaroStand, perspectiveKaroStripes, perspectiveSideZones, perspectiveFinishingField, perspectiveHalfField, perspectiveLongField, perspectiveRondoSquare, perspectiveSmallSided, perspectiveSquareField, perspectiveStadiumAttack, perspectiveStadiumFull, perspectiveStadiumHalf, perspectiveTvThird } from './extraTemplates/perspectiveFields'
+import { perspectiveEndZones, perspectiveKaroFull, perspectiveKaroGoal, perspectiveKaroStand, perspectiveKaroStripes, perspectiveSideZones, perspectiveFinishingField, perspectiveHalfField, perspectiveLongField, perspectiveRondoSquare, perspectiveSmallSided, perspectiveSquareField, perspectiveStadiumAttack, perspectiveArenaDark, perspectiveArenaGreen, boardRingGreen, perspectiveStadiumFull, perspectiveStadiumHalf, perspectiveTvThird } from './extraTemplates/perspectiveFields'
 import {
   funinoField,
   hallHandball,
@@ -240,6 +240,9 @@ export const EXTRA_TEMPLATES: ExtraTemplate[] = [
   { key: 'pfKaroGoal', group: 'perspectiveFields', name: 'Halbfeld Karo, flacher Blick', hint: 'Strafraum und Tor nah, Karo-Rasen', build: perspectiveKaroGoal },
   { key: 'pfEndZones', group: 'perspectiveFields', name: 'Feld mit Endzonen und vier Minitoren', hint: '35 × 45 m, Zonen oben und unten', build: perspectiveEndZones },
   { key: 'pfSideZones', group: 'perspectiveFields', name: 'Feld mit Seitenzonen und vier Minitoren', hint: '35 × 45 m, Zonen links und rechts', build: perspectiveSideZones },
+  { key: 'pfArenaDark', group: 'perspectiveFields', name: 'Arena: dunkles Karo mit Tribüne', hint: 'Dunkles Feld, hohe Bande „Fetzenlaberl.com“, Tribüne', build: perspectiveArenaDark },
+  { key: 'pfArenaGreen', group: 'perspectiveFields', name: 'Arena: grünes Feld mit Tribüne', hint: 'Stadion-Rasen, hohe Bande „Fetzenlaberl.com“, Tribüne', build: perspectiveArenaGreen },
+  { key: 'pfBoardRing', group: 'tactics', name: 'Grünes Feld mit Banden-Ring', hint: 'Von oben, runde Ecken, Text „Fetzenlaberl.com“', build: boardRingGreen },
   { key: 'pfKaroStand', group: 'perspectiveFields', name: 'Ganzes Feld mit Bande (Karo)', hint: 'Karo-Rasen mit Bande, flacher Blick', build: perspectiveKaroStand },
   { key: 'pfRondo', group: 'perspectiveFields', name: 'Rondo-Quadrat', hint: '20 × 20 m, dunkler Stadion-Rasen', build: perspectiveRondoSquare },
 ]

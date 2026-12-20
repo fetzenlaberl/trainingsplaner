@@ -29,7 +29,7 @@ const FOOT_HEIGHT = 0.4
 
 export interface StadiumDrawOptions {
   size: { length: number; width: number }
-  surround: StadiumOptions & { colors?: [string, string]; text?: string }
+  surround: StadiumOptions & { colors?: [string, string]; text?: string; textColor?: string }
   crest?: HTMLImageElement | null
 }
 
@@ -297,7 +297,7 @@ function drawLabels(ctx: CanvasRenderingContext2D, ring: RingPoint[], visible: n
       ctx.textBaseline = 'middle'
       ctx.shadowColor = 'rgba(190,242,100,0.9)'
       ctx.shadowBlur = 6
-      ctx.fillStyle = '#f8fafc'
+      ctx.fillStyle = options.surround.textColor ?? '#f8fafc'
       ctx.fillText(text, (-total / 2 + crestW + gap) * 20, (faceH / 2) * 20)
       ctx.restore()
     }

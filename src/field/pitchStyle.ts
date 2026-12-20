@@ -19,6 +19,7 @@ export type PitchColor =
   | 'grassFine'
   | 'grassCheck'
   | 'grassKaro'
+  | 'darkKaro'
   | 'grassLightFlat'
   | 'grassLightStripes'
   | 'grassDarkStripes'

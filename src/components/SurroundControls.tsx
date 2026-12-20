@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { MAX_SURROUND_TEXT, SURROUND_OPTIONS } from '../field/surround'
+import { BOARD_TEXT_COLORS, DEFAULT_BOARD_TEXT, DEFAULT_BOARD_TEXT_COLOR, MAX_SURROUND_TEXT, SURROUND_OPTIONS } from '../field/surround'
 import { DEFAULT_LANES, DEFAULT_STAND_COLORS, STADIUM_LANE_OPTIONS, STAND_COLOR_PRESETS } from '../field/stadium'
 import { importPictureFile, ImportError } from '../import/fileImport'
 import { useDrillStore } from '../store/drillStore'
@@ -67,7 +67,11 @@ export function SurroundControls() {
               type="button"
               className={chip(active)}
               onClick={() =>
-                setSurround(o.value ? { ...surround, kind: o.value, ...(stadium ? ALL_PARTS : {}) } : null)
+                setSurround(
+                  o.value
+                    ? { ...surround, kind: o.value, ...(stadium ? ALL_PARTS : {}), ...(o.value !== 'track' && !surround?.text ? { text: DEFAULT_BOARD_TEXT } : {}) }
+                    : null,
+                )
               }
             >
               {o.label}
@@ -75,7 +79,7 @@ export function SurroundControls() {
           )
         })}
         {STADIUM_VARIANTS.map((v) => (
-          <button key={v.label} type="button" className={chip(surround?.kind === 'stadium' && variantOf(surround) === v.key)} onClick={() => setSurround({ ...surround, kind: 'stadium', ...v.set })}>
+          <button key={v.label} type="button" className={chip(surround?.kind === 'stadium' && variantOf(surround) === v.key)} onClick={() => setSurround({ ...surround, kind: 'stadium', ...v.set, ...(v.key === 'board' && !surround?.text ? { text: DEFAULT_BOARD_TEXT } : {}) })}>
             {v.label}
           </button>
         ))}
@@ -164,6 +168,36 @@ export function SurroundControls() {
               onChange={(e) => setSurround({ ...surround, text: e.target.value })}
             />
           </label>
+          <div className="flex flex-wrap items-center gap-1">
+            <button type="button" className={chip(surround.text === DEFAULT_BOARD_TEXT)} onClick={() => setSurround({ ...surround, text: DEFAULT_BOARD_TEXT })}>
+              {DEFAULT_BOARD_TEXT}
+            </button>
+            <button type="button" className={chip(false)} onClick={() => setSurround({ ...surround, text: undefined })}>
+              Ohne Text
+            </button>
+            <span className="ml-2 mr-1 text-xs font-medium text-slate-400">Schriftfarbe</span>
+            {BOARD_TEXT_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={`Schriftfarbe ${c}`}
+                className={`h-8 w-8 rounded-full border-2 ${(surround.textColor ?? DEFAULT_BOARD_TEXT_COLOR) === c ? 'border-emerald-400' : 'border-slate-700'}`}
+                style={{ background: c }}
+                onClick={() => setSurround({ ...surround, textColor: c })}
+              />
+            ))}
+          </div>
+          {surround.kind === 'boards' && (
+            <div className="flex flex-wrap items-center gap-1">
+              <span className="mr-1 text-xs font-medium text-slate-400">Ecken</span>
+              <button type="button" className={chip(!surround.rounded)} onClick={() => setSurround({ ...surround, rounded: undefined })}>
+                Eckig
+              </button>
+              <button type="button" className={chip(!!surround.rounded)} onClick={() => setSurround({ ...surround, rounded: true })}>
+                Rund
+              </button>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-1">
             <span className="mr-1 text-xs font-medium text-slate-400">Wappen</span>
             {crestSrc && <img src={crestSrc} alt="" className="h-8 w-8 rounded bg-slate-700 object-contain" />}

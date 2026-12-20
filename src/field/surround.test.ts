@@ -53,4 +53,12 @@ describe('pitch surround', () => {
     expect(style.surround).toEqual({ kind: 'boards', text: 'FC' })
     expect(parsePitchStyle({ color: 'grassPro', grid: 'none' }).surround).toBeUndefined()
   })
+
+  it('keeps text color and rounded corners, drops invalid or default values', () => {
+    expect(parseSurround({ kind: 'boards', text: 'Fetzenlaberl.com', textColor: '#a3e635', rounded: true })).toEqual({ kind: 'boards', text: 'Fetzenlaberl.com', textColor: '#a3e635', rounded: true })
+    expect(parseSurround({ kind: 'boards', textColor: 'red', rounded: 1 })).toEqual({ kind: 'boards' })
+    expect(parseSurround({ kind: 'boards', textColor: '#F8FAFC' })).toEqual({ kind: 'boards' })
+    expect(parseSurround({ kind: 'stadium', text: 'FC', textColor: '#facc15', rounded: true })).toEqual({ kind: 'stadium', text: 'FC', textColor: '#facc15' })
+    expect(parseSurround({ kind: 'track', textColor: '#facc15' })).toEqual({ kind: 'track' })
+  })
 })

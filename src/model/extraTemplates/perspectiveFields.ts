@@ -247,3 +247,28 @@ export function perspectiveKaroStand(name: string): Drill {
   })
   return inPerspective(drill, measuredCamera(38, 1.9))
 }
+
+// ---- Arena look: stadium stand and advertising boards with the own text "Fetzenlaberl.com". ----
+
+const BOARD_TEXT = 'Fetzenlaberl.com'
+
+function arenaPitch(name: string, description: string, color: PitchStyle['color'], surround: NonNullable<PitchStyle['surround']>, camera: Drill['camera'] | null): Drill {
+  const b = builder({ length: 105, width: 68 })
+  const drill = pitchDrill(name, 'full', b, { description, players: null, area: 'tactic', category: null, pitch: { color, roundedCorners: undefined, surround } })
+  return camera ? inPerspective(drill, camera) : drill
+}
+
+/** Dark plaid pitch in the arena: stand and high boards behind it, seen from the side. */
+export function perspectiveArenaDark(name: string): Drill {
+  return arenaPitch(name, 'Ganzes Spielfeld im dunklen Karo mit Tribüne und hoher Bande (Text „Fetzenlaberl.com“, im Feld-Fenster änderbar), schräg von der Seite gesehen.', 'darkKaro', { kind: 'stadium', track: false, text: BOARD_TEXT, colors: ['#1d4ed8', '#1e3a8a'] }, measuredCamera(68, 1.3))
+}
+
+/** Green pitch in the arena: stand and high boards, seen from the side. */
+export function perspectiveArenaGreen(name: string): Drill {
+  return arenaPitch(name, 'Ganzes Spielfeld im Stadion-Rasen mit Tribüne und hoher Bande (Text „Fetzenlaberl.com“, im Feld-Fenster änderbar), schräg von der Seite gesehen.', 'grassPro', { kind: 'stadium', track: false, text: BOARD_TEXT }, measuredCamera(68, 1.3))
+}
+
+/** Green pitch from above with a ring of boards with rounded corners. */
+export function boardRingGreen(name: string): Drill {
+  return arenaPitch(name, 'Ganzes Spielfeld von oben mit Banden-Ring mit runden Ecken (Text „Fetzenlaberl.com“, im Feld-Fenster änderbar).', 'grassPro', { kind: 'boards', text: BOARD_TEXT, rounded: true }, null)
+}
