@@ -17,6 +17,18 @@ export const APRON = 0.9
 export const STAND_MARGIN = 0.8
 /** Standard colors of the stand: blue and yellow */
 export const DEFAULT_STAND_COLORS: [string, string] = ['#1d4ed8', '#facc15']
+/** Suggestions for the stand colors (typical club colors) */
+export const STAND_COLOR_PRESETS: { name: string; colors: [string, string] }[] = [
+  { name: 'Blau-Gelb', colors: DEFAULT_STAND_COLORS },
+  { name: 'Rot-Weiß', colors: ['#dc2626', '#f8fafc'] },
+  { name: 'Schwarz-Gelb', colors: ['#1f2937', '#facc15'] },
+  { name: 'Grün-Weiß', colors: ['#15803d', '#f8fafc'] },
+  { name: 'Blau-Weiß', colors: ['#2563eb', '#f8fafc'] },
+  { name: 'Rot-Schwarz', colors: ['#dc2626', '#1f2937'] },
+  { name: 'Violett-Weiß', colors: ['#7c3aed', '#f8fafc'] },
+  { name: 'Orange-Schwarz', colors: ['#ea580c', '#1f2937'] },
+  { name: 'Hellblau-Weiß', colors: ['#38bdf8', '#f8fafc'] },
+]
 export const SAND_COLOR = '#b4533a'
 export const SAND_LIGHT = '#c4654a'
 export const CONCRETE_COLOR = '#475569'

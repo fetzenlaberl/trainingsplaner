@@ -272,7 +272,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
 
         <Section
           title="Umgebung"
-          summary={SURROUND_OPTIONS.find((o) => o.value === (pitch.surround?.kind ?? null))?.label}
+          summary={pitch.surround?.kind === 'stadium' && pitch.surround.track === false ? 'Stadion ohne Laufbahn' : SURROUND_OPTIONS.find((o) => o.value === (pitch.surround?.kind ?? null))?.label}
           open={open.surround}
           onToggle={() => toggle('surround')}
         >

@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { MAX_SURROUND_TEXT, SURROUND_OPTIONS } from '../field/surround'
-import { DEFAULT_LANES, DEFAULT_STAND_COLORS, STADIUM_LANE_OPTIONS } from '../field/stadium'
+import { DEFAULT_LANES, DEFAULT_STAND_COLORS, STADIUM_LANE_OPTIONS, STAND_COLOR_PRESETS } from '../field/stadium'
 import { importPictureFile, ImportError } from '../import/fileImport'
 import { useDrillStore } from '../store/drillStore'
 
@@ -39,16 +39,29 @@ export function SurroundControls() {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-1">
-        {SURROUND_OPTIONS.map((o) => (
-          <button
-            key={o.label}
-            type="button"
-            className={chip((surround?.kind ?? null) === o.value)}
-            onClick={() => setSurround(o.value ? { ...surround, kind: o.value } : null)}
-          >
-            {o.label}
-          </button>
-        ))}
+        {SURROUND_OPTIONS.map((o) => {
+          const stadium = o.value === 'stadium'
+          const active = (surround?.kind ?? null) === o.value && !(stadium && surround?.track === false)
+          return (
+            <button
+              key={o.label}
+              type="button"
+              className={chip(active)}
+              onClick={() =>
+                setSurround(o.value ? { ...surround, kind: o.value, ...(stadium ? { track: undefined } : {}) } : null)
+              }
+            >
+              {o.label}
+            </button>
+          )
+        })}
+        <button
+          type="button"
+          className={chip(surround?.kind === 'stadium' && surround.track === false)}
+          onClick={() => setSurround({ ...surround, kind: 'stadium', track: false })}
+        >
+          Stadion ohne Laufbahn
+        </button>
       </div>
       {surround?.kind === 'stadium' && (
         <>
@@ -85,6 +98,28 @@ export function SurroundControls() {
                   />
                 </label>
               ))}
+            {surround.stand !== false && (
+              <div className="flex w-full flex-wrap items-center gap-1">
+                <span className="mr-1 text-xs font-medium text-slate-400">Vereinsfarben</span>
+                {STAND_COLOR_PRESETS.map((p) => {
+                  const current = surround.colors ?? DEFAULT_STAND_COLORS
+                  const on = current[0] === p.colors[0] && current[1] === p.colors[1]
+                  return (
+                    <button
+                      key={p.name}
+                      type="button"
+                      title={p.name}
+                      aria-label={p.name}
+                      className={`flex h-9 items-center gap-0.5 rounded-md border px-1.5 ${on ? 'border-emerald-400 bg-slate-700' : 'border-slate-700 bg-slate-800 hover:bg-slate-700'}`}
+                      onClick={() => setSurround({ ...surround, colors: [p.colors[0], p.colors[1]] })}
+                    >
+                      <span className="h-5 w-5 rounded-full border border-white/30" style={{ background: p.colors[0] }} />
+                      <span className="h-5 w-5 rounded-full border border-white/30" style={{ background: p.colors[1] }} />
+                    </button>
+                  )
+                })}
+              </div>
+            )}
             {surround.colors && (
               <button type="button" className={chip(false)} onClick={() => setSurround({ ...surround, colors: undefined })}>
                 Blau-Gelb
