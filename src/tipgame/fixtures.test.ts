@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { feedFromData, parseEspn, parseFootballData, parseOpenfootball, tipWeek, zonedToUtc, type Fixture } from './fixtureSources'
-import { addFixtures, applyFixtureResults, fetchFixtures, fixtureDays, groupFixtures, localKickoff, resultsDueAt, waitingForResult } from './fixtures'
+import { addFixtures, applyFixtureResults, fetchFixtures, fetchStampText, fixtureDays, groupFixtures, localKickoff, resultsDueAt, waitingForResult } from './fixtures'
 import { createTipGame } from './tipGame'
 
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -171,5 +171,15 @@ describe('results after the last feed', () => {
       vi.unstubAllGlobals()
       vi.useRealTimers()
     }
+  })
+})
+
+describe('fetchStampText', () => {
+  it('shows the fetch time on the clock in Vienna', () => {
+    expect(fetchStampText('2026-12-20T20:03:00.000Z')).toBe('20.12.2026, 21:03 Uhr')
+    expect(fetchStampText('2026-07-01T10:00:00.000Z')).toBe('01.07.2026, 12:00 Uhr')
+  })
+  it('is empty for a broken time', () => {
+    expect(fetchStampText('')).toBe('')
   })
 })
