@@ -6,6 +6,7 @@
 
 import { POSITIONS, type Position } from '../teams/team'
 import { videosFrom, type ScoutVideo } from './scoutVideo'
+import { dealFrom, pipelineFrom, type ScoutDeal, type ScoutPipeline } from './scoutDeal'
 import { fitFrom, gradesFrom, type FitRating, type TransferKey } from './scoutTransfer'
 import { statsFrom, type ScoutStatLine } from './scoutStats'
 import { referencesFrom, type ScoutReference } from './scoutRefs'
@@ -192,6 +193,9 @@ export interface ScoutPlayer {
   notes: string
   /** Observations, newest first not guaranteed (see `sortedReports`) */
   reports?: ScoutReport[]
+  /** Transfer conditions, costs and the pipeline with follow-up (see `scoutDeal`) */
+  deal?: ScoutDeal
+  pipeline?: ScoutPipeline
   /** Trainer-Fit: rating per principle of play (missing = open) and school grades 1–5 of the transfer criteria (see `scoutTransfer`) */
   fit?: Record<string, FitRating>
   transferGrades?: Partial<Record<TransferKey, number>>
@@ -503,6 +507,8 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
   const visits = visitsFromData(value.visits)
   const stats = statsFrom(value.stats)
   const fit = fitFrom(value.fit)
+  const deal = dealFrom(value.deal)
+  const pipeline = pipelineFrom(value.pipeline)
   const transferGrades = gradesFrom(value.transferGrades)
   const references = referencesFrom(value.references, CRITERION_KEYS)
   const born = typeof value.born === 'string' && /^\d{4}(-\d{2}-\d{2})?$/.test(value.born) ? value.born : ''
@@ -542,6 +548,8 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
     ...(linkOk(value.tmLink) ? { tmLink: value.tmLink } : {}),
     ...(linkOk(value.videoLink) ? { videoLink: value.videoLink } : {}),
     ...(reports.length ? { reports } : {}),
+    ...(deal ? { deal } : {}),
+    ...(pipeline ? { pipeline } : {}),
     ...(Object.keys(fit).length ? { fit } : {}),
     ...(Object.keys(transferGrades).length ? { transferGrades } : {}),
     ...(stats.length ? { stats } : {}),

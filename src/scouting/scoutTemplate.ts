@@ -8,6 +8,7 @@ import { safeCell } from '../teams/tagExport'
 import { rolesFromText, roleName } from './scoutRoles'
 import { BUILDS, createScout, FEET, linkOk, parseBorn, parseClubSince, clubSinceText, PRIORITIES, SCOUT_POSITIONS, STATUSES, type ScoutPlayer } from './scout'
 import { findKnown } from './scoutFile'
+import type { ScoutDeal } from './scoutDeal'
 import { careerValue, withCareerValue, type StatKey } from './scoutStats'
 
 export const MAX_IMPORT_ROWS = 500
@@ -18,7 +19,12 @@ export const STAT_COLUMNS = { careerGames: 'games', careerGoals: 'goals', career
 export type StatTemplateKey = keyof typeof STAT_COLUMNS
 const isStatKey = (k: string): k is StatTemplateKey => k in STAT_COLUMNS
 
-export type TemplatePatch = Partial<Record<StatTemplateKey, number>> & Partial<Pick<ScoutPlayer, 'name' | 'born' | 'club' | 'squad' | 'league' | 'height' | 'foot' | 'build' | 'positions' | 'level' | 'potential' | 'status' | 'priority' | 'strengths' | 'weaknesses' | 'availability' | 'contact' | 'links' | 'notes' | 'nationality' | 'origin' | 'highestLeague' | 'clubSince' | 'roles' | 'oefbLink' | 'tmLink' | 'videoLink'>>
+/** Template columns that fill the transfer data (`player.deal`). */
+export const DEAL_COLUMNS = { dealPeriod: 'period', dealContract: 'contractLength', dealTrainings: 'trainingsPerWeek', dealFee: 'fee', dealSalary: 'salary', dealBonus: 'pointsBonus', dealTravel: 'travel' } as const satisfies Record<string, keyof ScoutDeal>
+export type DealTemplateKey = keyof typeof DEAL_COLUMNS
+const isDealKey = (k: string): k is DealTemplateKey => k in DEAL_COLUMNS
+
+export type TemplatePatch = Partial<Record<StatTemplateKey | Exclude<DealTemplateKey, 'dealPeriod' | 'dealContract'>, number>> & Partial<Record<'dealPeriod' | 'dealContract', string>> & Partial<Pick<ScoutPlayer, 'name' | 'born' | 'club' | 'squad' | 'league' | 'height' | 'foot' | 'build' | 'positions' | 'level' | 'potential' | 'status' | 'priority' | 'strengths' | 'weaknesses' | 'availability' | 'contact' | 'links' | 'notes' | 'nationality' | 'origin' | 'highestLeague' | 'clubSince' | 'roles' | 'oefbLink' | 'tmLink' | 'videoLink'>>
 
 export type TemplateKey = keyof TemplatePatch
 
@@ -64,6 +70,13 @@ export const TEMPLATE_COLUMNS: TemplateColumn[] = [
   { key: 'careerYellow', header: 'Gelbe Karten Karriere', hint: 'Zahl', example: '37', aliases: ['gelbe karten', 'gelb', 'gelbe'] },
   { key: 'careerYellowRed', header: 'Gelb-Rote Karten Karriere', hint: 'Zahl', example: '4', aliases: ['gelb rote karten', 'gelb rot', 'gelbrote'] },
   { key: 'careerRed', header: 'Rote Karten Karriere', hint: 'Zahl', example: '2', aliases: ['rote karten', 'rot', 'rote'] },
+  { key: 'dealPeriod', header: 'Transferperiode', hint: 'z. B. FJ 2027', example: 'FJ 2027', aliases: ['transferfenster', 'wechselperiode', 'periode'] },
+  { key: 'dealContract', header: 'Vertragsdauer', hint: 'z. B. bis 06/2027', example: '1 Jahr', aliases: ['vertragslaenge', 'laufzeit', 'contract length'] },
+  { key: 'dealTrainings', header: 'Trainings pro Woche', hint: 'Zahl', example: '1', aliases: ['trainings', 'trainingseinheiten', 'training pro woche', 'trainings woche'] },
+  { key: 'dealFee', header: 'Ablöse (€)', hint: 'Betrag in Euro', example: '0', aliases: ['abloese', 'ablosesumme', 'abloesesumme', 'transferfee', 'fee'] },
+  { key: 'dealSalary', header: 'Gehalt pro Monat (€)', hint: 'Betrag in Euro', example: '300', aliases: ['gehalt', 'gehaltsvorstellung', 'monatsgehalt', 'salary'] },
+  { key: 'dealBonus', header: 'Punkteprämie (€)', hint: 'Betrag je Punkt', example: '20', aliases: ['punktepraemie', 'praemie', 'bonus'] },
+  { key: 'dealTravel', header: 'Fahrtkosten je Fahrt (€)', hint: 'Betrag in Euro', example: '10', aliases: ['fahrtkosten', 'fahrtkosten fahrt', 'reisekosten', 'travel'] },
   { key: 'strengths', header: 'Stärken', hint: 'mehrere mit | trennen', example: 'Passspiel | Spielübersicht', aliases: ['staerken', 'strengths'], long: true },
   { key: 'weaknesses', header: 'Schwächen', hint: 'mehrere mit | trennen', example: 'Kopfball | schwacher linker Fuß', aliases: ['schwaechen', 'weaknesses'], long: true },
   { key: 'availability', header: 'Vertrag/Wechsel', hint: 'Vertrag, Wechselbereitschaft, Kosten', example: 'Vertrag bis 06/2027', aliases: ['vertrag', 'wechsel', 'verfuegbarkeit', 'vertrag wechsel'], long: true },
@@ -152,6 +165,21 @@ function readValue(key: TemplateKey, raw: string): { value: unknown } | { proble
     case 'careerRed': {
       const n = Number(v.replace(/[.\s]/g, '').replace(',', '.'))
       return Number.isInteger(n) && n >= 0 && n <= 100_000 ? { value: n } : bad('ganze Zahl ab 0 erwartet')
+    }
+    case 'dealPeriod':
+      return { value: v.slice(0, 40) }
+    case 'dealContract':
+      return { value: v.slice(0, 60) }
+    case 'dealTrainings': {
+      const n = Number(v.replace(',', '.').replace(/^mind\.?\s*/i, '').replace(/\s*[x×]$/i, ''))
+      return Number.isInteger(n) && n >= 0 && n <= 14 ? { value: n } : bad('Zahl von 0 bis 14 erwartet')
+    }
+    case 'dealFee':
+    case 'dealSalary':
+    case 'dealBonus':
+    case 'dealTravel': {
+      const n = Number(v.replace(/[€\s]/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.'))
+      return Number.isFinite(n) && n >= 0 && n <= 10_000_000 ? { value: Math.round(n) } : bad('Betrag in Euro erwartet')
     }
     case 'availability':
       return { value: v.slice(0, 1000) }
@@ -350,6 +378,16 @@ export function cellText(p: ScoutPlayer, key: TemplateKey): string {
       return p.positions.join(', ')
     case 'clubSince':
       return p.clubSince ? clubSinceText(p.clubSince) : ''
+    case 'dealPeriod':
+    case 'dealContract':
+    case 'dealTrainings':
+    case 'dealFee':
+    case 'dealSalary':
+    case 'dealBonus':
+    case 'dealTravel': {
+      const v = p.deal?.[DEAL_COLUMNS[key]]
+      return v === undefined ? '' : String(v)
+    }
     case 'careerGames':
     case 'careerGoals':
     case 'careerMinutes':
@@ -398,7 +436,21 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** The current value of a template field of a player (statistics columns: the career line). */
 function valueOf(p: ScoutPlayer, k: TemplateKey): unknown {
+  if (isDealKey(k)) return p.deal?.[DEAL_COLUMNS[k]]
   return isStatKey(k) ? careerValue(p.stats ?? [], STAT_COLUMNS[k]) : p[k]
+}
+
+const isIndirect = (k: string) => isStatKey(k) || isDealKey(k)
+
+/** Puts the values of the transfer columns into `deal`. */
+function withDeal(p: ScoutPlayer, patch: TemplatePatch, keys: TemplateKey[]): ScoutPlayer {
+  const deal: Record<string, unknown> = { ...(p.deal ?? {}) }
+  let changed = false
+  for (const k of keys) if (isDealKey(k) && patch[k] !== undefined) {
+    deal[DEAL_COLUMNS[k]] = patch[k]
+    changed = true
+  }
+  return changed ? { ...p, deal: deal as ScoutDeal } : p
 }
 
 /** Fields that would change when the patch is applied to a known player. */
@@ -417,9 +469,10 @@ function withStats(p: ScoutPlayer, patch: TemplatePatch, keys: TemplateKey[], ne
 /** A new player from a row. */
 export function newFromRow(patch: TemplatePatch, id: string, now: number): ScoutPlayer {
   const plain: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(patch)) if (!isStatKey(k)) plain[k] = v
+  for (const [k, v] of Object.entries(patch)) if (!isIndirect(k)) plain[k] = v
   const base = { ...createScout(id, now), ...plain, positions: patch.positions ?? [] } as ScoutPlayer
-  return withStats(base, patch, Object.keys(patch) as TemplateKey[], () => `st-${id}`)
+  const keys = Object.keys(patch) as TemplateKey[]
+  return withDeal(withStats(base, patch, keys, () => `st-${id}`), patch, keys)
 }
 
 /** The known player with the row applied: only fields that are in the file, nothing is ever cleared. */
@@ -427,8 +480,8 @@ export function applyRow(base: ScoutPlayer, patch: TemplatePatch, mode: KnownMod
   const keys = changedFields(base, patch, mode)
   if (!keys.length) return base
   const next: Record<string, unknown> = { ...base, updatedAt: now }
-  for (const k of keys) if (!isStatKey(k)) next[k] = patch[k]
-  return withStats(next as unknown as ScoutPlayer, patch, keys, () => `st-${base.id}`)
+  for (const k of keys) if (!isIndirect(k)) next[k] = patch[k]
+  return withDeal(withStats(next as unknown as ScoutPlayer, patch, keys, () => `st-${base.id}`), patch, keys)
 }
 
 export const fieldName = (key: TemplateKey) => TEMPLATE_COLUMNS.find((c) => c.key === key)!.header
