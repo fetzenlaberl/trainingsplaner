@@ -21,6 +21,7 @@ import {
   type ScoutPlayer,
 } from './scout'
 import { rolesText } from './scoutRoles'
+import { fitGrade, FIT_RATINGS, gradeText, loadScenario, loadTransferWeights, principleName, SCENARIOS, TRANSFER_CRITERIA, transferGrade, weightsOf } from './scoutTransfer'
 import { careerLines, derive, formCompare, sumValues, STAT_COMPETITIONS, STAT_SCOPES } from './scoutStats'
 import { referenceConflicts, sortedReferences } from './scoutRefs'
 import { clubSinceText } from './scout'
@@ -285,6 +286,20 @@ export async function exportScoutPdf(p: ScoutPlayer, today: string, own: Partial
       for (const v of r.videos ?? []) para(`Video: ${v.at ? `${timeText(v.at)} ` : ''}${v.label ? `${v.label}: ` : ''}${videoLink(v)}`, M + 10, W - 2 * M - 10)
       y += 1
     }
+  }
+  const fitEntries = Object.entries(p.fit ?? {})
+  if (fitEntries.length) {
+    const g = fitGrade(p)
+    heading(`Trainer-Fit${g !== null ? ` (Ø Schulnote ${gradeText(g)})` : ''}`)
+    para(fitEntries.map(([k, r]) => `${principleName(k)}: ${FIT_RATINGS.find((x) => x.key === r)?.name ?? r}`).join(' · '))
+  }
+  const scenario = loadScenario()
+  const weights = weightsOf(scenario, loadTransferWeights())
+  const tr = transferGrade(p, weights)
+  if (tr.grade !== null) {
+    heading(`Transfernote ${gradeText(tr.grade)} · Datenabdeckung ${tr.coverage} % · ${SCENARIOS.find((s) => s.key === scenario)?.name}`)
+    para(TRANSFER_CRITERIA.map((c) => `${c.name} ${weights[c.key]} %: ${p.transferGrades?.[c.key] ?? 'offen'}`).join(' · '))
+    para('Schulnoten: 1 = sehr gut, 5 = schwach. Offene Kriterien zählen nicht.')
   }
   const stats = p.stats ?? []
   if (stats.length) {
