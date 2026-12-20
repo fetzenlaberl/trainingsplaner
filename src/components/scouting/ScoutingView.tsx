@@ -120,6 +120,8 @@ export function ScoutingView() {
   const [sharing, setSharing] = useState<string[] | null>(null)
   const [incoming, setIncoming] = useState<ScoutPlayer[] | null>(null)
   const [templating, setTemplating] = useState(false)
+  const [csvFile, setCsvFile] = useState<File | null>(null)
+  const csvInput = useRef<HTMLInputElement>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   async function openFile(file: File) {
@@ -356,7 +358,25 @@ export function ScoutingView() {
           if (f) void openFile(f)
         }}
       />
-      <button type="button" className={buttonClass} onClick={() => setTemplating(true)} title="Vorlage (CSV/PDF) laden und ausgefüllt wieder hochladen">
+      <button type="button" className={buttonClass} onClick={() => csvInput.current?.click()} title="Eigene CSV-Datei (Excel, Komma/Semikolon/Tab) mit Spielern einlesen – mit Vorschau und Spaltenzuordnung">
+        📥 CSV importieren
+      </button>
+      <input
+        ref={csvInput}
+        type="file"
+        accept=".csv,.txt,text/csv"
+        className="sr-only"
+        tabIndex={-1}
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f) {
+            setCsvFile(f)
+            setTemplating(true)
+          }
+        }}
+      />
+      <button type="button" className={buttonClass} onClick={() => { setCsvFile(null); setTemplating(true) }} title="Vorlage (CSV/PDF) laden und ausgefüllt wieder hochladen">
         📋 Vorlage
       </button>
       <button type="button" className={buttonClass} onClick={() => setWeighting(true)} title="Gewichtung der Merkmale je Positionsprofil für die Eignung">
@@ -374,10 +394,12 @@ export function ScoutingView() {
         <ScoutTemplateDialog
           players={all}
           today={today}
-          onClose={() => setTemplating(false)}
+          initialFile={csvFile}
+          onClose={() => { setTemplating(false); setCsvFile(null) }}
           onApply={(list, summary) => {
             for (const p of list) save(p)
             setTemplating(false)
+            setCsvFile(null)
             setNotice(`Übernommen: ${summary}`)
           }}
         />
