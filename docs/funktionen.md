@@ -172,3 +172,8 @@ Aus der CLAUDE.md ausgelagert, damit sie kurz bleibt. Bei neuen oder geänderten
 ## Papier-Hintergründe und Tippspiel-Bälle (Dez. 2026)
 - Feld-Design „Papier“ (Feld-Fenster → Farbe): beige, Vintage, kariert, liniert, Zeitung (schmutziges Weiß). Alle haben gleiche Kästchen/Zeilen (1,5 m) und dunkle Linien; weiße Objekte werden dort dunkel gezeichnet wie auf Weiß (`isLightPitch`). Gezeichnet von der App selbst (`src/field/surfaceTextures.ts`, `drawPaper`), also auch in Export und 3D.
 - Bälle: im Ball-Auswähler zusätzlich alle Bälle des Tippspiels (Stoffball „Fetzenlaberl“, Schnürball 1900, 1930er, 1950er, 1970er, 1990er, Modern, Winter, Nacht, Gold) und sechs Fetzenlaberl-Logo-Bälle (`src/items/ballLooks.ts`).
+
+## Karo-Rasen, Utensilien und sechs neue 3D-Felder (Version 75)
+- Design-Fenster: „Rasen Karo groß hell“, „Rasen dunkelgrün Streifen (12)“, „Rasen hell, ohne Streifen“, „Rasen hell mit breiten Streifen“; das Karo ist jetzt größer (Zellen wie beim echten Mähen).
+- Objekte: „Hütchen blau-weiß/orange-weiß (stehend)“, „Dummy gelb (Umriss)“, Tore „schräg von links/rechts“ (Großtor und Minitor).
+- Datei → Neu aus Vorlage → Trainingsfelder … → „Perspektive: Felder“: sechs neue Felder (Karo ganz, Streifen-Halbfeld, flacher Blick, Endzonen, Seitenzonen, Tribünenblick).

@@ -19,6 +19,8 @@ export const GOAL_VIEWS: { value: GoalView; label: string }[] = [
   { value: 'back', label: 'Von hinten' },
   { value: 'left', label: 'Seite, Öffnung links' },
   { value: 'right', label: 'Seite, Öffnung rechts' },
+  { value: 'frontLeft', label: 'Schräg von links' },
+  { value: 'frontRight', label: 'Schräg von rechts' },
 ]
 
 export const POLE_LEANS: { value: PoleLean; label: string }[] = [

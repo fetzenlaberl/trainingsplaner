@@ -199,12 +199,15 @@ export const ITEM_TEMPLATES: ItemTemplate[] = [
   { key: 'ball', name: 'Ball', item: { type: 'ball', color: '#ffffff' } },
   { key: 'ball-training', name: 'Trainingsball', item: { type: 'ball', color: TRAINING_BALL } },
   { key: 'cone', name: 'Hütchen', item: { type: 'cone', color: '#f97316' } },
+  { key: 'cone-figure-blue', name: 'Hütchen blau-weiß (stehend)', item: { type: 'coneFigure', color: '#1d4ed8', size: 1.4 } },
+  { key: 'cone-figure-orange', name: 'Hütchen orange-weiß (stehend)', item: { type: 'coneFigure', color: '#f97316', size: 1.4 } },
   { key: 'pole', name: 'Stange', item: { type: 'pole', color: '#facc15' } },
   { key: 'goal', name: 'Tor', item: { type: 'goal', color: '#ffffff' } },
   { key: 'minigoal', name: 'Minitor', item: { type: 'minigoal', color: '#ffffff' } },
   { key: 'slalom', name: 'Stangenreihe', item: { type: 'slalom', color: '#facc15' } },
   { key: 'dummy', name: 'Dummy', item: { type: 'dummy', color: '#2563eb' } },
   { key: 'pole-dummy', name: 'Stangendummy', item: { type: 'poleDummy', color: '#f97316', size: 1.6 } },
+  { key: 'figure-dummy-yellow', name: 'Dummy gelb (Umriss)', item: { type: 'figureDummy', color: '#facc15', size: 1.6, symbol: 'outline' } },
   { key: 'figure-dummy', name: 'Figurendummy', item: { type: 'figureDummy', color: '#2563eb', size: 1.6 } },
   // Player figures in the dummy look with a number or letter on the chest (also readable in 3D).
   { key: 'figure-player-red', name: 'Spielerfigur Rot (Nummer)', item: { type: 'figureDummy', color: TEAM_COLORS.red, size: 1.6, label: NEXT_NUMBER_LABEL } },
@@ -219,6 +222,10 @@ export const ITEM_TEMPLATES: ItemTemplate[] = [
   { key: 'goal-front', name: 'Großtor von vorne', item: { type: 'goalFront', color: '#ffffff' } },
   { key: 'goal-back', name: 'Großtor von hinten', item: { type: 'goalFront', color: '#ffffff', view: 'back' } },
   { key: 'goal-side', name: 'Großtor von der Seite', item: { type: 'goalFront', color: '#ffffff', view: 'right' } },
+  { key: 'goal-angle-left', name: 'Großtor schräg von links', item: { type: 'goalFront', color: '#ffffff', view: 'frontLeft' } },
+  { key: 'goal-angle-right', name: 'Großtor schräg von rechts', item: { type: 'goalFront', color: '#ffffff', view: 'frontRight' } },
+  { key: 'minigoal-angle-left', name: 'Minitor schräg von links', item: { type: 'minigoalFront', color: '#ffffff', size: 1.6, view: 'frontLeft' } },
+  { key: 'minigoal-angle-right', name: 'Minitor schräg von rechts', item: { type: 'minigoalFront', color: '#ffffff', size: 1.6, view: 'frontRight' } },
   { key: 'minigoal-front', name: 'Minitor von vorne', item: { type: 'minigoalFront', color: '#ffffff', size: 1.6 } },
   { key: 'minigoal-back', name: 'Minitor von hinten', item: { type: 'minigoalFront', color: '#ffffff', size: 1.6, view: 'back' } },
   { key: 'minigoal-side', name: 'Minitor von der Seite', item: { type: 'minigoalFront', color: '#ffffff', size: 1.6, view: 'right' } },
@@ -265,6 +272,7 @@ export const ITEM_EXTENT: Record<ItemType, number> = {
   player: 3.4,
   ball: 1.2,
   cone: 1.1,
+  coneFigure: 1.1,
   pole: 0.7,
   goal: 5.4,
   minigoal: 1.6,
@@ -311,6 +319,7 @@ export const ITEM_EXTENT: Record<ItemType, number> = {
 export const COLORABLE_TYPES: ItemType[] = [
   'player',
   'cone',
+  'coneFigure',
   'pole',
   'slalom',
   'dummy',
@@ -406,7 +415,7 @@ export const TEXTBOX_COLORS: { value: string; name: string }[] = [
 export const CREST_SIZE = 8
 
 /** Objects that can be drawn with border, fully colored or as outline */
-export const SYMBOL_TYPES: Item['type'][] = ['player', 'cone', 'disc', 'ring', 'marker', 'coach', 'referee', 'assistant']
+export const SYMBOL_TYPES: Item['type'][] = ['player', 'cone', 'coneFigure', 'figureDummy', 'disc', 'ring', 'marker', 'coach', 'referee', 'assistant']
 
 /** Objects whose border ("with border") can take an own color: players and number/letter markers. */
 export const RIM_TYPES: Item['type'][] = ['player', 'marker']

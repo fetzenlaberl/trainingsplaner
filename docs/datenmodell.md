@@ -50,3 +50,10 @@ Aus der CLAUDE.md ausgelagert, damit sie kurz bleibt. Bei Änderungen am Datenmo
 ## Papier-Felder und Ball-Designs (ohne neue Dateiversion)
 - `pitch.color` kennt zusätzlich `paperBeige`, `paperVintage`, `paperGrid`, `paperRuled`, `paperNews` (Textur `paper*` in `surfaceTextures.ts`). Ältere App-Versionen lehnen diese Dateien ab (unbekannte Farbe).
 - Ball-Items speichern das Design in `color` als `ball:<key>` (`ballRag`, `ball1900` … `ballGold`, `logo01` … `logo15`; Liste in `src/items/ballLooks.ts`). Unbekannte Schlüssel werden wie eine ungültige Farbe weiß/leer gezeichnet.
+
+## Version 75: Karo-Rasen, helle Rasen-Designs, stehendes Hütchen, Tore von schräg
+- Feld-Designs `grassKaro` (großes Karo, jede zweite Reihe dunkler; Farben aus einem Referenzbild gemessen: #7baf54/#8abe6a, dunkle Reihen #73a646/#7caf54), `grassDarkStripes` (12 Streifen über die Länge, #198223/#1e8a25), `grassLightFlat` (#8abe6a ohne Streifen) und `grassLightStripes` (#8abe6a/#77b65e, 10 Streifen). `pitchColors.ts`: `stripeCount`, `darkRows`.
+- Das Karo (`pattern: 'check'`, auch `grassCheck` und `grassProCheck`) hat jetzt Zellen in festen Metern (`CHECK_CELL`: 11,5 m entlang, 10,2 m quer, früher 7,5 m quadratisch), auch außerhalb des Felds. Gezeichnet von `CheckPattern` in `Pitch.tsx`.
+- Item `coneFigure` (stehendes Hütchen mit weißen Bändern, `symbol: 'flat'` ohne Bänder), `figureDummy` mit `symbol: 'outline'` (Torso farbig, Kopf und Beine als Umriss).
+- Tor-Ansichten `frontLeft`/`frontRight` (schräg von links/rechts) bei `goalFront` und `minigoalFront`; Netze sind leicht getönt.
+- Sechs Vorlagen in „Perspektive: Felder“ (`pfKaroFull`, `pfKaroStripes`, `pfKaroGoal`, `pfEndZones`, `pfSideZones`, `pfKaroStand`).

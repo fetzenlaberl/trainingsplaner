@@ -58,6 +58,7 @@ const GROUP_OF_TYPE: Record<ItemType, PaletteGroup> = {
   dummy: 'figures',
   poleDummy: 'figures',
   figureDummy: 'figures',
+  coneFigure: 'equipment',
   figure: 'figures',
   marker: 'markers',
   text: 'text',

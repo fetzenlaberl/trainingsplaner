@@ -10,6 +10,13 @@ interface ColorScheme {
   stripe: string | null
   /** How the stripes are mown (default: wide stripes) */
   pattern?: 'stripes' | 'fineStripes' | 'alongStripes' | 'check'
+  /** Number of mowing stripes over the pitch length, when it differs from the usual 14 */
+  stripeCount?: number
+  /**
+   * Check pattern with darker rows (like a mown pitch seen from above): the colors of the two
+   * check cells in the darker rows, [base cell, stripe cell].
+   */
+  darkRows?: [string, string]
   /** Texture drawn on top (grass blades, planks, grain …) */
   texture?: SurfaceTexture
   /** Soft floodlight: lighter in the middle, darker at the edges */
@@ -36,6 +43,44 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     stripe: '#33833a',
     pattern: 'fineStripes',
     texture: 'grass',
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassKaro: {
+    label: 'Rasen Karo groß hell',
+    // Measured from the reference picture: cells 11.5 × 10.2 m, every second row darker.
+    base: '#7baf54',
+    stripe: '#8abe6a',
+    pattern: 'check',
+    darkRows: ['#73a646', '#7caf54'],
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassLightFlat: {
+    label: 'Rasen hell, ohne Streifen',
+    base: '#8abe6a',
+    stripe: null,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassLightStripes: {
+    label: 'Rasen hell mit breiten Streifen',
+    base: '#8abe6a',
+    stripe: '#77b65e',
+    stripeCount: 10,
+    line: '#ffffff',
+    grid: 'rgba(255,255,255,0.6)',
+    goalFill: 'rgba(255,255,255,0.25)',
+  },
+  grassDarkStripes: {
+    label: 'Rasen dunkelgrün Streifen (12)',
+    // Measured from the reference picture: 12 stripes over the pitch length.
+    base: '#198223',
+    stripe: '#1e8a25',
+    stripeCount: 12,
     line: '#ffffff',
     grid: 'rgba(255,255,255,0.6)',
     goalFill: 'rgba(255,255,255,0.25)',
@@ -398,6 +443,10 @@ export const PITCH_COLOR_ORDER: PitchColor[] = [
   'grassProOlive',
   'grassFine',
   'grassCheck',
+  'grassKaro',
+  'grassLightFlat',
+  'grassLightStripes',
+  'grassDarkStripes',
   'grassStadium',
   'grassPlain',
   'darkGreen',
@@ -447,7 +496,7 @@ export function resolveMowing(style: PitchStyle): { kind: 'across' | 'along' | '
     case 'acrossNarrow':
       return { kind: 'across', count: 28 }
     case 'across':
-      return { kind: 'across', count: 14 }
+      return { kind: 'across', count: scheme.stripeCount ?? 14 }
     case 'acrossWide':
       return { kind: 'across', count: 8 }
     case 'alongNarrow':
@@ -457,6 +506,7 @@ export function resolveMowing(style: PitchStyle): { kind: 'across' | 'along' | '
     case 'alongWide':
       return { kind: 'along', count: 5 }
     case 'check':
+      // Count 14 = old small cells; the cell size is now fixed in meters (CHECK_CELL).
       return { kind: 'check', count: 14 }
     case 'none':
       return { kind: 'none', count: 0 }
@@ -496,4 +546,16 @@ export function isLightPitch(color: PitchColor): boolean {
 /** Color to draw a user-chosen color with on the given pitch. */
 export function displayColor(color: string, pitchColor: PitchColor): string {
   return isLightPitch(pitchColor) && color.toLowerCase() === '#ffffff' ? ON_WHITE_PITCH_COLOR : color
+}
+
+/**
+ * Cell of the check pattern in meters: as on a mown pitch (11.5 m along the length, 10.2 m across),
+ * measured from a reference picture. The grid starts a little outside the pitch, so that
+ * the first full cell begins 6.3 m / 8.5 m inside it.
+ */
+export const CHECK_CELL = { length: 11.5, width: 10.2, offsetLength: -5.2, offsetWidth: -11.9 }
+
+/** The two colors of the darker rows of a check pattern, or null when all rows look the same. */
+export function checkDarkRows(color: PitchColor): [string, string] | null {
+  return PITCH_COLORS[color].darkRows ?? null
 }

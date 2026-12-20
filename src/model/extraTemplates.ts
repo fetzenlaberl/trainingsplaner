@@ -82,7 +82,7 @@ import {
   widthAndDepth,
 } from './extraTemplates/tactics'
 import { compactSquare, finishingPerspective, pressureBeforeBox, preparationPerspective, wingOneVsOne } from './extraTemplates/perspective'
-import { perspectiveFinishingField, perspectiveHalfField, perspectiveLongField, perspectiveRondoSquare, perspectiveSmallSided, perspectiveSquareField, perspectiveStadiumAttack, perspectiveStadiumFull, perspectiveStadiumHalf, perspectiveTvThird } from './extraTemplates/perspectiveFields'
+import { perspectiveEndZones, perspectiveKaroFull, perspectiveKaroGoal, perspectiveKaroStand, perspectiveKaroStripes, perspectiveSideZones, perspectiveFinishingField, perspectiveHalfField, perspectiveLongField, perspectiveRondoSquare, perspectiveSmallSided, perspectiveSquareField, perspectiveStadiumAttack, perspectiveStadiumFull, perspectiveStadiumHalf, perspectiveTvThird } from './extraTemplates/perspectiveFields'
 import {
   funinoField,
   hallHandball,
@@ -235,6 +235,12 @@ export const EXTRA_TEMPLATES: ExtraTemplate[] = [
   { key: 'pfStadiumHalf', group: 'perspectiveFields', name: 'Halbfeld im Stadion (eigenes Tor)', hint: 'Längsstreifen, Bande, Tor vorne', build: perspectiveStadiumHalf },
   { key: 'pfStadiumAttack', group: 'perspectiveFields', name: 'Halbfeld im Stadion (Angriff)', hint: 'Andere Seite, Tor oben, Karo-Rasen', build: perspectiveStadiumAttack },
   { key: 'pfSmallSided', group: 'perspectiveFields', name: 'Spielfeld mit zwei Toren', hint: '35 × 50 m, z. B. 7 gegen 7', build: perspectiveSmallSided },
+  { key: 'pfKaroFull', group: 'perspectiveFields', name: 'Ganzes Feld mit großem Karo', hint: '105 × 68 m, Karo-Rasen, von hinten', build: perspectiveKaroFull },
+  { key: 'pfKaroStripes', group: 'perspectiveFields', name: 'Halbfeld mit breiten Streifen', hint: 'Heller Rasen, Tor oben, Mittelkreis unten', build: perspectiveKaroStripes },
+  { key: 'pfKaroGoal', group: 'perspectiveFields', name: 'Halbfeld Karo, flacher Blick', hint: 'Strafraum und Tor nah, Karo-Rasen', build: perspectiveKaroGoal },
+  { key: 'pfEndZones', group: 'perspectiveFields', name: 'Feld mit Endzonen und vier Minitoren', hint: '35 × 45 m, Zonen oben und unten', build: perspectiveEndZones },
+  { key: 'pfSideZones', group: 'perspectiveFields', name: 'Feld mit Seitenzonen und vier Minitoren', hint: '35 × 45 m, Zonen links und rechts', build: perspectiveSideZones },
+  { key: 'pfKaroStand', group: 'perspectiveFields', name: 'Ganzes Feld mit Bande (Karo)', hint: 'Karo-Rasen mit Bande, flacher Blick', build: perspectiveKaroStand },
   { key: 'pfRondo', group: 'perspectiveFields', name: 'Rondo-Quadrat', hint: '20 × 20 m, dunkler Stadion-Rasen', build: perspectiveRondoSquare },
 ]
 

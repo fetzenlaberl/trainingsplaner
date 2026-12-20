@@ -167,13 +167,14 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 66: texts and text boxes typed in during the animation (`typeIn`).
 // Version 73: own text and place of the mark labels (`marks.tweaks`).
 // Version 74: marks can be moved and have a line thickness (`mx`, `my`, `w` in `marks.tweaks`).
-export const FILE_VERSION = 74
+// Version 75: designs `grassKaro` (big check, darker rows), `grassLightFlat`, `grassLightStripes` and `grassDarkStripes` (12 stripes), the check pattern has cells of a fixed size in meters, standing cone `coneFigure`, goal views `frontLeft`/`frontRight`.
+export const FILE_VERSION = 75
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
 ]
 const POLE_LEANS: PoleLean[] = ['left', 'right', 'front', 'back']
-const GOAL_VIEWS: GoalView[] = ['front', 'back', 'left', 'right']
+const GOAL_VIEWS: GoalView[] = ['front', 'back', 'left', 'right', 'frontLeft', 'frontRight']
 const SYMBOL_STYLES: SymbolStyle[] = ['flat', 'outline']
 export const DEFAULT_SCENE_DURATION_MS = 2000
 export const DEFAULT_TITLE = 'Unbenannte Übung'
@@ -182,6 +183,7 @@ const ITEM_TYPES: ItemType[] = [
   'player',
   'ball',
   'cone',
+  'coneFigure',
   'goal',
   'minigoal',
   'pole',

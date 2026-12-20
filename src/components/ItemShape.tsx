@@ -7,7 +7,7 @@ import { MeterText } from './MeterText'
 import { measureText } from './textLayout'
 import { grayBox, toGray } from '../items/mono'
 import { DEFAULT_BAND_ALPHA } from '../items/textLook'
-import { FigureDummyShape, PoleDummyShape } from './PerspectiveDummies'
+import { ConeStandingShape, FigureDummyShape, PoleDummyShape } from './PerspectiveDummies'
 import { BIG_GOAL, DiscPoleShape, FlagPoleShape, GoalPerspectiveShape, MINI_GOAL } from './PerspectiveEquipment'
 import { figureMirrored, OfficialFlag, PlayerFigureShape } from './PlayerFigures'
 import { CrestItem, PictureItem } from './PictureShapes'
@@ -134,6 +134,12 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
           )}
         </Group>
       )
+    case 'coneFigure':
+      return (
+        <Group rotation={upright}>
+          <ConeStandingShape color={color} plain={symbol === 'flat'} />
+        </Group>
+      )
     case 'pole':
       return <PoleShape color={color} />
     case 'goal':
@@ -209,7 +215,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
     case 'figureDummy':
       return (
         <Group rotation={upright}>
-          <FigureDummyShape color={color} label={label} />
+          <FigureDummyShape color={color} label={label} outline={symbol === 'outline'} />
         </Group>
       )
     case 'dummy':

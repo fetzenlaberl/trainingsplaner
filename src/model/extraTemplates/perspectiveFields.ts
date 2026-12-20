@@ -160,3 +160,90 @@ export function perspectiveRondoSquare(name: string): Drill {
     camera: measuredCamera(42, 1.6),
   })
 }
+
+// ---- Six more pitches in perspective: big check, wide stripes and training pitches with end zones. ----
+// Colors, check size and stripe width are measured from reference pictures; the drawings are our own.
+
+/** Dark green of the end zones. */
+const ZONE_GREEN = '#73b45b' // at 80 % over #8abe6a this gives the measured #77b65e
+
+/** Pitch with a big check (full or half pitch), seen low from behind. */
+function karoPitch(name: string, fieldType: 'full' | 'half' | 'halfRight', description: string, camera: Drill['camera'], color: PitchStyle['color'], mowing?: PitchStyle['mowing']): Drill {
+  const b = builder({ length: 105, width: 68 })
+  const drill = pitchDrill(name, fieldType, b, {
+    description,
+    players: null,
+    area: 'tactic',
+    category: null,
+    pitch: { color, roundedCorners: undefined, ...(mowing ? { mowing } : {}) },
+  })
+  return inPerspective(drill, camera!)
+}
+
+/** Whole pitch with the big plaid check, camera low behind one goal. */
+export function perspectiveKaroFull(name: string): Drill {
+  return karoPitch(name, 'full', 'Ganzes Spielfeld 105 × 68 m mit großem Karo-Rasen (Zellen ca. 11,5 × 10 m, jede zweite Reihe dunkler), von hinten gesehen.', measuredCamera(62, 1.7), 'grassKaro')
+}
+
+/** Half pitch with broad light and dark stripes across the pitch. */
+export function perspectiveKaroStripes(name: string): Drill {
+  return karoPitch(name, 'halfRight', 'Halbes Spielfeld im hellen Rasen mit breiten Querstreifen, Tor oben, Mittelkreis unten.', measuredCamera(55, 1.5), 'grassLightStripes')
+}
+
+/** Half pitch with the plaid check, seen very low so that the box and goal are close. */
+export function perspectiveKaroGoal(name: string): Drill {
+  return karoPitch(name, 'halfRight', 'Halbes Spielfeld mit großem Karo-Rasen, flacher Blick auf Strafraum und Tor oben.', measuredCamera(66, 1.1), 'grassKaro')
+}
+
+/** Two dark end zones at the top and bottom with two mini goals outside each. */
+export function perspectiveEndZones(name: string): Drill {
+  const area = { length: 35, width: 45 }
+  const b = builder(area)
+  const zone = 8
+  rect(b, 0, 0, zone, area.width, { color: WHITE, fillColor: ZONE_GREEN, fillOpacity: 0.8 })
+  rect(b, area.length - zone, 0, area.length, area.width, { color: WHITE, fillColor: ZONE_GREEN, fillOpacity: 0.8 })
+  for (const y of [area.width * 0.3, area.width * 0.7]) {
+    addItem(b, 'minigoalFront', area.length + 0.5, y, { size: 2.2, color: WHITE })
+    addItem(b, 'minigoalFront', -0.5, y, { size: 2.2, view: 'back', color: WHITE })
+  }
+  return emptyPitch(name, area, b, {
+    description: 'Spielfeld 35 × 45 m mit zwei dunklen Endzonen und je zwei Minitoren dahinter, z. B. für Spielformen mit Zonen und vier Toren.',
+    color: 'grassLightFlat',
+    camera: measuredCamera(50, 1.5),
+    turn: false,
+    outline: false,
+  })
+}
+
+/** Two dark side zones (left and right) with two mini goals at the outer edge of each. */
+export function perspectiveSideZones(name: string): Drill {
+  const area = { length: 35, width: 45 }
+  const b = builder(area)
+  const zone = 10
+  rect(b, 0, 0, area.length, zone, { color: WHITE, fillColor: ZONE_GREEN, fillOpacity: 0.8 })
+  rect(b, 0, area.width - zone, area.length, area.width, { color: WHITE, fillColor: ZONE_GREEN, fillOpacity: 0.8 })
+  for (const x of [area.length * 0.28, area.length * 0.78]) {
+    addItem(b, 'minigoalFront', x, -0.6, { size: 2.2, view: 'right', color: WHITE })
+    addItem(b, 'minigoalFront', x, area.width + 0.6, { size: 2.2, view: 'left', color: WHITE })
+  }
+  return emptyPitch(name, area, b, {
+    description: 'Spielfeld 35 × 45 m mit zwei dunklen Seitenzonen und je zwei Minitoren am Rand, z. B. für Spiele auf Außenbahnen.',
+    color: 'grassLightFlat',
+    camera: measuredCamera(48, 1.5),
+    turn: false,
+    outline: false,
+  })
+}
+
+/** Whole pitch seen from the stand, lengthwise, with the big check and boards around it. */
+export function perspectiveKaroStand(name: string): Drill {
+  const b = builder({ length: 105, width: 68 })
+  const drill = pitchDrill(name, 'full', b, {
+    description: 'Ganzes Spielfeld im Karo-Rasen mit Bande rundherum, von der Tribüne gesehen.',
+    players: null,
+    area: 'tactic',
+    category: null,
+    pitch: { color: 'grassKaro', roundedCorners: undefined, surround: { kind: 'boards' } },
+  })
+  return inPerspective(drill, measuredCamera(38, 1.9))
+}

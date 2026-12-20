@@ -115,6 +115,8 @@ export function DiscPoleShape({ color, lean }: { color: string; lean: PoleLean }
 }
 
 const NET = 'rgba(255,255,255,0.5)'
+/** Faint tint of the net surfaces (back, roof, sides), like a see-through net */
+const NET_FILL = 'rgba(214,236,200,0.3)'
 const MESH = 0.018
 
 /** Size of a goal drawn in perspective (meters) and how its net and frame are drawn. */
@@ -143,6 +145,8 @@ export const MINI_GOAL: GoalDims = { half: 0.6, height: 0.8, depth: 0.8, ground:
 export function GoalPerspectiveShape({ color, view, dims = BIG_GOAL }: { color: string; view: GoalView; dims?: GoalDims }) {
   if (view === 'left' || view === 'right') return <GoalSide color={color} mirrored={view === 'left'} dims={dims} />
   const { half, height, ground } = dims
+  // Seen at an angle: the far rectangle shifts sideways (from the left the net goes back to the right).
+  const fx = view === 'frontLeft' ? dims.depth * 0.7 : view === 'frontRight' ? -dims.depth * 0.7 : 0
   const barY = ground - height
   // The far rectangle lies further away: higher on screen and a little narrower.
   const rise = dims.depth * 0.42
@@ -153,37 +157,44 @@ export function GoalPerspectiveShape({ color, view, dims = BIG_GOAL }: { color: 
   const columns = Math.max(4, Math.round((2 * half) / dims.mesh / 2))
   const rows = Math.max(3, Math.round(height / dims.mesh / 1.2))
   // The back of the net: far away from the front, close from behind.
-  const panel = view === 'front' ? { h: farHalf, top: farTop, bottom: farBottom } : { h: half, top: barY, bottom: ground }
+  const panel = view !== 'back' ? { h: farHalf, top: farTop, bottom: farBottom, at: fx } : { h: half, top: barY, bottom: ground, at: 0 }
   for (let i = 0; i <= columns; i++) {
-    const x = -panel.h + (2 * panel.h * i) / columns
+    const x = panel.at - panel.h + (2 * panel.h * i) / columns
     lines.push([x, panel.top, x, panel.bottom])
   }
   for (let i = 0; i <= rows; i++) {
     const y = panel.top + ((panel.bottom - panel.top) * i) / rows
-    lines.push([-panel.h, y, panel.h, y])
+    lines.push([panel.at - panel.h, y, panel.at + panel.h, y])
   }
   // Roof: strings between the near and the far top bars, and across
   for (let i = 0; i <= columns * 2; i++) {
     const t = i / (columns * 2)
-    lines.push([-half + 2 * half * t, barY, -farHalf + 2 * farHalf * t, farTop])
+    lines.push([-half + 2 * half * t, barY, fx - farHalf + 2 * farHalf * t, farTop])
   }
   for (let i = 1; i < 4; i++) {
     const t = i / 4
     const y = barY + (farTop - barY) * t
     const x = half + (farHalf - half) * t
-    lines.push([-x, y, x, y])
+    const c = fx * t
+    lines.push([c - x, y, c + x, y])
   }
   // Side panels between the near and the far corners
   for (const s of [-1, 1]) {
     for (let i = 1; i < rows; i++) {
       const t = i / rows
-      lines.push([s * half, barY + height * t, s * farHalf, farTop + (farBottom - farTop) * t])
+      lines.push([s * half, barY + height * t, fx + s * farHalf, farTop + (farBottom - farTop) * t])
     }
-    lines.push([s * half, ground, s * farHalf, farBottom])
+    lines.push([s * half, ground, fx + s * farHalf, farBottom])
   }
+  const fills = [
+    view === 'back' ? [-half, barY, half, barY, half, ground, -half, ground] : [fx - farHalf, farTop, fx + farHalf, farTop, fx + farHalf, farBottom, fx - farHalf, farBottom],
+    [-half, barY, half, barY, fx + farHalf, farTop, fx - farHalf, farTop],
+    [-half, barY, -half, ground, fx - farHalf, farBottom, fx - farHalf, farTop],
+    [half, barY, half, ground, fx + farHalf, farBottom, fx + farHalf, farTop],
+  ]
   const mesh = MESH * Math.sqrt(dims.frame / BIG_GOAL.frame)
   const near = [-half, ground, -half, barY, half, barY, half, ground]
-  const far = [-farHalf, farBottom, -farHalf, farTop, farHalf, farTop, farHalf, farBottom]
+  const far = [fx - farHalf, farBottom, fx - farHalf, farTop, fx + farHalf, farTop, fx + farHalf, farBottom]
   const netLines = lines.map((p, i) => <Line key={i} points={p} stroke={NET} strokeWidth={mesh} />)
   const frame = (points: number[], width: number) => (
     <>
@@ -194,9 +205,13 @@ export function GoalPerspectiveShape({ color, view, dims = BIG_GOAL }: { color: 
   return (
     <Group>
       {/* ground shadow and an invisible area so taps on the net hit the goal */}
-      <Line points={[-half, ground, half, ground, farHalf, farBottom, -farHalf, farBottom]} closed fill="rgba(0,0,0,0.1)" />
-      <Rect x={-half} y={farTop} width={half * 2} height={ground - farTop} fill="rgba(0,0,0,0)" />
-      {view === 'front' ? (
+      <Line points={[-half, ground, half, ground, fx + farHalf, farBottom, fx - farHalf, farBottom]} closed fill="rgba(0,0,0,0.1)" />
+      <Rect x={Math.min(-half, fx - farHalf)} y={farTop} width={Math.max(half, fx + farHalf) - Math.min(-half, fx - farHalf)} height={ground - farTop} fill="rgba(0,0,0,0)" />
+      {/* tinted net surfaces: back, roof and both sides */}
+      {fills.map((points, i) => (
+        <Line key={`fill${i}`} points={points} closed fill={NET_FILL} />
+      ))}
+      {view !== 'back' ? (
         <>
           {netLines}
           <Line points={far} stroke={shadeColor(color, -0.25)} strokeWidth={dims.frame * 0.4} lineJoin="round" />
