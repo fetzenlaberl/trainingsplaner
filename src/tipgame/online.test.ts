@@ -115,15 +115,26 @@ describe("online tip game", () => {
       },
       99,
     );
-    expect(summary).toEqual({ newPlayers: ["Bertl"], tips: 3 });
+    expect(summary).toEqual({ newPlayers: ["Bertl"], tips: 3, skipped: 2 });
     expect(game.players.map((p) => p.name)).toEqual(["Hansi", "Bertl"]);
     expect(game.tips).toEqual({
       m1: { on1: { home: 2, away: 2 } },
       m2: { on1: { home: 0, away: 3 } },
     });
     expect(game.jokers).toEqual({ d2: { on1: "m2" } });
-    expect(game.online?.since).toBe("2026-12-14T10:00:00Z");
+    // unknown match / player: the fetch time stays so these tips are fetched again later
+    expect(game.online?.since).toBeUndefined();
     expect(game.updatedAt).toBe(99);
+  });
+
+  it("moves the fetch time on when every tip could be taken over", () => {
+    const { game, summary } = applyPull(
+      sample(),
+      { now: "2026-12-14T10:00:00Z", members: [{ p: "p1", n: "Hansi" }], tips: [{ m: "m1", p: "p1", h: 3, a: 1 }], jokers: [] },
+      99,
+    );
+    expect(summary.skipped).toBeUndefined();
+    expect(game.online?.since).toBe("2026-12-14T10:00:00Z");
   });
 
   it("changes nothing when nothing is new", () => {
