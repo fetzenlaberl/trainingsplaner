@@ -315,6 +315,8 @@ export interface PullSummary {
   /** New expert tips that came in over an expert link */
   expertTips?: number;
   expertName?: string;
+  /** Tips or jokers of matches/days this device does not know yet (e.g. the game is older here than on the PC) */
+  skipped?: number;
 }
 
 const isGoal = (n: unknown): n is number =>
@@ -347,8 +349,12 @@ export function applyPull(
     for (const m of d.matches) matchDay.set(m.id, d.id);
   const tips = { ...game.tips };
   let changed = 0;
+  let skipped = 0;
   for (const t of pull.tips ?? []) {
-    if (!t || !matchDay.has(t.m) || !playerIds.has(t.p)) continue;
+    if (!t || !matchDay.has(t.m) || !playerIds.has(t.p)) {
+      if (t) skipped++;
+      continue;
+    }
     const before = tips[t.m]?.[t.p];
     const byPlayer = { ...(tips[t.m] ?? {}) };
     if (isGoal(t.h) && isGoal(t.a)) {
@@ -366,8 +372,10 @@ export function applyPull(
     ...(game.jokers ?? {}),
   };
   for (const j of pull.jokers ?? []) {
-    if (!j || !playerIds.has(j.p) || !game.days.some((d) => d.id === j.d))
+    if (!j || !playerIds.has(j.p) || !game.days.some((d) => d.id === j.d)) {
+      if (j) skipped++;
       continue;
+    }
     const byPlayer = { ...(jokers[j.d] ?? {}) };
     if (j.m && matchDay.get(j.m) === j.d) byPlayer[j.p] = j.m;
     else delete byPlayer[j.p];
@@ -379,7 +387,8 @@ export function applyPull(
     players,
     tips,
     ...(Object.keys(jokers).length ? { jokers } : {}),
-    ...(game.online ? { online: { ...game.online, since: pull.now } } : {}),
+    // with skipped tips the point in time stays, so they are fetched again once the match is here
+    ...(game.online ? { online: { ...game.online, since: skipped ? game.online.since : pull.now } } : {}),
   };
   if (!Object.keys(jokers).length) delete next.jokers;
   if (
@@ -388,7 +397,7 @@ export function applyPull(
     JSON.stringify(next.jokers ?? {}) !== JSON.stringify(game.jokers ?? {})
   )
     next.updatedAt = now;
-  return { game: next, summary: { newPlayers, tips: changed } };
+  return { game: next, summary: { newPlayers, tips: changed, ...(skipped ? { skipped } : {}) } };
 }
 
 // ---------------------------------------------------------------- fellow player

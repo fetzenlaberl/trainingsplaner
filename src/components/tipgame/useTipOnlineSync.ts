@@ -30,7 +30,8 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
   const online = game?.online && onlineConfig() ? game.online : null
   const published = useRef(new Map<string, string>())
   // newest fetch time per online game; only saved with the game when something new came
-  const sinceOf = useRef(new Map<string, string>())
+  // (only valid while the game is the one saved by that fetch: if Drive replaced it, the time is stale)
+  const sinceOf = useRef(new Map<string, { at: string; updatedAt: number }>())
   const latest = useRef(game)
   // the expert fetch failed (e.g. expertenlink.sql not run yet): ask again only after a while
   const expertRetryAt = useRef(0)
@@ -48,7 +49,8 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
     setStatus((s) => ({ ...s, busy: true }))
     try {
       // a few seconds overlap: changes saved while the last fetch ran are not missed
-      const known = [g.online.since, sinceOf.current.get(g.online.id)].filter((s): s is string => !!s).sort().at(-1)
+      const mem = sinceOf.current.get(g.online.id)
+      const known = [g.online.since, mem && mem.updatedAt === g.updatedAt ? mem.at : undefined].filter((s): s is string => !!s).sort().at(-1)
       const since = known ? new Date(Date.parse(known) - 5000).toISOString() : null
       const answer = await rpc<OwnerPull>('tip_owner_pull', { p_game: g.online.id, p_key: g.online.key, p_since: since })
       const now = latest.current
@@ -77,7 +79,7 @@ export function useTipOnlineSync(game: TipGame | null, onPulled: (next: TipGame)
           expertError = 'Tipps vom Expertenlink konnten nicht geholt werden.'
         }
       }
-      if (typeof answer.now === 'string') sinceOf.current.set(g.online.id, answer.now)
+      if (typeof answer.now === 'string' && !summary.skipped) sinceOf.current.set(g.online.id, { at: answer.now, updatedAt: next.updatedAt })
       // save only when something is new (every save also travels through the Google Drive sync)
       if (next.updatedAt !== now.updatedAt) pulledRef.current(next)
       setStatus({ busy: false, at: Date.now(), error: null, ...(expertError ? { expertError } : {}), last: summary.newPlayers.length || summary.tips || summary.expertTips ? summary : null })
