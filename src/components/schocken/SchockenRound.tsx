@@ -11,6 +11,7 @@ import {
   resolveThrows,
   setBelly,
   setRevealed,
+  setTable,
   throwOrder,
   toggleEntrant,
   undo,
@@ -24,6 +25,46 @@ import { buttonClass, inputClass, toggleButtonClass } from '../ui'
 import { SchockenDice } from './SchockenDice'
 import { SchockenOnlineHost, SchockenOnlineOpen, SchockenOnlineSync } from './SchockenOnlineHost'
 import { Dice, Discs } from './SchockenParts'
+
+/** Between two games: change, add or remove the players (one name per line = seating order). */
+function TableEditor({ e, onChange }: { e: Evening; onChange: (change: (e: Evening) => Evening) => boolean }) {
+  const current = e.players.filter((p) => !p.away).map((p) => p.name)
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  const names = text.split('\n')
+  const back = e.players.filter((p) => p.away).map((p) => p.name)
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className={`${buttonClass} self-start`}
+        onClick={() => {
+          setText(current.join('\n'))
+          setOpen(true)
+        }}
+      >
+        👥 Spieler ändern
+      </button>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded border border-slate-700 p-2">
+      <label className="flex flex-col gap-1 text-sm text-slate-300">
+        Wer sitzt jetzt am Tisch? Ein Name pro Zeile, in Sitzreihenfolge. Neue Namen dazuschreiben, Namen löschen, wer geht. Kasse und Wertung der anderen bleiben.
+        <textarea className={`${inputClass} py-1`} rows={Math.min(10, Math.max(4, names.length + 1))} value={text} onChange={(ev) => setText(ev.target.value)} />
+      </label>
+      {back.length > 0 && <p className="text-xs text-slate-400">Früher dabei: {back.join(', ')} (Namen wieder eintragen, dann sind sie zurück)</p>}
+      <div className="flex gap-2">
+        <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} onClick={() => onChange((x) => setTable(x, names, Date.now(), createId)) && setOpen(false)}>
+          Übernehmen
+        </button>
+        <button type="button" className={buttonClass} onClick={() => setOpen(false)}>
+          Abbrechen
+        </button>
+      </div>
+    </div>
+  )
+}
 
 const quickName = (key: string) => {
   const v = throwValue(key)
@@ -140,7 +181,7 @@ export function SchockenRound({ evening: e, earlier = [], diceRules, onChange }:
           <Discs count={e.middle} small />
         </div>
         <ul className="flex flex-col gap-1">
-          {e.players.map((p) => {
+          {e.players.filter((p) => !p.away).map((p) => {
             const playing = active.includes(p.id)
             const status =
               e.phase === 'final' && !e.finalPlayers.includes(p.id)
@@ -184,9 +225,11 @@ export function SchockenRound({ evening: e, earlier = [], diceRules, onChange }:
                   ? 'Beide Hälften gingen an denselben – kein Finale nötig.'
                   : ''}
           </p>
+          {gameDone && <TableEditor e={e} onChange={onChange} />}
           <button type="button" className={`${buttonClass} self-start bg-emerald-700 hover:bg-emerald-600`} onClick={() => onChange((x) => nextSection(x, Date.now()))}>
             {needsFinal(e) ? 'Finale starten' : gameDone ? 'Neue Partie' : '2. Hälfte starten'}
           </button>
+          {gameDone && <p className="text-xs text-slate-400">Schluss für heute? Im Reiter „Wertung“ gibt es „Abend beenden“ – Kasse und Gesamtwertung bleiben erhalten.</p>}
         </section>
       ) : (
         <section className="flex flex-col gap-3 rounded-lg border border-slate-700 bg-slate-900 p-3">
