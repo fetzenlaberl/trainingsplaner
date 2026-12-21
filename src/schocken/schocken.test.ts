@@ -142,3 +142,22 @@ describe('loading keeps real time stamps', () => {
     expect([back.updatedAt, back.evening?.createdAt, back.evening?.updatedAt]).toEqual([now + 5, now, now])
   })
 })
+
+describe('setTable', () => {
+  it('changes players only between games and keeps stats of those who leave', async () => {
+    const { createEvening, setTable, throwOrder } = await import('./evening')
+    let n = 0
+    const id = (p: string) => `${p}${++n}`
+    const e0 = createEvening('e', ['Anna', 'Ben', 'Cem'], 0, id, 1)
+    expect(() => setTable(e0, ['Anna', 'Ben'], 2, id)).toThrow()
+    const done = { ...e0, ended: true, phase: 'final' as const, finalPlayers: [e0.players[0].id, e0.players[1].id], losers: [e0.players[0].id, e0.players[1].id] }
+    const e1 = setTable(done, ['Dora', 'Ben', 'Anna'], 3, id)
+    expect(e1.players.map((p) => p.name)).toEqual(['Dora', 'Ben', 'Anna', 'Cem'])
+    expect(e1.players[3].away).toBe(true)
+    expect(e1.players[1].id).toBe(e0.players[1].id)
+    expect(throwOrder({ ...e1, ended: false, middle: 13, phase: 'half' }).length).toBe(3)
+    const e2 = setTable(e1, ['Cem', 'Ben'], 4, id)
+    expect(e2.players.find((p) => p.name === 'Cem')?.away).toBeUndefined()
+    expect(() => setTable(e2, ['Cem'], 5, id)).toThrow()
+  })
+})

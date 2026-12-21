@@ -22,6 +22,8 @@ export interface SchockPlayer {
   halves: number
   games: number
   shocks: number
+  /** Not at the table any more (kept for the cash book and the statistics) */
+  away?: boolean
 }
 
 export type Fund = 'sau' | 'drinks'
@@ -134,14 +136,14 @@ export const playerName = (e: Evening, id: string) => e.players.find((p) => p.id
 const discsOf = (e: Evening, id: string) => e.players.find((p) => p.id === id)?.discs ?? 0
 
 /** Players allowed in this section (in the final only the final players). */
-export const eligible = (e: Evening) => e.players.filter((p) => e.phase !== 'final' || e.finalPlayers.includes(p.id)).map((p) => p.id)
+export const eligible = (e: Evening) => e.players.filter((p) => !p.away && (e.phase !== 'final' || e.finalPlayers.includes(p.id))).map((p) => p.id)
 
 /** Players in the current round: while discs are in the middle everybody, then only those with discs (plus entrants). */
 export const activeIds = (e: Evening) => eligible(e).filter((id) => e.middle > 0 || discsOf(e, id) > 0 || e.entrants.includes(id))
 
 /** Throwing order from the starter round the table. */
 export function throwOrder(e: Evening): string[] {
-  const ids = e.players.map((p) => p.id)
+  const ids = e.players.filter((p) => !p.away).map((p) => p.id)
   const start = Math.max(0, ids.indexOf(e.starterId))
   const active = activeIds(e)
   return [...ids.slice(start), ...ids.slice(0, start)].filter((id) => active.includes(id))
@@ -290,6 +292,35 @@ export function bookRound(e: Evening, r: RoundInput, now: number, newId: (p: str
 
 /** Both halves lost by different players: a final follows. */
 export const needsFinal = (e: Evening) => e.phase !== 'final' && e.half === 2 && e.ended && e.losers.length === 2 && e.losers[0] !== e.losers[1]
+
+/**
+ * Changes who sits at the table, only between two games. `names` is the new seating order;
+ * players not listed go "away" (their cash and statistics stay), new names are added, an
+ * earlier player coming back is reactivated.
+ */
+export function setTable(e: Evening, names: string[], now: number, newId: (p: string) => string): Evening {
+  const gameDone = e.ended && (e.phase === 'final' || (e.half === 2 && !needsFinal(e)))
+  if (!gameDone) throw new SchockError('Spieler lassen sich nur zwischen zwei Partien ändern.')
+  if (e.online) throw new SchockError('Erst den Online-Tisch schließen, dann die Spieler ändern.')
+  const clean = names.map((n) => n.replace(/\s+/g, ' ').trim().slice(0, 40)).filter(Boolean)
+  if (clean.length < 2) throw new SchockError('Mindestens zwei Namen eintragen.')
+  const key = (n: string) => n.toLocaleLowerCase('de')
+  if (new Set(clean.map(key)).size !== clean.length) throw new SchockError('Jeder Name nur einmal.')
+  const used = new Set<string>()
+  const seated: SchockPlayer[] = clean.map((name) => {
+    const old = e.players.find((p) => key(p.name) === key(name))
+    if (old) {
+      used.add(old.id)
+      const { away: _away, ...rest } = old
+      return { ...rest, name: old.name }
+    }
+    return { id: newId('sp'), name, discs: 0, rounds: 0, halves: 0, games: 0, shocks: 0 }
+  })
+  const gone = e.players.filter((p) => !used.has(p.id)).map((p) => ({ ...p, away: true }))
+  const players = [...seated, ...gone]
+  const starterId = seated.some((p) => p.id === e.starterId) ? e.starterId : seated[0].id
+  return { ...e, players, starterId, history: snapshot(e), updatedAt: now }
+}
 
 /** After a finished section: second half, final or the next game. */
 export function nextSection(e: Evening, now: number): Evening {
