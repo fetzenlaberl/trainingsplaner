@@ -106,3 +106,13 @@ describe('expert link', () => {
     expect(applyExpertPull(g0, { name: null, tips: [] }, 9).game).toBe(g0)
   })
 })
+
+describe('openMatchCount', () => {
+  it('counts only matches that have not started', async () => {
+    const { openMatchCount } = await import('./expertLink')
+    const g = sample()
+    expect(openMatchCount(g, null, '2026-12-21T21:48')).toBe(2)
+    expect(openMatchCount(g, 'd1', '3000-01-01T00:00')).toBe(0)
+    expect(openMatchCount(g, 'd2', '3000-01-01T00:00')).toBe(1)
+  })
+})
