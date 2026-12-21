@@ -18,6 +18,8 @@ export interface CloudState {
   message: string | null
   /** Grows whenever a sync saved or deleted something here */
   revision: number
+  /** The last sync merged records changed on two devices (shown next to the status) */
+  mergedCount?: number
 }
 
 const CONNECTED_KEY = 'trainingsplaner-drive'
@@ -45,7 +47,14 @@ export const useCloudSync = create<CloudState>(() => ({
 }))
 
 /** Short German status line, e.g. "✓ abgeglichen um 14:05". */
-export function cloudStatusText(state: Pick<CloudState, 'status' | 'lastSync' | 'message'>, now = Date.now()): string {
+export function cloudStatusText(state: Pick<CloudState, 'status' | 'lastSync' | 'message' | 'mergedCount'>, now = Date.now()): string {
+  const text = baseStatusText(state, now)
+  const n = state.mergedCount ?? 0
+  if (state.status !== 'idle' || n === 0) return text
+  return `${text} – ${n === 1 ? '1 Tippspiel war auf zwei Geräten geändert und wurde zusammengeführt' : `${n} Tippspiele waren auf zwei Geräten geändert und wurden zusammengeführt`}`
+}
+
+function baseStatusText(state: Pick<CloudState, 'status' | 'lastSync' | 'message'>, now: number): string {
   switch (state.status) {
     case 'off':
       return 'Nicht verbunden'
@@ -105,6 +114,7 @@ async function syncOnce(): Promise<void> {
   try {
     const results = await syncAll(makeRemote(token.token))
     const changed = results.some((r) => r.received > 0 || r.removed > 0)
+    const mergedCount = results.reduce((sum, r) => sum + r.merged, 0)
     const revision = useCloudSync.getState().revision + (changed ? 1 : 0)
     // Disconnected while the run was going on: only the reload of the views is kept.
     if (useCloudSync.getState().status === 'off') {
@@ -113,7 +123,7 @@ async function syncOnce(): Promise<void> {
     }
     const lastSync = Date.now()
     saveConnected(lastSync)
-    useCloudSync.setState({ status: 'idle', lastSync, revision })
+    useCloudSync.setState({ status: 'idle', lastSync, revision, mergedCount })
   } catch (err) {
     console.error('Drive sync failed', err)
     if (useCloudSync.getState().status === 'off') return

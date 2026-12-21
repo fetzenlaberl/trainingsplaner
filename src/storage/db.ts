@@ -25,6 +25,8 @@ export interface ChangeMark {
   at: number
   /** The record was deleted */
   deleted?: true
+  /** Change time (`at`) of the version this device and Drive last agreed on (to see changes on both sides) */
+  base?: number
 }
 const CHANGES = 'changes'
 const markKey = (store: SyncedStore, id: string) => `${store}:${id}`
@@ -116,10 +118,13 @@ export function getOne<T>(storeName: StoreName, id: string): Promise<T | undefin
 export async function putAll(storeName: StoreName, values: unknown[]): Promise<void> {
   const at = Date.now()
   const marks: ChangeMark[] = isSynced(storeName)
-    ? values.map((v) => {
-        const recordId = String((v as { id: unknown }).id)
-        return { id: markKey(storeName, recordId), store: storeName, recordId, at }
-      })
+    ? await Promise.all(
+        values.map(async (v) => {
+          const recordId = String((v as { id: unknown }).id)
+          const old = await withStore<ChangeMark>(CHANGES, 'readonly', (s) => s.get(markKey(storeName, recordId)))
+          return { id: markKey(storeName, recordId), store: storeName, recordId, at, ...(old?.base !== undefined ? { base: old.base } : {}) }
+        }),
+      )
     : []
   await writeWithMarks(storeName, (store) => {
     for (const value of values) store.put(value)
@@ -147,7 +152,7 @@ export async function applySynced(store: SyncedStore, put: { record: unknown; at
   const marks: ChangeMark[] = [
     ...put.map(({ record, at }) => {
       const recordId = String((record as { id: unknown }).id)
-      return { id: markKey(store, recordId), store, recordId, at }
+      return { id: markKey(store, recordId), store, recordId, at, base: at }
     }),
     ...remove.map(({ id, at }) => ({ id: markKey(store, id), store, recordId: id, at, deleted: true as const })),
   ]
@@ -156,6 +161,25 @@ export async function applySynced(store: SyncedStore, put: { record: unknown; at
     for (const { record } of put) records.put(record)
     for (const { id } of remove) records.delete(id)
   }, marks)
+}
+
+/**
+ * Notes that these versions (id and change time) are now the same here and in Drive. A record
+ * changed here in the meantime keeps its old note.
+ */
+export async function markSyncedBase(store: SyncedStore, items: { id: string; at: number }[]): Promise<void> {
+  if (items.length === 0) return
+  await withStore(CHANGES, 'readwrite', (s) => {
+    for (const { id, at } of items) {
+      const key = markKey(store, id)
+      const req = s.get(key)
+      req.onsuccess = () => {
+        const old = req.result as ChangeMark | undefined
+        if (!old) s.put({ id: key, store, recordId: id, at, base: at })
+        else if (old.at === at && !old.deleted) s.put({ ...old, base: at })
+      }
+    }
+  })
 }
 
 /** Forgets change marks of deleted records older than this time (they no longer need to travel). */

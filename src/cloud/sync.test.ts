@@ -122,3 +122,55 @@ describe('sync with Drive', () => {
     expect(drive.writes()).toBe(writes)
   })
 })
+
+describe('same tip game changed on two devices', () => {
+  it('merges instead of letting the stale device overwrite the newer state', async () => {
+    const { createTipGame, withMatch } = await import('../tipgame/tipGame')
+    const { listTipGames, putTipGames } = await import('../tipgame/tipGameDb')
+    const drive = fakeDrive()
+    const day = { id: 'd1', name: '1. Spieltag', matches: [{ id: 'm1', home: 'a', away: 'b', date: '', time: '', result: null }] }
+    const teams = [{ id: 'a', name: 'A', short: 'A', color: '#dc2626' }, { id: 'b', name: 'B', short: 'B', color: '#2563eb' }]
+    const base = { ...createTipGame('g1', 1000), teams, days: [day] }
+
+    // device A creates and syncs, device B gets it
+    await putTipGames([base])
+    await syncStore('tipGames', drive.remote, 2000)
+    await otherDevice()
+    await syncStore('tipGames', drive.remote, 3000)
+    await new Promise((r) => setTimeout(r, 5))
+
+    // device A enters the result meanwhile (written to Drive directly)
+    const { serializeSyncFile } = await import('./merge')
+    const fromA = withMatch(base, 'd1', 'm1', { result: { home: 2, away: 1 } }, Date.now())
+    drive.files.set('tipGames', serializeSyncFile('tipGames', [{ id: 'g1', at: Date.now(), data: fromA }]))
+    await new Promise((r) => setTimeout(r, 5))
+
+    // device B still has the old state and adds a player later (newer than A's result)
+    await putTipGames([{ ...(await listTipGames())[0], players: [{ id: 'p1', name: 'Anna' }], updatedAt: Date.now() }])
+    const r = await syncStore('tipGames', drive.remote)
+    expect(r.merged).toBe(1)
+    const game = (await listTipGames())[0]
+    expect(game.days[0].matches[0].result).toEqual({ home: 2, away: 1 })
+    expect(game.players.map((p) => p.name)).toEqual(['Anna'])
+
+    // Drive has the merged state too
+    await otherDevice()
+    await syncStore('tipGames', drive.remote)
+    const again = (await listTipGames())[0]
+    expect(again.days[0].matches[0].result).toEqual({ home: 2, away: 1 })
+    expect(again.players).toHaveLength(1)
+  })
+
+  it('without changes on both sides nothing is merged', async () => {
+    const { createTipGame } = await import('../tipgame/tipGame')
+    const { putTipGames } = await import('../tipgame/tipGameDb')
+    const drive = fakeDrive()
+    await putTipGames([createTipGame('g2', 1000)])
+    expect((await syncStore('tipGames', drive.remote)).merged).toBe(0)
+    await new Promise((r) => setTimeout(r, 5))
+    await putTipGames([{ ...createTipGame('g2', 1000), name: 'Neu', updatedAt: 2000 }])
+    const r = await syncStore('tipGames', drive.remote)
+    expect(r.merged).toBe(0)
+    expect(r.sent).toBe(true)
+  })
+})
