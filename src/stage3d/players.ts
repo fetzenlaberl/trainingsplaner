@@ -5,6 +5,7 @@
 
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'meshoptimizer'
+import { sharedGpu } from './sharedGpu'
 
 const NB = 21
 
@@ -101,6 +102,7 @@ async function decodePlayers(model: () => Promise<Uint8Array>, skinUrl: string, 
   ;[skinTex, clothTex] = await Promise.all([texture(skinUrl, false), texture(clothUrl, false)])
   clothTex.wrapS = clothTex.wrapT = THREE.RepeatWrapping
   digitTex = digits()
+  for (const t of [skinTex, clothTex, digitTex]) sharedGpu.add(t)
   parents = H.anim.parents
   variants = H.V.map((v: any) => {
     const g = new THREE.BufferGeometry(), n = v.n, ib = new Uint8Array(v.ni * 4)
@@ -119,6 +121,7 @@ async function decodePlayers(model: () => Promise<Uint8Array>, skinUrl: string, 
       q.setDrawRange(s, c)
       q.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.6)
       q.boundingBox = new THREE.Box3(new THREE.Vector3(-1, -0.1, -1), new THREE.Vector3(1, 2, 1))
+      sharedGpu.add(q)
       return q
     })
     return {

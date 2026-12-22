@@ -14,6 +14,7 @@ import { fieldLayout, type FieldLayout } from './field'
 import { buildMotion, goalOfItem, isFig, isGk, type GoalInfo, type Motion, type MotionItem } from './motion'
 import * as F from './pitch'
 import * as P from './players'
+import { sharedGpu, viewClosed, viewOpened } from './sharedGpu'
 
 export type CameraView = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'frei'
 export type LightName = keyof typeof F.LIGHTS
@@ -30,7 +31,12 @@ export interface Stage3d {
   setDrill(drill: Stage3dDrill): void
   /** Draws the drill at this time (ms of the timeline; up to the outro after the last scene). */
   renderAt(timeMs: number): void
-  setView(view: CameraView): void
+  /** Chooses a camera; `animate` false jumps there at once (pictures, video). */
+  setView(view: CameraView, animate?: boolean): void
+  /** Where the camera stands and looks (to give a picture or video the same view) */
+  cameraPose(): CameraPose
+  /** Puts the camera there (view 'frei'). */
+  setCameraPose(pose: CameraPose): void
   setOptions(options: StageOptions): void
   resize(width: number, height: number): void
   /** Length of the timeline and end of the motion (outro included), in ms */
@@ -38,6 +44,29 @@ export interface Stage3d {
   /** Number of GPU geometries and textures (to check that nothing piles up) */
   memory(): { geometries: number; textures: number }
   dispose(): void
+}
+
+/** Camera place and the point it looks at (world meters). */
+export interface CameraPose {
+  position: [number, number, number]
+  target: [number, number, number]
+}
+
+/**
+ * How much detail to draw: 'low' on small screens (lower pixel density, smaller and simpler
+ * shadows, coarser figures from nearer), 'export' for pictures and videos (pixel density 1, finer
+ * figures from further away).
+ */
+export type StageDetail = 'low' | 'normal' | 'export'
+
+/** Detail for a screen of this size: small screens (phones) get the lighter look. */
+export function detailForScreen(width: number, height: number): StageDetail {
+  return Math.min(width, height) < 700 ? 'low' : 'normal'
+}
+
+/** Factor for the distances at which figures switch to coarser meshes (larger = coarser sooner). */
+export function lodFactor(detail: StageDetail): number {
+  return detail === 'low' ? 1.6 : detail === 'export' ? 1 / 1.4 : 1
 }
 
 export interface StageCallbacks {
@@ -96,16 +125,17 @@ const ACT: Record<string, ActSpec> = {
   cheer: { c: 'cheer', loop: 1, pre: 0.1, post: 2.4, in: 0.22, out: 0.3 },
 }
 
-export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbacks = {}): Stage3d {
+export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbacks = {}, detail: StageDetail = 'normal'): Stage3d {
+  const lod = lodFactor(detail)
   const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
   let opt: StageOptions = { light: 'tag', size: 1.35, nums: true }
 
   /* ---------- renderer ---------- */
   const R = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' })
   R.shadowMap.enabled = true
-  R.shadowMap.type = THREE.PCFSoftShadowMap
+  R.shadowMap.type = detail === 'low' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap
   R.toneMapping = THREE.ACESFilmicToneMapping
-  R.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+  R.setPixelRatio(detail === 'export' ? 1 : Math.min(window.devicePixelRatio || 1, detail === 'low' ? 1.5 : 2))
   const scene = new THREE.Scene()
   scene.fog = new THREE.Fog('#cfdfe6', 70, 260)
   const cam = new THREE.PerspectiveCamera(34, 1, 0.1, 900)
@@ -119,7 +149,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   ctl.zoomToCursor = true
   const sun = new THREE.DirectionalLight('#fff', 3)
   sun.castShadow = true
-  const ms = Math.min(window.innerWidth, window.innerHeight) < 700 ? 2048 : 3072
+  const ms = detail === 'low' ? 1024 : detail === 'export' ? 4096 : 3072
   sun.shadow.mapSize.set(ms, ms)
   sun.shadow.bias = -0.0003
   sun.shadow.normalBias = 0.022
@@ -416,7 +446,8 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       poseFig(f, id, t)
       if (f.pos && f.group.visible) {
         const d = cam.position.distanceTo(v3.set(f.pos[0], 1, f.pos[1])) * Math.tan((cam.fov * Math.PI) / 360) * 3.27
-        f.setLod(d < 4.6 ? 0 : d < 14 ? 1 : d < 42 ? 2 : 3)
+        const dl = d * lod
+        f.setLod(dl < 4.6 ? 0 : dl < 14 ? 1 : dl < 42 ? 2 : 3)
       }
     }
     const bs = ballS()
@@ -571,6 +602,10 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       if (ctl.update()) again = true
     }
     draw(time)
+    // far cameras (portrait phones see the whole field from further away) push the haze back
+    const fog = scene.fog as THREE.Fog, away = cam.position.distanceTo(ctl.target)
+    fog.near = Math.max(70, away * 0.85)
+    fog.far = Math.max(260, away * 2.4)
     R.render(scene, cam)
     if (again) schedule()
   }
@@ -602,15 +637,16 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   function disposeTree(root: THREE.Object3D) {
     root.traverse((o) => {
       const m = o as THREE.Mesh
-      m.geometry?.dispose()
+      if (m.geometry && !sharedGpu.has(m.geometry)) m.geometry.dispose()
       const mats = Array.isArray(m.material) ? m.material : m.material ? [m.material] : []
       for (const mat of mats) {
-        for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose()
+        for (const v of Object.values(mat)) if (v instanceof THREE.Texture && !sharedGpu.has(v)) v.dispose()
         mat.dispose()
       }
     })
   }
 
+  viewOpened()
   return {
     setDrill(next) {
       if (disposed || next === drill) return
@@ -635,10 +671,20 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       if (frameId) cancelAnimationFrame(frameId)
       frame()
     },
-    setView(n) {
+    setView(n, animate = true) {
       if (disposed) return
       view = n
-      if (n !== 'ball' && n !== 'frei') goTo(n, true)
+      // the ball camera starts from the side view (and stays there when the drill has no ball)
+      if (n !== 'frei') goTo(n === 'ball' ? 'seite' : n, animate)
+      schedule()
+    },
+    cameraPose() {
+      return { position: cam.position.toArray() as CameraPose['position'], target: ctl.target.toArray() as CameraPose['target'] }
+    },
+    setCameraPose(pose) {
+      if (disposed) return
+      view = 'frei'
+      fly(pose.position, pose.target, false)
       schedule()
     },
     setOptions(next) {
@@ -682,8 +728,11 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       scene.environment?.dispose()
       scene.environment = null
       pm.dispose()
-      P.releasePlayerGpu()
-      F.releasePitchGpu()
+      // the shared figure meshes and pictures only when no other 3D view (e.g. an export) still uses them
+      if (viewClosed()) {
+        P.releasePlayerGpu()
+        F.releasePitchGpu()
+      }
       R.renderLists.dispose()
       R.dispose()
       R.forceContextLoss()

@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23b',
+    title: '3D-Figuren am Handy, als Bild und Video',
+    items: [
+      '📱 3D-Figuren jetzt auch am Handy: in der Übung unten auf „🧍“ tippen.',
+      '🎬 Die Übung mit 3D-Figuren als Video (MP4, Full HD) speichern – „🎬 Video“ in der Ansicht oder im Exportmenü.',
+      '📷 Die aktuelle Stelle als Bild (PNG) speichern; Szenentexte stehen unten im Bild und im Video.',
+    ],
+  },
+  {
     id: '2026-12-23',
     title: '3D-Figuren',
     items: [

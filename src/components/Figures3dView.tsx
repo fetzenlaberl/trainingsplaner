@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { sceneStartTime, totalDuration } from '../animation/interpolate'
 import { useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
-import { FIGURE_LIGHTS, FIGURE_SIZES, useFigures3dStore, type FigureCamera } from '../store/figures3dStore'
+import { captionAt } from '../animation/caption'
+import { FIGURE_LIGHTS, FIGURE_SIZES, setLiveFiguresView, useFigures3dStore, type FigureCamera } from '../store/figures3dStore'
 import type { Stage3d } from '../stage3d/figuresStage'
 import { toggleButtonClass } from './ui'
+import { useFiguresExport } from './useFiguresExport'
 
 // "3D-Figuren": thin React shell around the three.js view in src/stage3d/. three.js, the figure
 // model and the turf pictures are loaded with import() when the view opens for the first time.
@@ -30,7 +32,8 @@ function webGl2Available() {
 
 const smallButton = (on: boolean) => toggleButtonClass(on).replace('min-h-10', 'min-h-9').replace('px-3', 'px-2.5')
 
-export function Figures3dView() {
+/** `compact`: phone layout (camera row to swipe, settings folded away, no mouse hints). */
+export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stageRef = useRef<Stage3d | null>(null)
@@ -41,6 +44,12 @@ export function Figures3dView() {
   const settings = useFigures3dStore((s) => s.settings)
   const setCamera = useFigures3dStore((s) => s.setCamera)
   const setSettings = useFigures3dStore((s) => s.setSettings)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const caption = useDrillStore((s) => captionAt(s.scenes, s.sceneIndex, null))
+  const playTime = usePlaybackStore((s) => s.time)
+  const scenes = useDrillStore((s) => s.scenes)
+  const shownCaption = playTime === null ? caption : captionAt(scenes, 0, Math.min(playTime, totalDuration(scenes)))
+  const figureExport = useFiguresExport()
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -86,13 +95,24 @@ export function Figures3dView() {
         const mod = await import('../stage3d/figuresStage')
         await mod.loadStageAssets()
         if (cancelled) return
-        stage = mod.createStage3d(canvas, {
-          onViewChange: (view) => useFigures3dStore.getState().setCamera(view),
-          onContextLost: () => {
-            if (!cancelled) setGeneration((g) => g + 1)
+        stage = mod.createStage3d(
+          canvas,
+          {
+            onViewChange: (view) => useFigures3dStore.getState().setCamera(view),
+            onContextLost: () => {
+              if (!cancelled) setGeneration((g) => g + 1)
+            },
+          },
+          mod.detailForScreen(window.innerWidth, window.innerHeight),
+        )
+        stageRef.current = stage
+        setLiveFiguresView({
+          pose: () => stageRef.current?.cameraPose() ?? null,
+          aspect: () => {
+            const r = wrap.getBoundingClientRect()
+            return r.height > 0 ? r.width / r.height : 16 / 9
           },
         })
-        stageRef.current = stage
         if (import.meta.env.DEV) (window as unknown as { __stage3d?: Stage3d }).__stage3d = stage
         const store = useFigures3dStore.getState()
         stage.setOptions(store.settings)
@@ -133,6 +153,7 @@ export function Figures3dView() {
       unsubscribe?.()
       stage?.dispose()
       stageRef.current = null
+      setLiveFiguresView(null)
       if (import.meta.env.DEV) delete (window as unknown as { __stage3d?: Stage3d }).__stage3d
     }
   }, [generation])
@@ -146,6 +167,84 @@ export function Figures3dView() {
     stageRef.current?.setView(value)
   }
 
+  const lightSelect = (
+    <select
+      aria-label="Licht"
+      title="Licht"
+      className="min-h-9 rounded-md border border-slate-600 bg-slate-800 px-2 text-sm text-white"
+      value={settings.light}
+      onChange={(e) => setSettings({ light: e.target.value as typeof settings.light })}
+    >
+      {FIGURE_LIGHTS.map((l) => (
+        <option key={l.value} value={l.value}>
+          {l.label}
+        </option>
+      ))}
+    </select>
+  )
+  const sizeSelect = (
+    <select
+      aria-label="Figurengröße"
+      title="Größe der Figuren"
+      className="min-h-9 rounded-md border border-slate-600 bg-slate-800 px-2 text-sm text-white"
+      value={settings.size}
+      onChange={(e) => setSettings({ size: Number(e.target.value) })}
+    >
+      {FIGURE_SIZES.map((s) => (
+        <option key={s.value} value={s.value}>
+          {s.label}
+        </option>
+      ))}
+    </select>
+  )
+  const numbersButton = (
+    <button
+      type="button"
+      aria-pressed={settings.nums}
+      title="Trikotnummern aus der Beschriftung der Spieler"
+      className={smallButton(settings.nums)}
+      onClick={() => setSettings({ nums: !settings.nums })}
+    >
+      Nummern
+    </button>
+  )
+  const exportButtons = (
+    <>
+      <button
+        type="button"
+        title="Diese Stelle als Bild (PNG) speichern"
+        aria-label="Bild speichern"
+        disabled={!ready || figureExport.busy}
+        className={`${smallButton(false)} disabled:opacity-40`}
+        onClick={() => void figureExport.exportPicture()}
+      >
+        📷{compact ? '' : ' Bild'}
+      </button>
+      <button
+        type="button"
+        title={figureExport.canVideo ? 'Die ganze Übung als Video (MP4) speichern' : 'Video braucht mindestens zwei Szenen'}
+        aria-label="Video speichern"
+        disabled={!ready || figureExport.busy || !figureExport.canVideo}
+        className={`${smallButton(false)} disabled:opacity-40`}
+        onClick={() => void figureExport.exportVideo()}
+      >
+        🎬{compact ? '' : ' Video'}
+      </button>
+    </>
+  )
+  const cameraButtons = CAMERAS.map((c) => (
+    <button
+      key={c.value}
+      type="button"
+      title={c.title}
+      aria-pressed={camera === c.value}
+      className={`${smallButton(camera === c.value)} shrink-0`}
+      onClick={() => chooseCamera(c.value)}
+    >
+      {c.label}
+    </button>
+  ))
+
   return (
     <div ref={wrapRef} className="absolute inset-0 overflow-hidden bg-slate-900" aria-label="3D-Figuren">
       <canvas key={generation} ref={canvasRef} className="block h-full w-full touch-none" />
@@ -154,58 +253,63 @@ export function Figures3dView() {
           3D-Figuren werden geladen …
         </div>
       )}
-      <div className="pointer-events-none absolute top-2 right-32 left-2 flex flex-wrap items-start gap-2">
-        <div className="pointer-events-auto flex flex-wrap gap-1 rounded-lg bg-slate-950/70 p-1" role="group" aria-label="Kamera">
-          {CAMERAS.map((c) => (
-            <button key={c.value} type="button" title={c.title} aria-pressed={camera === c.value} className={smallButton(camera === c.value)} onClick={() => chooseCamera(c.value)}>
-              {c.label}
+      {compact ? (
+        <div className="pointer-events-none absolute top-2 right-14 left-2 flex flex-col items-start gap-1">
+          <div className="pointer-events-auto flex max-w-full gap-1 overflow-x-auto rounded-lg bg-slate-950/70 p-1" role="group" aria-label="Kamera">
+            {cameraButtons}
+          </div>
+          <div className="pointer-events-auto flex gap-1 rounded-lg bg-slate-950/70 p-1">
+            <button
+              type="button"
+              aria-expanded={settingsOpen}
+              aria-label="Einstellungen der 3D-Figuren"
+              title="Licht, Größe, Nummern"
+              className={smallButton(settingsOpen)}
+              onClick={() => setSettingsOpen(!settingsOpen)}
+            >
+              ⚙
             </button>
-          ))}
+            {exportButtons}
+          </div>
+          {settingsOpen && (
+            <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg bg-slate-950/80 p-1">
+              {lightSelect}
+              {sizeSelect}
+              {numbersButton}
+            </div>
+          )}
         </div>
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg bg-slate-950/70 p-1">
-          <select
-            aria-label="Licht"
-            title="Licht"
-            className="min-h-9 rounded-md border border-slate-600 bg-slate-800 px-2 text-sm text-white"
-            value={settings.light}
-            onChange={(e) => setSettings({ light: e.target.value as typeof settings.light })}
-          >
-            {FIGURE_LIGHTS.map((l) => (
-              <option key={l.value} value={l.value}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Figurengröße"
-            title="Größe der Figuren"
-            className="min-h-9 rounded-md border border-slate-600 bg-slate-800 px-2 text-sm text-white"
-            value={settings.size}
-            onChange={(e) => setSettings({ size: Number(e.target.value) })}
-          >
-            {FIGURE_SIZES.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            aria-pressed={settings.nums}
-            title="Trikotnummern aus der Beschriftung der Spieler"
-            className={smallButton(settings.nums)}
-            onClick={() => setSettings({ nums: !settings.nums })}
-          >
-            Nummern
-          </button>
+      ) : (
+        <div className="pointer-events-none absolute top-2 right-32 left-2 flex flex-wrap items-start gap-2">
+          <div className="pointer-events-auto flex flex-wrap gap-1 rounded-lg bg-slate-950/70 p-1" role="group" aria-label="Kamera">
+            {cameraButtons}
+          </div>
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg bg-slate-950/70 p-1">
+            {lightSelect}
+            {sizeSelect}
+            {numbersButton}
+          </div>
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg bg-slate-950/70 p-1">{exportButtons}</div>
         </div>
-      </div>
-      <p className="pointer-events-none absolute right-2 bottom-1 text-[10px] text-white/60">
-        Körper: MakeHuman (CC0) · Bewegungen: CMU Graphics Lab Motion Capture Database
+      )}
+      {shownCaption && (
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-5 bg-slate-950/75 px-4 py-1.5 text-center font-semibold text-white"
+          style={{ fontSize: compact ? 14 : 'clamp(14px, 2.2vw, 22px)' }}
+          aria-live="polite"
+        >
+          {shownCaption}
+        </div>
+      )}
+      <p className="pointer-events-none absolute right-2 bottom-1 text-[10px] whitespace-nowrap text-white/60">
+        {compact ? 'Figuren: MakeHuman (CC0) · CMU Motion Capture' : 'Körper: MakeHuman (CC0) · Bewegungen: CMU Graphics Lab Motion Capture Database'}
       </p>
-      <p className="pointer-events-none absolute bottom-1 left-2 hidden text-[10px] text-white/60 md:block">
-        Ziehen dreht · Mausrad/zwei Finger zoomen · Rechte Maustaste verschiebt
-      </p>
+      {!compact && (
+        <p className="pointer-events-none absolute bottom-1 left-2 hidden text-[10px] text-white/60 md:block">
+          Ziehen dreht · Mausrad/zwei Finger zoomen · Rechte Maustaste verschiebt
+        </p>
+      )}
+      {figureExport.dialog}
     </div>
   )
 }

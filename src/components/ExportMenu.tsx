@@ -1,5 +1,4 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { useFocusTrap } from '../hooks/useFocusTrap'
 import { totalDuration } from '../animation/interpolate'
 import { useDrillStore } from '../store/drillStore'
 import type { VideoFormat, VideoProgress } from '../video/exportVideo'
@@ -7,7 +6,8 @@ import type { DropdownItem } from './Dropdown'
 import { TacticSheetDialog } from './TacticSheetDialog'
 import { ShareReady } from './ShareReady'
 import { canShareFiles, shareFile } from '../export/share'
-import { buttonClass } from './ui'
+import { VideoProgressDialog } from './VideoProgressDialog'
+import { useFiguresExport } from './useFiguresExport'
 
 type ExportKind = 'png' | 'pdf' | 'card' | 'cards' | VideoFormat
 
@@ -34,6 +34,7 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
   const [sheetOpen, setSheetOpen] = useState(false)
   const [readyToShare, setReadyToShare] = useState<File | null>(null)
   const title = useDrillStore((s) => s.title)
+  const figures = useFiguresExport()
 
   async function shareCard() {
     setBusy(true)
@@ -95,6 +96,20 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
     }),
     {
       section: 'Exportieren',
+      label: 'Bild 3D-Figuren (PNG)',
+      hint: 'Die aktuelle Stelle mit echten Spielerfiguren, Kamera wie in „3D-Figuren“',
+      disabled: busy || figures.busy,
+      onSelect: () => void figures.exportPicture(),
+    },
+    {
+      section: 'Exportieren',
+      label: 'Video 3D-Figuren (MP4)',
+      hint: figures.canVideo ? 'Die ganze Übung mit echten Spielerfiguren, 1920 × 1080' : 'Braucht mindestens zwei Szenen',
+      disabled: busy || figures.busy || !figures.canVideo,
+      onSelect: () => void figures.exportVideo(),
+    },
+    {
+      section: 'Exportieren',
       label: 'Übungskarte A5 (PDF)',
       hint: 'Bild, Ablauf und Coaching-Punkte kompakt – zum Mitnehmen',
       disabled: busy,
@@ -130,54 +145,9 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
     <>
       {sheetOpen && <TacticSheetDialog onClose={() => setSheetOpen(false)} />}
       {readyToShare && <ShareReady file={readyToShare} title={title} onClose={() => setReadyToShare(null)} />}
+      {figures.dialog}
       {videoProgress && <VideoProgressDialog progress={videoProgress} onCancel={() => abortRef.current?.abort()} />}
     </>
   )
-  return { items, busy, dialogs }
-}
-
-function VideoProgressDialog({ progress, onCancel }: { progress: VideoProgress; onCancel: () => void }) {
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useFocusTrap(dialogRef)
-  const percent = progress.phase === 'preparing' ? null : Math.round(progress.progress * 100)
-  const text = {
-    recording: 'Video wird aufgenommen …',
-    preparing: 'MP4-Umwandlung wird vorbereitet …',
-    converting: 'Video wird in MP4 umgewandelt …',
-  }[progress.phase]
-  const hint = {
-    recording: 'Die Aufnahme läuft in Echtzeit. Bitte lass dieses Fenster im Vordergrund.',
-    preparing: 'Beim ersten Mal wird der Umwandler geladen (ca. 30 MB).',
-    converting: 'Das kann etwas dauern.',
-  }[progress.phase]
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="video-progress-title"
-        className="outline-none w-full max-w-sm rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl"
-      >
-        <h2 id="video-progress-title" className="text-base font-semibold text-white">
-          {text}
-        </h2>
-        <p className="mt-1 text-sm text-slate-400">{hint}</p>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-700">
-          <div
-            className={`h-full bg-emerald-500 transition-[width] ${percent === null ? 'w-1/3 animate-pulse' : ''}`}
-            style={percent === null ? undefined : { width: `${percent}%` }}
-          />
-        </div>
-        <div className="mt-4 flex items-center justify-between">
-          <span className="text-sm text-slate-400 tabular-nums">{percent === null ? '' : `${percent} %`}</span>
-          <button type="button" className={buttonClass} onClick={onCancel}>
-            Abbrechen
-          </button>
-        </div>
-      </div>
-    </div>
-  )
+  return { items, busy: busy || figures.busy, dialogs }
 }

@@ -85,3 +85,20 @@ export const useFigures3dStore = create<Figures3dState>((set, get) => ({
     }
   },
 }))
+
+/** What the open 3D figure view can tell a picture or video export (set by Figures3dView). */
+export interface LiveFiguresView {
+  /** Camera place and look-at point (world meters) */
+  pose: () => { position: [number, number, number]; target: [number, number, number] } | null
+  /** Width / height of the view on screen */
+  aspect: () => number
+}
+let live: LiveFiguresView | null = null
+
+export function setLiveFiguresView(view: LiveFiguresView | null) {
+  live = view
+}
+
+export function liveFiguresView(): LiveFiguresView | null {
+  return live
+}

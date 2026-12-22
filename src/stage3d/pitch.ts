@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { FieldType } from '../field/dimensions'
+import { sharedGpu } from './sharedGpu'
 
 export const TONES: Record<string, [string, string]> = {
   klassisch: ['#5c8a3c', '#4d7a33'],
@@ -48,6 +49,7 @@ export function loadPitch(urls: PitchUrls, maxA: number) {
       t.premultiplyAlpha = true
     }
     T = { g, n, net: netTex(), trees: [t0, t1] }
+    for (const t of [g, n, T.net, t0, t1]) sharedGpu.add(t)
   })().catch((e) => {
     loading = null
     throw e

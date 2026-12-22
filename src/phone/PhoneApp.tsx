@@ -27,6 +27,8 @@ import { DrillDescriptionView } from '../components/DrillDescriptionView'
 import { FieldPanel } from '../components/FieldPanel'
 import { useLayoutStore } from '../store/layoutStore'
 import { ShareDialog } from '../share/ShareDialog'
+import { Figures3dView } from '../components/Figures3dView'
+import { useFigures3dStore } from '../store/figures3dStore'
 
 type Tab = 'library' | 'sessions' | 'week' | 'team' | 'journal' | 'tip' | 'focus'
 
@@ -186,6 +188,36 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
   const [shareOpen, setShareOpen] = useState(false)
   const [showTip, setShowTip] = useState(false)
   const [notesOpen, setNotesOpen] = useState(false)
+  const figuresOpen = useFigures3dStore((s) => s.open)
+  const figuresNotice = useFigures3dStore((s) => s.notice)
+  const toggleFigures = () => useFigures3dStore.getState().setOpen(!figuresOpen)
+  const field = figuresOpen ? (
+    <div className="relative h-full">
+      <Figures3dView compact />
+    </div>
+  ) : (
+    <PitchStage dropTargetRef={dropTargetRef} showTrash={false} />
+  )
+  const figuresButton = (className: string) => (
+    <button
+      type="button"
+      aria-pressed={figuresOpen}
+      aria-label="3D-Figuren"
+      title={figuresOpen ? 'Zurück zum flachen Feld' : 'Übung mit echten Spielerfiguren in 3D'}
+      className={className}
+      onClick={toggleFigures}
+    >
+      🧍
+    </button>
+  )
+  const noticeBar = figuresNotice && (
+    <div role="status" className="flex items-start gap-2 bg-amber-900/90 px-3 py-2 text-xs text-amber-100">
+      <span className="flex-1">{figuresNotice}</span>
+      <button type="button" aria-label="Hinweis schließen" className="font-semibold" onClick={() => useFigures3dStore.getState().clearNotice()}>
+        ✕
+      </button>
+    </div>
+  )
 
   function enterImmersive() {
     setFieldPanel(false)
@@ -207,7 +239,11 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
   if (immersive) {
     return (
       <div className="relative h-full bg-slate-950">
-        <PitchStage dropTargetRef={dropTargetRef} showTrash={false} />
+        {field}
+        {figuresButton(
+          `absolute left-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 h-12 w-12 rounded-full text-lg text-white shadow-lg ${figuresOpen ? 'bg-emerald-600/90' : 'bg-slate-900/80'}`,
+        )}
+        {noticeBar && <div className="absolute inset-x-0 top-14 z-20">{noticeBar}</div>}
         <button
           type="button"
           aria-label="Vollbild beenden"
@@ -307,9 +343,8 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
       </header>
       {shareOpen && <ShareDialog onClose={() => setShareOpen(false)} />}
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1">
-          <PitchStage dropTargetRef={dropTargetRef} showTrash={false} />
-        </div>
+        {noticeBar}
+        <div className="min-h-0 flex-1">{field}</div>
         {fieldPanel && <FieldPanel fullWidth />}
         {notesOpen && !fieldPanel && <DrillDescriptionView onClose={() => setNotesOpen(false)} />}
       </div>
@@ -335,9 +370,10 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
         >
           ▶
         </button>
+        {figuresButton(`${figuresOpen ? buttonClass.replace('bg-slate-800', 'bg-emerald-700') : buttonClass} ml-auto`)}
         <button
           type="button"
-          className={`${buttonClass} ml-auto min-w-24 justify-center bg-emerald-700 hover:bg-emerald-600`}
+          className={`${buttonClass} min-w-24 justify-center whitespace-nowrap bg-emerald-700 hover:bg-emerald-600`}
           disabled={total <= 0}
           onClick={togglePlayback}
         >
