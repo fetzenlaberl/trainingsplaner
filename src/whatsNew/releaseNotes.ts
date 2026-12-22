@@ -10,6 +10,105 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-22c',
+    title: 'Standards und Torentstehung im Livetagging',
+    items: [
+      '⚽ Tore mit Torecke und Ort der Vorlage taggen.',
+      '🚩 Ecken, Freistöße, Elfmeter und Einwürfe mit Variante taggen.',
+      '📊 Auswertung der Standards: Varianten, Erfolgsquote und Torecken.',
+      '📚 Neuer Reiter „Standards“ mit fertigen Vorlagen als Bibliothek – ein getaggter Standard lässt sich mit einem Spielzug daraus verknüpfen.',
+    ],
+  },
+  {
+    id: '2026-12-22b',
+    title: 'Tippspiel: Expertenlink',
+    items: ['🔗 Den Expertenlink gibt es nur noch, solange noch ein Spiel offen ist – sonst kommt ein klarer Hinweis.'],
+  },
+  {
+    id: '2026-12-22',
+    title: 'Schocken: Spieler ändern',
+    items: ['🎲 Zwischen zwei Partien Spieler hinzufügen, entfernen oder tauschen – ohne den Abend neu zu starten.'],
+  },
+  {
+    id: '2026-12-21',
+    title: 'Tippspiel: keine verlorenen Tipps mehr',
+    items: [
+      '🔄 Wurde das Tippspiel auf zwei Geräten geändert, werden beide Stände zusammengeführt statt überschrieben.',
+      '📱 Tipps von Mitspielern gehen nicht mehr verloren, wenn dem Gerät das Spiel oder der Spieltag noch fehlt (Handy gegen PC).',
+    ],
+  },
+  {
+    id: '2026-12-20k',
+    title: 'Tippspiel: Rangliste für Mitspieler',
+    items: [
+      '🕐 Man sieht, wann die Ergebnisse zuletzt geholt wurden.',
+      '🏅 Spieltag-Rangliste neben der Gesamtwertung.',
+      '🎓 Der Experten-Bonus und wer den Experten schlägt, steht in der Rangliste.',
+    ],
+  },
+  {
+    id: '2026-12-20j',
+    title: 'Im Fokus: Transfer und Leistung',
+    items: [
+      '🧾 Stammdaten, Spielertyp und Profil-Links je Spieler.',
+      '🧩 Größerer Fähigkeitskatalog, auch mit Defensivverhalten.',
+      '📌 Mehrere Referenzen je Spieler.',
+      '📈 Leistungsstatistik mit Formvergleich.',
+      '🎯 Trainer-Fit und gewichtete Transfernote.',
+      '💶 Transferdaten, Status und Rangliste der Kandidaten.',
+    ],
+  },
+  {
+    id: '2026-12-20i',
+    title: 'Im Fokus: Vorlage und CSV-Import',
+    items: ['📥 Vorlage als CSV oder PDF und eigener Importknopf mit Vorschau – tolerante Spalten, Zuordnung per Auswahl.'],
+  },
+  {
+    id: '2026-12-20h',
+    title: 'Stadion und Arena in 3D',
+    items: [
+      '🏟 Stadion mit Tribüne, hoher Bande und ovaler roter Sandbahn – auch nur Bahn oder nur Banden, in Vereinsfarben.',
+      '🧱 Arena-Felder mit Fetzenlaberl.com-Banden, runder Bandenring, Bandentext frei änderbar.',
+      'Die Werte beim Neigen der 3D-Ansicht überlagern sich nicht mehr.',
+    ],
+  },
+  {
+    id: '2026-12-20g',
+    title: 'Neue Felder und Utensilien',
+    items: [
+      '🟩 Groß karierter Rasen, stehendes Hütchen, Umriss-Dummy und schräge Tore.',
+      '🗺 Sechs neue 3D-Felder.',
+    ],
+  },
+  {
+    id: '2026-12-20f',
+    title: 'Navigation',
+    items: [
+      'Neue Reihenfolge der Reiter, Schocken, Quiz und Darts unter „Teambuilding“.',
+      '➕ Knopf „Neu“ oben: eine neue Übung von jedem Reiter aus.',
+    ],
+  },
+  {
+    id: '2026-12-19i',
+    title: 'Tippspiel: Startbildschirm und Lesezeichen',
+    items: [
+      '🔖 Das Lesezeichen führt direkt ins Tippspiel.',
+      '📲 Verknüpfung am Startbildschirm öffnet direkt die Tipprunde, mit Fetzenlaberl-Bild als Symbol.',
+      '🏷 Favoriten heißen „Fetzenlaberl Tippspiel“; fehlende Ergebnisse eines offenen Spieltags werden laufend nachgefragt.',
+    ],
+  },
+  {
+    id: '2026-12-19h',
+    title: 'Pressing, Trichter und Zonen',
+    items: [
+      '🧮 Raster mit 9, 15 oder 30 Zonen, Auswahl in Gruppen.',
+      '📏 Pressing-Linien und -Zonen, defensiver Trichter mit einstellbarer Tiefe bis zur gegnerischen Torlinie, Breite, Farbe und Vorlagen (z. B. Mittellinie bis 5-m-Raum).',
+      '🧭 Halbräume, ballnah/ballfern und Funktionszonen mit einstellbarer Deckkraft.',
+      '⭕ Trainer-Zonen als verschiebbare Kreise (Klopp, Flick, Nagelsmann, Bielsa, Glasner, De Zerbi) – eigene lassen sich unter Namen speichern.',
+      'Zonen: eigener Text, Schilder überlappen nicht, Linien und Flächen verschiebbar, Linienstärke einstellbar.',
+    ],
+  },
+  {
     id: '2026-12-18k',
     title: 'Schocken über Google Drive',
     items: ['🎲 Schocken-Abende und Kasse gleichen sich jetzt über Google Drive zwischen deinen Geräten ab – der zuletzt geänderte Stand gewinnt.'],
