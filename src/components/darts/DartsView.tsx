@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useCloudRevision } from '../../cloud/cloudSync'
 import { createId } from '../../teams/match'
 import { createMatch, outName, START_OPTIONS, type DartsMatch, type DartsSettings, type OutRule, type InRule } from '../../darts/darts'
 import { loadDarts, saveDarts, type DartsData } from '../../darts/dartsStorage'
@@ -13,6 +14,14 @@ export function DartsView() {
   const [data, setData] = useState<DartsData>(() => loadDarts())
   const [tab, setTab] = useState<Tab>('game')
   const [error, setError] = useState('')
+  // After a Google Drive sync the working copy may be newer (changed on another device): take it.
+  const cloudRevision = useCloudRevision()
+  const seenRevision = useRef(cloudRevision)
+  useEffect(() => {
+    if (seenRevision.current === cloudRevision) return
+    seenRevision.current = cloudRevision
+    setData(loadDarts())
+  }, [cloudRevision])
   const [names, setNames] = useState<string | null>(null)
   const [starter, setStarter] = useState(0)
 

@@ -1,6 +1,9 @@
 import { mergeJournalData } from '../journal/journal'
 import { mergeScoutData } from '../scouting/scout'
 import { mergeTipGameData } from '../tipgame/tipMerge'
+import { mergeSchockData } from '../schocken/schockMerge'
+import { adoptDartsMirror, mergeDartsRecords, seedDartsMirror } from '../darts/dartsStorage'
+import { adoptQuizMirror, mergeQuizRecords, seedQuizMirror } from '../quiz/quizStorage'
 import { applySynced, getAll, getChangeMarks, markSyncedBase, pruneChangeMarks, SYNCED_STORES, type SyncedStore } from '../storage/db'
 import { KEEP_DELETIONS_MS, localEntries, mergeEntries, parseSyncFile, serializeSyncFile } from './merge'
 
@@ -34,11 +37,25 @@ const CONFLICT_MERGERS: Partial<Record<SyncedStore, (mine: unknown, theirs: unkn
   tipGames: mergeTipGameData,
   journal: mergeJournalData,
   scouts: mergeScoutData,
+  schocken: mergeSchockData,
+  quiz: mergeQuizRecords,
+  darts: mergeDartsRecords,
+}
+
+/**
+ * Quiz and Darts work on a copy in localStorage (mirrored into the synced store on every save):
+ * `seed` gives data from before the sync its record, `adopt` takes a newer state from Drive back.
+ */
+const LOCAL_COPIES: Partial<Record<SyncedStore, { seed: () => Promise<void>; adopt: () => Promise<void> }>> = {
+  quiz: { seed: seedQuizMirror, adopt: adoptQuizMirror },
+  darts: { seed: seedDartsMirror, adopt: adoptDartsMirror },
 }
 
 /** Syncs one store with its Drive file. */
 export async function syncStore(store: SyncedStore, remote: SyncRemote, now = Date.now()): Promise<StoreSyncResult> {
   const pruneBefore = now - KEEP_DELETIONS_MS
+  const copy = LOCAL_COPIES[store]
+  if (copy) await copy.seed().catch(() => {})
   let records = await getAll<{ id: string; updatedAt?: unknown }>(store)
   let marks = await getChangeMarks(store)
   const text = await remote.read(store)
@@ -56,7 +73,8 @@ export async function syncStore(store: SyncedStore, remote: SyncRemote, now = Da
       const b = base.get(theirs.id)
       if (!own || own.deleted || theirs.deleted || b === undefined || own.at === theirs.at || own.at <= b || theirs.at <= b) continue
       const record = mergeConflict(own.data, theirs.data, now)
-      if (record) put.push({ record, at: now })
+      // strictly newer than both versions, so the merged one also reaches the other device
+      if (record) put.push({ record, at: Math.max(now, own.at + 1, theirs.at + 1) })
     }
     if (put.length > 0) {
       await applySynced(store, put, [])
@@ -75,6 +93,7 @@ export async function syncStore(store: SyncedStore, remote: SyncRemote, now = Da
   const remove = result.removeLocal.filter((e) => untouched(e.id)).map((e) => ({ id: e.id, at: e.at }))
   await applySynced(store, put, remove)
 
+  if (copy && put.length + conflicts > 0) await copy.adopt().catch(() => {})
   if (result.uploadNeeded) await remote.write(store, serializeSyncFile(store, result.merged))
   // Both sides now have the same version of each record that was not touched meanwhile.
   if (mergeConflict) await markSyncedBase(store, result.merged.filter((e) => !e.deleted && untouched(e.id)).map((e) => ({ id: e.id, at: e.at })))

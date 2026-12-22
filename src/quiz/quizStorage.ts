@@ -1,7 +1,9 @@
 import type { Estimate, PubQuiz, QuizQuestion } from './quiz'
 import { estimatesFrom, questionKey } from './quizImport'
+import { mirrorSave, readMirror, recordTime, seedMirror } from '../storage/localMirror'
 
-// Quiz data stays on this device (localStorage): own questions, best results, a running pub quiz.
+// Quiz data: own questions, best results, a running pub quiz. The working copy is in localStorage;
+// every save is mirrored for the Google Drive sync (`src/storage/localMirror.ts`).
 const KEY = 'trainingsplaner-quiz'
 
 export interface QuizData {
@@ -78,8 +80,46 @@ export function mergeQuiz(here: QuizData, backup: QuizData): QuizData {
 export function saveQuiz(d: QuizData): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(d))
+    mirrorSave('quiz', d)
     return true
   } catch {
     return false
   }
+}
+
+/** Sync, first run: data from before the sync existed gets its mirror record. */
+export async function seedQuizMirror(): Promise<void> {
+  const d = loadQuiz()
+  if (hasQuizData(d)) await seedMirror('quiz', d)
+}
+
+/** Sync, after Drive brought a newer state: it becomes the working copy. */
+export async function adoptQuizMirror(): Promise<void> {
+  const data = await readMirror('quiz')
+  if (data !== undefined) localStorage.setItem(KEY, JSON.stringify(quizFromData(data)))
+}
+
+/**
+ * Two devices changed the quiz data since they last agreed: nothing entered on either is lost.
+ * The newer state wins for single values (running pub quiz, last teams); own questions and estimate
+ * questions are joined, the better best result counts.
+ */
+export function mergeQuizRecords(mine: unknown, theirs: unknown, now: number): unknown | null {
+  const a = quizFromData((mine as { data?: unknown } | null)?.data)
+  const b = quizFromData((theirs as { data?: unknown } | null)?.data)
+  const [n, o] = recordTime(mine) >= recordTime(theirs) ? [a, b] : [b, a]
+  const ids = new Set(n.own.map((q) => q.id))
+  const known = new Set((n.estimates ?? []).map((e) => questionKey(e.q)))
+  const estimates = [...(n.estimates ?? []), ...(o.estimates ?? []).filter((e) => !known.has(questionKey(e.q)))]
+  const best: Record<string, number> = { ...o.best }
+  for (const [k, v] of Object.entries(n.best)) best[k] = Math.max(v, best[k] ?? 0)
+  const merged: QuizData = {
+    own: [...n.own, ...o.own.filter((q) => !ids.has(q.id))],
+    ...(estimates.length ? { estimates } : {}),
+    best,
+    recent: n.recent.length ? n.recent : o.recent,
+    lastTeams: n.lastTeams.length ? n.lastTeams : o.lastTeams,
+    pub: n.pub,
+  }
+  return { id: 'main', data: merged, updatedAt: now }
 }
