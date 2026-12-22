@@ -1,6 +1,8 @@
 import { DEFAULT_SETTINGS, type DartsMatch, type DartsSettings } from './darts'
+import { mirrorSave, readMirror, recordTime, seedMirror } from '../storage/localMirror'
 
-// Darts data stays on this device (localStorage): the running match and the last finished ones.
+// Darts data: the running match and the last finished ones. The working copy is in localStorage;
+// every save is mirrored for the Google Drive sync (`src/storage/localMirror.ts`).
 const KEY = 'trainingsplaner-darts'
 
 export interface DartsData {
@@ -56,8 +58,35 @@ export function mergeDarts(here: DartsData, backup: DartsData): DartsData {
 export function saveDarts(d: DartsData): boolean {
   try {
     localStorage.setItem(KEY, JSON.stringify(d))
+    mirrorSave('darts', d)
     return true
   } catch {
     return false
   }
+}
+
+/** Sync, first run: data from before the sync existed gets its mirror record. */
+export async function seedDartsMirror(): Promise<void> {
+  const d = loadDarts()
+  if (hasDartsData(d)) await seedMirror('darts', d)
+}
+
+/** Sync, after Drive brought a newer state: it becomes the working copy. */
+export async function adoptDartsMirror(): Promise<void> {
+  const data = await readMirror('darts')
+  if (data !== undefined) localStorage.setItem(KEY, JSON.stringify(dartsFromData(data)))
+}
+
+/**
+ * Two devices changed the darts data since they last agreed: finished matches are joined (newest
+ * first, at most 30), the newer state wins for the running match, players and settings.
+ */
+export function mergeDartsRecords(mine: unknown, theirs: unknown, now: number): unknown | null {
+  const a = dartsFromData((mine as { data?: unknown } | null)?.data)
+  const b = dartsFromData((theirs as { data?: unknown } | null)?.data)
+  const [n, o] = recordTime(mine) >= recordTime(theirs) ? [a, b] : [b, a]
+  const ids = new Set(n.past.map((m) => m.id))
+  const past = [...n.past, ...o.past.filter((m) => !ids.has(m.id) && m.id !== n.match?.id)].sort((x, y) => y.createdAt - x.createdAt).slice(0, 30)
+  const merged: DartsData = { match: n.match, past, lastPlayers: n.lastPlayers.length ? n.lastPlayers : o.lastPlayers, settings: n.settings }
+  return { id: 'main', data: merged, updatedAt: now }
 }

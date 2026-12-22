@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useCloudRevision } from '../../cloud/cloudSync'
 import { BUILT_IN } from '../../quiz/questions'
 import { loadQuiz, saveQuiz, type QuizData } from '../../quiz/quizStorage'
 import { QuizOwn } from './QuizOwn'
@@ -17,6 +18,14 @@ export function QuizView() {
   const [data, setData] = useState<QuizData>(() => loadQuiz())
   const [tab, setTab] = useState<Tab>(() => (loadQuiz().pub ? 'pub' : 'solo'))
   const [error, setError] = useState('')
+  // After a Google Drive sync the working copy may be newer (changed on another device): take it.
+  const cloudRevision = useCloudRevision()
+  const seenRevision = useRef(cloudRevision)
+  useEffect(() => {
+    if (seenRevision.current === cloudRevision) return
+    seenRevision.current = cloudRevision
+    setData(loadQuiz())
+  }, [cloudRevision])
 
   function update(change: (d: QuizData) => QuizData) {
     setData((d) => {
