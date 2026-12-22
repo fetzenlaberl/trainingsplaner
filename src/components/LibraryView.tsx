@@ -50,6 +50,7 @@ import { listSessions } from '../sessions/sessionDb'
 import { listSeries } from '../library/seriesDb'
 import { seriesOfEntry, stepLabel, type DrillSeries } from '../library/series'
 import { SeriesPanel } from './SeriesPanel'
+import { SetPiecePanel } from './SetPiecePanel'
 import { BackupReminder } from './BackupReminder'
 import { useBackupDialog } from '../library/backupDialogStore'
 import type { Category, DrillArea } from '../model/types'
@@ -82,6 +83,8 @@ export function LibraryView() {
   const [area, setArea] = useState<DrillArea | null>(null)
   /** Tab "Reihen" instead of the drill list */
   const [seriesMode, setSeriesMode] = useState(false)
+  /** Tab "Standards" (set pieces) instead of the drill list */
+  const [standardsMode, setStandardsMode] = useState(false)
   const [seriesList, setSeriesList] = useState<DrillSeries[]>([])
   /** Series to open when the tab is shown from a card's hint */
   const [seriesFocus, setSeriesFocus] = useState<string | null>(null)
@@ -261,13 +264,14 @@ export function LibraryView() {
             key={label}
             type="button"
             role="tab"
-            aria-selected={!seriesMode && area === key}
+            aria-selected={!seriesMode && !standardsMode && area === key}
             onClick={() => {
               setArea(key)
               setSeriesMode(false)
+              setStandardsMode(false)
             }}
             className={`shrink-0 rounded-t-md px-4 py-2 text-sm font-semibold whitespace-nowrap ${
-              !seriesMode && area === key ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+              !seriesMode && !standardsMode && area === key ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
             }`}
           >
             {label}
@@ -280,6 +284,7 @@ export function LibraryView() {
           onClick={() => {
             setSeriesFocus(null)
             setSeriesMode(true)
+            setStandardsMode(false)
           }}
           title="Übungen in einer festen Reihenfolge, vom Leichten zum Schweren"
           className={`shrink-0 rounded-t-md px-4 py-2 text-sm font-semibold whitespace-nowrap ${
@@ -288,9 +293,25 @@ export function LibraryView() {
         >
           📚 Reihen
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={standardsMode}
+          onClick={() => {
+            setStandardsMode(true)
+            setSeriesMode(false)
+          }}
+          title="Ecken, Freistöße, Einwürfe: Spielzüge mit dem Schlagwort „Standard“"
+          className={`shrink-0 rounded-t-md px-4 py-2 text-sm font-semibold whitespace-nowrap ${
+            standardsMode ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'
+          }`}
+        >
+          ⚽ Standards
+        </button>
       </div>
       {seriesMode && <SeriesPanel key={seriesFocus ?? ''} entries={entries ?? []} sessions={sessions} initialOpenId={seriesFocus} onChanged={setSeriesList} onLibraryChanged={() => void reload()} />}
-      {!seriesMode && (
+      {standardsMode && <SetPiecePanel entries={entries ?? []} onOpen={handleOpen} onLibraryChanged={() => void reload()} />}
+      {!seriesMode && !standardsMode && (
       <>
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-700 bg-slate-900 px-4 py-2">
         <input
