@@ -15,7 +15,8 @@ export const MAX_HISTORY = 200
 /** Changes of the same field within this time are one entry (typing, tapping through marks). */
 export const MERGE_MS = 10 * 60 * 1000
 
-const CRITERIA = AREAS.flatMap((a) => a.criteria)
+// read lazily: scout.ts imports this file, so AREAS does not exist yet while this file is loaded
+const criteria = () => AREAS.flatMap((a) => a.criteria)
 const statusName = (key: string) => STATUSES.find((s) => s.key === key)?.name ?? key
 const mark = (n: number | undefined) => (n ? String(n) : '–')
 
@@ -36,7 +37,7 @@ export function diffScout(prev: ScoutPlayer, next: ScoutPlayer): Omit<ScoutChang
   add('Positionen', positionList(prev.positions), positionList(next.positions))
   if (prev.availability !== next.availability) add('Vertrag / Verfügbarkeit', '', 'geändert')
   if (prev.contact !== next.contact) add('Kontakt', '', 'geändert')
-  for (const c of CRITERIA) add(c.name, mark(prev.ratings[c.key]), mark(next.ratings[c.key]))
+  for (const c of criteria()) add(c.name, mark(prev.ratings[c.key]), mark(next.ratings[c.key]))
   return out
 }
 
