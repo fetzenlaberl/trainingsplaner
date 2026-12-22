@@ -6,6 +6,7 @@ import { cleanCode, codeFromHash, HASH_KEY, loadJoined, memberGame, saveJoined, 
 import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
 import { expertDayPoints, expertNameOf } from '../../tipgame/tipExpert'
 import { competitionColor, competitionOf, currentDay, jokerOf, kickoffText, matchPoints, maxMatchPoints, started, type Score, type TipGame } from '../../tipgame/tipGame'
+import { quickAvailable, quickTips } from '../../tipgame/tipQuick'
 import { inputClass } from '../ui'
 import { teamPlace } from '../../tipgame/fixtures'
 import { CompetitionChip, PlaceTag, ScoreInput, TeamBadge, useTables } from './TipParts'
@@ -374,6 +375,24 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
     queue((p) => (p.tips[matchId] = score))
   }
 
+  /** "Quicktipp": random tips for the open matches of the day without a tip (one batch, saved like normal tips). */
+  function quickTip(day: TipGame['days'][number]) {
+    if (!game) return
+    const t = quickTips(game, day, joined.player, nowText())
+    const ids = Object.keys(t)
+    if (!ids.length) {
+      setNotice('Keine offenen Spiele ohne Tipp.')
+      return
+    }
+    const tips = { ...game.tips }
+    for (const id of ids) tips[id] = { [joined.player]: t[id] }
+    setGame({ ...game, tips })
+    queue((p) => {
+      for (const id of ids) p.tips[id] = t[id]
+    })
+    setNotice(`🎲 Quicktipp: ${ids.length} Spiele getippt – du kannst sie noch ändern.`)
+  }
+
   function setJoker(day: string, matchId: string | null) {
     if (!game) return
     const jokers = { ...(game.jokers ?? {}) }
@@ -475,6 +494,11 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
               ›
             </button>
           </div>
+          {quickAvailable(game, day.id) && day.matches.some((m) => !game.tips[m.id]?.[joined.player] && !started(m, now)) && (
+            <button type="button" className="min-h-11 rounded-xl bg-slate-800 text-sm font-semibold text-white hover:bg-slate-700" onClick={() => quickTip(day)} title="Alle offenen Spiele zufällig tippen">
+              🎲 Quicktipp (offene Spiele zufällig tippen)
+            </button>
+          )}
           <ul className="flex flex-col gap-2">
             {day.matches.map((m) => {
               const locked = started(m, now)

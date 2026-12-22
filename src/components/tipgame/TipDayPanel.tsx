@@ -4,6 +4,7 @@ import { tipPoints, competitionColor, competitionOf, competitions, dayPoints, da
 import { buttonClass, dangerButtonClass, inputClass, toggleButtonClass } from '../ui'
 import { TipDayImage } from './TipDayImage'
 import { TipRepliesDialog, TipResultsDialog, TipSendDialog } from './TipDialogs'
+import { quickAvailable, quickOpenMatches, withQuickTips } from '../../tipgame/tipQuick'
 import { pointsClass, scoreText } from '../../tipgame/tipFormat'
 import { CompetitionChip, PlaceTag, ScoreInput, TeamBadge, TeamName, useTables } from './TipParts'
 import { expertNameOf } from '../../tipgame/tipExpert'
@@ -360,6 +361,21 @@ export function TipDayPanel({ game, dayId, onDay, onChange }: { game: TipGame; d
       <section aria-label="Tipps eintragen" className="rounded-xl border border-slate-700 bg-slate-900">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 px-3 py-2">
           <h3 className="flex-1 text-sm font-semibold text-white">Tipps eintragen</h3>
+          {quickAvailable(game, day.id) && player && (
+            <button
+              type="button"
+              className={buttonClass}
+              disabled={quickOpenMatches(game, day, player.id, now).length === 0}
+              onClick={() => {
+                const r = withQuickTips(game, day, player.id, nowText(), clock())
+                if (r.count) onChange(r.game, true)
+                setNotice(r.count ? `🎲 Quicktipp für ${player.name}: ${r.count} offene Spiele getippt. Oben „↶ Rückgängig“ nimmt es zurück.` : 'Keine offenen Spiele ohne Tipp.')
+              }}
+              title="Alle offenen Spiele ohne Tipp zufällig tippen (schon abgegebene Tipps und angepfiffene Spiele bleiben)"
+            >
+              🎲 Quicktipp
+            </button>
+          )}
           <button type="button" className={buttonClass} disabled={day.matches.length === 0} onClick={() => setDialog('send')} title="Link/QR-Code für die Mitspieler, Nachricht an die Gruppe, Erinnerung">
             📤 Tippschein
           </button>
