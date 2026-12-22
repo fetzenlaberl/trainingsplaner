@@ -91,10 +91,10 @@ describe('sync with Drive', () => {
     expect(result.removed).toBe(1)
   })
 
-  it('leaves squad, match reports and journal out', async () => {
+  it('leaves squad, match reports and attendance out', async () => {
     const drive = fakeDrive()
     await putAll('teams', [{ id: 't' }])
-    await putAll('journal', [{ id: 'j' }])
+    await putAll('attendance', [{ id: 'j' }])
     await putAll('matches', [{ id: 'm' }])
     await syncAll(drive.remote)
     expect([...drive.files.values()].join('')).not.toMatch(/"id":"(t|j|m)"/)
@@ -172,5 +172,59 @@ describe('same tip game changed on two devices', () => {
     const r = await syncStore('tipGames', drive.remote)
     expect(r.merged).toBe(0)
     expect(r.sent).toBe(true)
+  })
+})
+
+describe('journal and players in focus', () => {
+  const wait = () => new Promise((r) => setTimeout(r, 5))
+
+  it('merges a journal entry edited on two devices without losing text', async () => {
+    const { createJournalEntry, editJournalEntry, JOURNAL_MERGE_MARK } = await import('../journal/journal')
+    const { listJournal, putJournalEntry } = await import('../journal/journalDb')
+    const drive = fakeDrive()
+    const entry = createJournalEntry(1000, { title: 'Idee', text: 'Anfang', tags: ['Idee'] })
+    await putJournalEntry(entry)
+    await syncStore('journal', drive.remote)
+    await otherDevice()
+    await syncStore('journal', drive.remote)
+    expect((await listJournal())[0].text).toBe('Anfang')
+    await wait()
+
+    // device A (Drive) edits, then device B edits the old state later
+    const { serializeSyncFile } = await import('./merge')
+    const fromA = editJournalEntry(entry, { text: 'Anfang\nvon A', tags: ['Idee', 'Taktik'] }, Date.now())
+    drive.files.set('journal', serializeSyncFile('journal', [{ id: entry.id, at: Date.now(), data: fromA }]))
+    await wait()
+    await putJournalEntry(editJournalEntry((await listJournal())[0], { text: 'Anfang\nvon B' }, Date.now()))
+    const r = await syncStore('journal', drive.remote)
+    expect(r.merged).toBe(1)
+    const merged = (await listJournal())[0]
+    expect(merged.text).toContain('von B')
+    expect(merged.text).toContain('von A')
+    expect(merged.text).toContain(JOURNAL_MERGE_MARK)
+    expect(merged.tags.sort()).toEqual(['Idee', 'Taktik'])
+  })
+
+  it('merges a player in focus: reports of both devices stay', async () => {
+    const { createScout, createReport } = await import('../scouting/scout')
+    const { listScouts, putScouts } = await import('../scouting/scoutDb')
+    const drive = fakeDrive()
+    const base = { ...createScout('s1', 1000), name: 'Max' }
+    await putScouts([base])
+    await syncStore('scouts', drive.remote)
+    await otherDevice()
+    await syncStore('scouts', drive.remote)
+    await wait()
+
+    const { serializeSyncFile } = await import('./merge')
+    const fromA = { ...base, reports: [createReport('rA', '2026-12-01', null)], updatedAt: Date.now() }
+    drive.files.set('scouts', serializeSyncFile('scouts', [{ id: 's1', at: Date.now(), data: fromA }]))
+    await wait()
+    await putScouts([{ ...(await listScouts())[0], reports: [createReport('rB', '2026-12-02', null)], club: 'FC B', updatedAt: Date.now() }])
+    const r = await syncStore('scouts', drive.remote)
+    expect(r.merged).toBe(1)
+    const player = (await listScouts())[0]
+    expect((player.reports ?? []).map((x) => x.id).sort()).toEqual(['rA', 'rB'])
+    expect(player.club).toBe('FC B')
   })
 })

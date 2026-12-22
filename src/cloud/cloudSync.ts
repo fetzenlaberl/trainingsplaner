@@ -51,7 +51,7 @@ export function cloudStatusText(state: Pick<CloudState, 'status' | 'lastSync' | 
   const text = baseStatusText(state, now)
   const n = state.mergedCount ?? 0
   if (state.status !== 'idle' || n === 0) return text
-  return `${text} – ${n === 1 ? '1 Tippspiel war auf zwei Geräten geändert und wurde zusammengeführt' : `${n} Tippspiele waren auf zwei Geräten geändert und wurden zusammengeführt`}`
+  return `${text} – ${n === 1 ? '1 Eintrag war auf zwei Geräten geändert und wurde zusammengeführt' : `${n} Einträge waren auf zwei Geräten geändert und wurden zusammengeführt`}`
 }
 
 function baseStatusText(state: Pick<CloudState, 'status' | 'lastSync' | 'message'>, now: number): string {
@@ -165,9 +165,9 @@ export async function syncNow(): Promise<void> {
 
 /** What is stored where; shown before connecting. */
 export const CLOUD_NOTICE =
-  'Bibliothek, Einheiten, Wochenplan, Saisonplanung, Designs, Hefte, Seitenvorlagen, Tippspiele und Schocken (Abende und Kasse) werden zusätzlich in einem versteckten App-Ordner ' +
+  'Bibliothek, Einheiten, Wochenplan, Saisonplanung, Designs, Hefte, Seitenvorlagen, Tippspiele, Schocken (Abende und Kasse), Journal und „Im Fokus“ (auch Fotos) werden zusätzlich in einem versteckten App-Ordner ' +
   'deines eigenen Google Drive gespeichert. Nur diese App sieht den Ordner, sie sieht keine anderen Dateien. ' +
-  'Kader, Spielberichte, Anwesenheit und Journal bleiben nur auf dem Gerät. Es gibt keinen eigenen Server; ' +
+  'Kader, Spielberichte und Anwesenheit bleiben nur auf dem Gerät. Es gibt keinen eigenen Server; ' +
   'für die Daten in Drive gelten die Regeln von Google.'
 
 /** Stops syncing on this device. The data here and in Drive stay; Google's access is withdrawn. */

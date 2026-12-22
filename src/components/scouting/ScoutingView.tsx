@@ -19,6 +19,7 @@ import {
   type ScoutPlayer,
   type ScoutSort,
 } from '../../scouting/scout'
+import { useCloudRevision } from '../../cloud/cloudSync'
 import { deleteScout, listScouts, putScouts } from '../../scouting/scoutDb'
 import { buttonClass, inputClass } from '../ui'
 import { ScoutEditor } from './ScoutEditor'
@@ -110,6 +111,7 @@ function ScoutCard({ p, today, active, onOpen }: { p: ScoutPlayer; today: string
 /** "🔭 Spieler im Fokus": players of other clubs for possible transfers, only on this device. */
 export function ScoutingView() {
   const phone = useIsPhone()
+  const cloudRevision = useCloudRevision()
   const [players, setPlayers] = useState<ScoutPlayer[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -166,7 +168,8 @@ export function ScoutingView() {
     return () => {
       cancelled = true
     }
-  }, [])
+    // reload when the Google Drive sync brought players from another device
+  }, [cloudRevision])
 
   function save(next: ScoutPlayer) {
     setPlayers((list) => [...(list ?? []).filter((p) => p.id !== next.id), next])

@@ -22,6 +22,7 @@ import {
   toggleTag,
   type JournalEntry,
 } from '../journal/journal'
+import { useCloudRevision } from '../cloud/cloudSync'
 import { deleteJournalEntry, listJournal, putJournalEntries, putJournalEntry } from '../journal/journalDb'
 import { exportJournalPdf } from '../journal/journalPdf'
 import { fileNameFromTitle } from '../model/serialize'
@@ -38,6 +39,7 @@ const chipClass = (active: boolean) =>
 
 /** Journal: thoughts and ideas as free text entries, with tags, search, import and export. */
 export function JournalView() {
+  const cloudRevision = useCloudRevision()
   const [entries, setEntries] = useState<JournalEntry[] | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   useJump(['journal'], entries !== null, (t) => setSelectedId(t.id))
@@ -94,7 +96,8 @@ export function JournalView() {
       window.removeEventListener('beforeunload', flush)
       flush()
     }
-  }, [flush])
+    // reload when the Google Drive sync brought entries from another device
+  }, [flush, cloudRevision])
 
   const selected = entries?.find((e) => e.id === selectedId) ?? null
 

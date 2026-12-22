@@ -1,3 +1,5 @@
+import { mergeJournalData } from '../journal/journal'
+import { mergeScoutData } from '../scouting/scout'
 import { mergeTipGameData } from '../tipgame/tipMerge'
 import { applySynced, getAll, getChangeMarks, markSyncedBase, pruneChangeMarks, SYNCED_STORES, type SyncedStore } from '../storage/db'
 import { KEEP_DELETIONS_MS, localEntries, mergeEntries, parseSyncFile, serializeSyncFile } from './merge'
@@ -30,6 +32,8 @@ export interface StoreSyncResult {
  */
 const CONFLICT_MERGERS: Partial<Record<SyncedStore, (mine: unknown, theirs: unknown, now: number) => unknown | null>> = {
   tipGames: mergeTipGameData,
+  journal: mergeJournalData,
+  scouts: mergeScoutData,
 }
 
 /** Syncs one store with its Drive file. */
