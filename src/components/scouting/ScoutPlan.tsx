@@ -5,8 +5,10 @@ import { STATUSES, type ScoutPlayer } from '../../scouting/scout'
 import { squadPlan, type ProfileKey, type Weights } from '../../scouting/scoutFit'
 import { inputClass } from '../ui'
 import { MarkBadge } from './ScoutParts'
+import { ScoutPlanPitch } from './ScoutPlanPitch'
 
 const TEAM_KEY = 'trainingsplaner.scoutPlanTeam'
+const VIEW_KEY = 'trainingsplaner.scoutPlanView'
 
 /** Squad planning: per position profile the own players and the candidates in focus. */
 export function ScoutPlan({ players, weights, onOpen }: { players: ScoutPlayer[]; weights: Partial<Record<ProfileKey, Weights>>; onOpen: (id: string) => void }) {
@@ -26,6 +28,7 @@ export function ScoutPlan({ players, weights, onOpen }: { players: ScoutPlayer[]
   }, [])
   const team = teams.find((t) => t.id === teamId) ?? teams[0] ?? null
   const rows = squadPlan(team, players, weights)
+  const [view, setView] = useState<'pitch' | 'table'>(() => (localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'pitch'))
 
   return (
     <div className="flex flex-col gap-3">
@@ -47,7 +50,24 @@ export function ScoutPlan({ players, weights, onOpen }: { players: ScoutPlayer[]
           ))}
         </select>
       </label>
-      <div className="overflow-x-auto rounded-xl border border-slate-700 bg-slate-900">
+      <div role="group" aria-label="Ansicht" className="flex gap-1">
+        {(['pitch', 'table'] as const).map((v) => (
+          <button
+            key={v}
+            type="button"
+            aria-pressed={view === v}
+            onClick={() => {
+              setView(v)
+              localStorage.setItem(VIEW_KEY, v)
+            }}
+            className={`rounded-md px-3 py-1.5 text-xs font-semibold ${view === v ? 'bg-emerald-700 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
+          >
+            {v === 'pitch' ? '⚽ Spielfeld' : '☰ Tabelle'}
+          </button>
+        ))}
+      </div>
+      {view === 'pitch' && <ScoutPlanPitch team={team} players={players} weights={weights} onOpen={onOpen} />}
+      <div className={`overflow-x-auto rounded-xl border border-slate-700 bg-slate-900 ${view === 'pitch' ? 'hidden' : ''}`}>
         <table className="w-full text-sm text-slate-200">
           <thead className="text-xs text-slate-400">
             <tr>
