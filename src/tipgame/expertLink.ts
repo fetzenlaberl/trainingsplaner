@@ -62,6 +62,21 @@ export function expertMessage(game: TipGame, link: string, expires: string, dayN
   ].join('\n')
 }
 
+/** Subject line of the e-mail to the expert. */
+export function expertMailSubject(game: TipGame, dayName?: string): string {
+  return `Expertentipp – ${game.name}${game.season ? ` ${game.season}` : ''}${dayName ? ` (${dayName})` : ''}`
+}
+
+/**
+ * "mailto:" address that opens the mail program with subject and text (name, link, "bis …") ready.
+ * `to` is optional; subject and body are URL-encoded (the link contains "?" and "#"), line breaks as CRLF.
+ */
+export function expertMailto(game: TipGame, link: string, expires: string, dayName?: string, to = ''): string {
+  const body = expertMessage(game, link, expires, dayName).replace(/\n/g, '\r\n')
+  const address = to.trim() ? encodeURIComponent(to.trim()).replace(/%40/g, '@') : ''
+  return `mailto:${address}?subject=${encodeURIComponent(expertMailSubject(game, dayName))}&body=${encodeURIComponent(body)}`
+}
+
 // ---------------------------------------------------------------- game master: fetch tips
 
 export interface ExpertPull {

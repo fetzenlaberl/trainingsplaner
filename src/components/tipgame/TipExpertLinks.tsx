@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { applyExpertPull, expertLink, expertMessage, expiryText, linkState, openMatchCount, reportExpertPull, type ExpertLinkInfo, type ExpertPull } from '../../tipgame/expertLink'
+import { applyExpertPull, expertLink, expertMailto, expertMessage, expiryText, linkState, openMatchCount, reportExpertPull, type ExpertLinkInfo, type ExpertPull } from '../../tipgame/expertLink'
 import { OnlineError, rpc } from '../../tipgame/onlineApi'
 import { withExpertOn } from '../../tipgame/tipExpert'
 import type { TipGame } from '../../tipgame/tipGame'
@@ -114,10 +114,10 @@ export function TipExpertLinks({ game, onChange }: { game: TipGame; onChange: (g
     }
   }
 
-  async function copy(text: string) {
+  async function copy(text: string, ok = '✓ Link kopiert.') {
     try {
       await navigator.clipboard.writeText(text)
-      setNotice('✓ Link kopiert.')
+      setNotice(ok)
     } catch {
       setNotice('Kopieren ging nicht.')
     }
@@ -162,7 +162,17 @@ export function TipExpertLinks({ game, onChange }: { game: TipGame; onChange: (g
             <div className="flex flex-col gap-1 rounded-lg bg-slate-900 p-2 text-xs text-slate-300">
               <p className="break-all">{fresh.link}</p>
               <p className="text-slate-400">Den Link siehst du nur jetzt – danach kannst du ihn nur noch zurückziehen und einen neuen machen.</p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
+                <a
+                  className={buttonClass}
+                  href={expertMailto(game, fresh.link, fresh.expires, days.find((d) => d.id === day)?.name)}
+                  onClick={() => setNotice('✉ Dein Mailprogramm sollte sich öffnen. Falls nicht: „📋 Text kopieren“ und selbst einfügen.')}
+                >
+                  ✉ Per E-Mail senden
+                </a>
+                <button type="button" className={buttonClass} onClick={() => void copy(fresh.text, '✓ Text kopiert.')}>
+                  📋 Text kopieren
+                </button>
                 <button type="button" className={buttonClass} onClick={() => setMessage(fresh.text)}>
                   💬 Nachricht an den Experten
                 </button>
