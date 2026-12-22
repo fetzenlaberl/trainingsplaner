@@ -15,7 +15,7 @@ const seq = (...values: number[]) => {
 }
 
 describe('throwing in the app', () => {
-  it('takes the starter as first and lets the starter set the limit', () => {
+  it('gives every player three throws, whatever the starter did', () => {
     const e = start()
     let r = startRound(e, DEFAULT_DICE_RULES)
     expect([r.order[0], r.limit]).toEqual([pid(e, 'Anna'), 3])
@@ -23,16 +23,28 @@ describe('throwing in the app', () => {
     expect(currentTurn(r)!.served).toBe(true)
     r = roll(r, [false, false, false], seq(5, 5, 3))
     r = finishTurn(r)
-    expect([r.index, r.limit]).toEqual([1, 2])
+    expect([r.index, r.limit]).toEqual([1, 3])
     r = roll(r, [], seq(1, 2, 3))
     r = roll(r, [true, false, false], seq(1, 1))
-    expect(currentTurn(r)?.playerId).toBe(pid(e, 'Cem'))
+    expect(r.index).toBe(1)
+    r = roll(r, [], seq(1, 1))
     expect(r.turns[1]).toMatchObject({
       dice: [1, 1, 1],
-      throws: 2,
+      throws: 3,
       done: true,
       served: false,
     })
+  })
+
+  it('lets the player take all dice again in the 2nd and 3rd throw', () => {
+    const e = start()
+    let r = startRound(e, DEFAULT_DICE_RULES)
+    r = roll(r, [], seq(1, 4, 6))
+    r = roll(r, [true, false, false], seq(2, 3))
+    expect(currentTurn(r)).toMatchObject({ dice: [1, 2, 3], kept: [true, false, false] })
+    expect(canKeep(r, 0)).toBe(true)
+    const all = roll(r, [false, false, false], seq(5, 5, 5))
+    expect(all.turns[0]).toMatchObject({ dice: [5, 5, 5], kept: [false, false, false], throws: 3, served: true })
   })
 
   it('keeps dice aside for the rest of the turn and checks the keep rule', () => {
@@ -43,7 +55,8 @@ describe('throwing in the app', () => {
     expect(() => roll(r, [false, true, false], seq(2, 2))).toThrow(SchockError)
     r = roll(r, [true, false, false], seq(1, 5))
     expect(currentTurn(r)!.dice).toEqual([1, 1, 5])
-    expect(roll(r, [false, true, false], seq(3)).turns[0].dice).toEqual([1, 1, 3])
+    expect(roll(r, [true, true, false], seq(3)).turns[0].dice).toEqual([1, 1, 3])
+    expect(roll(r, [], seq(3, 3)).turns[0].dice).toEqual([1, 3, 3])
   })
 
   it('turns two sixes into a one and three sixes into two ones, then a throw is a must', () => {
@@ -89,8 +102,8 @@ describe('throwing in the app', () => {
     let r = startRound(e, DEFAULT_DICE_RULES)
     r = roll(r, [], seq(1, 1, 6))
     r = finishTurn(r)
-    r = roll(r, [], seq(6, 5, 2))
-    r = roll(r, [], seq(4, 5, 6))
+    r = finishTurn(roll(r, [], seq(6, 5, 2)))
+    r = finishTurn(roll(r, [], seq(4, 5, 6)))
     expect(() => previewDiceRound(e, r, 2)).not.toThrow()
     e = { ...e, diceRound: revealRound(r) }
     expect(previewDiceRound(e, r, 2)).toBe('Ben bekommt 6 Scheiben aus der Mitte.')
@@ -105,8 +118,8 @@ describe('throwing in the app', () => {
     const e = start()
     let r = startRound(e, DEFAULT_DICE_RULES)
     r = finishTurn(roll(r, [], seq(6, 4, 2)))
-    r = roll(r, [], seq(2, 4, 6))
-    r = roll(r, [], seq(5, 5, 6))
+    r = finishTurn(roll(r, [], seq(2, 4, 6)))
+    r = finishTurn(roll(r, [], seq(5, 5, 6)))
     expect(roundThrows(r).map((t) => t.roll)).toEqual(['642', '642', '655'])
     const booked = bookDiceRound({ ...e, diceRound: r }, 2, id)
     expect(booked.players.map((p) => p.discs)).toEqual([0, 1, 0])

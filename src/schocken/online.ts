@@ -237,8 +237,8 @@ export function roundRequest(e: Evening, rules: DiceRules): { order: string[]; l
 /** Dice that may be put aside now (same rule as canKeep in dice.ts, for a round from the server). */
 export function canKeepOnline(r: OnlineRound, i: number): boolean {
   const t = r.turns[r.index]
-  if (!t || t.done || t.throws === 0 || t.throws >= r.limit || t.kept[i]) return false
-  return r.rules.keep === 'any' || t.dice[i] === 1
+  if (!t || t.done || t.throws === 0 || t.throws >= r.limit) return false
+  return t.kept[i] || r.rules.keep === 'any' || t.dice[i] === 1
 }
 
 /** How many sixes can be turned now (0 = none). */
