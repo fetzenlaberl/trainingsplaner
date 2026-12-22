@@ -8,7 +8,7 @@ import { MIN_ALPHA, currentScene, contentOf, recorded, editAllScenes, updateItem
 import type { DrillState } from './drillStore'
 
 /** Size, color, kit, highlight, opacity and fixing: everything that applies in every scene. */
-export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'resizeItems' | 'setItemsColor' | 'setItemsKit' | 'setElementsColor' | 'setLocked' | 'applyToAllScenes' | 'setAlphaLive' | 'setItemSize' | 'setItemColor' | 'setTextBoxStyle' | 'setTextBoxStyleLive' | 'setItemHighlight' | 'setAllItemSizes' | 'setItemsRim' | 'setItemsSpot' | 'setItemsGlowColor'> {
+export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'resizeItems' | 'setItemsColor' | 'setItemsKit' | 'setElementsColor' | 'setLocked' | 'applyToAllScenes' | 'setAlphaLive' | 'setItemSize' | 'setItemColor' | 'setTextBoxStyle' | 'setTextBoxStyleLive' | 'setItemHighlight' | 'setAllItemSizes' | 'setItemsRim' | 'setItemsSpot' | 'setItemsGlowColor' | 'setItemsGlowLook'> {
   return {
   resizeItems: (ids, step) =>
     set((s) => {
@@ -195,6 +195,31 @@ export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 're
           if (!ids.includes(item.id)) return item
           const { glowColor: _old, ...rest } = item
           return glowColor ? { ...rest, glowColor, highlight: true } : { ...rest, highlight: true }
+        }),
+      })),
+    })),
+  setItemsGlowLook: (ids, look) =>
+    set((s) => ({
+      ...recorded(s),
+      // In every scene, like the highlight itself; usual values are left out so files stay as before.
+      scenes: editAllScenes(s, (scene) => ({
+        items: scene.items.map((item) => {
+          if (!ids.includes(item.id)) return item
+          const next = { ...item, highlight: true }
+          if (look.style !== undefined) {
+            if (look.style === 'ring') delete next.glowStyle
+            else next.glowStyle = look.style
+          }
+          if (look.size !== undefined) {
+            const v = Math.round(Math.min(3, Math.max(0.5, look.size)) * 100) / 100
+            if (v === 1) delete next.glowSize
+            else next.glowSize = v
+          }
+          if (look.shade !== undefined) {
+            if (look.shade <= 0) delete next.glowShade
+            else next.glowShade = Math.round(Math.min(1, Math.max(0.1, look.shade)) * 100) / 100
+          }
+          return next
         }),
       })),
     })),

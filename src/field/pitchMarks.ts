@@ -44,7 +44,35 @@ export const MARK_WEIGHTS: { value: number; label: string }[] = [
   { value: 1.5, label: 'Dick' },
   { value: 2, label: 'Doppelt (2×)' },
   { value: 2.5, label: 'Extra dick' },
+  { value: 3, label: 'Stark (3×)' },
   { value: 4, label: 'Sehr dick (4×)' },
+  { value: 6, label: 'Riesig (6×)' },
+  { value: 8, label: 'Riesig (8×)' },
+  { value: 12, label: 'Maximal (12×)' },
+]
+/** Size factors of a label (1 = usual). */
+export const MARK_LABEL_SCALES: { value: number; label: string }[] = [
+  { value: 0.5, label: '50 %' },
+  { value: 0.75, label: '75 %' },
+  { value: 1, label: '100 %' },
+  { value: 1.5, label: '150 %' },
+  { value: 2, label: '200 %' },
+  { value: 3, label: '300 %' },
+]
+export const MARK_LABEL_SCALE_LIMITS = { min: 0.5, max: 3 }
+/** Usual size of the labels in meters. */
+export const MARK_LABEL_SIZE = 3.2
+/** Colors to pick for a line or area (the usual one stays the default). */
+export const MARK_COLORS = [
+  { value: '#eb3b3b', name: 'Rot' },
+  { value: '#f2c94c', name: 'Gelb' },
+  { value: '#22c55e', name: 'Grün' },
+  { value: '#2f80ed', name: 'Blau' },
+  { value: '#06b6d4', name: 'Türkis' },
+  { value: '#a855f7', name: 'Violett' },
+  { value: '#f59e0b', name: 'Orange' },
+  { value: '#ffffff', name: 'Weiß' },
+  { value: '#111827', name: 'Schwarz' },
 ]
 /** Kinds of line; the pressing lines are usually dashed, outlines of areas solid. */
 export const MARK_STROKES: { value: MarkStroke; label: string }[] = [
@@ -79,7 +107,13 @@ export function cleanTweaks(value: unknown): Record<string, MarkTweak> | undefin
         if (v !== 0) tweak[key] = v
       }
     }
+    if (t.lh === true) tweak.lh = true
+    if (typeof t.ls === 'number' && Number.isFinite(t.ls)) {
+      const v = Math.round(clamp(t.ls, MARK_LABEL_SCALE_LIMITS.min, MARK_LABEL_SCALE_LIMITS.max) * 100) / 100
+      if (v !== 1) tweak.ls = v
+    }
     if (MARK_SHAPE_KNOWN.has(id)) {
+      if (typeof t.c === 'string' && HEX.test(t.c)) tweak.c = t.c.toLowerCase()
       for (const key of ['mx', 'my'] as const) {
         const n = t[key]
         if (typeof n === 'number' && Number.isFinite(n)) {
@@ -127,7 +161,7 @@ export const FUNNEL_COLORS = [
   { value: '#a855f7', name: 'Violett' },
   { value: '#ffffff', name: 'Weiß' },
 ]
-export const FUNNEL_ALPHAS = [0.25, 0.5, 0.75, 1]
+export const FUNNEL_ALPHAS = [0.1, 0.25, 0.5, 0.75, 1]
 const HEX = /^#[0-9a-fA-F]{6}$/
 
 export function funnelLook(marks: PitchMarks): { color: string; alpha: number } {
@@ -189,7 +223,7 @@ export const FUNCTIONAL_COLORS: Record<FunctionalZone, string> = {
 }
 export const HALF_SPACE_COLOR = '#06b6d4'
 export const BALL_SIDE_COLORS = { near: '#eb3b3b', far: '#2f80ed' }
-export const MARKS_ALPHAS = [0.25, 0.5, 0.75, 1]
+export const MARKS_ALPHAS = [0.1, 0.25, 0.5, 0.75, 1]
 
 /** Known functional zones of a list, once each, in the usual order. */
 export function cleanFunctional(list: unknown): FunctionalZone[] {
@@ -331,15 +365,17 @@ function applyTweaks(result: MarksLayout, tweaks: Record<string, MarkTweak> | un
   const move = (points: number[], t: MarkTweak) => points.map((v, i) => v + (i % 2 === 0 ? (t.mx ?? 0) : (t.my ?? 0)))
   result.areas = result.areas.map((a) => {
     const t = a.id ? tweaks[a.id] : undefined
-    return t ? { ...a, points: move(a.points, t), weight: t.w ?? a.weight, stroke: t.s } : a
+    return t ? { ...a, points: move(a.points, t), weight: t.w ?? a.weight, stroke: t.s, color: t.c ?? a.color } : a
   })
   result.lines = result.lines.map((l) => {
     const t = l.id ? tweaks[l.id] : undefined
-    return t ? { ...l, points: move(l.points, t), weight: t.w ?? l.weight, stroke: t.s } : l
+    return t ? { ...l, points: move(l.points, t), weight: t.w ?? l.weight, stroke: t.s, color: t.c ?? l.color } : l
   })
   // A label moves on its own: the shift of the mark does not drag it along.
-  result.labels = result.labels.map((l) => {
-    const t = l.id ? tweaks[l.id] : undefined
-    return t ? { ...l, text: t.text ?? l.text, x: l.x + (t.dx ?? 0), y: l.y + (t.dy ?? 0) } : l
-  })
+  result.labels = result.labels
+    .filter((l) => !(l.id && tweaks[l.id]?.lh))
+    .map((l) => {
+      const t = l.id ? tweaks[l.id] : undefined
+      return t ? { ...l, text: t.text ?? l.text, x: l.x + (t.dx ?? 0), y: l.y + (t.dy ?? 0), size: MARK_LABEL_SIZE * (t.ls ?? 1) } : l
+    })
 }

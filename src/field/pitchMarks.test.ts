@@ -168,6 +168,19 @@ describe('moving marks and line thickness', () => {
     expect(marksLayout({ pressLines: true, tweaks: t }, 'full').lines[0].stroke).toBe('dotted')
   })
 
+  it('colors, hides and resizes marks and labels, with thick lines', () => {
+    const t = cleanTweaks({ line1: { c: '#2F80ED', w: 12, ls: 2, lh: true }, line2: { c: 'blue', w: 5, ls: 1, lh: false }, near: { c: '#ffffff', ls: 9 } })!
+    expect(t.line1).toEqual({ c: '#2f80ed', w: 12, ls: 2, lh: true })
+    expect(t.line2).toBeUndefined()
+    expect(t.near).toEqual({ ls: 3 })
+    const layout = marksLayout({ pressLines: true, tweaks: t }, 'full')
+    expect(layout.lines[0]).toMatchObject({ color: '#2f80ed', weight: 12 })
+    expect(layout.labels.find((l) => l.id === 'line1')).toBeUndefined()
+    expect(layout.labels.find((l) => l.id === 'line2')).toBeDefined()
+    const big = marksLayout({ pressLines: true, tweaks: { line2: { ls: 2 } } }, 'full').labels.find((l) => l.id === 'line2')!
+    expect(big.size).toBeCloseTo(6.4)
+  })
+
   it('moves a zone and gives it an outline', () => {
     const usual = marksLayout({ functional: ['zone14'] }, 'full').areas[0]
     const own = marksLayout({ functional: ['zone14'], tweaks: { zone14: { mx: -5, w: 1.5 } } }, 'full').areas[0]
@@ -183,7 +196,7 @@ describe('moving marks and line thickness', () => {
   })
 
   it('cleans shifts and thickness: usual thickness and odd values drop out', () => {
-    expect(cleanTweaks({ line1: { mx: 2, w: 1 }, zone14: { w: 1.5 }, half1: { w: 3 }, near: { mx: 5, w: 2.5 } })).toEqual({ line1: { mx: 2 }, zone14: { w: 1.5 } })
+    expect(cleanTweaks({ line1: { mx: 2, w: 1 }, zone14: { w: 1.5 }, half1: { w: 5 }, near: { mx: 5, w: 2.5 } })).toEqual({ line1: { mx: 2 }, zone14: { w: 1.5 } })
     expect(cleanTweaks({ line2: { w: 0 } })).toEqual({ line2: { w: 0 } })
     expect(cleanTweaks({ funnel: { my: 99 } })).toEqual({ funnel: { my: 60 } })
   })

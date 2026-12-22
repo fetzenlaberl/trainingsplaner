@@ -896,6 +896,15 @@ describe('helpers', () => {
     expect('rim' in items().find((i) => i.id === a)!).toBe(false)
   })
 
+  it('sets form, size and shadow of the highlight in every scene and drops usual values', () => {
+    const a = store().addItem({ type: 'player', color: ORANGE }, 10, 10)
+    store().addScene()
+    store().setItemsGlowLook([a], { style: 'halo', size: 9, shade: 0.5 })
+    for (const scene of store().scenes) expect(scene.items[0]).toMatchObject({ highlight: true, glowStyle: 'halo', glowSize: 3, glowShade: 0.5 })
+    store().setItemsGlowLook([a], { style: 'ring', size: 1, shade: 0 })
+    expect(['glowStyle' in items()[0], 'glowSize' in items()[0], 'glowShade' in items()[0]]).toEqual([false, false, false])
+  })
+
   it('colors the highlight glow in every scene and switches it on', () => {
     const a = store().addItem({ type: 'player', color: ORANGE }, 10, 10)
     store().addScene()

@@ -241,7 +241,7 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
         <Line key={`mark-line-${i}`} points={l.points} stroke={l.color} strokeWidth={lineWidth * 1.5 * (l.weight ?? 1)} dash={markDash(l.stroke ?? 'dashed', lineWidth, lineWidth * 1.5 * (l.weight ?? 1))} lineCap={l.stroke === 'dotted' ? 'round' : 'butt'} />
       ))}
       {marks?.labels.map((label, i) => (
-        <GridBadge key={`mark-${i}-${label.id ?? label.text}`} label={label} size={labelSize} upright={upright} />
+        <GridBadge key={`mark-${i}-${label.id ?? label.text}`} label={label} size={label.size ?? labelSize} upright={upright} />
       ))}
       {pitchGridLabels(pitch, upright, size)
         .map((label) => fitGridLabel(label, fit, label.cell ? CORNER_LABEL_SIZE : labelSize))

@@ -105,6 +105,8 @@ export type SymbolStyle = 'flat' | 'outline'
 /** How a player is drawn; other item types ignore it. */
 export type PlayerShape = 'circle' | 'triangle' | 'cross' | 'shirt'
 
+export type GlowStyle = 'ring' | 'double' | 'dashed' | 'disc' | 'halo'
+
 export interface Item {
   id: string
   type: ItemType
@@ -148,6 +150,12 @@ export interface Item {
   rim?: string
   /** Color of the highlight glow, for text the glow around the letters (missing = yellow) */
   glowColor?: string
+  /** Form of the highlight (missing = ring) */
+  glowStyle?: GlowStyle
+  /** Size factor of the highlight 0,5–3 (missing = 1) */
+  glowSize?: number
+  /** Soft shadow behind a highlighted player, dark inside and lighter outwards, strength 0,1–1 (missing = none) */
+  glowShade?: number
   /** Glow around the letters of a text, 0.1–1 (only type 'text'; missing = none) */
   textGlow?: number
   /** Outline color around the letters of a text (only type 'text'; missing = none) */

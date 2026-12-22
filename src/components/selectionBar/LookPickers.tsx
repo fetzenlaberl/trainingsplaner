@@ -1,7 +1,7 @@
 import { FIGURE_POSE_NAMES, FIGURE_POSE_ORDER } from '../PlayerFigures'
 import { PLAYER_COLORS, PLAYER_SHAPES } from '../../items/palette'
 import { ColorSwatches } from '../controls'
-import type { FigurePose, PlayerShape, SymbolStyle } from '../../model/types'
+import type { FigurePose, GlowStyle, PlayerShape, SymbolStyle } from '../../model/types'
 import { toggleButtonClass, buttonClass } from '../ui'
 import { SHAPE_LABELS, SYMBOL_STYLES } from './options'
 
@@ -124,5 +124,55 @@ const GLOW_COLORS = [
 
 /** Color of the highlight glow; picking one also switches the highlight on. */
 export function GlowColorPicker({ value, onChange }: { value: string | undefined; onChange: (color: string | null) => void }) {
-  return <ColorSwatches label="Leuchtfarbe" colors={GLOW_COLORS} value={value ?? 'mixed'} onSelect={(color) => onChange(color || null)} />
+  return <ColorSwatches label="Leuchtfarbe" colors={GLOW_COLORS} custom value={value ?? 'mixed'} onSelect={(color) => onChange(color || null)} />
+}
+
+const GLOW_FORMS: { value: GlowStyle; name: string; icon: string }[] = [
+  { value: 'ring', name: 'Ring', icon: '◯' },
+  { value: 'double', name: 'Doppelring', icon: '◎' },
+  { value: 'dashed', name: 'Gestrichelt', icon: '◌' },
+  { value: 'disc', name: 'Scheibe', icon: '●' },
+  { value: 'halo', name: 'Weicher Schein', icon: '✺' },
+]
+const GLOW_SIZES = [0.6, 0.8, 1, 1.3, 1.6, 2, 2.5]
+const GLOW_SHADES = [0, 0.25, 0.5, 0.75, 1]
+
+/** Form, size and soft shadow (dark inside, lighter outwards) of the highlight; any change also switches the highlight on. */
+export function GlowLookPicker({
+  style,
+  size,
+  shade,
+  onChange,
+}: {
+  style: GlowStyle | undefined
+  size: number | undefined
+  shade: number | undefined
+  onChange: (look: { style?: GlowStyle; size?: number; shade?: number }) => void
+}) {
+  const select = 'min-h-8 rounded-md border border-slate-700 bg-slate-800 px-1 text-sm text-slate-200'
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      <div role="group" aria-label="Form der Hervorhebung" className="flex gap-1 rounded-lg bg-slate-800 p-1">
+        {GLOW_FORMS.map((f) => (
+          <button key={f.value} type="button" title={f.name} aria-label={f.name} aria-pressed={style === f.value} onClick={() => onChange({ style: f.value })} className={choiceClass(style === f.value, 'min-w-8')}>
+            {f.icon}
+          </button>
+        ))}
+      </div>
+      <select aria-label="Größe der Hervorhebung" title="Größe der Hervorhebung" className={select} value={size ?? 1} onChange={(e) => onChange({ size: Number(e.target.value) })}>
+        {GLOW_SIZES.map((v) => (
+          <option key={v} value={v}>
+            Größe {Math.round(v * 100)} %
+          </option>
+        ))}
+      </select>
+      <select aria-label="Schatten der Hervorhebung" title="Weicher Schatten, innen dunkel und nach außen heller" className={select} value={shade ?? 0} onChange={(e) => onChange({ shade: Number(e.target.value) })}>
+        {GLOW_SHADES.map((v) => (
+          <option key={v} value={v}>
+            {v === 0 ? 'Kein Schatten' : `Schatten ${Math.round(v * 100)} %`}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
 }

@@ -23,7 +23,7 @@ import { canBeMono } from '../../items/mono'
 import { LineTypeSelect } from './LineTypeSelect'
 import { StepLookPopover } from './StepLookPopover'
 import { canChangeType } from '../../lines/lineType'
-import { FacingButton, GlowColorPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SpotButton, SymbolPicker } from './LookPickers'
+import { FacingButton, GlowColorPicker, GlowLookPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SpotButton, SymbolPicker } from './LookPickers'
 import { SPOT_TYPES } from '../../items/spotlight'
 import { OrderButtons } from './OrderButtons'
 import { ArrangePopover } from './ArrangePopover'
@@ -147,6 +147,14 @@ export function MultiControls() {
                 <GlowColorPicker
                   value={common(people, (i) => i.glowColor ?? '')}
                   onChange={(color) => useDrillStore.getState().setItemsGlowColor(ids(people), color)}
+                />
+              )}
+              {people.length > 0 && (
+                <GlowLookPicker
+                  style={common(people, (i) => i.glowStyle ?? 'ring')}
+                  size={common(people, (i) => i.glowSize ?? 1)}
+                  shade={common(people, (i) => i.glowShade ?? 0)}
+                  onChange={(look) => useDrillStore.getState().setItemsGlowLook(ids(people), look)}
                 />
               )}
               {arrows.length > 0 && (

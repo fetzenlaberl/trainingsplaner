@@ -27,7 +27,7 @@ import { buttonClass, inputClass } from '../ui'
 import { KitControls } from './KitControls'
 import { HalfColorControls } from './HalfColorControls'
 import { canHalfColor } from '../../items/palette'
-import { FacingButton, GlowColorPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SpotButton, SymbolPicker } from './LookPickers'
+import { FacingButton, GlowColorPicker, GlowLookPicker, HighlightButton, PosePicker, RimPicker, ShapePicker, SpotButton, SymbolPicker } from './LookPickers'
 import { SPOT_TYPES } from '../../items/spotlight'
 import { GOAL_VIEWS, NO_FILL_OPTION, POLE_LEANS, ROTATE_STEP, SHORT_NAME_TYPES, SYMBOL_TYPES, type Part } from './options'
 import { TextBoxControls, TextBoxFrame } from './TextBoxControls'
@@ -261,6 +261,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
           />
           <HighlightButton on={item.highlight} onChange={(on) => setItemHighlight(item.id, on)} />
           <GlowColorPicker value={item.glowColor ?? ''} onChange={(color) => useDrillStore.getState().setItemsGlowColor([item.id], color)} />
+          <GlowLookPicker style={item.glowStyle} size={item.glowSize} shade={item.glowShade} onChange={(look) => useDrillStore.getState().setItemsGlowLook([item.id], look)} />
           {item.type === 'player' && item.shape !== 'shirt' && (
             <FacingButton on={item.facing !== false} onChange={(on) => setItemFacing(item.id, on)} />
           )}

@@ -342,6 +342,12 @@ describe('serializeDrill / parseDrill', () => {
     expect(() => parseDrill(tamper((d) => (d.scenes[0].items[0].rim = 5)))).toThrow()
     expect(parseDrill(tamper((d) => (d.scenes[0].items[0].glowColor = '#ffffff'))).scenes[0].items[0].glowColor).toBe('#ffffff')
     expect(() => parseDrill(tamper((d) => (d.scenes[0].items[0].glowColor = true)))).toThrow()
+    // Highlight look (version 79): odd values are cleaned, usual ones dropped.
+    const look = parseDrill(tamper((d) => Object.assign(d.scenes[0].items[0], { glowStyle: 'double', glowSize: 9, glowShade: 0.4 }))).scenes[0].items[0]
+    expect([look.glowStyle, look.glowSize, look.glowShade]).toEqual(['double', 3, 0.4])
+    const plain = parseDrill(tamper((d) => Object.assign(d.scenes[0].items[0], { glowStyle: 'ring', glowSize: 1, glowShade: 0 }))).scenes[0].items[0]
+    expect(['glowStyle' in plain, 'glowSize' in plain, 'glowShade' in plain]).toEqual([false, false, false])
+    expect(parseDrill(tamper((d) => Object.assign(d.scenes[0].items[0], { glowStyle: 'zig' }))).scenes[0].items[0].glowStyle).toBeUndefined()
   })
 
   it('round-trips the text look and keeps big texts big', () => {

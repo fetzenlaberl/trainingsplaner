@@ -42,7 +42,7 @@ import {
 } from './MoreEquipmentShapes'
 import { PitchColorContext } from './pitchColorContext'
 import { ViewRotationContext } from './viewRotationContext'
-import type { Item, Kit } from '../model/types'
+import type { GlowStyle, Item, Kit } from '../model/types'
 import { LABEL_ACCENT, textBoxStroke, type TextBoxStyle } from '../items/textBoxStyle'
 import { dashStyle } from '../lines/styles'
 import { traceTextBoxBody } from '../items/textBoxGeometry'
@@ -80,7 +80,7 @@ const GOAL_DEPTH = 2
 const NAME_FONT_SIZE = 0.8
 const GLOW_COLOR = '#fde047'
 
-type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'glowColor' | 'textGlow' | 'textOutline' | 'textThin' | 'textFamily' | 'textItalic' | 'textCaps' | 'textSpacing' | 'textAlign' | 'textLineHeight' | 'textBand' | 'textBandAlpha' | 'mono'> & {
+type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'glowColor' | 'glowStyle' | 'glowSize' | 'glowShade' | 'textGlow' | 'textOutline' | 'textThin' | 'textFamily' | 'textItalic' | 'textCaps' | 'textSpacing' | 'textAlign' | 'textLineHeight' | 'textBand' | 'textBandAlpha' | 'mono'> & {
   /** Player name tag (empty = none) */
   name?: string
   /** Highlight ring strength 0..1 */
@@ -90,7 +90,7 @@ type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' |
 }
 
 /** Draws an item centered at (0, 0) in meter units. */
-export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing, textAlign, textLineHeight, textBand, textBandAlpha, mono, typed }: ShapeProps) {
+export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor, glowStyle, glowSize, glowShade, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing, textAlign, textLineHeight, textBand, textBandAlpha, mono, typed }: ShapeProps) {
   // Black and white: every color of the item as a grey of the same brightness.
   if (mono) {
     color = toGray(color)
@@ -106,7 +106,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
     case 'player':
       return (
         <Group>
-          {glow > 0 && <HighlightRing strength={glow} color={glowColor} />}
+          {glow > 0 && <HighlightRing strength={glow} color={glowColor} look={{ style: glowStyle, size: glowSize, shade: glowShade }} />}
           <PlayerShapeView color={color} label={label} rotation={rotation} shape={shape} facing={facing} symbol={symbol} kit={kit} rim={rim} />
           {name && <NameTag name={name} />}
         </Group>
@@ -187,7 +187,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
       // Round marker with a number or letter; the text always reads upright.
       return (
         <Group rotation={upright}>
-          {glow > 0 && <HighlightRing strength={glow * 0.6} color={glowColor} />}
+          {glow > 0 && <HighlightRing strength={glow * 0.6} color={glowColor} look={{ style: glowStyle, size: glowSize, shade: glowShade }} />}
           {/* As usual with dark edge and shadow, fully colored without edge, or only the colored ring */}
           {symbol === 'outline' ? (
             <Circle radius={0.72} fill="rgba(0,0,0,0)" stroke={color} strokeWidth={0.16} />
@@ -255,7 +255,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
     case 'coach':
       return (
         <Group>
-          {glow > 0 && <HighlightRing strength={glow} color={glowColor} />}
+          {glow > 0 && <HighlightRing strength={glow} color={glowColor} look={{ style: glowStyle, size: glowSize, shade: glowShade }} />}
           <Group rotation={upright}>
             <Rect
               x={-COACH_HALF}
@@ -291,7 +291,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
     case 'assistant':
       return (
         <Group>
-          {glow > 0 && <HighlightRing strength={glow} color={glowColor} />}
+          {glow > 0 && <HighlightRing strength={glow} color={glowColor} look={{ style: glowStyle, size: glowSize, shade: glowShade }} />}
           <Group rotation={upright}>
             <OfficialSymbol color={color} label={label} symbol={symbol} flag={type === 'assistant'} />
           </Group>
@@ -622,14 +622,45 @@ function PlayerLabel({ label, color, box, outlined = false }: { label: string; c
   )
 }
 
-/** Soft glowing ring behind a player. */
-function HighlightRing({ strength, color = GLOW_COLOR }: { strength: number; color?: string }) {
+/** Highlight behind a player: ring (usual), double ring, dashed ring, filled disc or soft halo, optionally with a soft shadow that gets lighter outwards. */
+function HighlightRing({ strength, color = GLOW_COLOR, look }: { strength: number; color?: string; look?: { style?: GlowStyle; size?: number; shade?: number } }) {
+  const style = look?.style ?? 'ring'
+  const k = look?.size ?? 1
+  const shade = look?.shade ?? 0
   return (
-    <Group listening={false}>
-      <Circle radius={2.3} fill={color} opacity={0.12 * strength} />
-      <Circle radius={1.95} fill={color} opacity={0.22 * strength} />
-      <Circle radius={1.6} fill={color} opacity={0.35 * strength} />
-      <Circle radius={1.45} stroke={color} strokeWidth={0.2} opacity={strength} />
+    <Group listening={false} scaleX={k} scaleY={k}>
+      {shade > 0 && (
+        // Dark in the middle, fading to nothing at the edge.
+        <Circle
+          radius={3.4}
+          fillRadialGradientStartPoint={{ x: 0, y: 0 }}
+          fillRadialGradientEndPoint={{ x: 0, y: 0 }}
+          fillRadialGradientStartRadius={0.8}
+          fillRadialGradientEndRadius={3.4}
+          fillRadialGradientColorStops={[0, `rgba(0,0,0,${(0.75 * shade * Math.min(1, strength)).toFixed(3)})`, 0.55, `rgba(0,0,0,${(0.3 * shade * Math.min(1, strength)).toFixed(3)})`, 1, 'rgba(0,0,0,0)']}
+        />
+      )}
+      {style === 'disc' ? (
+        <>
+          <Circle radius={1.6} fill={color} opacity={0.45 * strength} />
+          <Circle radius={1.6} stroke={color} strokeWidth={0.15} opacity={strength} />
+        </>
+      ) : style === 'halo' ? (
+        <>
+          <Circle radius={3} fill={color} opacity={0.08 * strength} />
+          <Circle radius={2.5} fill={color} opacity={0.14 * strength} />
+          <Circle radius={2} fill={color} opacity={0.22 * strength} />
+          <Circle radius={1.5} fill={color} opacity={0.35 * strength} />
+        </>
+      ) : (
+        <>
+          <Circle radius={2.3} fill={color} opacity={0.12 * strength} />
+          <Circle radius={1.95} fill={color} opacity={0.22 * strength} />
+          <Circle radius={1.6} fill={color} opacity={0.35 * strength} />
+          <Circle radius={1.45} stroke={color} strokeWidth={0.2} opacity={strength} dash={style === 'dashed' ? [0.5, 0.35] : undefined} />
+          {style === 'double' && <Circle radius={1.85} stroke={color} strokeWidth={0.12} opacity={strength * 0.8} />}
+        </>
+      )}
     </Group>
   )
 }
