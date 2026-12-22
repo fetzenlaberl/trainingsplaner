@@ -147,13 +147,25 @@ describe('mark labels with own text and place', () => {
 })
 
 describe('moving marks and line thickness', () => {
-  it('moves a line and its label together', () => {
+  it('moves a line without its label, and the label on its own', () => {
     const usual = marksLayout({ pressLines: true }, 'full')
     const own = marksLayout({ pressLines: true, tweaks: { line1: { mx: 4, my: 1 } } }, 'full')
     expect(own.lines[0].points[0]).toBeCloseTo(usual.lines[0].points[0] + 4)
     expect(own.lines[0].points[3]).toBeCloseTo(usual.lines[0].points[3] + 1)
-    expect(own.labels[0].x).toBeCloseTo(usual.labels[0].x + 4)
+    expect(own.labels[0].x).toBeCloseTo(usual.labels[0].x)
     expect(own.lines[1]).toEqual(usual.lines[1])
+    const label = marksLayout({ pressLines: true, tweaks: { line1: { dx: 3 } } }, 'full')
+    expect(label.labels[0].x).toBeCloseTo(usual.labels[0].x + 3)
+    expect(label.lines[0].points).toEqual(usual.lines[0].points)
+  })
+
+  it('keeps the kind of line only when it differs from the usual one', () => {
+    const t = cleanTweaks({ line1: { s: 'dotted', w: 2 }, line2: { s: 'dashed' }, zone14: { s: 'solid', w: 4 }, red: { s: 'dashed' } })!
+    expect(t.line1).toEqual({ s: 'dotted', w: 2 })
+    expect(t.line2).toBeUndefined()
+    expect(t.zone14).toEqual({ w: 4 })
+    expect(t.red).toEqual({ s: 'dashed' })
+    expect(marksLayout({ pressLines: true, tweaks: t }, 'full').lines[0].stroke).toBe('dotted')
   })
 
   it('moves a zone and gives it an outline', () => {

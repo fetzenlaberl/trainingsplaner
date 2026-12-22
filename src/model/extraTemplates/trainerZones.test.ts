@@ -59,4 +59,14 @@ describe('trainer zones as circles', () => {
     const undone = useDrillStore.getState()
     expect(undone.scenes[undone.sceneIndex].zones).toHaveLength(before)
   })
+
+  it('can lay the areas out as rectangles or triangles', () => {
+    const set = TRAINER_ZONE_SETS[0]
+    const round = trainerZones(set)
+    const rects = trainerZones(set, false, 'rect')
+    expect(rects.every((z) => z.shape === 'rect')).toBe(true)
+    expect(rects[0].x).toBeCloseTo(round[0].x)
+    expect(rects[0].width).toBeGreaterThan(rects[0].height)
+    expect(trainerZones(set, false, 'triangle').every((z) => z.shape === 'triangle')).toBe(true)
+  })
 })

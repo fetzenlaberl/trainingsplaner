@@ -1,5 +1,5 @@
 import { PITCH, type FieldType } from './dimensions'
-import type { FunctionalZone, GridLabel, MarkTweak, PitchMarks } from './pitchStyle'
+import type { FunctionalZone, GridLabel, MarkStroke, MarkTweak, PitchMarks } from './pitchStyle'
 
 /* Pressing marks of the pitch: lines, zones and the defensive funnel (independent of the grid). */
 
@@ -42,8 +42,23 @@ export const MARK_WEIGHTS: { value: number; label: string }[] = [
   { value: 0.5, label: 'Dünn' },
   { value: 1, label: 'Normal' },
   { value: 1.5, label: 'Dick' },
+  { value: 2, label: 'Doppelt (2×)' },
   { value: 2.5, label: 'Extra dick' },
+  { value: 4, label: 'Sehr dick (4×)' },
 ]
+/** Kinds of line; the pressing lines are usually dashed, outlines of areas solid. */
+export const MARK_STROKES: { value: MarkStroke; label: string }[] = [
+  { value: 'dashed', label: 'Gestrichelt' },
+  { value: 'solid', label: 'Durchgezogen' },
+  { value: 'dotted', label: 'Punktiert' },
+]
+/** Dash pattern (none = solid); dots follow the thickness of the line, dashes the line width of the pitch. */
+export const markDefaultStroke = (id: string | undefined): MarkStroke => (id?.startsWith('line') ? 'dashed' : 'solid')
+export function markDash(stroke: MarkStroke, lineWidth: number, strokeWidth = lineWidth): number[] | undefined {
+  if (stroke === 'solid') return undefined
+  if (stroke === 'dotted') return [strokeWidth * 0.1, strokeWidth * 2]
+  return [lineWidth * 8, lineWidth * 6]
+}
 /** Usual thickness of a mark: the pressing lines are drawn normal, areas without an outline. */
 export const markDefaultWeight = (id: string) => (id.startsWith('line') ? 1 : 0)
 
@@ -73,6 +88,7 @@ export function cleanTweaks(value: unknown): Record<string, MarkTweak> | undefin
         }
       }
       if (typeof t.w === 'number' && MARK_WEIGHTS.some((w) => w.value === t.w) && t.w !== markDefaultWeight(id)) tweak.w = t.w
+      if ((t.s === 'solid' || t.s === 'dashed' || t.s === 'dotted') && t.s !== markDefaultStroke(id)) tweak.s = t.s
     }
     if (Object.keys(tweak).length > 0) result[id] = tweak
   }
@@ -128,6 +144,7 @@ export interface MarkLine {
   id?: string
   /** Thickness factor (1 = usual) */
   weight?: number
+  stroke?: MarkStroke
 }
 export interface MarkArea {
   /** Flat list x1, y1, x2, y2 … in meters */
@@ -138,6 +155,7 @@ export interface MarkArea {
   id?: string
   /** Thickness factor of an outline in the color of the area (missing or 0 = no outline) */
   weight?: number
+  stroke?: MarkStroke
 }
 export interface MarksLayout {
   areas: MarkArea[]
@@ -313,15 +331,15 @@ function applyTweaks(result: MarksLayout, tweaks: Record<string, MarkTweak> | un
   const move = (points: number[], t: MarkTweak) => points.map((v, i) => v + (i % 2 === 0 ? (t.mx ?? 0) : (t.my ?? 0)))
   result.areas = result.areas.map((a) => {
     const t = a.id ? tweaks[a.id] : undefined
-    return t ? { ...a, points: move(a.points, t), weight: t.w ?? a.weight } : a
+    return t ? { ...a, points: move(a.points, t), weight: t.w ?? a.weight, stroke: t.s } : a
   })
   result.lines = result.lines.map((l) => {
     const t = l.id ? tweaks[l.id] : undefined
-    return t ? { ...l, points: move(l.points, t), weight: t.w ?? l.weight } : l
+    return t ? { ...l, points: move(l.points, t), weight: t.w ?? l.weight, stroke: t.s } : l
   })
-  // A label moves along with its mark.
+  // A label moves on its own: the shift of the mark does not drag it along.
   result.labels = result.labels.map((l) => {
     const t = l.id ? tweaks[l.id] : undefined
-    return t ? { ...l, text: t.text ?? l.text, x: l.x + (t.mx ?? 0) + (t.dx ?? 0), y: l.y + (t.my ?? 0) + (t.dy ?? 0) } : l
+    return t ? { ...l, text: t.text ?? l.text, x: l.x + (t.dx ?? 0), y: l.y + (t.dy ?? 0) } : l
   })
 }

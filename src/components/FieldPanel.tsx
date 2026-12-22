@@ -35,7 +35,7 @@ import {
   type PitchColor,
 } from '../field/pitchStyle'
 import { useDrillStore } from '../store/drillStore'
-import { clampFootnoteTilt, FOOTNOTE_POSITIONS, FOOTNOTE_SIZES, footnoteText, MAX_FOOTNOTE_TILT, MIN_FOOTNOTE_OPACITY, useFootnoteStore, type FootnotePosition, type FootnoteSize } from '../settings/footnote'
+import { clampFootnoteTilt, cornerPlace, FOOTNOTE_POSITIONS, FOOTNOTE_SIZES, footnoteText, MAX_FOOTNOTE_TILT, MIN_FOOTNOTE_OPACITY, useFootnoteStore, type FootnotePosition, type FootnoteSize } from '../settings/footnote'
 import { useLayoutStore } from '../store/layoutStore'
 import { CustomGridDialog } from './CustomGridDialog'
 import { SurroundControls } from './SurroundControls'
@@ -44,7 +44,7 @@ import { AreaInputs } from './EmptyFieldControls'
 import { GradientDialog } from './GradientDialog'
 import { LightingDialog } from './LightingDialog'
 import { buttonClass } from './ui'
-import { TRAINER_ZONE_SETS, trainerZones } from '../model/extraTemplates/trainerZones'
+import { TRAINER_ZONE_SETS, TRAINER_ZONE_SHAPES, trainerZones, type TrainerZoneShape } from '../model/extraTemplates/trainerZones'
 import { ColorSwatches } from './controls'
 import { MyZoneSets } from './MyZoneSets'
 
@@ -128,6 +128,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
   const setOrientation = useDrillStore((s) => s.setOrientation)
   const setPitchLines = useDrillStore((s) => s.setPitchLines)
   const setPitchMarks = useDrillStore((s) => s.setPitchMarks)
+  const [zoneShape, setZoneShape] = useState<TrainerZoneShape>('ellipse')
   const insertPlacedCopies = useDrillStore((s) => s.insertPlacedCopies)
   const setPitchBackground = useDrillStore((s) => s.setPitchBackground)
   const close = () => useLayoutStore.getState().setFieldPanel(false)
@@ -459,6 +460,13 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
           )}
           <MarkLabelEditor />
           <span className={label}>Trainer-Zonen</span>
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Form der Trainer-Zonen">
+            {TRAINER_ZONE_SHAPES.map((o) => (
+              <button key={o.key} type="button" aria-pressed={zoneShape === o.key} className={chip(zoneShape === o.key)} onClick={() => setZoneShape(o.key)}>
+                {o.name}
+              </button>
+            ))}
+          </div>
           <select
             className={selectClass}
             aria-label="Trainer-Zonen einfügen"
@@ -466,17 +474,17 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
             value=""
             onChange={(e) => {
               const set = TRAINER_ZONE_SETS.find((t) => t.key === e.target.value)
-              if (set) insertPlacedCopies({ items: [], lines: [], zones: trainerZones(set, pitch.marks?.dir === 'left') })
+              if (set) insertPlacedCopies({ items: [], lines: [], zones: trainerZones(set, pitch.marks?.dir === 'left', zoneShape) })
             }}
           >
             <option value="">Trainer-Zonen einfügen …</option>
             {TRAINER_ZONE_SETS.map((t) => (
               <option key={t.key} value={t.key}>
-                {t.name} ({t.circles.length} Kreise)
+                {t.name} ({t.circles.length} Zonen)
               </option>
             ))}
           </select>
-          <p className="text-xs text-slate-400">Die Kreise kommen in die aktuelle Szene und sind danach ausgewählt; ziehen, vergrößern und umfärben wie jede Zone. Lage und Größe sind eine Rekonstruktion.</p>
+          <p className="text-xs text-slate-400">Die Zonen kommen in die aktuelle Szene (Form oben: Kreis, Rechteck oder Dreieck) und sind danach ausgewählt; ziehen, vergrößern und umfärben wie jede Zone. Lage und Größe sind eine Rekonstruktion.</p>
           <MyZoneSets />
           <span className={label}>Angriffsrichtung</span>
           <div className="flex flex-wrap gap-1">
@@ -678,7 +686,10 @@ function FootnoteSection({ open, onToggle }: { open: boolean; onToggle: () => vo
         </label>
         <label className="flex flex-col gap-1">
           <span className={label}>Lage</span>
-          <select className={selectClass} value={settings.position} onChange={(e) => settings.change({ position: e.target.value as FootnotePosition })}>
+          <select className={selectClass} value={settings.position} onChange={(e) => {
+              const position = e.target.value as FootnotePosition
+              settings.change(position === 'custom' && settings.position !== 'custom' ? { position, ...cornerPlace(settings.position) } : { position })
+            }}>
             {FOOTNOTE_POSITIONS.map((p) => (
               <option key={p.key} value={p.key}>
                 {p.name}
@@ -712,7 +723,7 @@ function FootnoteSection({ open, onToggle }: { open: boolean; onToggle: () => vo
       </label>
       <p className="text-xs text-slate-400">
         {settings.text.trim()
-          ? `${FOOTNOTE_POSITIONS.find((p) => p.key === settings.position)?.name ?? ''} auf dem Feld, auch in PNG, PDF und Video${settings.showDate && !changedAt ? ' – das Datum erscheint nach der ersten Änderung' : ''}.`
+          ? `${settings.position === 'custom' ? 'Frei: die Fußnote auf dem Feld mit dem Finger oder der Maus ziehen' : (FOOTNOTE_POSITIONS.find((p) => p.key === settings.position)?.name ?? '')} auf dem Feld, auch in PNG, PDF und Video${settings.showDate && !changedAt ? ' – das Datum erscheint nach der ersten Änderung' : ''}.`
           : 'Ohne Text erscheint keine Fußnote.'}
       </p>
     </Section>

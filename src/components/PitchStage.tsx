@@ -51,7 +51,7 @@ import { cancelLasso, finishLasso, tapLasso, undoLassoCorner } from './lassoTool
 import { LassoDraft } from './LassoDraft'
 import { AreaDraft, AREA_CLOSE_PX } from './AreaDraft'
 import { useGuideView } from '../store/guideViewStore'
-import { footnoteColor, footnoteFontSize, footnoteLean, footnoteText, isLeft, isTop, useFootnoteStore } from '../settings/footnote'
+import { clampShare, footnoteColor, footnoteFontSize, footnoteLean, footnoteText, isLeft, isTop, useFootnoteStore } from '../settings/footnote'
 import { addStrokePoint, isFreehand, simplifyPath, strokeLength } from '../lines/freehand'
 import { useSelectionStyle } from '../settings/selectionLook'
 
@@ -985,18 +985,34 @@ function FootnoteOverlay({
   const margin = Math.round(fontSize * 0.8)
   const atTop = isTop(settings.position)
   const atLeft = isLeft(settings.position)
+  const custom = settings.position === 'custom'
+  const areaWidth = right - left
+  const areaHeight = bottom - top - lift
+  const drag = (e: ReactPointerEvent<HTMLSpanElement>) => {
+    if (!custom || e.buttons === 0 || areaWidth <= 0 || areaHeight <= 0) return
+    const box = e.currentTarget.parentElement!.getBoundingClientRect()
+    settings.change({ fx: clampShare((e.clientX - box.left - left) / areaWidth), fy: clampShare((e.clientY - box.top - top) / areaHeight) })
+  }
   return (
     <span
-      aria-hidden
-      className="pointer-events-none absolute whitespace-nowrap leading-none select-none"
+      aria-hidden={!custom}
+      title={custom ? 'Ziehen, um die Fußnote zu verschieben' : undefined}
+      className={`absolute whitespace-nowrap leading-none select-none ${custom ? 'cursor-move touch-none' : 'pointer-events-none'}`}
+      onPointerDown={custom ? (e) => e.currentTarget.setPointerCapture(e.pointerId) : undefined}
+      onPointerMove={custom ? drag : undefined}
       style={{
-        ...(atLeft ? { left: left + margin } : { right: containerWidth - right + margin }),
-        // At the bottom it keeps clear of the zoom buttons and sits above the caption band.
-        ...(atTop ? { top: top + margin } : { bottom: Math.max(containerHeight - bottom + lift, ZOOM_BAR_ROOM) + margin }),
+        ...(custom
+          ? { left: left + settings.fx * areaWidth, top: top + settings.fy * areaHeight, transform: `translate(-50%, -50%)${settings.tilt ? ` scaleY(${footnoteLean(settings.tilt)})` : ''}` }
+          : {
+              ...(atLeft ? { left: left + margin } : { right: containerWidth - right + margin }),
+              // At the bottom it keeps clear of the zoom buttons and sits above the caption band.
+              ...(atTop ? { top: top + margin } : { bottom: Math.max(containerHeight - bottom + lift, ZOOM_BAR_ROOM) + margin }),
+              ...(settings.tilt ? { transform: `scaleY(${footnoteLean(settings.tilt)})`, transformOrigin: 'bottom' } : {}),
+            }),
         fontSize,
         color: footnoteColor(onWhitePitch),
         opacity: settings.opacity,
-        ...(settings.tilt ? { transform: `scaleY(${footnoteLean(settings.tilt)})`, transformOrigin: 'bottom' } : {}),
+        padding: custom ? 6 : 0,
       }}
     >
       {text}
