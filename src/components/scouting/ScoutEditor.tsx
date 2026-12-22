@@ -26,6 +26,7 @@ import { exportScoutPdf } from '../../scouting/scoutExport'
 import { ScoutPhoto } from './ScoutPhoto'
 import { ScoutVisits } from './ScoutVisits'
 import { ScoutDocs } from './ScoutDocs'
+import { ScoutTrialSection } from './ScoutTrial'
 import { ScoutHistory } from './ScoutHistory'
 import { ScoutReferences } from './ScoutReferences'
 import { ScoutStats } from './ScoutStats'
@@ -349,6 +350,7 @@ export function ScoutEditor({
       <ScoutStats player={player} onChange={onChange} />
       <ScoutVisits player={player} today={today} onChange={onChange} />
       <ScoutReports player={player} today={today} onChange={onChange} />
+      <ScoutTrialSection player={player} today={today} onChange={onChange} />
       <ScoutReferences player={player} today={today} onChange={onChange} />
       <ScoutDocs player={player} today={today} onChange={onChange} />
       <ScoutHistory player={player} onChange={onChange} />

@@ -10,6 +10,7 @@ import { dealFrom, pipelineFrom, type ScoutDeal, type ScoutPipeline } from './sc
 import { fitFrom, gradesFrom, type FitRating, type TransferKey } from './scoutTransfer'
 import { statsFrom, type ScoutStatLine } from './scoutStats'
 import { referencesFrom, type ScoutReference } from './scoutRefs'
+import { trialsFrom, type ScoutTrial } from './scoutTrial'
 import { historyFrom, type ScoutChange } from './scoutHistory'
 import { docsFrom, type ScoutDoc } from './scoutDocs'
 import { MAX_ROLES, ROLE_KEYS, rolesText } from './scoutRoles'
@@ -207,6 +208,8 @@ export interface ScoutPlayer {
   references?: ScoutReference[]
   /** Change history, newest first (see `scoutHistory`); stays on this device */
   history?: ScoutChange[]
+  /** Trial training protocols (see `scoutTrial`) */
+  trials?: ScoutTrial[]
   /** Filing list of documents (see `scoutDocs`) */
   docs?: ScoutDoc[]
   /** Planned observations (Sichtung geplant) */
@@ -513,6 +516,7 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
   const visits = visitsFromData(value.visits)
   const docs = docsFrom(value.docs)
   const history = historyFrom(value.history)
+  const trials = trialsFrom(value.trials)
   const stats = statsFrom(value.stats)
   const fit = fitFrom(value.fit)
   const deal = dealFrom(value.deal)
@@ -562,6 +566,7 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
     ...(Object.keys(transferGrades).length ? { transferGrades } : {}),
     ...(stats.length ? { stats } : {}),
     ...(references.length ? { references } : {}),
+    ...(trials.length ? { trials } : {}),
     ...(docs.length ? { docs } : {}),
     ...(history.length ? { history } : {}),
     ...(visits.length ? { visits } : {}),

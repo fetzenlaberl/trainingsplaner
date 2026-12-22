@@ -32,6 +32,7 @@ export function scoutsToFile(list: ScoutPlayer[], options: FocusFileOptions, exp
       delete out.visits
       delete out.references
       delete out.docs
+      delete out.trials
       delete out.deal
       delete out.pipeline
     }
@@ -121,12 +122,15 @@ export function takeIncoming(list: ScoutPlayer[], inc: Incoming, now: number, ne
   const references = byId(k.references, p.references)
   const stats = byId(k.stats, p.stats)
   const docs = byId(k.docs, p.docs)
+  const trials = byId(k.trials, p.trials)
   if (reports.length) merged.reports = reports
   else delete merged.reports
   if (stats.length) merged.stats = stats
   else delete merged.stats
   if (references.length) merged.references = references
   else delete merged.references
+  if (trials.length) merged.trials = trials
+  else delete merged.trials
   if (docs.length) merged.docs = docs
   else delete merged.docs
   if (visits.length) merged.visits = visits
