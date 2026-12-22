@@ -3,6 +3,7 @@
 
 import { dateText, type Match } from './match'
 import { tagWho } from './matchTags'
+import { GOAL_ZONE_LABELS } from './tagGoal'
 import { placeText } from './tagPitch'
 import { tagAction, tagLabel } from './tagActions'
 import { comparisonRows, ownPlayerRows, opponentPlayerRows, PLAYER_ACTIONS, cellText, type PlayerTagRow } from './tagStats'
@@ -36,7 +37,7 @@ export function tagCsv(match: Match, teamName: string): string {
     line([`Analyse ${teamName} – ${match.opponent || 'Gegner'}`, dateText(match.date)]),
     line(['Nur erfasste Aktionen']),
     '',
-    line(['Halbzeit', 'Minute', 'Mannschaft', 'Spieler', 'Aktion', 'Ergebnis', 'x (m)', 'y (m)', 'Ort', 'Notiz']),
+    line(['Halbzeit', 'Minute', 'Mannschaft', 'Spieler', 'Aktion', 'Ergebnis', 'x (m)', 'y (m)', 'Ort', 'Torecke', 'Vorlage x (m)', 'Vorlage y (m)', 'Notiz']),
     ...tags.map((t) => {
       const action = tagAction(t.action)
       const result = action?.results.find((r) => r.id === t.result)
@@ -50,6 +51,9 @@ export function tagCsv(match: Match, teamName: string): string {
         t.x === undefined ? '' : String(t.x).replace('.', ','),
         t.y === undefined ? '' : String(t.y).replace('.', ','),
         placeText(t),
+        t.goalZone ? GOAL_ZONE_LABELS[t.goalZone] : '',
+        t.assistX === undefined ? '' : String(t.assistX).replace('.', ','),
+        t.assistY === undefined ? '' : String(t.assistY).replace('.', ','),
         t.note ?? '',
       ])
     }),

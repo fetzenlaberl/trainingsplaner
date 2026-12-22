@@ -18,6 +18,7 @@ import {
 } from '../teams/liveMatch'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import type { MatchTag } from '../teams/matchTagData'
+import { dropAssistPlace } from '../teams/tagGoal'
 import { addGoalTag, removeEventAndTags, removeTag, tagsOfEvent, tagToastText } from '../teams/matchTags'
 import { ChoiceSheet, Toast, type ToastData } from './tagging/Sheet'
 import { TaggingView } from './tagging/TaggingView'
@@ -148,7 +149,8 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
   }
 
   function saveGoalTag(tag: MatchTag, assistId: string | null) {
-    onChange(addGoalTag(match, tag, assistId))
+    // The place of an assist only counts when there was an assist.
+    onChange(addGoalTag(match, assistId ? tag : dropAssistPlace(tag), assistId))
     setStep(null)
     notify({ text: tagToastText(match, tag), undo: () => undoTag(tag.id) })
   }
