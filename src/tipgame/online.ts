@@ -486,3 +486,35 @@ export function withJoined(
 ): JoinedGame[] {
   return [entry, ...list.filter((j) => j.game !== entry.game)];
 }
+
+// ---------------------------------------------------------------- tips of the others (after kick-off)
+
+/** One tip of another fellow player for a match that has kicked off (server function tip_match_tips). */
+export interface OtherTip {
+  m: string;
+  p: string;
+  n: string;
+  h: number;
+  a: number;
+}
+
+/** The answer of tip_match_tips; anything unreadable gives an empty list (older server). */
+export function othersFromData(v: unknown, me: string): OtherTip[] {
+  const list = (v as { tips?: unknown } | null)?.tips;
+  if (!Array.isArray(list)) return [];
+  const out: OtherTip[] = [];
+  for (const x of list.slice(0, 20000) as unknown[]) {
+    const t = x as Record<string, unknown> | null;
+    if (!t || typeof t.m !== "string" || typeof t.p !== "string" || typeof t.n !== "string") continue;
+    if (t.p === me || !isGoal(t.h) || !isGoal(t.a)) continue;
+    out.push({ m: t.m, p: t.p, n: t.n.slice(0, 80), h: t.h, a: t.a });
+  }
+  return out.sort((x, y) => x.n.localeCompare(y.n, "de"));
+}
+
+/** The tips of the others grouped by match id. */
+export function othersByMatch(tips: OtherTip[]): Record<string, OtherTip[]> {
+  const by: Record<string, OtherTip[]> = {};
+  for (const t of tips) (by[t.m] ??= []).push(t);
+  return by;
+}

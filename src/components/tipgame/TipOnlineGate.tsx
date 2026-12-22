@@ -2,11 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
 import { useTipManifest } from '../../hooks/useTipManifest'
 import { useTipTitle } from '../../hooks/useTipTitle'
-import { cleanCode, codeFromHash, HASH_KEY, loadJoined, memberGame, saveJoined, standingsFromData, withJoined, type JoinedGame, type MemberState, type PublicStandings } from '../../tipgame/online'
+import { cleanCode, codeFromHash, HASH_KEY, loadJoined, memberGame, othersByMatch, othersFromData, saveJoined, standingsFromData, withJoined, type JoinedGame, type MemberState, type OtherTip, type PublicStandings } from '../../tipgame/online'
 import { onlineConfig, OnlineError, rpc } from '../../tipgame/onlineApi'
 import { expertDayPoints, expertNameOf } from '../../tipgame/tipExpert'
 import { competitionColor, competitionOf, currentDay, jokerOf, kickoffText, matchPoints, maxMatchPoints, started, type Score, type TipGame } from '../../tipgame/tipGame'
 import { quickAvailable, quickTips } from '../../tipgame/tipQuick'
+import { openTips, whenText } from '../../tipgame/tipReminder'
 import { inputClass } from '../ui'
 import { teamPlace } from '../../tipgame/fixtures'
 import { CompetitionChip, PlaceTag, ScoreInput, TeamBadge, useTables } from './TipParts'
@@ -268,11 +269,24 @@ function nowText(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-async function fetchRound(joined: JoinedGame): Promise<{ game: TipGame; standings: PublicStandings | null }> {
-  const state = await rpc<MemberState>('tip_member_state', { p_game: joined.game, p_token: joined.token })
+interface Fetched {
+  game: TipGame
+  standings: PublicStandings | null
+  others: OtherTip[]
+}
+
+async function fetchRound(joined: JoinedGame): Promise<Fetched> {
+  const [state, others] = await Promise.all([
+    rpc<MemberState>('tip_member_state', { p_game: joined.game, p_token: joined.token }),
+    // an older server has no tip_match_tips yet: then simply no tips of the others
+    rpc<unknown>('tip_match_tips', { p_game: joined.game, p_token: joined.token }).then(
+      (a) => othersFromData(a, joined.player),
+      () => [] as OtherTip[],
+    ),
+  ])
   const g = memberGame(joined.game, state)
   if (!g) throw new OnlineError('data', 'Das Tippspiel konnte nicht gelesen werden.')
-  return { game: g, standings: standingsFromData(state.data?.standings) }
+  return { game: g, standings: standingsFromData(state.data?.standings), others }
 }
 
 interface Pending {
@@ -295,12 +309,14 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
   const [confirmLeave, setConfirmLeave] = useState(false)
   const [standings, setStandings] = useState<PublicStandings | null>(null)
   const [tab, setTab] = useState<'tips' | 'ranking'>('tips')
+  const [others, setOthers] = useState<OtherTip[]>([])
   const tables = useTables()
 
   const show = useCallback(
-    ({ game: g, standings: s }: { game: TipGame; standings: PublicStandings | null }) => {
+    ({ game: g, standings: s, others: o }: Fetched) => {
       setGame(g)
       setStandings(s)
+      setOthers(o)
       setError(null)
       setNow(nowText())
       if (g.name !== joined.title) saveJoined(loadJoined().map((j) => (j.game === joined.game ? { ...j, title: g.name } : j)))
@@ -434,6 +450,9 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
       }, 0)
     : 0
   const team = (id: string) => game.teams.find((t) => t.id === id)
+  const othersBy = othersByMatch(others)
+  const open = openTips(game, joined.player, now)
+  const today = now.slice(0, 10)
   const expertPoints = day && game.expert ? expertDayPoints(game, day) : null
 
   return (
@@ -448,6 +467,17 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
       </p>
       <TipInfoBar game={{ ...game, id: joined.game }} />
       {notice && <p className="rounded-lg bg-amber-900/40 px-3 py-2 text-sm text-amber-100">{notice}</p>}
+      {open.matches.length > 0 && (
+        <p role="status" className="rounded-lg border border-amber-700/60 bg-amber-950/40 px-3 py-2 text-sm text-amber-100">
+          ⏰ Noch nicht getippt: {open.matches.length} {open.matches.length === 1 ? 'Spiel' : 'Spiele'}
+          {open.next && ` – das nächste ${whenText(open.next, today)} (${team(open.next.home)?.name ?? '?'} – ${team(open.next.away)?.name ?? '?'})`}
+          {tab === 'tips' && day && !day.matches.some((m) => open.matches.includes(m)) && (
+            <button type="button" className="ml-2 underline" onClick={() => open.next && setDayId(days.find((d) => d.matches.includes(open.next!))?.id ?? null)}>
+              anzeigen
+            </button>
+          )}
+        </p>
+      )}
       <div role="tablist" aria-label="Ansicht" className="grid grid-cols-2 gap-1 rounded-xl bg-slate-900 p-1">
         {(
           [
@@ -537,6 +567,25 @@ function Round({ joined, flushRef, onLeave }: { joined: JoinedGame; flushRef: Re
                       <PlaceTag place={teamPlace(tables, away, competitionOf(game, m))} />
                     </span>
                   </div>
+                  {locked && othersBy[m.id] && (
+                    <details className="mt-2 text-sm">
+                      <summary className="min-h-9 cursor-pointer py-1 text-slate-300">👥 Tipps der anderen ({othersBy[m.id].length})</summary>
+                      <ul className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5">
+                        {othersBy[m.id].map((o) => {
+                          const pts = m.result ? matchPoints(game, day.id, m.id, o.p, { home: o.h, away: o.a }, m.result) : null
+                          return (
+                            <li key={o.p} className="flex justify-between gap-2">
+                              <span className="truncate text-slate-300">{o.n}</span>
+                              <span className={pts?.exact ? 'font-semibold text-emerald-300' : pts?.tendency ? 'text-emerald-200' : 'text-slate-100'}>
+                                {o.h}:{o.a}
+                                {pts ? ` · ${pts.points}` : ''}
+                              </span>
+                            </li>
+                          )
+                        })}
+                      </ul>
+                    </details>
+                  )}
                   {game.jokerOn && (
                     <button
                       type="button"
