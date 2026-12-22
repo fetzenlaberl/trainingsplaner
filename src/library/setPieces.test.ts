@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LibraryEntry } from './library'
-import { extraSetPieceTags, filterSetPieceGroups, groupSetPieces, isSetPiece, missingTemplates, setPieceTemplates, templateTags } from './setPieces'
+import { playsFor, extraSetPieceTags, filterSetPieceGroups, groupSetPieces, isSetPiece, missingTemplates, setPieceTemplates, templateTags } from './setPieces'
 
 const entry = (id: string, title: string, tags?: string[]) => ({ id, drill: { title }, tags }) as unknown as LibraryEntry
 
@@ -38,5 +38,12 @@ describe('set-piece library', () => {
     const have = [entry('t', templates[0].name, templateTags(templates[0].key))]
     expect(missingTemplates(have)).toHaveLength(templates.length - 1)
     expect(templateTags('cornerAttack')).toEqual(['Standard', 'Ecke', 'Angriff'])
+  })
+
+  it('offers the plays that fit an action, attack plays first', () => {
+    const list = [entry('a', 'Z Ecke', ['Standard', 'Ecke', 'Abwehr']), entry('b', 'B Ecke', ['Standard', 'Ecke', 'Angriff']), entry('c', 'Frei', ['Standard', 'Freistoß'])]
+    expect(playsFor(list, 'corner').map((p) => p.id)).toEqual(['b', 'a'])
+    expect(playsFor(list, 'freekick').map((p) => p.id)).toEqual(['c'])
+    expect(playsFor(list, 'penalty')).toEqual([])
   })
 })

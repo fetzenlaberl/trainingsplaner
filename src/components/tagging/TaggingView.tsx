@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { listEntries } from '../../library/libraryDb'
+import { playsFor, type PlayRef } from '../../library/setPieces'
 import { ratingsNow } from '../../teams/matchRating'
 import type { Position } from '../../teams/team'
 import { RatingChip } from './MatchRatingTable'
@@ -51,9 +53,11 @@ interface Flow {
   note?: string
   /** Way a set piece is taken */
   variant?: string
+  /** Play of the set-piece library (null = none chosen on purpose) */
+  play?: PlayRef | null
   /** The tag waiting for goal details (shot on target or goal) */
   draft?: MatchTag
-  step: 'side' | 'result' | 'player' | 'variant' | 'direction' | 'place' | 'goalZone' | 'assistPlace'
+  step: 'side' | 'result' | 'player' | 'variant' | 'play' | 'direction' | 'place' | 'goalZone' | 'assistPlace'
 }
 
 const QUALITY_BORDER: Record<TagQuality, string> = {
@@ -109,6 +113,20 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
   /** The question for the direction at kick-off was put aside (asked again with the first place) */
   const [directionLater, setDirectionLater] = useState(false)
   const [voice, setVoice] = useState(false)
+  /** Plays of the set-piece library (only read, for "which play was it?") */
+  const [libraryEntries, setLibraryEntries] = useState<Parameters<typeof playsFor>[0]>([])
+  useEffect(() => {
+    let cancelled = false
+    listEntries().then(
+      (list) => {
+        if (!cancelled) setLibraryEntries(list)
+      },
+      () => undefined,
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [])
   const allowed = manualStamp !== undefined || canTag(match)
   const scouting = match.tagMode === 'scouting'
   // Afterwards every player of the report can be tagged (starters first, then the bench).
@@ -126,21 +144,25 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
   }
 
   /** Last step before saving: the place, when "📍 Ort" is on and a place is useful for the action. */
-  function commit(who: Who, action: TagActionDef, result: string, stamp: TagStamp, note?: string, variant?: string) {
-    // Set pieces ask how they were taken (can be skipped), before the place.
+  function commit(who: Who, action: TagActionDef, result: string, stamp: TagStamp, note?: string, variant?: string, play?: PlayRef | null) {
+    // Set pieces ask how they were taken and which play it was (both can be skipped), before the place.
     if (action.variants && variant === undefined) {
       setFlow({ action, stamp, result, who, note, step: 'variant' })
       return
     }
-    if (settings.askPlace && (action.location || settings.placeAlways)) {
-      setFlow({ action, stamp, result, who, note, variant, step: match.tagDirection ? 'place' : 'direction' })
+    if (play === undefined && who.side === 'own' && playsFor(libraryEntries, action.id).length > 0) {
+      setFlow({ action, stamp, result, who, note, variant, step: 'play' })
       return
     }
-    save(who, action, result, stamp, null, note, variant)
+    if (settings.askPlace && (action.location || settings.placeAlways)) {
+      setFlow({ action, stamp, result, who, note, variant, play, step: match.tagDirection ? 'place' : 'direction' })
+      return
+    }
+    save(who, action, result, stamp, null, note, variant, play)
   }
 
-  function save(who: Who, action: TagActionDef, result: string, stamp: TagStamp, place: PitchPoint | null, note?: string, variant?: string) {
-    const tag = { ...createTag(stamp, who.side, who.playerId, action.id, result, Date.now()), ...(place ?? {}), ...(note ? { note } : {}), ...(variant && variant !== NO_VARIANT ? { variant } : {}) }
+  function save(who: Who, action: TagActionDef, result: string, stamp: TagStamp, place: PitchPoint | null, note?: string, variant?: string, play?: PlayRef | null) {
+    const tag = { ...createTag(stamp, who.side, who.playerId, action.id, result, Date.now()), ...(place ?? {}), ...(note ? { note } : {}), ...(variant && variant !== NO_VARIANT ? { variant } : {}), ...(play ? { playId: play.id, playTitle: play.title } : {}) }
     if (settings.goalDetails && canHaveGoalZone(tag)) {
       setFlow({ action, stamp, result, who, draft: tag, step: 'goalZone' })
       return
@@ -190,7 +212,7 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
     const { command } = r
     const action = TAG_ACTIONS.find((a) => a.id === command.action)!
     setFlow(null)
-    commit({ side: command.side, playerId: command.playerId }, action, command.result, stamp, command.place ? PLACE_NOTES[command.place] : undefined, command.variant ?? (action.variants ? NO_VARIANT : undefined))
+    commit({ side: command.side, playerId: command.playerId }, action, command.result, stamp, command.place ? PLACE_NOTES[command.place] : undefined, command.variant ?? (action.variants ? NO_VARIANT : undefined), null)
   }
 
   function tapAction(action: TagActionDef, result: string | undefined) {
@@ -429,8 +451,8 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
           title={`${tagWho(match, flow.who)} · ${tagLabel(flow.action.id, flow.result)}`}
           minute={flow.stamp.minute}
           direction={screenDirection((match.tagDirection ?? flow.direction)!, flow.stamp.half)}
-          onPick={(screen) => save(flow.who!, flow.action, flow.result!, flow.stamp, toStored(screen, (match.tagDirection ?? flow.direction)!, flow.stamp.half), flow.note, flow.variant)}
-          onSkip={() => save(flow.who!, flow.action, flow.result!, flow.stamp, null, flow.note, flow.variant)}
+          onPick={(screen) => save(flow.who!, flow.action, flow.result!, flow.stamp, toStored(screen, (match.tagDirection ?? flow.direction)!, flow.stamp.half), flow.note, flow.variant, flow.play)}
+          onSkip={() => save(flow.who!, flow.action, flow.result!, flow.stamp, null, flow.note, flow.variant, flow.play)}
           onCancel={() => setFlow(null)}
         />
       )}
@@ -443,6 +465,18 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
           options={[
             ...flow.action.variants!.map((v) => ({ label: v.label, onClick: () => commit(flow.who!, flow.action, flow.result!, flow.stamp, flow.note, v.id) })),
             { label: 'Ohne Angabe', onClick: () => commit(flow.who!, flow.action, flow.result!, flow.stamp, flow.note, NO_VARIANT), className: 'border border-dashed border-slate-500 bg-transparent' },
+          ]}
+        />
+      )}
+      {flow?.step === 'play' && flow.who && flow.result && (
+        <ChoiceSheet
+          title={`${tagWho(match, flow.who)} · ${tagLabel(flow.action.id, flow.result, flow.variant && flow.variant !== NO_VARIANT ? flow.variant : undefined)}`}
+          subtitle={flow.stamp.minute ? `${flow.stamp.minute}′` : undefined}
+          text="Welcher Spielzug aus der Bibliothek war es?"
+          onCancel={() => setFlow(null)}
+          options={[
+            ...playsFor(libraryEntries, flow.action.id).map((p) => ({ label: p.title, onClick: () => commit(flow.who!, flow.action, flow.result!, flow.stamp, flow.note, flow.variant, p) })),
+            { label: 'Ohne Spielzug', onClick: () => commit(flow.who!, flow.action, flow.result!, flow.stamp, flow.note, flow.variant, null), className: 'border border-dashed border-slate-500 bg-transparent' },
           ]}
         />
       )}

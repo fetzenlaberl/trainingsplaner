@@ -85,3 +85,19 @@ export function missingTemplates(entries: LibraryEntry[]): FangoTemplate[] {
   const titles = new Set(entries.filter(isSetPiece).map((e) => lower(e.drill.title)))
   return setPieceTemplates().filter((t) => !titles.has(lower(t.name)))
 }
+
+const KIND_OF_ACTION: Record<string, SetPieceKind['key']> = { corner: 'corner', freekick: 'freekick', throwin: 'throwin' }
+
+export interface PlayRef {
+  id: string
+  title: string
+}
+
+/** Plays of the library that fit a set-piece action (kind tag "Ecke" for a corner …); attack plays before the rest. */
+export function playsFor(entries: LibraryEntry[], actionId: string): PlayRef[] {
+  const kind = SET_PIECE_KINDS.find((k) => k.key === KIND_OF_ACTION[actionId])
+  if (!kind) return []
+  const fits = entries.filter((e) => isSetPiece(e) && hasTag(e.tags, kind.tag))
+  const attack = (e: LibraryEntry) => (hasTag(e.tags, 'Abwehr') && !hasTag(e.tags, 'Angriff') ? 1 : 0)
+  return fits.sort((a, b) => attack(a) - attack(b) || a.drill.title.localeCompare(b.drill.title, 'de')).map((e) => ({ id: e.id, title: e.drill.title }))
+}

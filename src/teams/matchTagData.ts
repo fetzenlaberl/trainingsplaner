@@ -2,7 +2,7 @@
 // when scouting an opponent, the opponent's players (number and optional name, nothing else).
 // Broken entries are left out one by one when loading (like liveFromData).
 
-import { tagAction, tagResult, type TagActionId } from './tagActions'
+import { PLAY_ACTIONS, tagAction, tagResult, type TagActionId } from './tagActions'
 
 export type TagSide = 'own' | 'opponent'
 /** 1, 2 = halves; 3, 4 = extra time (not used by the live clock yet) */
@@ -40,6 +40,9 @@ export interface MatchTag {
   y?: number
   /** How a set piece was taken (id of one of the action's variants) */
   variant?: string
+  /** Play of the set-piece library this set piece was meant to be (library entry id and its title at that time) */
+  playId?: string
+  playTitle?: string
   /** Part of the goal the shot went to (only shots on target and goals) */
   goalZone?: GoalZone
   /** Where the assist came from, like x/y (only own goals) */
@@ -55,6 +58,8 @@ export interface MatchTag {
 export const PITCH_LENGTH = 105
 export const PITCH_WIDTH = 68
 export const MAX_TAG_NOTE = 200
+export const MAX_PLAY_ID = 80
+export const MAX_PLAY_TITLE = 120
 export const MAX_TAGS = 5000
 export const MAX_OPPONENT_PLAYERS = 40
 export const MAX_OPPONENT_NUMBER = 4
@@ -87,6 +92,8 @@ export function tagFromData(value: unknown): MatchTag | null {
   }
   const place = inRange(value.x, PITCH_LENGTH) && inRange(value.y, PITCH_WIDTH)
   const variant = typeof value.variant === 'string' && action.variants?.some((v) => v.id === value.variant) ? value.variant : undefined
+  const play = PLAY_ACTIONS.includes(action.id) && typeof value.playId === 'string' && value.playId.length > 0 && value.playId.length <= MAX_PLAY_ID
+  const playTitle = play && typeof value.playTitle === 'string' ? value.playTitle.trim().slice(0, MAX_PLAY_TITLE) : ''
   const shotOnTarget = action.id === 'shot' && (value.result === 'goal' || value.result === 'onTarget')
   const goalZone = shotOnTarget && (GOAL_ZONES as readonly unknown[]).includes(value.goalZone) ? (value.goalZone as GoalZone) : undefined
   const assistPlace = action.id === 'shot' && value.result === 'goal' && value.side === 'own' && inRange(value.assistX, PITCH_LENGTH) && inRange(value.assistY, PITCH_WIDTH)
@@ -102,6 +109,7 @@ export function tagFromData(value: unknown): MatchTag | null {
     ...(inRange(value.ms, Number.MAX_SAFE_INTEGER) ? { ms: Math.round(value.ms) } : {}),
     ...(place ? { x: value.x as number, y: value.y as number } : {}),
     ...(variant ? { variant } : {}),
+    ...(play ? { playId: value.playId as string, ...(playTitle ? { playTitle } : {}) } : {}),
     ...(goalZone ? { goalZone } : {}),
     ...(assistPlace ? { assistX: value.assistX as number, assistY: value.assistY as number } : {}),
     ...(note ? { note } : {}),

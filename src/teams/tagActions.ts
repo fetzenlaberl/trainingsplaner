@@ -220,6 +220,9 @@ export function tagLabel(actionId: string, resultId: string, variantId?: string)
   return [action.label, variant, result?.short].filter(Boolean).join(' ')
 }
 
+/** Set pieces that can point to a play of the set-piece library */
+export const PLAY_ACTIONS: TagActionId[] = ['corner', 'freekick', 'throwin']
+
 /** Set-piece actions: a shot-like "Tor" result there also enters the goal. */
 export const GOAL_ACTIONS: TagActionId[] = ['shot', 'freekick', 'penalty']
 

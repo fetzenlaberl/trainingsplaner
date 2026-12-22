@@ -217,6 +217,7 @@ export function TagListSheet({
                 <span className="min-w-0 flex-1">
                   {tagText(match, t)}
                   {t.eventId && ' ⚽'}
+                  {t.playTitle && <span className="block truncate text-xs text-slate-400">📋 {t.playTitle}</span>}
                   {t.goalZone && <span className="block truncate text-xs text-slate-400">🥅 {goalZoneText(t)}</span>}
                   {hasAssistPlace(t) && <span className="block truncate text-xs text-slate-400">🅰 Vorlage mit Ort</span>}
                   {hasPlace(t) && <span className="block truncate text-xs text-slate-400">📍 {placeText(t)}</span>}

@@ -2,7 +2,8 @@ import type { Match } from '../../teams/match'
 import { cellText, PLAYER_ACTIONS } from '../../teams/tagStats'
 import { tagSeasonComparison, tagSeasonRows } from '../../teams/tagSeason'
 import type { Team } from '../../teams/team'
-import { Comparison } from './TagAnalysis'
+import { Comparison, PlayTable } from './TagAnalysis'
+import { playRows } from '../../teams/tagStats'
 
 /** "Getaggte Aktionen" in the season evaluation (only shown when a match of the range was tagged). */
 // Tagged figures are often sparse, so they get their own table instead of widening the main one.
@@ -18,6 +19,7 @@ export function TagSeasonSection({ team, matches }: { team: Team; matches: Match
         unsere Spieler getaggt wurden.
       </p>
       <Comparison rows={comparison.rows} opponent="Gegner" />
+      <PlayTable rows={playRows(matches.flatMap((m) => m.tags ?? []))} title="Welcher Spielzug funktioniert?" />
       {rows.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full min-w-max text-sm">
