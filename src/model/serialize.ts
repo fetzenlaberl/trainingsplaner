@@ -92,6 +92,7 @@ import type {
   ZoneShape,
   FigurePose,
   PoleLean,
+  GlowStyle,
   GoalView,
   SymbolStyle,
 } from './types'
@@ -171,11 +172,13 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 76: stadium around the pitch (`pitch.surround.kind` 'stadium' with `lanes`, `track`, `stand`, `colors`).
 // Version 77: board text color `surround.textColor`, rounded board ring `surround.rounded`, design `darkKaro`.
 // Version 78: `pitch.marks.tweaks` line kind `s` (solid/dashed/dotted), thicker `w` 2 and 4; labels no longer follow `mx`/`my`.
-export const FILE_VERSION = 78
+// Version 79: mark tweaks `c` (own color), `ls` (label size), `lh` (label off), thicker `w` up to 12; highlight look `glowStyle`, `glowSize`, `glowShade`; opacity of marks down to 10 %.
+export const FILE_VERSION = 79
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
 ]
+export const GLOW_STYLES: GlowStyle[] = ['ring', 'double', 'dashed', 'disc', 'halo']
 const POLE_LEANS: PoleLean[] = ['left', 'right', 'front', 'back']
 const GOAL_VIEWS: GoalView[] = ['front', 'back', 'left', 'right', 'frontLeft', 'frontRight']
 const SYMBOL_STYLES: SymbolStyle[] = ['flat', 'outline']
@@ -400,6 +403,8 @@ export function fileNameFromTitle(title: string): string {
     .trim()
   return cleaned || 'uebung'
 }
+
+const clampGlow = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 
 function corrupt(): DrillFileError {
   return new DrillFileError('Die Datei ist beschädigt oder unvollständig.')
@@ -658,6 +663,10 @@ function parseItem(value: unknown): Item {
     ...(kit ? { kit } : {}),
     ...(typeof value.rim === 'string' && value.rim ? { rim: value.rim } : {}),
     ...(typeof value.glowColor === 'string' && value.glowColor ? { glowColor: value.glowColor } : {}),
+    // Highlight look (version 79): unknown values drop out, usual values are not written.
+    ...(GLOW_STYLES.includes(value.glowStyle as GlowStyle) && value.glowStyle !== 'ring' ? { glowStyle: value.glowStyle as GlowStyle } : {}),
+    ...(isNumber(value.glowSize) && Math.round(clampGlow(value.glowSize, 0.5, 3) * 100) !== 100 ? { glowSize: Math.round(clampGlow(value.glowSize, 0.5, 3) * 100) / 100 } : {}),
+    ...(isNumber(value.glowShade) && value.glowShade >= 0.05 ? { glowShade: Math.round(clampGlow(value.glowShade, 0.1, 1) * 100) / 100 } : {}),
     // Text look (version 48): glow, outline and normal weight.
     ...(isNumber(value.textGlow) && value.textGlow > 0 ? { textGlow: Math.min(1, Math.max(0.1, Math.round(value.textGlow * 100) / 100)) } : {}),
     ...(typeof value.textOutline === 'string' && value.textOutline ? { textOutline: value.textOutline } : {}),

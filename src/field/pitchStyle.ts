@@ -276,6 +276,12 @@ export interface MarkTweak {
   w?: number
   /** Kind of the line or outline (missing = usual: lines dashed, area outlines solid) */
   s?: MarkStroke
+  /** Own color of the line or area as #rrggbb (missing = usual) */
+  c?: string
+  /** Size factor of the label 0,5–3 (missing = 1) */
+  ls?: number
+  /** Label switched off */
+  lh?: true
 }
 export type MarkStroke = 'solid' | 'dashed' | 'dotted'
 
