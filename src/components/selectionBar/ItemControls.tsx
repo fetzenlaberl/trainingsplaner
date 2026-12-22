@@ -262,7 +262,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
           <HighlightButton on={item.highlight} onChange={(on) => setItemHighlight(item.id, on)} />
           <GlowColorPicker value={item.glowColor ?? ''} onChange={(color) => useDrillStore.getState().setItemsGlowColor([item.id], color)} />
           <GlowLookPicker style={item.glowStyle} size={item.glowSize} shade={item.glowShade} onChange={(look) => useDrillStore.getState().setItemsGlowLook([item.id], look)} />
-          {item.type === 'player' && item.shape !== 'shirt' && (
+          {item.type === 'player' && item.shape !== 'shirt' && item.shape !== 'badge' && (
             <FacingButton on={item.facing !== false} onChange={(on) => setItemFacing(item.id, on)} />
           )}
         </>

@@ -5,7 +5,7 @@ import type { FigurePose, Item, ItemType, PlayerShape } from '../model/types'
 export type NewItem = Pick<Item, 'type' | 'color'> &
   Partial<Pick<Item, 'label' | 'rotation' | 'size' | 'shape' | 'name' | 'highlight' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'flat'>>
 
-export const PLAYER_SHAPES: PlayerShape[] = ['circle', 'triangle', 'cross', 'shirt']
+export const PLAYER_SHAPES: PlayerShape[] = ['circle', 'triangle', 'cross', 'shirt', 'badge']
 
 /** Players start larger so they are easy to see on the full field. */
 export const DEFAULT_PLAYER_SIZE = 1.5
@@ -159,7 +159,49 @@ function player(color: string, shape: PlayerShape): NewItem {
 /** Goalkeeper poses of the player figure: they start yellow and count as goalkeeper in designs. */
 export const KEEPER_POSES: FigurePose[] = ['keeper', 'keeperDive', 'keeperCatch', 'keeperThrow']
 
+/** Position badges (shape 'badge'): short label and the German/English position name; one blue team color, adjustable later. */
+export const POSITION_BADGES: { label: string; name: string }[] = [
+  { label: 'TM', name: 'Tormann' },
+  { label: 'RV', name: 'Rechter Verteidiger' },
+  { label: 'ROV', name: 'Rechter offensiver Verteidiger' },
+  { label: 'RB', name: 'Right Back' },
+  { label: 'LV', name: 'Linker Verteidiger' },
+  { label: 'LOV', name: 'Linker offensiver Verteidiger' },
+  { label: 'LB', name: 'Left Back' },
+  { label: 'IV', name: 'Innenverteidiger' },
+  { label: 'CB', name: 'Centre Back' },
+  { label: 'RIV', name: 'Rechter Innenverteidiger' },
+  { label: 'LIV', name: 'Linker Innenverteidiger' },
+  { label: 'ZIV', name: 'Zentraler Innenverteidiger' },
+  { label: 'ZDM', name: 'Zentrales defensives Mittelfeld' },
+  { label: 'DM', name: 'Defensive Midfielder' },
+  { label: 'CM', name: 'Central Midfielder' },
+  { label: 'AM', name: 'Attacking Midfielder' },
+  { label: 'ZM', name: 'Zentrales Mittelfeld' },
+  { label: 'ZOM', name: 'Zentrales offensives Mittelfeld' },
+  { label: 'ZM6', name: 'Zentrales Mittelfeld Sechser' },
+  { label: 'ZM8', name: 'Zentrales Mittelfeld Achter' },
+  { label: 'ZM10', name: 'Zentrales Mittelfeld Zehner' },
+  { label: 'RM', name: 'Rechtes Mittelfeld' },
+  { label: 'LM', name: 'Linkes Mittelfeld' },
+  { label: 'RW', name: 'Right Winger' },
+  { label: 'LW', name: 'Left Winger' },
+  { label: 'RF', name: 'Rechter Flügel' },
+  { label: 'LF', name: 'Linker Flügel' },
+  { label: 'F9', name: 'Falsche Neun' },
+  { label: 'CF', name: 'Centre Forward' },
+  { label: 'ST', name: 'Stürmer' },
+  { label: 'MS', name: 'Mittelstürmer' },
+]
+export const POSITION_BADGE_COLOR = '#1d4ed8'
+export const POSITION_BADGE_KEEPER_COLOR = '#facc15'
+
 export const ITEM_TEMPLATES: ItemTemplate[] = [
+  ...POSITION_BADGES.map(({ label, name }) => ({
+    key: `pos-${label}`,
+    name: `Position ${label} (${name})`,
+    item: { ...player(label === 'TM' ? POSITION_BADGE_KEEPER_COLOR : POSITION_BADGE_COLOR, 'badge'), label, size: 1.8, facing: false },
+  })),
   { key: 'player-red', name: 'Spieler Rot', item: player(TEAM_COLORS.red, 'circle') },
   { key: 'player-blue', name: 'Spieler Blau', item: player(TEAM_COLORS.blue, 'circle') },
   { key: 'keeper', name: 'Torwart', item: { ...player(TEAM_COLORS.keeper, 'circle'), label: KEEPER_LABEL } },

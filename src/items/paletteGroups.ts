@@ -4,10 +4,11 @@
 import type { ItemType } from '../model/types'
 import type { ItemTemplate } from './palette'
 
-export type PaletteGroup = 'players' | 'coaches' | 'goals' | 'equipment' | 'figures' | 'markers' | 'text' | 'zones'
+export type PaletteGroup = 'players' | 'positions' | 'coaches' | 'goals' | 'equipment' | 'figures' | 'markers' | 'text' | 'zones'
 
 export const PALETTE_GROUPS: { key: PaletteGroup; name: string }[] = [
   { key: 'players', name: 'Spieler' },
+  { key: 'positions', name: 'Positionen' },
   { key: 'coaches', name: 'Trainer' },
   { key: 'goals', name: 'Ball und Tore' },
   { key: 'equipment', name: 'Hütchen und Material' },
@@ -68,6 +69,7 @@ const GROUP_OF_TYPE: Record<ItemType, PaletteGroup> = {
 }
 
 export function paletteGroup(template: ItemTemplate): PaletteGroup {
+  if (template.key.startsWith('pos-')) return 'positions'
   return GROUP_OF_TYPE[template.item.type]
 }
 

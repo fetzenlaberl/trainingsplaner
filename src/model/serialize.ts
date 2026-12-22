@@ -173,7 +173,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 77: board text color `surround.textColor`, rounded board ring `surround.rounded`, design `darkKaro`.
 // Version 78: `pitch.marks.tweaks` line kind `s` (solid/dashed/dotted), thicker `w` 2 and 4; labels no longer follow `mx`/`my`.
 // Version 79: mark tweaks `c` (own color), `ls` (label size), `lh` (label off), thicker `w` up to 12; highlight look `glowStyle`, `glowSize`, `glowShade`; opacity of marks down to 10 %.
-export const FILE_VERSION = 79
+// Version 80: arena around the pitch (`pitch.surround.kind` 'arena' with `colors` for the seats and `rim`), position badges (player shape 'badge').
+export const FILE_VERSION = 80
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',

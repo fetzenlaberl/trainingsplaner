@@ -40,6 +40,7 @@ export const SHAPE_LABELS: Record<PlayerShape, { icon: string; name: string }> =
   triangle: { icon: '▲', name: 'Dreieck' },
   cross: { icon: '✕', name: 'Kreuz' },
   shirt: { icon: '👕', name: 'Trikot' },
+  badge: { icon: '◉', name: 'Positions-Scheibe' },
 }
 
 export function formatMeters(value: number): string {

@@ -3,8 +3,9 @@
 
 import type { Rect } from './dimensions'
 import { parseStadium } from './stadium'
+import { parseArena } from './arena'
 
-export type SurroundKind = 'track' | 'boards' | 'stadium'
+export type SurroundKind = 'track' | 'boards' | 'stadium' | 'arena'
 
 export interface PitchSurround {
   kind: SurroundKind
@@ -21,8 +22,10 @@ export interface PitchSurround {
   textColor?: string
   /** Boards only: the board ring has rounded corners */
   rounded?: true
-  /** Stadium only: the two colors of the stand (missing = blue and yellow) */
+  /** Stadium: the two colors of the stand (missing = blue and yellow); arena: seats of even and odd blocks (missing = blue) */
   colors?: [string, string]
+  /** Arena only: color of the rim next to the grass (missing = silver) */
+  rim?: string
 }
 
 export const MAX_SURROUND_TEXT = 40
@@ -36,6 +39,7 @@ export const SURROUND_OPTIONS: { value: SurroundKind | null; label: string }[] =
   { value: 'track', label: 'Laufbahn' },
   { value: 'boards', label: 'Bande' },
   { value: 'stadium', label: 'Stadion' },
+  { value: 'arena', label: 'Arena (Tribüne rundum)' },
 ]
 
 /** Colors of the track and the boards. */
@@ -153,9 +157,10 @@ export function boardSlot(depth: number, text: string, crest: boolean): number {
 export function parseSurround(value: unknown): PitchSurround | undefined {
   if (typeof value !== 'object' || value === null) return undefined
   const v = value as Record<string, unknown>
-  if (v.kind !== 'track' && v.kind !== 'boards' && v.kind !== 'stadium') return undefined
+  if (v.kind !== 'track' && v.kind !== 'boards' && v.kind !== 'stadium' && v.kind !== 'arena') return undefined
   const result: PitchSurround = { kind: v.kind }
   if (v.kind === 'stadium') Object.assign(result, parseStadium(v))
+  if (v.kind === 'arena') Object.assign(result, parseArena(v))
   if (v.kind === 'boards' || v.kind === 'stadium') {
     if (typeof v.text === 'string' && v.text.trim() !== '') result.text = v.text.slice(0, MAX_SURROUND_TEXT)
     if (typeof v.crest === 'string' && v.crest !== '') result.crest = v.crest

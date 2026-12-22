@@ -103,7 +103,8 @@ export type GoalView = 'front' | 'back' | 'left' | 'right' | 'frontLeft' | 'fron
 export type SymbolStyle = 'flat' | 'outline'
 
 /** How a player is drawn; other item types ignore it. */
-export type PlayerShape = 'circle' | 'triangle' | 'cross' | 'shirt'
+/** 'badge' = round position badge with silver rim, jersey stripes and a short label (LW, CM, ZM10 …; version 80). */
+export type PlayerShape = 'circle' | 'triangle' | 'cross' | 'shirt' | 'badge'
 
 export type GlowStyle = 'ring' | 'double' | 'dashed' | 'disc' | 'halo'
 

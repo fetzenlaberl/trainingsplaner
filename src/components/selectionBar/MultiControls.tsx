@@ -59,7 +59,7 @@ export function MultiControls() {
   const symbols = items.filter((i) => SYMBOL_TYPES.includes(i.type))
   const figures = items.filter((i) => i.type === 'figure')
   const people = items.filter((i) => i.type === 'player' || i.type === 'figure')
-  const arrows = players.filter((i) => i.shape !== 'shirt')
+  const arrows = players.filter((i) => i.shape !== 'shirt' && i.shape !== 'badge')
   // Border color only where a border is drawn ("with border").
   const rims = items.filter((i) => RIM_TYPES.includes(i.type) && i.symbol === undefined)
   const setLook = useDrillStore((s) => s.setItemsLook)

@@ -292,7 +292,7 @@ export function applyDesign(drill: Drill, design: Design): Drill {
       return next
     }
     if (it.type === 'player') {
-      const next: Item = { ...dress(it), shape: design.player.shape }
+      const next: Item = { ...dress(it), shape: it.shape === 'badge' ? 'badge' : design.player.shape }
       if (design.player.size !== null) next.size = clampItemSize(design.player.size)
       if (design.player.symbol) next.symbol = design.player.symbol
       else delete next.symbol

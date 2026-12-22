@@ -43,6 +43,7 @@ const SHAPE_LABELS: Record<PlayerShape, string> = {
   triangle: 'Dreieck',
   cross: 'Kreuz',
   shirt: 'Trikot',
+  badge: 'Positions-Scheibe',
 }
 
 const TEAM_LABELS = ['Team A', 'Team B', 'Neutrale']
