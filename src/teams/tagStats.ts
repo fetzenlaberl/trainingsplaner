@@ -53,6 +53,9 @@ export interface ActionSummary {
   rate: number | null
 }
 
+/** Actions of dead-ball situations */
+export const SET_PIECES: TagActionId[] = ['corner', 'freekick', 'penalty', 'throwin']
+
 /** Actions whose results are judged (some good, some bad) get a rate. */
 export function hasRate(action: TagActionDef): boolean {
   return action.results.some((r) => r.quality === 'good') && action.results.some((r) => r.quality === 'bad')
@@ -100,6 +103,17 @@ export function comparisonRows(tags: MatchTag[]): ComparisonRow[] {
       }
     }
     if (hasRate(action)) rows.push({ key: `${action.id}-rate`, label: `${action.label}: Quote`, kind: 'rate', indent: true, own: a.rate, opponent: b.rate })
+    if (action.variants) {
+      const ofAction = (list: MatchTag[], variant: string | null) => list.filter((t) => t.action === action.id && (t.variant ?? null) === variant).length
+      for (const v of action.variants) {
+        rows.push({ key: `${action.id}-v-${v.id}`, label: v.label, kind: 'count', indent: true, own: ofAction(own, v.id), opponent: ofAction(opp, v.id) })
+      }
+      rows.push({ key: `${action.id}-v-none`, label: 'ohne Angabe der Art', kind: 'count', indent: true, own: ofAction(own, null), opponent: ofAction(opp, null) })
+    }
+    if (SET_PIECES.includes(action.id) && !hasRate(action)) {
+      const share = (s: ActionSummary) => (s.total > 0 ? Math.round((s.good / s.total) * 100) : null)
+      rows.push({ key: `${action.id}-success`, label: `${action.label}: mit Abschluss oder Tor`, kind: 'rate', indent: true, own: share(a), opponent: share(b) })
+    }
     if (action.id === 'shot') {
       const places = (list: MatchTag[]) => shotPlaces(list.filter((t) => t.action === 'shot'))
       const [p, q] = [places(own), places(opp)]

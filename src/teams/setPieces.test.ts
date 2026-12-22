@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { tagFromData } from './matchTagData'
 import { isGoalTag, tagToastText } from './matchTags'
 import { tagLabel } from './tagActions'
+import { comparisonRows } from './tagStats'
 import { parseTagCommand } from './tagVoice'
 
 const ctx = { onPitch: [{ id: 'p10', number: '10' }], keeperIds: [], scouting: false, opponents: [] }
@@ -36,5 +37,21 @@ describe('set piece tags', () => {
     expect(parseTagCommand('10 Strafstoß verschossen', ctx)).toMatchObject({ ok: true, command: { action: 'penalty', result: 'missed' } })
     expect(parseTagCommand('10 Freistoß kurz Tor', ctx)).toMatchObject({ ok: true, command: { action: 'freekick', result: 'goal', variant: 'short' } })
     expect(parseTagCommand('10 Ecke direkt gefährlich', ctx).ok).toBe(false)
+  })
+
+  it('counts set pieces per variant with a success share', () => {
+    const t = (id: string, extra: Record<string, unknown>) => tagFromData({ ...base, id, action: 'corner', ...extra })!
+    const rows = comparisonRows([
+      t('a', { result: 'shot', variant: 'inswing' }),
+      t('b', { result: 'cleared', variant: 'inswing' }),
+      t('c', { result: 'goalAfter' }),
+      t('d', { result: 'cleared', side: 'opponent', playerId: null, variant: 'short' }),
+    ])
+    const row = (key: string) => rows.find((r) => r.key === key)!
+    expect(row('corner').own).toBe(3)
+    expect(row('corner-v-inswing')).toMatchObject({ own: 2, opponent: 0 })
+    expect(row('corner-v-none')).toMatchObject({ own: 1, opponent: 0 })
+    expect(row('corner-v-short')).toMatchObject({ own: 0, opponent: 1 })
+    expect(row('corner-success')).toMatchObject({ own: 67, opponent: 0 })
   })
 })

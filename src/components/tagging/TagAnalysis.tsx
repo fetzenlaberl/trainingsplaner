@@ -23,6 +23,8 @@ import {
 } from '../../teams/tagStats'
 import type { Position } from '../../teams/team'
 import { MatchRatingTable } from './MatchRatingTable'
+import { goalZoneCounts, GOAL_ZONE_LABELS } from '../../teams/tagGoal'
+import { GOAL_ZONES } from '../../teams/matchTagData'
 import { TagPitch } from './TagPitch'
 
 const card = 'rounded-xl border border-slate-700 bg-slate-900 p-4'
@@ -90,6 +92,7 @@ export function TagAnalysis({ match, teamName, positions = {} }: { match: Match;
           }}
         />
       )}
+      <GoalZones tags={tags} />
       <Heatmap match={match} tags={tags} />
     </section>
   )
@@ -260,6 +263,39 @@ function Heatmap({ match, tags }: { match: Match; tags: MatchTag[] }) {
       </div>
       <p className="mt-1 text-xs text-slate-400">
         {grid.placed} mit Ort{grid.unplaced > 0 ? `, ${grid.unplaced} ohne Ort (nicht eingezeichnet)` : ''}. Immer so gezeichnet, als würden wir nach rechts spielen.
+      </p>
+    </div>
+  )
+}
+
+/** "Wohin ins Tor?": shots on target and goals per part of the goal, seen from the shooter (only with data). */
+function GoalZones({ tags }: { tags: MatchTag[] }) {
+  const [side, setSide] = useState<TagSide>('own')
+  const counts = goalZoneCounts(tags.filter((t) => t.side === side))
+  const known = GOAL_ZONES.reduce((n, z) => n + counts.zones[z].shots, 0)
+  if (known === 0 && counts.unknown === 0 && !tags.some((t) => t.goalZone)) return null
+  return (
+    <div>
+      <div className="mb-1 flex items-center gap-2">
+        <h4 className="mr-auto text-sm font-semibold text-slate-200">🥅 Wohin ins Tor?</h4>
+        <select className={select} aria-label="Mannschaft des Torschusses" value={side} onChange={(e) => setSide(e.target.value as TagSide)}>
+          <option value="own">Wir</option>
+          <option value="opponent">Gegner</option>
+        </select>
+      </div>
+      <div className="mx-auto grid max-w-xs grid-cols-3 gap-1 rounded-lg border-4 border-slate-300 p-1">
+        {GOAL_ZONES.map((z) => {
+          const c = counts.zones[z]
+          return (
+            <div key={z} className={`flex min-h-14 flex-col items-center justify-center rounded text-xs ${c.shots > 0 ? 'bg-emerald-900/60' : 'bg-slate-800'}`} title={GOAL_ZONE_LABELS[z]}>
+              <span className="text-lg font-bold tabular-nums">{c.shots}</span>
+              <span className="text-slate-400">{c.goals > 0 ? `${c.goals} Tor${c.goals > 1 ? 'e' : ''}` : GOAL_ZONE_LABELS[z]}</span>
+            </div>
+          )
+        })}
+      </div>
+      <p className="mt-1 text-xs text-slate-400">
+        Schüsse aufs Tor und Tore, aus Sicht des Schützen.{counts.unknown > 0 ? ` ${counts.unknown} ohne Angabe der Ecke.` : ''}
       </p>
     </div>
   )
