@@ -149,7 +149,7 @@ describe('csv', () => {
   it('writes tags, comparison and players', () => {
     const csv = tagCsv(match([tag({ action: 'shot', result: 'wide', x: 95.5, y: 30, note: '=HACK' })]), 'U13')
     expect(csv.startsWith('﻿')).toBe(true)
-    expect(csv).toContain('1;10;Wir;10 Max;Schuss;daneben;95,5;30;Angriff zentral · Strafraum;\'=HACK')
+    expect(csv).toContain('1;10;Wir;10 Max;Schuss;daneben;95,5;30;Angriff zentral · Strafraum;;;;\'=HACK')
     expect(csv).toContain('Kennzahl;Wir;Gegner')
     expect(csv).toContain('10 Max;60;1;1,5;')
   })

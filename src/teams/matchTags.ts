@@ -4,6 +4,7 @@
 import { createId, matchPlayerLabel, type Match } from './match'
 import { addLiveEvent, halfElapsed, liveMinute, livePhase, removeLiveEvent } from './liveMatch'
 import { MAX_OPPONENT_NAME, MAX_OPPONENT_NUMBER, MAX_OPPONENT_PLAYERS, type MatchTag, type OpponentPlayer, type TagHalf, type TagSide } from './matchTagData'
+import { canHaveGoalZone } from './tagGoal'
 import { GOAL_RESULT, tagAction, tagLabel, type TagActionId } from './tagActions'
 
 type ClockMatch = Pick<Match, 'live' | 'durationMin'>
@@ -63,6 +64,7 @@ export function updateTag(match: Pick<Match, 'tags'>, id: string, change: Partia
       if (t.id !== id) return t
       const next = { ...t, ...change }
       if (!next.note) delete next.note
+      if (next.goalZone && !canHaveGoalZone(next)) delete next.goalZone
       return next
     }),
   }

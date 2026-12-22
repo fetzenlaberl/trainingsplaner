@@ -10,13 +10,15 @@ export interface TagSettings {
   askPlace: boolean
   /** Ask for the place after every action */
   placeAlways: boolean
+  /** Ask for the part of the goal (and the place of the assist) after shots on target and goals */
+  goalDetails: boolean
   /** 🎙 keeps listening while the command line is open */
   voiceContinuous: boolean
 }
 
 const KEY = 'trainingsplaner.tagSettings'
 
-export const DEFAULT_TAG_SETTINGS: TagSettings = { order: 'playerFirst', keepPlayer: false, askPlace: false, placeAlways: false, voiceContinuous: false }
+export const DEFAULT_TAG_SETTINGS: TagSettings = { order: 'playerFirst', keepPlayer: false, askPlace: false, placeAlways: false, goalDetails: false, voiceContinuous: false }
 
 export function loadTagSettings(): TagSettings {
   try {
@@ -26,6 +28,7 @@ export function loadTagSettings(): TagSettings {
       keepPlayer: v?.keepPlayer === true,
       askPlace: v?.askPlace === true,
       placeAlways: v?.placeAlways === true,
+      goalDetails: v?.goalDetails === true,
       voiceContinuous: v?.voiceContinuous === true,
     }
   } catch {

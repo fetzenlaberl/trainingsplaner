@@ -55,7 +55,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 44: tip game matches imported from "Spiele der Woche" keep their source id (`ext`).
 // Version 45: tip games put online (`online`: id, join code and game-master key of the online tip game).
 // Version 51: quiz and darts (`quiz`, `darts`; before only in localStorage and not backed up).
-export const BACKUP_VERSION = 51
+// Version 52: goal zone and assist place of tagged goals (`tag.goalZone`, `assistX`/`assistY`).
+export const BACKUP_VERSION = 52
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

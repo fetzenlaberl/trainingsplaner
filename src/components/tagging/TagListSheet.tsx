@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { Match } from '../../teams/match'
 import { MAX_TAG_NOTE, type MatchTag, type TagSide } from '../../teams/matchTagData'
 import { isGoalTag, linkedEvent, opponentPlayerLabel, recentTags, removeTag, setTagPlace, sortedOpponents, tagText, updateTag } from '../../teams/matchTags'
+import { GoalZonePicker } from './GoalZonePicker'
+import { GOAL_ZONE_LABELS, canHaveGoalZone, goalZoneText, hasAssistPlace, setAssistPlace, setGoalZone } from '../../teams/tagGoal'
 import { hasPlace, placeText, screenDirection, toScreen, toStored } from '../../teams/tagPitch'
 import { TagPitch } from './TagPitch'
 import { GOAL_RESULT, tagAction, tagLabel } from '../../teams/tagActions'
@@ -116,6 +118,35 @@ export function TagListSheet({
               )}
             </>
           )}
+          {canHaveGoalZone(editing) && (
+            <div className="flex flex-col gap-1">
+              <span className="flex items-center gap-2 text-xs text-slate-400">
+                Torecke {editing.goalZone ? `· ${GOAL_ZONE_LABELS[editing.goalZone]}` : '· keine'}
+                {editing.goalZone && (
+                  <button type="button" className="ml-auto min-h-9 rounded-md bg-slate-800 px-2 text-xs text-slate-200" onClick={() => onChange(setGoalZone(match, editing.id, null))}>
+                    Torecke entfernen
+                  </button>
+                )}
+              </span>
+              <GoalZonePicker current={editing.goalZone} onPick={(zone) => onChange(setGoalZone(match, editing.id, zone))} />
+            </div>
+          )}
+          {hasAssistPlace(editing) && match.tagDirection && (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-slate-400">Ort der Vorlage (zum Verschieben neue Stelle antippen)</span>
+              <div className="mx-auto w-full max-w-sm">
+                <TagPitch
+                  direction={screenDirection(match.tagDirection, editing.half)}
+                  marker={toScreen({ x: editing.assistX, y: editing.assistY }, match.tagDirection, editing.half)}
+                  onPick={(screen) => onChange(setAssistPlace(match, editing.id, toStored(screen, match.tagDirection!, editing.half)))}
+                  label="Ort der Vorlage verschieben"
+                />
+              </div>
+              <button type="button" className="min-h-9 self-start rounded-md bg-slate-800 px-2 text-xs text-slate-200" onClick={() => onChange(setAssistPlace(match, editing.id, null))}>
+                Ort der Vorlage entfernen
+              </button>
+            </div>
+          )}
           <div className="flex flex-col gap-1">
             <span className="flex items-center gap-2 text-xs text-slate-400">
               Ort {hasPlace(editing) ? `· ${placeText(editing)}` : '· keiner'}
@@ -186,6 +217,8 @@ export function TagListSheet({
                 <span className="min-w-0 flex-1">
                   {tagText(match, t)}
                   {t.eventId && ' ⚽'}
+                  {t.goalZone && <span className="block truncate text-xs text-slate-400">🥅 {goalZoneText(t)}</span>}
+                  {hasAssistPlace(t) && <span className="block truncate text-xs text-slate-400">🅰 Vorlage mit Ort</span>}
                   {hasPlace(t) && <span className="block truncate text-xs text-slate-400">📍 {placeText(t)}</span>}
                   {t.note && <span className="block truncate text-xs text-slate-400">{t.note}</span>}
                 </span>

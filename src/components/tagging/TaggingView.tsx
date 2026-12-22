@@ -29,6 +29,9 @@ import { splitButtons, TAG_ACTIONS, tagLabel, type TagActionDef, type TagQuality
 import { ChoiceSheet, Sheet, type ToastData } from './Sheet'
 import { OpponentPlayersEditor } from './OpponentPlayersEditor'
 import { TagListSheet } from './TagListSheet'
+import { canHaveAssistPlace, canHaveGoalZone } from '../../teams/tagGoal'
+import type { GoalZone } from '../../teams/matchTagData'
+import { GoalZonePicker } from './GoalZonePicker'
 import { buzz, loadTagSettings, saveTagSettings, type TagSettings } from './tagSettings'
 
 interface Who {
@@ -46,7 +49,9 @@ interface Flow {
   direction?: TagDirection
   /** Note given with a voice/text command ("Strafraum") */
   note?: string
-  step: 'side' | 'result' | 'player' | 'direction' | 'place'
+  /** The tag waiting for goal details (shot on target or goal) */
+  draft?: MatchTag
+  step: 'side' | 'result' | 'player' | 'direction' | 'place' | 'goalZone' | 'assistPlace'
 }
 
 const QUALITY_BORDER: Record<TagQuality, string> = {
@@ -126,6 +131,15 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
 
   function save(who: Who, action: TagActionDef, result: string, stamp: TagStamp, place: PitchPoint | null, note?: string) {
     const tag = { ...createTag(stamp, who.side, who.playerId, action.id, result, Date.now()), ...(place ?? {}), ...(note ? { note } : {}) }
+    if (settings.goalDetails && canHaveGoalZone(tag)) {
+      setFlow({ action, stamp, result, who, draft: tag, step: 'goalZone' })
+      return
+    }
+    finish(tag)
+  }
+
+  /** Saves a finished tag (a goal together with its goal event). */
+  function finish(tag: MatchTag) {
     setFlow(null)
     if (!settings.keepPlayer) setSelected(null)
     buzz()
@@ -135,6 +149,14 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
     }
     onChange(addTag(match, tag))
     notify({ text: tagToastText(match, tag), undo: () => undoTag(tag.id) })
+  }
+
+  /** Goal zone chosen (or skipped); an own goal then asks where the assist came from. */
+  function chooseGoalZone(zone: GoalZone | null) {
+    if (!flow?.draft) return
+    const draft = zone ? { ...flow.draft, goalZone: zone } : flow.draft
+    if (canHaveAssistPlace(draft)) setFlow({ ...flow, draft, step: match.tagDirection ? 'assistPlace' : 'direction' })
+    else finish(draft)
   }
 
   /** A typed or spoken command: saved at once (or after the place), always with a toast and undo. */
@@ -209,7 +231,7 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
 
   function chooseDirection(direction: TagDirection) {
     onChange({ tagDirection: direction })
-    if (flow?.step === 'direction') setFlow({ ...flow, direction, step: 'place' })
+    if (flow?.step === 'direction') setFlow({ ...flow, direction, step: flow.draft ? 'assistPlace' : 'place' })
   }
 
   const hint = !allowed
@@ -402,6 +424,30 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
           onCancel={() => setFlow(null)}
         />
       )}
+      {flow?.step === 'goalZone' && flow.draft && (
+        <Sheet title={`${tagWho(match, flow.draft)} · ${tagLabel(flow.action.id, flow.result ?? '')}`} subtitle={flow.stamp.minute ? `${flow.stamp.minute}′` : undefined} onCancel={() => setFlow(null)}>
+          <p className="mb-2 text-sm text-slate-300">Wohin ins Tor? So, wie der Schütze aufs Tor schaut.</p>
+          <GoalZonePicker onPick={chooseGoalZone} />
+          <button type="button" className="mt-3 block min-h-12 w-full rounded-xl border border-dashed border-slate-500 text-base font-semibold text-slate-200" onClick={() => chooseGoalZone(null)}>
+            Ohne Angabe
+          </button>
+        </Sheet>
+      )}
+      {flow?.step === 'assistPlace' && flow.draft && (match.tagDirection ?? flow.direction) && (
+        <PlaceSheet
+          title={`Vorlage zum Tor · ${tagWho(match, flow.draft)}`}
+          minute={flow.stamp.minute}
+          direction={screenDirection((match.tagDirection ?? flow.direction)!, flow.stamp.half)}
+          prompt="Von wo kam die Vorlage? Auf das Feld tippen."
+          skipLabel="Ohne Vorlage-Ort"
+          onPick={(screen) => {
+            const p = toStored(screen, (match.tagDirection ?? flow.direction)!, flow.stamp.half)
+            finish({ ...flow.draft!, assistX: p.x, assistY: p.y })
+          }}
+          onSkip={() => finish(flow.draft!)}
+          onCancel={() => setFlow(null)}
+        />
+      )}
       {sheet === 'list' && <TagListSheet match={match} onChange={onChange} notify={notify} onClose={() => setSheet(null)} />}
       {sheet === 'opponents' && (
         <Sheet title="Gegnerspieler" onCancel={() => setSheet(null)}>
@@ -464,6 +510,10 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
                 onChange={(e) => changeSettings({ ...settings, placeAlways: e.target.checked })}
               />
               Ort immer (auch bei Pass und Spielverlagerung)
+            </label>
+            <label className="flex min-h-11 items-center gap-3">
+              <input type="checkbox" className="h-5 w-5" checked={settings.goalDetails} onChange={(e) => changeSettings({ ...settings, goalDetails: e.target.checked })} />
+              🥅 Bei Schuss aufs Tor und Tor nach der Torecke fragen (bei eigenem Tor danach nach dem Ort der Vorlage)
             </label>
             <label className="flex min-h-11 items-center gap-3">
               <input type="checkbox" className="h-5 w-5" checked={settings.voiceContinuous} onChange={(e) => changeSettings({ ...settings, voiceContinuous: e.target.checked })} />
@@ -575,7 +625,11 @@ function PlaceSheet({
   onPick,
   onSkip,
   onCancel,
+  prompt = 'Wo war es? Auf das Feld tippen.',
+  skipLabel = 'Ohne Ort',
 }: {
+  prompt?: string
+  skipLabel?: string
   title: string
   minute: string
   direction: TagDirection
@@ -585,12 +639,12 @@ function PlaceSheet({
 }) {
   return (
     <Sheet title={title} subtitle={minute ? `${minute}′` : undefined} onCancel={onCancel}>
-      <p className="mx-auto mb-2 text-sm text-slate-300" style={PLACE_WIDTH}>Wo war es? Auf das Feld tippen.</p>
+      <p className="mx-auto mb-2 text-sm text-slate-300" style={PLACE_WIDTH}>{prompt}</p>
       <div className="mx-auto w-full" style={PLACE_WIDTH}>
         <TagPitch direction={direction} onPick={onPick} label="Ort auf dem Feld antippen" />
       </div>
       <button type="button" style={PLACE_WIDTH} className="mx-auto mt-3 block min-h-12 w-full rounded-xl border border-dashed border-slate-500 text-base font-semibold text-slate-200" onClick={onSkip}>
-        Ohne Ort
+        {skipLabel}
       </button>
     </Sheet>
   )
