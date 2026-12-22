@@ -25,6 +25,7 @@ import { fitOf, profileName, profileOf, weightsFor, type ProfileKey, type Weight
 import { exportScoutPdf } from '../../scouting/scoutExport'
 import { ScoutPhoto } from './ScoutPhoto'
 import { ScoutVisits } from './ScoutVisits'
+import { ScoutDocs } from './ScoutDocs'
 import { ScoutReferences } from './ScoutReferences'
 import { ScoutStats } from './ScoutStats'
 import { ScoutTransfer } from './ScoutTransfer'
@@ -348,6 +349,7 @@ export function ScoutEditor({
       <ScoutVisits player={player} today={today} onChange={onChange} />
       <ScoutReports player={player} today={today} onChange={onChange} />
       <ScoutReferences player={player} today={today} onChange={onChange} />
+      <ScoutDocs player={player} today={today} onChange={onChange} />
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Section title="Stärken und Schwächen">
