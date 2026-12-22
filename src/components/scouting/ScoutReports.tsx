@@ -15,6 +15,7 @@ import {
   type ScoutPlayer,
   type ScoutReport,
 } from '../../scouting/scout'
+import { downloadObservationPdf } from '../../scouting/scoutSheets'
 import { buttonClass, dangerButtonClass, inputClass } from '../ui'
 import { MarkBadge, MarkButtons } from './ScoutParts'
 import { DictateButton } from './DictateButton'
@@ -189,6 +190,9 @@ export function ScoutReports({ player, today, onChange }: { player: ScoutPlayer;
     <section aria-label="Sichtungsberichte" className="flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-900 p-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="flex-1 text-sm font-semibold text-white">Sichtungsberichte</h3>
+        <button type="button" className={buttonClass} onClick={() => void downloadObservationPdf(player, null, today)} title="Leerer Bogen zum Ausdrucken, mit den Angaben des Spielers im Kopf">
+          📄 Beobachtungsbogen
+        </button>
         {!editing && (
           <button type="button" className={buttonClass} disabled={full} onClick={() => setEditing(createReport(createId('rep'), today, player.positions[0] ?? null))}>
             + Sichtung
