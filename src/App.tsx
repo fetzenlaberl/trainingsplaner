@@ -13,6 +13,8 @@ import { ItemSidebar } from './components/ItemSidebar'
 import { LibraryView } from './components/LibraryView'
 import { LineToolbar } from './components/LineToolbar'
 import { PitchStage, type DropTarget } from './components/PitchStage'
+import { Figures3dView } from './components/Figures3dView'
+import { useFigures3dStore } from './store/figures3dStore'
 import { SessionsView } from './components/SessionsView'
 import { TeamsView } from './components/TeamsView'
 import { JournalView } from './components/JournalView'
@@ -86,6 +88,7 @@ export default function App() {
 function DesktopApp() {
   const dropTargetRef = useRef<DropTarget | null>(null)
   const view = useViewStore((s) => s.view)
+  const figuresOpen = useFigures3dStore((s) => s.open)
   const setView = useViewStore((s) => s.setView)
   const teamGame = useViewStore((s) => s.teamGame)
   const fullscreen = useFullscreen()
@@ -266,7 +269,7 @@ function DesktopApp() {
             )}
             <div className="relative flex min-h-0 flex-1">
               <div className="relative min-h-0 min-w-0 flex-1">
-                <PitchStage dropTargetRef={dropTargetRef} />
+                {figuresOpen ? <Figures3dView /> : <PitchStage dropTargetRef={dropTargetRef} />}
                 <MaximizeButton />
               </div>
               {fieldPanel && <FieldPanel />}

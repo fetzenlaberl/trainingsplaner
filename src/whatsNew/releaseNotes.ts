@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23',
+    title: '3D-Figuren',
+    items: [
+      '🧍 Neu in der Zeitleiste: „3D-Figuren“ – die Übung als echte 3D-Szene mit Spielerfiguren, die laufen, passen und schießen.',
+      '🎥 Kamera von der Seite, von hinten, tief, von oben oder mit dem Ball; drehen und zoomen mit Maus oder zwei Fingern.',
+      '💡 Licht (Tag, Abendsonne, Flutlicht), Größe der Figuren und Trikotnummern – merkt sich jedes Gerät.',
+    ],
+  },
+  {
     id: '2026-12-22c',
     title: 'Standards und Torentstehung im Livetagging',
     items: [

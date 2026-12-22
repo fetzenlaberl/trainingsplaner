@@ -1,5 +1,6 @@
 import { useGhostStore } from '../store/ghostStore'
 import { useFollowStore } from '../store/followStore'
+import { useFigures3dStore } from '../store/figures3dStore'
 import { locateTime, sceneStartTime, totalDuration } from '../animation/interpolate'
 import { useRef } from 'react'
 import { CAMERA_PRESETS, cameraPreset, matchingPreset, sceneCamera } from '../perspective/camera'
@@ -50,6 +51,10 @@ export function Timeline() {
   const distance = useDrillStore((s) => sceneCamera(currentScene(s), s.camera).distance)
   const setCamera = useDrillStore((s) => s.setCamera)
   const setPerspectiveOn = (on: boolean) => setCamera({ on })
+  // "3D-Figuren" (own view, not in the drill) and "3D-Ansicht" (tilted field, in the drill) exclude each other
+  const figuresOpen = useFigures3dStore((s) => s.open)
+  const figuresNotice = useFigures3dStore((s) => s.notice)
+  const perspectiveShown = perspectiveOn && !figuresOpen
   const setTilt = (value: number) => setCamera({ tilt: value })
   const setTurn = (value: number) => setCamera({ turn: value })
   usePlaybackLoop()
@@ -114,16 +119,41 @@ export function Timeline() {
         </select>
         <button
           type="button"
-          aria-pressed={perspectiveOn}
-          title="Perspektivische TV-Ansicht zum Anschauen und Exportieren (Bearbeiten nur flach)"
+          aria-pressed={perspectiveShown}
+          title={figuresOpen ? 'Schließt die 3D-Figuren und zeigt die 3D-Ansicht (gekipptes Feld)' : 'Perspektivische TV-Ansicht zum Anschauen und Exportieren (Bearbeiten nur flach)'}
           onClick={() => {
             useDrillStore.getState().select(null)
+            if (figuresOpen) {
+              useFigures3dStore.getState().setOpen(false)
+              if (!perspectiveOn) setPerspectiveOn(true)
+              return
+            }
             setPerspectiveOn(!perspectiveOn)
           }}
-          className={perspectiveOn ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+          className={`${perspectiveShown ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass} ${figuresOpen ? 'opacity-60' : ''}`}
         >
           3D-Ansicht
         </button>
+        <button
+          type="button"
+          aria-pressed={figuresOpen}
+          title="Die Übung als echte 3D-Szene mit Spielerfiguren ansehen und abspielen (gezeichnet wird weiter flach)"
+          onClick={() => {
+            useDrillStore.getState().select(null)
+            useFigures3dStore.getState().setOpen(!figuresOpen)
+          }}
+          className={figuresOpen ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+        >
+          3D-Figuren
+        </button>
+        {figuresNotice && (
+          <span role="alert" className="flex items-center gap-1 rounded-md bg-amber-900/60 px-2 py-1 text-xs text-amber-100">
+            {figuresNotice}
+            <button type="button" aria-label="Hinweis schließen" className="px-1 text-amber-200 hover:text-white" onClick={() => useFigures3dStore.getState().clearNotice()}>
+              ✕
+            </button>
+          </span>
+        )}
         <button
           type="button"
           title="Showcase-Stil mit einem Tipp: Stadion-Rasen, Spieler als Scheiben und Texte auf dem Rasen, Spotlight unter hervorgehobenen Spielern, Coaching-Etiketten eintippen, 3D-Ansicht von der Tribüne. Rückgängig mit ↶."
@@ -138,7 +168,7 @@ export function Timeline() {
         <GhostButton />
         <FollowButton />
         <CameraPresets />
-        {perspectiveOn && (
+        {perspectiveShown && (
           <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-slate-400">
             Neigung
             <input
@@ -153,7 +183,7 @@ export function Timeline() {
             <span className="inline-block w-10 shrink-0 text-right tabular-nums">{tilt}°</span>
           </label>
         )}
-        {perspectiveOn && (
+        {perspectiveShown && (
           <label
             className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-sm text-slate-400"
             title="Kamera-Abstand: kleiner = näher dran, das Feld wird nach hinten stärker schmaler. „Standard“ = wie bisher."
@@ -172,7 +202,7 @@ export function Timeline() {
             <span className="inline-block w-16 shrink-0 overflow-hidden text-ellipsis text-right tabular-nums">{distance === undefined ? 'Standard' : distanceText(distance)}</span>
           </label>
         )}
-        {perspectiveOn && (
+        {perspectiveShown && (
           <div
             role="group"
             aria-label="Drehung der 3D-Ansicht"

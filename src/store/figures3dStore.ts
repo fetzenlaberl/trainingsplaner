@@ -1,0 +1,87 @@
+import { create } from 'zustand'
+
+// "3D-Figuren": whether the 3D figure view is open (not part of the drill) and its settings,
+// kept per device (localStorage). The view itself lives in src/stage3d/.
+
+export type FigureLight = 'tag' | 'abend' | 'flutlicht'
+export type FigureCamera = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'frei'
+
+export interface Figures3dSettings {
+  light: FigureLight
+  /** Size of the figures: 1 = true to life */
+  size: number
+  /** Shirt numbers from the player's label */
+  nums: boolean
+}
+
+export const FIGURE_SIZES = [
+  { value: 1, label: 'Echt' },
+  { value: 1.35, label: 'Groß' },
+  { value: 1.8, label: 'Sehr groß' },
+] as const
+
+export const FIGURE_LIGHTS: { value: FigureLight; label: string }[] = [
+  { value: 'tag', label: 'Tag' },
+  { value: 'abend', label: 'Abendsonne' },
+  { value: 'flutlicht', label: 'Flutlicht' },
+]
+
+const STORAGE_KEY = 'trainingsplaner.figures3d'
+export const DEFAULT_FIGURES3D: Figures3dSettings = { light: 'tag', size: 1.35, nums: true }
+
+/** Reads the saved settings; anything unknown keeps its default. */
+export function parseFigures3dSettings(raw: string | null): Figures3dSettings {
+  try {
+    const v = raw ? JSON.parse(raw) : null
+    if (!v || typeof v !== 'object') return { ...DEFAULT_FIGURES3D }
+    return {
+      light: FIGURE_LIGHTS.some((l) => l.value === v.light) ? v.light : DEFAULT_FIGURES3D.light,
+      size: FIGURE_SIZES.some((s) => s.value === v.size) ? v.size : DEFAULT_FIGURES3D.size,
+      nums: typeof v.nums === 'boolean' ? v.nums : DEFAULT_FIGURES3D.nums,
+    }
+  } catch {
+    return { ...DEFAULT_FIGURES3D }
+  }
+}
+
+function load(): Figures3dSettings {
+  try {
+    return parseFigures3dSettings(localStorage.getItem(STORAGE_KEY))
+  } catch {
+    return { ...DEFAULT_FIGURES3D }
+  }
+}
+
+interface Figures3dState {
+  open: boolean
+  camera: FigureCamera
+  settings: Figures3dSettings
+  /** Message after the view could not open (shown next to the button) */
+  notice: string | null
+  setOpen: (open: boolean) => void
+  setCamera: (camera: FigureCamera) => void
+  setSettings: (change: Partial<Figures3dSettings>) => void
+  /** Closes the view after an error and keeps the message for the user. */
+  fail: (notice: string) => void
+  clearNotice: () => void
+}
+
+export const useFigures3dStore = create<Figures3dState>((set, get) => ({
+  open: false,
+  camera: 'seite',
+  settings: typeof localStorage === 'undefined' ? { ...DEFAULT_FIGURES3D } : load(),
+  notice: null,
+  setOpen: (open) => set({ open, notice: null }),
+  fail: (notice) => set({ open: false, notice }),
+  clearNotice: () => set({ notice: null }),
+  setCamera: (camera) => set({ camera }),
+  setSettings: (change) => {
+    const settings = { ...get().settings, ...change }
+    set({ settings })
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
+    } catch {
+      // private mode: the settings only last while the page is open
+    }
+  },
+}))

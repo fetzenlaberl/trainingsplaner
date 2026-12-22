@@ -1,0 +1,211 @@
+import { useEffect, useRef, useState } from 'react'
+import { sceneStartTime, totalDuration } from '../animation/interpolate'
+import { useDrillStore } from '../store/drillStore'
+import { usePlaybackStore } from '../store/playbackStore'
+import { FIGURE_LIGHTS, FIGURE_SIZES, useFigures3dStore, type FigureCamera } from '../store/figures3dStore'
+import type { Stage3d } from '../stage3d/figuresStage'
+import { toggleButtonClass } from './ui'
+
+// "3D-Figuren": thin React shell around the three.js view in src/stage3d/. three.js, the figure
+// model and the turf pictures are loaded with import() when the view opens for the first time.
+// The time comes from the playback store; the drill is only read.
+
+const CAMERAS: { value: FigureCamera; label: string; title: string }[] = [
+  { value: 'seite', label: 'Seite', title: 'Von der Seitenlinie' },
+  { value: 'ende', label: 'Hinten', title: 'Hinter dem Tor, längs über das Feld' },
+  { value: 'tief', label: 'Tief', title: 'Auf Augenhöhe der Spieler' },
+  { value: 'oben', label: 'Oben', title: 'Senkrecht von oben' },
+  { value: 'ball', label: 'Ball', title: 'Die Kamera folgt dem Ball' },
+]
+
+function webGl2Available() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    return !!gl
+  } catch {
+    return false
+  }
+}
+
+const smallButton = (on: boolean) => toggleButtonClass(on).replace('min-h-10', 'min-h-9').replace('px-3', 'px-2.5')
+
+export function Figures3dView() {
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const stageRef = useRef<Stage3d | null>(null)
+  const [ready, setReady] = useState(false)
+  // a new generation builds a new canvas and view (after the WebGL context was lost)
+  const [generation, setGeneration] = useState(0)
+  const camera = useFigures3dStore((s) => s.camera)
+  const settings = useFigures3dStore((s) => s.settings)
+  const setCamera = useFigures3dStore((s) => s.setCamera)
+  const setSettings = useFigures3dStore((s) => s.setSettings)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const wrap = wrapRef.current
+    if (!canvas || !wrap) return
+    let cancelled = false
+    let stage: Stage3d | null = null
+    let observer: ResizeObserver | null = null
+    let unsubscribe: (() => void) | null = null
+    let outro = 0
+    setReady(false)
+    if (!webGl2Available()) {
+      useFigures3dStore.getState().fail('3D-Figuren brauchen WebGL 2. Dieser Browser oder dieses Gerät kann das nicht – die flache Ansicht bleibt.')
+      return
+    }
+
+    const show = () => {
+      if (!stage) return
+      const d = useDrillStore.getState()
+      stage.setDrill({ fieldType: d.fieldType, pitch: d.pitch, scenes: d.scenes })
+      const { time } = usePlaybackStore.getState()
+      stage.renderAt(time ?? sceneStartTime(d.scenes, d.sceneIndex))
+    }
+    /** After playing to the end the motion plays its outro (a shot still flies into the net); the timeline stays at its end. */
+    const playOutro = () => {
+      if (!stage || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+      const { timeline, motion } = stage.durations()
+      if (motion <= timeline) return
+      const start = performance.now()
+      const step = (now: number) => {
+        outro = 0
+        const p = usePlaybackStore.getState()
+        if (!stage || p.playing || p.time !== timeline) return
+        const t = Math.min(motion, timeline + now - start)
+        stage.renderAt(t)
+        if (t < motion) outro = requestAnimationFrame(step)
+      }
+      outro = requestAnimationFrame(step)
+    }
+
+    void (async () => {
+      try {
+        const mod = await import('../stage3d/figuresStage')
+        await mod.loadStageAssets()
+        if (cancelled) return
+        stage = mod.createStage3d(canvas, {
+          onViewChange: (view) => useFigures3dStore.getState().setCamera(view),
+          onContextLost: () => {
+            if (!cancelled) setGeneration((g) => g + 1)
+          },
+        })
+        stageRef.current = stage
+        if (import.meta.env.DEV) (window as unknown as { __stage3d?: Stage3d }).__stage3d = stage
+        const store = useFigures3dStore.getState()
+        stage.setOptions(store.settings)
+        const rect = wrap.getBoundingClientRect()
+        stage.resize(rect.width, rect.height)
+        show()
+        stage.setView(store.camera === 'frei' ? 'seite' : store.camera)
+        if (store.camera === 'frei') store.setCamera('seite')
+        observer = new ResizeObserver(([entry]) => stage?.resize(entry.contentRect.width, entry.contentRect.height))
+        observer.observe(wrap)
+        let wasPlaying = usePlaybackStore.getState().playing
+        const unsubDrill = useDrillStore.subscribe((s, prev) => {
+          if (s.scenes !== prev.scenes || s.fieldType !== prev.fieldType || s.pitch !== prev.pitch || s.sceneIndex !== prev.sceneIndex) show()
+        })
+        const unsubPlay = usePlaybackStore.subscribe((s, prev) => {
+          if (s.time === prev.time && s.playing === prev.playing) return
+          show()
+          const total = totalDuration(useDrillStore.getState().scenes)
+          if (wasPlaying && !s.playing && s.time === total) playOutro()
+          wasPlaying = s.playing
+        })
+        unsubscribe = () => {
+          unsubDrill()
+          unsubPlay()
+        }
+        setReady(true)
+      } catch (error) {
+        if (cancelled) return
+        console.error(error)
+        useFigures3dStore.getState().fail('3D-Figuren konnten nicht geladen werden (keine Verbindung oder zu wenig Grafikspeicher). Die flache Ansicht bleibt – später noch einmal versuchen.')
+      }
+    })()
+
+    return () => {
+      cancelled = true
+      if (outro) cancelAnimationFrame(outro)
+      observer?.disconnect()
+      unsubscribe?.()
+      stage?.dispose()
+      stageRef.current = null
+      if (import.meta.env.DEV) delete (window as unknown as { __stage3d?: Stage3d }).__stage3d
+    }
+  }, [generation])
+
+  useEffect(() => {
+    stageRef.current?.setOptions(settings)
+  }, [settings, ready])
+
+  const chooseCamera = (value: FigureCamera) => {
+    setCamera(value)
+    stageRef.current?.setView(value)
+  }
+
+  return (
+    <div ref={wrapRef} className="absolute inset-0 overflow-hidden bg-slate-900" aria-label="3D-Figuren">
+      <canvas key={generation} ref={canvasRef} className="block h-full w-full touch-none" />
+      {!ready && (
+        <div className="absolute inset-0 flex items-center justify-center text-sm text-slate-300" role="status">
+          3D-Figuren werden geladen …
+        </div>
+      )}
+      <div className="pointer-events-none absolute top-2 right-32 left-2 flex flex-wrap items-start gap-2">
+        <div className="pointer-events-auto flex flex-wrap gap-1 rounded-lg bg-slate-950/70 p-1" role="group" aria-label="Kamera">
+          {CAMERAS.map((c) => (
+            <button key={c.value} type="button" title={c.title} aria-pressed={camera === c.value} className={smallButton(camera === c.value)} onClick={() => chooseCamera(c.value)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg bg-slate-950/70 p-1">
+          <select
+            aria-label="Licht"
+            title="Licht"
+            className="min-h-9 rounded-md border border-slate-600 bg-slate-800 px-2 text-sm text-white"
+            value={settings.light}
+            onChange={(e) => setSettings({ light: e.target.value as typeof settings.light })}
+          >
+            {FIGURE_LIGHTS.map((l) => (
+              <option key={l.value} value={l.value}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Figurengröße"
+            title="Größe der Figuren"
+            className="min-h-9 rounded-md border border-slate-600 bg-slate-800 px-2 text-sm text-white"
+            value={settings.size}
+            onChange={(e) => setSettings({ size: Number(e.target.value) })}
+          >
+            {FIGURE_SIZES.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            aria-pressed={settings.nums}
+            title="Trikotnummern aus der Beschriftung der Spieler"
+            className={smallButton(settings.nums)}
+            onClick={() => setSettings({ nums: !settings.nums })}
+          >
+            Nummern
+          </button>
+        </div>
+      </div>
+      <p className="pointer-events-none absolute right-2 bottom-1 text-[10px] text-white/60">
+        Körper: MakeHuman (CC0) · Bewegungen: CMU Graphics Lab Motion Capture Database
+      </p>
+      <p className="pointer-events-none absolute bottom-1 left-2 hidden text-[10px] text-white/60 md:block">
+        Ziehen dreht · Mausrad/zwei Finger zoomen · Rechte Maustaste verschiebt
+      </p>
+    </div>
+  )
+}

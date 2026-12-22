@@ -65,9 +65,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}'],
-        // The 32 MB MP4 converter and the PDF reader are not downloaded up front;
-        // they are cached on first use (below).
-        globIgnores: ['**/ffmpeg-core-*', '**/pdf-*.js', '**/pdf.worker*'],
+        // The 32 MB MP4 converter, the PDF reader and the 3D figure view (three.js with the
+        // figure model) are not downloaded up front; they are cached on first use (below).
+        globIgnores: ['**/ffmpeg-core-*', '**/pdf-*.js', '**/pdf.worker*', '**/figuresStage-*'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // the invitation page of the online tip game is its own page, not the app
         navigateFallbackDenylist: [/\/tipp\//, /\/experte\//],
@@ -81,6 +81,12 @@ export default defineConfig({
             urlPattern: /\/pdf(\.worker\.min)?-[^/]*\.m?js$/,
             handler: 'CacheFirst',
             options: { cacheName: 'pdf-reader', expiration: { maxEntries: 6 } },
+          },
+          {
+            // "3D-Figuren": three.js chunk, figure model and turf pictures (src/stage3d/assets)
+            urlPattern: /\/(figuresStage-[^/]*\.js|(figures|skin|cloth|grass|grassn|tree0|tree1)-[^/]*\.(bin|jpg|webp))$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'figures-3d', expiration: { maxEntries: 16 } },
           },
         ],
       },

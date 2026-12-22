@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest'
+import { totalDuration } from '../animation/interpolate'
+import type { Item, ItemType, Line } from '../model/types'
+import { fieldLayout } from './field'
+import { buildMotion, OUTRO, type MotionScene } from './motion'
+
+const item = (id: string, type: ItemType, x: number, y: number, extra: Partial<Item> = {}): Item => ({
+  id, type, x, y, rotation: 0, size: 1, shape: 'circle', color: '#dc2626', label: '', name: '', highlight: false, ...extra,
+})
+const scene = (items: Item[], durationMs = 2000, lines: Line[] = []): MotionScene => ({ durationMs, items, lines })
+const passLine = (from: [number, number], to: [number, number], height?: Line['height']): Line => ({
+  id: 'l' + from.join() + to.join(), type: 'pass', points: [{ x: from[0], y: from[1] }, { x: to[0], y: to[1] }],
+  smooth: false, color: '#fff', pattern: 'solid', weight: 'medium', step: null, ...(height ? { height } : {}),
+})
+const goals = fieldLayout('full', undefined).goals
+
+/** Two players pass the ball from A to B, then A runs forward. */
+function passDrill(): MotionScene[] {
+  return [
+    scene([item('a', 'player', 30, 30), item('b', 'player', 45, 30), item('ball', 'ball', 30.6, 30)], 2000, [passLine([30.6, 30], [44.4, 30])]),
+    scene([item('a', 'player', 30, 30), item('b', 'player', 45, 30), item('ball', 'ball', 44.4, 30)], 1500),
+    scene([item('a', 'player', 40, 20), item('b', 'player', 45, 30), item('ball', 'ball', 44.4, 30)]),
+  ]
+}
+
+describe('buildMotion', () => {
+  it('gives the same result for the same time', () => {
+    const m1 = buildMotion(passDrill(), goals)
+    const m2 = buildMotion(passDrill(), goals)
+    for (const t of [0, 0.4, 1.234, 2.5, 3.6, 4.1]) {
+      expect(m1.fig('a', t)).toEqual(m1.fig('a', t))
+      expect(m1.fig('a', t)).toEqual(m2.fig('a', t))
+      expect(m1.ball('ball', t)).toEqual(m2.ball('ball', t))
+    }
+  })
+
+  it('keeps the timeline of the 2D animation and adds the outro separately', () => {
+    const scenes = passDrill()
+    const m = buildMotion(scenes, goals)
+    expect(m.T).toEqual([0, 2, 3.5])
+    expect(m.T[m.T.length - 1] * 1000).toBeCloseTo(totalDuration(scenes as never))
+    expect(m.end).toBeCloseTo(3.5 + OUTRO)
+    // very short scenes are not stretched
+    const short = buildMotion([scene([item('a', 'player', 1, 1)], 200), scene([item('a', 'player', 2, 1)])], goals)
+    expect(short.T).toEqual([0, 0.2])
+  })
+
+  it('puts every player on his position at the start of each scene', () => {
+    const scenes = passDrill()
+    const m = buildMotion(scenes, goals)
+    scenes.forEach((s, k) => {
+      for (const i of s.items.filter((q) => q.type === 'player')) {
+        const p = m.fig(i.id, m.T[k])
+        expect(p.x).toBeCloseTo(i.x, 1)
+        expect(p.y).toBeCloseTo(i.y, 1)
+      }
+    })
+  })
+
+  it('brings the ball to the receiver', () => {
+    const m = buildMotion(passDrill(), goals)
+    const [x, y, h] = m.ball('ball', m.T[1])
+    expect(Math.hypot(x - 44.4, y - 30)).toBeLessThan(0.2)
+    expect(h).toBeCloseTo(0, 2)
+    // on the way it is between passer and receiver
+    const mid = m.ball('ball', 1.2)
+    expect(mid[0]).toBeGreaterThan(31)
+    expect(mid[0]).toBeLessThan(44.4)
+    // the passer kicks it
+    expect(m.events.a.some((e) => e.act === 'pass')).toBe(true)
+  })
+
+  it('lifts a high pass into the air', () => {
+    const scenes = passDrill()
+    scenes[0].lines = [passLine([30.6, 30], [44.4, 30], 'high')]
+    const m = buildMotion(scenes, goals)
+    const leg = m.balls.ball[0]
+    const top = m.ball('ball', leg.t0! + leg.fl! * 0.45)[2]
+    expect(top).toBeGreaterThan(1.5)
+  })
+
+  it('works with a drill of only one scene', () => {
+    const m = buildMotion([scene([item('a', 'player', 10, 10), item('ball', 'ball', 11, 10)])], goals)
+    expect(m.T).toEqual([0])
+    expect(m.end).toBe(0)
+    expect(m.fig('a', 0)).toMatchObject({ x: 10, y: 10, vis: true })
+    expect(m.fig('a', 5).x).toBe(10)
+    expect(m.ball('ball', 3)).toEqual([11, 10, 0])
+  })
+
+  it('works with scenes without a ball', () => {
+    const m = buildMotion([scene([item('a', 'player', 10, 10)]), scene([item('a', 'player', 20, 10)])], goals)
+    expect(m.ballIds).toEqual([])
+    expect(m.fig('a', 2).x).toBeCloseTo(20, 1)
+    const half = m.fig('a', 1)
+    expect(half.x).toBeGreaterThan(10)
+    expect(half.x).toBeLessThan(20)
+    expect(Number.isFinite(half.yaw)).toBe(true)
+  })
+
+  it('hides an object that is missing in a scene and keeps it in place', () => {
+    const scenes = [
+      scene([item('a', 'player', 10, 10), item('c', 'cone', 5, 5)]),
+      scene([item('c', 'cone', 5, 5)]),
+      scene([item('a', 'player', 30, 10), item('c', 'cone', 5, 5)]),
+    ]
+    const m = buildMotion(scenes, goals)
+    expect(m.fig('a', 0).vis).toBe(true)
+    expect(m.fig('a', 2.5).vis).toBe(false)
+    expect(m.fig('a', 4).vis).toBe(true)
+    expect(m.fig('a', 4).x).toBeCloseTo(30, 1)
+    // a ball missing in a scene stays where it was
+    const b = buildMotion([scene([item('ball', 'ball', 3, 3)]), scene([]), scene([item('ball', 'ball', 3, 3)])], goals)
+    expect(b.ball('ball', 2.5)).toEqual([3, 3, 0])
+  })
+
+  it('lets the goalkeeper dive at a shot on goal', () => {
+    const scenes = [
+      scene([item('s', 'player', 90, 34), item('tw', 'player', 104, 34, { label: 'TW' }), item('ball', 'ball', 90.6, 34)], 1500),
+      scene([item('s', 'player', 90, 34), item('tw', 'player', 104, 34, { label: 'TW' }), item('ball', 'ball', 105.5, 32)]),
+    ]
+    const m = buildMotion(scenes, goals)
+    expect(m.balls.ball[0].shot).toBe(true)
+    expect(m.events.tw.some((e) => e.act === 'dive')).toBe(true)
+    expect(m.fig('tw', 0).gk).toBe(true)
+  })
+
+  it('does not break on unknown item types or empty scenes', () => {
+    const odd = item('x', 'spaceship' as ItemType, 1, 1)
+    const m = buildMotion([scene([odd]), scene([])], goals)
+    expect(m.figures).toEqual([])
+    expect(buildMotion([scene([])], []).figures).toEqual([])
+  })
+})
+
+describe('fieldLayout', () => {
+  it('shows the right half with its goal for halfRight', () => {
+    const f = fieldLayout('halfRight', undefined)
+    expect(f.ox).toBeCloseTo(78.75)
+    expect(f.halfOnly).toBe(true)
+    expect(f.goals).toHaveLength(1)
+    expect(f.goals[0]).toMatchObject({ x: 105, dir: [-1, 0] })
+    expect(fieldLayout('half', undefined).goals[0]).toMatchObject({ x: 0, dir: [1, 0] })
+  })
+
+  it('uses the own size of an empty field and has no goals there', () => {
+    const f = fieldLayout('empty', { area: { length: 30, width: 20 } })
+    expect([f.L, f.W, f.goals.length]).toEqual([30, 20, 0])
+  })
+})
