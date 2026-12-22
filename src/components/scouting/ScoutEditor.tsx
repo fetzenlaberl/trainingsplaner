@@ -25,6 +25,7 @@ import { fitOf, profileName, profileOf, weightsFor, type ProfileKey, type Weight
 import { exportScoutPdf } from '../../scouting/scoutExport'
 import { ScoutPhoto } from './ScoutPhoto'
 import { ScoutVisits } from './ScoutVisits'
+import { downloadDossierPdf } from '../../scouting/scoutDossier'
 import { ScoutDocs } from './ScoutDocs'
 import { ScoutTrialSection } from './ScoutTrial'
 import { ScoutHistory } from './ScoutHistory'
@@ -106,6 +107,20 @@ export function ScoutEditor({
           }
         >
           📄 Bericht (PDF)
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          title="Dossier: Steckbrief mit Radar und Form auf einer A4-Seite, dahinter die Details"
+          onClick={() => {
+            const confidential = window.confirm('Dossier mit vertraulichen Angaben (Ansprechpartner, Vertrag, Kosten)?\n\nOK = mit, Abbrechen = ohne (zum Weitergeben).')
+            downloadDossierPdf(player, today, weights, { confidential }).catch((err) => {
+              console.error(err)
+              window.alert('Das PDF konnte nicht erstellt werden.')
+            })
+          }}
+        >
+          🗂 Dossier (A4)
         </button>
       </div>
       <Section title="Steckbrief">
