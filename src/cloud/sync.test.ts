@@ -78,6 +78,8 @@ describe('sync with Drive', () => {
     await otherDevice()
     expect((await syncStore('sessions', drive.remote)).received).toBe(2)
     expect(await ids('sessions')).toEqual(['s1', 's2'])
+    // the deletion must be later than the received copy (on fast machines both fall in one millisecond)
+    await new Promise((r) => setTimeout(r, 5))
     await removeOne('sessions', 's1')
     await syncStore('sessions', drive.remote)
 
