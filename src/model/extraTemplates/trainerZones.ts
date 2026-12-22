@@ -117,17 +117,27 @@ export const TRAINER_ZONE_SETS: TrainerZoneSet[] = [
 /** Fill of the circles (0 = none, 1 = solid) */
 const FILL_OPACITY = 0.35
 
+/** Shapes the areas of a set can take: circle (as the sources draw them), rectangle or triangle. */
+export type TrainerZoneShape = 'ellipse' | 'rect' | 'triangle'
+export const TRAINER_ZONE_SHAPES: { key: TrainerZoneShape; name: string }[] = [
+  { key: 'ellipse', name: 'Kreise' },
+  { key: 'rect', name: 'Rechtecke' },
+  { key: 'triangle', name: 'Dreiecke' },
+]
+
 /**
- * The circles of a set as zones. `mirrored` flips them for a team attacking to the left.
+ * The circles of a set as zones. `mirrored` flips them for a team attacking to the left;
+ * `shape` makes them angular (rectangle 1.2 : 0.9 of the diameter, triangle as wide as high).
  * Ids are made up here; inserting into a drill gives them fresh ones.
  */
-export function trainerZones(set: TrainerZoneSet, mirrored = false): Zone[] {
+export function trainerZones(set: TrainerZoneSet, mirrored = false, shape: TrainerZoneShape = 'ellipse'): Zone[] {
   const b = builder(FULL)
   for (const [label, x, y, diameter, role] of set.circles) {
     const cx = mirrored ? PITCH.length - x : x
-    const r = diameter / 2
-    rect(b, cx - r, y - r, cx + r, y + r, {
-      shape: 'ellipse',
+    const rx = (shape === 'rect' ? diameter * 1.2 : diameter) / 2
+    const ry = (shape === 'rect' ? diameter * 0.9 : diameter) / 2
+    rect(b, cx - rx, y - ry, cx + rx, y + ry, {
+      shape,
       label,
       color: TRAINER_ZONE_COLORS[role],
       fillColor: TRAINER_ZONE_COLORS[role],

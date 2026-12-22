@@ -1,6 +1,6 @@
 import { useDrillStore } from '../store/drillStore'
-import { marksLayout, marksRange, markDefaultWeight, MARK_SHAPE_IDS, MARK_SHIFT_MAX, MARK_TEXT_MAX, MARK_WEIGHTS } from '../field/pitchMarks'
-import type { MarkTweak } from '../field/pitchStyle'
+import { marksLayout, marksRange, markDefaultWeight, markDefaultStroke, MARK_SHAPE_IDS, MARK_SHIFT_MAX, MARK_STROKES, MARK_TEXT_MAX, MARK_WEIGHTS } from '../field/pitchMarks'
+import type { MarkStroke, MarkTweak } from '../field/pitchStyle'
 
 const STEP = 1
 const small = 'min-h-9 min-w-9 rounded-md bg-slate-800 px-2 text-sm text-slate-200 hover:bg-slate-700 disabled:opacity-40'
@@ -34,7 +34,7 @@ export function MarkLabelEditor() {
   return (
     <div className="flex flex-col gap-2">
       <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Beschriftungen und Verschieben</span>
-      <p className="text-xs text-slate-400">Text ändern (leer = Standard), Schild und Linie bzw. Fläche mit den Pfeilen verschieben (je 1 m, das Schild geht mit der Fläche mit) und Linienstärke wählen.</p>
+      <p className="text-xs text-slate-400">Text ändern (leer = Standard), Schild und Linie bzw. Fläche getrennt mit den Pfeilen verschieben (je 1 m; das Schild bleibt, wo es ist), Linienart und Stärke wählen.</p>
       {rows.map((r) => {
         const t = tweaks[r.id]
         const shape = MARK_SHAPE_IDS.includes(r.id)
@@ -58,6 +58,19 @@ export function MarkLabelEditor() {
               <div className="flex flex-wrap items-center gap-1">
                 <span className="mr-1 text-xs text-slate-400">{r.text === null ? 'Trichter' : r.id.startsWith('line') ? 'Linie' : 'Fläche'}</span>
                 {arrows(r.id, 'mx', 'my', r.text ?? 'Trichter')}
+                <select
+                  aria-label={`Art ${r.text ?? 'Trichter'}`}
+                  title="Linienart"
+                  className="min-h-9 rounded-md border border-slate-700 bg-slate-800 px-2 text-sm text-slate-200"
+                  value={t?.s ?? markDefaultStroke(r.id)}
+                  onChange={(e) => change(r.id, { s: e.target.value as MarkStroke })}
+                >
+                  {MARK_STROKES.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
                 <select
                   aria-label={`Stärke ${r.text ?? 'Trichter'}`}
                   title={r.id.startsWith('line') ? 'Linienstärke' : 'Rand der Fläche'}

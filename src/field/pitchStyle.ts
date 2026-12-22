@@ -269,12 +269,15 @@ export interface MarkTweak {
   text?: string
   dx?: number
   dy?: number
-  /** Shift of the mark itself (its label goes along), meters along / across the pitch */
+  /** Shift of the mark itself (its label stays where it is), meters along / across the pitch */
   mx?: number
   my?: number
   /** Thickness factor of the line, or of the outline of an area (0 = none; missing = usual: lines 1, areas 0) */
   w?: number
+  /** Kind of the line or outline (missing = usual: lines dashed, area outlines solid) */
+  s?: MarkStroke
 }
+export type MarkStroke = 'solid' | 'dashed' | 'dotted'
 
 /** How the pitch is drawn; saved with the drill. */
 export interface PitchStyle {
