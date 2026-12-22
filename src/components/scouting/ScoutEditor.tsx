@@ -26,6 +26,7 @@ import { exportScoutPdf } from '../../scouting/scoutExport'
 import { ScoutPhoto } from './ScoutPhoto'
 import { ScoutVisits } from './ScoutVisits'
 import { ScoutDocs } from './ScoutDocs'
+import { ScoutHistory } from './ScoutHistory'
 import { ScoutReferences } from './ScoutReferences'
 import { ScoutStats } from './ScoutStats'
 import { ScoutTransfer } from './ScoutTransfer'
@@ -350,6 +351,7 @@ export function ScoutEditor({
       <ScoutReports player={player} today={today} onChange={onChange} />
       <ScoutReferences player={player} today={today} onChange={onChange} />
       <ScoutDocs player={player} today={today} onChange={onChange} />
+      <ScoutHistory player={player} onChange={onChange} />
 
       <div className="grid gap-3 lg:grid-cols-2">
         <Section title="Stärken und Schwächen">

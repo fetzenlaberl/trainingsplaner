@@ -23,6 +23,7 @@ export const DEFAULT_FILE_OPTIONS: FocusFileOptions = { reports: true, photo: tr
 export function scoutsToFile(list: ScoutPlayer[], options: FocusFileOptions, exportedAt = new Date().toISOString()): string {
   const players = list.map((p) => {
     const out: ScoutPlayer = { ...p }
+    delete out.history
     if (!options.reports) delete out.reports
     if (!options.photo) delete out.photo
     if (!options.private) {
