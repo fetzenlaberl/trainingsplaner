@@ -86,7 +86,7 @@ export function startRound(e: Evening, rules: DiceRules): DiceRound {
   if (order.length < 2) throw new SchockError('Mindestens zwei Spieler müssen würfeln.')
   return {
     order,
-    limit: e.belly ? 1 : clampThrows(rules.maxThrows),
+    limit: e.belly ? 1 : 3,
     belly: e.belly,
     turns: order.map((playerId) => ({
       playerId,
@@ -113,11 +113,14 @@ export function roundFits(e: Evening, r: DiceRound | undefined): r is DiceRound 
   return r.belly === e.belly && r.order.length === order.length && r.order.every((id, i) => id === order[i])
 }
 
-/** Dice that may be put aside now (not yet aside, rolled at least once, allowed by the rule). */
+/**
+ * Dice the player may toggle before the next throw: a die lying aside can always be taken again
+ * (all dice may be thrown in the 2nd and 3rd throw); a loose die may be put aside if the keep rule allows.
+ */
 export function canKeep(r: DiceRound, i: number): boolean {
   const t = currentTurn(r)
-  if (!t || t.done || t.throws === 0 || t.throws >= r.limit || t.kept[i]) return false
-  return r.rules.keep === 'any' || t.dice[i] === 1
+  if (!t || t.done || t.throws === 0 || t.throws >= r.limit) return false
+  return t.kept[i] || r.rules.keep === 'any' || t.dice[i] === 1
 }
 
 function replaceTurn(r: DiceRound, t: DiceTurn): DiceRound {
@@ -126,19 +129,20 @@ function replaceTurn(r: DiceRound, t: DiceTurn): DiceRound {
 
 function endTurn(r: DiceRound, t: DiceTurn): DiceRound {
   const done = replaceTurn(r, { ...t, done: true, mustRoll: undefined })
-  const limit = r.index === 0 && r.rules.starterSetsLimit && !r.belly ? t.throws : r.limit
-  return { ...done, limit, index: r.index + 1 }
+  // everybody has all their throws: the starter no longer limits the others
+  return { ...done, index: r.index + 1 }
 }
 
 /**
- * Throws the dice that are not aside; `keep` marks dice to put aside before this throw.
+ * Throws the dice that are not aside. `keep` says which dice lie aside for this throw: `true` = aside,
+ * `false` = thrown again (also a die that lay aside before, so all dice can be taken), missing = as before.
  * The turn ends by itself when the limit is reached.
  */
 export function roll(r: DiceRound, keep: boolean[], die: () => number = cryptoDie): DiceRound {
   const t = currentTurn(r)
   if (!t || t.done) throw new SchockError('Diese Runde ist fertig gewürfelt.')
   if (t.throws >= r.limit) throw new SchockError('Keine Würfe mehr – „Fertig“ drücken.')
-  const kept = t.kept.map((k, i) => k || (t.throws > 0 && !!keep[i]))
+  const kept = t.kept.map((k, i) => t.throws > 0 && (keep[i] === undefined ? k : !!keep[i]))
   kept.forEach((k, i) => {
     if (k && !t.kept[i] && !canKeep(r, i)) throw new SchockError('Beiseitelegen dürft ihr nur Einser.')
   })

@@ -38,6 +38,7 @@ const throwsText = (n: number) => `${n} Wurf${n === 1 ? '' : 'e'}`
 
 /** Throwing on the device: it goes round the table, each player throws, then the round is booked as usual. */
 export function SchockenDice({ evening: e, rules, onChange }: { evening: Evening; rules: DiceRules; onChange: (change: (e: Evening) => Evening) => boolean }) {
+  // dice the player tapped since the last throw (a tap toggles: puts aside or takes a die back)
   const [pick, setPick] = useState<boolean[]>([false, false, false])
   const [shake, setShake] = useState(0)
   const round = roundFits(e, e.diceRound) ? e.diceRound : null
@@ -66,7 +67,8 @@ export function SchockenDice({ evening: e, rules, onChange }: { evening: Evening
     if (
       change((x) => {
         const before = x.index
-        const next = roll(x, pick)
+        const t = currentTurn(x)
+        const next = roll(x, pick.map((p, i) => (t?.kept[i] ?? false) !== p))
         if (next.index !== before) navigator.vibrate?.([30, 40, 30])
         else navigator.vibrate?.(30)
         return next
@@ -117,34 +119,35 @@ export function SchockenDice({ evening: e, rules, onChange }: { evening: Evening
             <div className="text-2xl font-bold text-white">{playerName(e, turn.playerId)}</div>
             <div className="text-sm text-slate-400">
               Wurf {turn.throws} von {r.limit}
-              {r.index > 0 && r.rules.starterSetsLimit && !r.belly ? ` (vorgelegt: ${throwsText(r.limit)})` : ''}
             </div>
           </div>
           <div key={shake} className="schock-dice-roll flex gap-3">
             {turn.dice.map((d, i) => {
               const kept = turn.kept[i]
-              const chosen = pick[i]
+              const aside = kept !== pick[i]
+              const chosen = aside && !kept
+              const back = !aside && kept
               const can = canKeep(r, i)
               return (
                 <button
                   key={i}
                   type="button"
                   disabled={!can}
-                  aria-pressed={kept || chosen}
-                  aria-label={d ? `Würfel ${d}${kept ? ', liegt' : chosen ? ', wird beiseitegelegt' : ''}` : 'noch nicht geworfen'}
+                  aria-pressed={aside}
+                  aria-label={d ? `Würfel ${d}${aside && kept ? ', liegt' : chosen ? ', wird beiseitegelegt' : back ? ', wird mitgewürfelt' : ''}` : 'noch nicht geworfen'}
                   onClick={() => setPick(pick.map((p, j) => (j === i ? !p : p)))}
-                  className={`flex flex-col items-center gap-1 rounded-xl p-1 ${kept ? 'ring-2 ring-amber-400' : chosen ? 'ring-2 ring-emerald-400' : ''} ${can ? 'cursor-pointer' : 'cursor-default'}`}
+                  className={`flex flex-col items-center gap-1 rounded-xl p-1 ${aside && kept ? 'ring-2 ring-amber-400' : chosen ? 'ring-2 ring-emerald-400' : back ? 'ring-2 ring-sky-400' : ''} ${can ? 'cursor-pointer' : 'cursor-default'}`}
                 >
                   {d ? <Die value={d} size={64} /> : <span className="flex h-16 w-16 items-center justify-center rounded-xl border-2 border-dashed border-slate-600 text-2xl text-slate-600">?</span>}
-                  <span className="h-4 text-xs text-slate-400">{kept ? 'liegt' : chosen ? 'beiseite' : ''}</span>
+                  <span className="h-4 text-xs text-slate-400">{aside && kept ? 'liegt' : chosen ? 'beiseite' : back ? 'mit' : ''}</span>
                 </button>
               )
             })}
           </div>
           {turn.throws > 0 && turn.throws < r.limit && (
             <p className="text-center text-xs text-slate-500">
-              Würfel antippen, die liegen bleiben sollen
-              {r.rules.keep === 'ones' ? ' (nur Einser)' : ''}.
+              Würfel antippen: beiseitelegen oder wieder mitwürfeln – beim 2. und 3. Wurf dürfen alle Würfel genommen werden
+              {r.rules.keep === 'ones' ? ' (beiseitelegen nur Einser)' : ''}.
             </p>
           )}
           <div className="flex flex-wrap justify-center gap-2">

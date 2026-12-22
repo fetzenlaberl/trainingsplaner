@@ -359,11 +359,15 @@ begin
     end if;
     v_new := v_kept;
     for i in 1..3 loop
-      if not v_kept[i] and v_throws > 0 and coalesce((p_keep ->> (i - 1))::boolean, false) then
-        if v_rules ->> 'keep' = 'ones' and v_dice[i] <> 1 then
+      -- p_keep says which dice lie aside for this throw; false takes a die
+      -- back (all dice may be thrown again), missing = as before
+      if v_throws = 0 then
+        v_new[i] := false;
+      elsif p_keep ->> (i - 1) is not null then
+        v_new[i] := coalesce((p_keep ->> (i - 1))::boolean, false);
+        if v_new[i] and not v_kept[i] and v_rules ->> 'keep' = 'ones' and v_dice[i] <> 1 then
           return jsonb_build_object('error', 'keep');
         end if;
-        v_new[i] := true;
       end if;
     end loop;
     if v_new[1] and v_new[2] and v_new[3] then
@@ -416,10 +420,6 @@ begin
 
   if v_end then
     v_turn := (v_turn - 'mustRoll') || '{"done": true}';
-    -- the starter's number of throws is the limit for everybody else
-    if v_idx = 0 and coalesce((v_rules ->> 'starterSetsLimit')::boolean, true) and not coalesce((v_r ->> 'belly')::boolean, false) then
-      v_r := jsonb_set(v_r, '{limit}', to_jsonb(v_throws));
-    end if;
     v_r := jsonb_set(v_r, '{index}', to_jsonb(v_idx + 1));
     if v_idx + 1 >= v_n then
       v_r := jsonb_set(v_r, '{revealed}', 'true');
