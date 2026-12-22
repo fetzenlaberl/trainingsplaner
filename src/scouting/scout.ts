@@ -1,3 +1,4 @@
+import { mergeValues } from '../cloud/recordMerge'
 // "Spieler im Fokus": interesting players of other clubs for possible transfers. Kept only on this
 // device (like the squad: data about third persons), in the backup, never synced.
 //
@@ -572,3 +573,15 @@ const optionalText = (key: string, v: unknown, max: number) => {
 }
 
 const withVideos = (v: ScoutVideo[]) => (v.length ? { videos: v } : {})
+
+/**
+ * Two versions of one player changed on two devices (see `mergeValues`): the newer one wins for
+ * single values, lists of reports, visits, references … are joined. null if one of them is broken.
+ */
+export function mergeScoutData(mine: unknown, theirs: unknown, now: number): unknown | null {
+  const a = scoutFromData(mine)
+  const b = scoutFromData(theirs)
+  if (!a || !b) return null
+  const [n, o] = a.updatedAt >= b.updatedAt ? [a, b] : [b, a]
+  return scoutFromData({ ...(mergeValues(n, o) as object), createdAt: Math.min(n.createdAt, o.createdAt), updatedAt: now })
+}

@@ -182,3 +182,36 @@ export function entryToText(entry: JournalEntry): string {
 export function entriesToText(entries: JournalEntry[]): string {
   return entries.map(entryToText).join('\n----------------------------------------\n\n')
 }
+
+/** Marker between the two texts when an entry was edited on two devices. */
+export const JOURNAL_MERGE_MARK = '— Stand von einem anderen Gerät —'
+
+/**
+ * Two versions of one entry changed on two devices: the newer one stays, a different text of the
+ * other is appended below it (nothing written is lost), tags are joined. An entry that was edited
+ * on one device and moved to the trash on the other stays out of the trash.
+ */
+export function mergeJournalEntries(a: JournalEntry, b: JournalEntry, now: number): JournalEntry {
+  const [n, o] = a.updatedAt >= b.updatedAt ? [a, b] : [b, a]
+  const nText = n.text.trim()
+  const oText = o.text.trim()
+  const keepOld = oText !== '' && oText !== nText && !nText.includes(oText)
+  const text = keepOld ? `${n.text.trimEnd()}\n\n${JOURNAL_MERGE_MARK}\n\n${o.text.trim()}` : n.text
+  const same = n.title === o.title && !keepOld
+  return {
+    ...n,
+    title: n.title.trim() ? n.title : o.title,
+    text: text.slice(0, MAX_JOURNAL_TEXT),
+    tags: [...new Set([...n.tags, ...o.tags])].slice(0, MAX_TAGS),
+    createdAt: Math.min(n.createdAt, o.createdAt),
+    updatedAt: now,
+    deletedAt: same || (n.deletedAt !== null && o.deletedAt !== null) ? n.deletedAt : null,
+  }
+}
+
+/** The same for records as they travel (unchecked data from Drive); null if one of them is broken. */
+export function mergeJournalData(mine: unknown, theirs: unknown, now: number): unknown | null {
+  const a = journalEntryFromData(mine)
+  const b = journalEntryFromData(theirs)
+  return a && b ? mergeJournalEntries(a, b, now) : null
+}

@@ -11,9 +11,9 @@ const DB_VERSION = 18
 export type StoreName = 'drills' | 'sessions' | 'teams' | 'days' | 'matches' | 'journal' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'attendance' | 'homePrograms' | 'series' | 'tipGames' | 'scouts' | 'tipLeagues' | 'schocken'
 const STORES: StoreName[] = ['drills', 'sessions', 'teams', 'days', 'matches', 'journal', 'designs', 'notebooks', 'pageTemplates', 'weeks', 'attendance', 'homePrograms', 'series', 'tipGames', 'scouts', 'tipLeagues', 'schocken']
 
-/** Stores synced with Google Drive (tip games and their leagues since the online tip game). Squad, match reports, journal, attendance and home programmes stay on the device only. */
-export type SyncedStore = 'drills' | 'sessions' | 'days' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'series' | 'tipGames' | 'tipLeagues' | 'schocken'
-export const SYNCED_STORES: SyncedStore[] = ['drills', 'sessions', 'days', 'designs', 'notebooks', 'pageTemplates', 'weeks', 'series', 'tipGames', 'tipLeagues', 'schocken']
+/** Stores synced with Google Drive (tip games and their leagues since the online tip game; journal and players in focus too). Squad, match reports, attendance and home programmes stay on the device only. */
+export type SyncedStore = 'drills' | 'sessions' | 'days' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'series' | 'tipGames' | 'tipLeagues' | 'schocken' | 'journal' | 'scouts'
+export const SYNCED_STORES: SyncedStore[] = ['drills', 'sessions', 'days', 'designs', 'notebooks', 'pageTemplates', 'weeks', 'series', 'tipGames', 'tipLeagues', 'schocken', 'journal', 'scouts']
 export const isSynced = (store: StoreName): store is SyncedStore => (SYNCED_STORES as StoreName[]).includes(store)
 
 /** When a record of a synced store was last saved or deleted on this device (key `store:id`). */
