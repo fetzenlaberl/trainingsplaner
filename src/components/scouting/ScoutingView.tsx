@@ -19,6 +19,7 @@ import {
   type ScoutPlayer,
   type ScoutSort,
 } from '../../scouting/scout'
+import { withHistory } from '../../scouting/scoutHistory'
 import { deleteScout, listScouts, putScouts } from '../../scouting/scoutDb'
 import { buttonClass, inputClass } from '../ui'
 import { ScoutEditor } from './ScoutEditor'
@@ -168,7 +169,8 @@ export function ScoutingView() {
     }
   }, [])
 
-  function save(next: ScoutPlayer) {
+  function save(changed: ScoutPlayer) {
+    const next = withHistory((players ?? []).find((p) => p.id === changed.id), changed, Date.now())
     setPlayers((list) => [...(list ?? []).filter((p) => p.id !== next.id), next])
     putScouts([next]).then(
       () => {

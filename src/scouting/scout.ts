@@ -10,6 +10,7 @@ import { dealFrom, pipelineFrom, type ScoutDeal, type ScoutPipeline } from './sc
 import { fitFrom, gradesFrom, type FitRating, type TransferKey } from './scoutTransfer'
 import { statsFrom, type ScoutStatLine } from './scoutStats'
 import { referencesFrom, type ScoutReference } from './scoutRefs'
+import { historyFrom, type ScoutChange } from './scoutHistory'
 import { docsFrom, type ScoutDoc } from './scoutDocs'
 import { MAX_ROLES, ROLE_KEYS, rolesText } from './scoutRoles'
 
@@ -204,6 +205,8 @@ export interface ScoutPlayer {
   stats?: ScoutStatLine[]
   /** Personal references and other pieces of information (see `scoutRefs`) */
   references?: ScoutReference[]
+  /** Change history, newest first (see `scoutHistory`); stays on this device */
+  history?: ScoutChange[]
   /** Filing list of documents (see `scoutDocs`) */
   docs?: ScoutDoc[]
   /** Planned observations (Sichtung geplant) */
@@ -509,6 +512,7 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
   }
   const visits = visitsFromData(value.visits)
   const docs = docsFrom(value.docs)
+  const history = historyFrom(value.history)
   const stats = statsFrom(value.stats)
   const fit = fitFrom(value.fit)
   const deal = dealFrom(value.deal)
@@ -559,6 +563,7 @@ export function scoutFromData(value: unknown): ScoutPlayer | null {
     ...(stats.length ? { stats } : {}),
     ...(references.length ? { references } : {}),
     ...(docs.length ? { docs } : {}),
+    ...(history.length ? { history } : {}),
     ...(visits.length ? { visits } : {}),
     ...(photoOk(value.photo) ? { photo: value.photo } : {}),
     createdAt: typeof value.createdAt === 'number' ? value.createdAt : 0,
