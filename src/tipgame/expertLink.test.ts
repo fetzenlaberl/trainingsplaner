@@ -116,3 +116,18 @@ describe('openMatchCount', () => {
     expect(openMatchCount(g, 'd2', '3000-01-01T00:00')).toBe(1)
   })
 })
+
+describe('expertMailto', () => {
+  it('encodes subject, text and link for the mail program', async () => {
+    const { expertMailto, expertMessage } = await import('./expertLink')
+    const g = sample()
+    const link = expertLink(TOKEN, 'https://x.github.io/app/')
+    const url = expertMailto(g, link, '2026-12-25T18:00:00Z', 'Spieltag 1', 'a.b@x.at')
+    expect(url.startsWith('mailto:a.b@x.at?subject=')).toBe(true)
+    const q = new URLSearchParams(url.slice(url.indexOf('?') + 1))
+    expect(q.get('subject')).toContain('Runde')
+    expect(q.get('body')).toBe(expertMessage(g, link, '2026-12-25T18:00:00Z', 'Spieltag 1').replace(/\n/g, '\r\n'))
+    expect(q.get('body')).toContain(link)
+    expect(expertMailto(g, link, '2026-12-25T18:00:00Z').startsWith('mailto:?subject=')).toBe(true)
+  })
+})
