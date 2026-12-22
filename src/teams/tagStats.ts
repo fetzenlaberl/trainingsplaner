@@ -246,3 +246,30 @@ export function heatGrid(tags: MatchTag[], filter: HeatFilter): { cells: number[
   }
   return { cells, placed, unplaced, max: Math.max(0, ...cells.flat()) }
 }
+
+export interface PlayRow {
+  playId: string
+  title: string
+  action: TagActionId
+  total: number
+  /** With a shot or a goal afterwards (results of quality "good") */
+  good: number
+  goals: number
+}
+
+/** Own set pieces per play of the library: how often, how often with a shot or goal, goals. Most played first. */
+export function playRows(tags: MatchTag[]): PlayRow[] {
+  const rows = new Map<string, PlayRow>()
+  for (const t of tags) {
+    if (t.side !== 'own' || !t.playId) continue
+    const action = TAG_ACTIONS.find((a) => a.id === t.action)
+    if (!action) continue
+    const row = rows.get(t.playId) ?? { playId: t.playId, title: t.playTitle ?? 'Spielzug', action: t.action, total: 0, good: 0, goals: 0 }
+    if (t.playTitle) row.title = t.playTitle
+    row.total++
+    if (action.results.find((r) => r.id === t.result)?.quality === 'good') row.good++
+    if (t.result === 'goal' || t.result === 'goalAfter') row.goals++
+    rows.set(t.playId, row)
+  }
+  return [...rows.values()].sort((a, b) => b.total - a.total || a.title.localeCompare(b.title, 'de'))
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { tagFromData } from './matchTagData'
 import { isGoalTag, tagToastText } from './matchTags'
 import { tagLabel } from './tagActions'
-import { comparisonRows } from './tagStats'
+import { comparisonRows, playRows } from './tagStats'
 import { parseTagCommand } from './tagVoice'
 
 const ctx = { onPitch: [{ id: 'p10', number: '10' }], keeperIds: [], scouting: false, opponents: [] }
@@ -53,5 +53,13 @@ describe('set piece tags', () => {
     expect(row('corner-v-none')).toMatchObject({ own: 1, opponent: 0 })
     expect(row('corner-v-short')).toMatchObject({ own: 0, opponent: 1 })
     expect(row('corner-success')).toMatchObject({ own: 67, opponent: 0 })
+  })
+
+  it('keeps the play of a set piece and counts per play', () => {
+    const t = (id: string, extra: Record<string, unknown>) => tagFromData({ ...base, id, action: 'corner', playId: 'lib1', playTitle: 'Ecke 1: kurz', ...extra })!
+    expect(t('a', { result: 'shot' })).toMatchObject({ playId: 'lib1', playTitle: 'Ecke 1: kurz' })
+    expect(tagFromData({ ...base, action: 'pass', result: 'plus', playId: 'lib1' })?.playId).toBeUndefined()
+    const rows = playRows([t('a', { result: 'shot' }), t('b', { result: 'cleared' }), t('c', { result: 'goalAfter' }), t('d', { result: 'cleared', side: 'opponent', playerId: null })])
+    expect(rows).toEqual([{ playId: 'lib1', title: 'Ecke 1: kurz', action: 'corner', total: 3, good: 2, goals: 1 }])
   })
 })

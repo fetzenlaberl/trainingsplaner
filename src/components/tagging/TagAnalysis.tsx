@@ -17,7 +17,9 @@ import {
   opponentPlayerRows,
   ownPlayerRows,
   PLAYER_ACTIONS,
+  playRows,
   tagPeriods,
+  type PlayRow,
   type ComparisonRow,
   type PlayerTagRow,
 } from '../../teams/tagStats'
@@ -92,6 +94,7 @@ export function TagAnalysis({ match, teamName, positions = {} }: { match: Match;
           }}
         />
       )}
+      <PlayTable rows={playRows(tags)} title="Spielzüge bei Standards" />
       <GoalZones tags={tags} />
       <Heatmap match={match} tags={tags} />
     </section>
@@ -297,6 +300,40 @@ function GoalZones({ tags }: { tags: MatchTag[] }) {
       <p className="mt-1 text-xs text-slate-400">
         Schüsse aufs Tor und Tore, aus Sicht des Schützen.{counts.unknown > 0 ? ` ${counts.unknown} ohne Angabe der Ecke.` : ''}
       </p>
+    </div>
+  )
+}
+
+/** Own set pieces per play of the set-piece library ("which corner works?"); nothing without a chosen play. */
+export function PlayTable({ rows, title }: { rows: PlayRow[]; title: string }) {
+  if (rows.length === 0) return null
+  return (
+    <div>
+      <h4 className="mb-1 text-sm font-semibold text-slate-200">{title}</h4>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-xs text-slate-400">
+            <th className="py-1 text-left font-normal">Spielzug</th>
+            <th className="w-16 py-1 text-right font-normal">gespielt</th>
+            <th className="w-24 py-1 text-right font-normal" title="Mit Abschluss oder Tor">
+              Abschluss/Tor
+            </th>
+            <th className="w-14 py-1 text-right font-normal">Tore</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.playId} className="border-t border-slate-800 text-slate-200">
+              <td className="py-1">{r.title}</td>
+              <td className="py-1 text-right tabular-nums">{r.total}</td>
+              <td className="py-1 text-right tabular-nums">
+                {r.good} <span className="text-slate-400">({Math.round((r.good / r.total) * 100)} %)</span>
+              </td>
+              <td className="py-1 text-right font-semibold tabular-nums">{r.goals}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
