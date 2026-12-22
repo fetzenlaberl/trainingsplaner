@@ -31,6 +31,8 @@ export interface VoiceCommand {
   action: TagActionId
   result: string
   place: VoicePlace | null
+  /** Way a set piece is taken ('Ecke kurz'), if named */
+  variant?: string
 }
 
 export type VoiceResult = { ok: true; command: VoiceCommand } | { ok: false; error: string }
@@ -89,6 +91,11 @@ const ACTION_WORDS: Record<string, TagActionId> = {
   rettung: 'rescue',
   glanztat: 'keeper',
   torwartparade: 'keeper',
+  ecke: 'corner',
+  eckball: 'corner',
+  freistoss: 'freekick',
+  strafstoss: 'penalty',
+  einwurf: 'throwin',
   fehler: 'error',
   patzer: 'error',
 }
@@ -106,7 +113,27 @@ const RESULT_WORDS: Partial<Record<TagActionId, Record<string, string[]>>> = {
   press: { won: ['erfolgreich', 'gewonnen', 'plus', 'gut'], beaten: ['ueberspielt', 'minus', 'schlecht', 'erfolglos'] },
   chance: { created: ['herausgespielt', 'kreiert', 'vorbereitet', 'plus'], missed: ['vergeben', 'verschossen', 'minus'] },
   keeper: { save: ['gehalten', 'normal'], bigSave: ['elfer', 'elfmeter', 'gross'] },
+  corner: { shot: ['gefaehrlich', 'abgeschlossen', 'kopfball'], goalAfter: ['tor', 'treffer', 'torerfolg'], cleared: ['geklaert', 'verteidigt', 'abgewehrt'] },
+  freekick: { goal: ['tor', 'treffer'], shot: ['gefaehrlich', 'abgeschlossen'], cleared: ['geklaert', 'verteidigt', 'abgewehrt'] },
+  penalty: { goal: ['tor', 'treffer'], saved: ['gehalten', 'parade'], missed: ['verschossen', 'daneben', 'vorbei'] },
+  throwin: { kept: ['behalten', 'plus', 'gut', 'gelungen'], lost: ['verloren', 'minus', 'schlecht'] },
   error: { toGoal: ['gegentor', 'tor'], penalty: ['elfer', 'elfmeter'] },
+}
+
+/** Words for the ways of taking a set piece (normalized). */
+const VARIANT_WORDS: Partial<Record<TagActionId, Record<string, string[]>>> = {
+  corner: { short: ['kurz', 'kurze'], inswing: ['innenschwinger', 'innen'], outswing: ['aussenschwinger', 'aussen'] },
+  freekick: { direct: ['direkt', 'direkter'], cross: ['hereingabe', 'hoch'], short: ['kurz', 'kurzer'] },
+  throwin: { short: ['kurz', 'kurzer'], long: ['lang', 'langer', 'weit'] },
+}
+
+const ANY_VARIANT = new Set(Object.values(VARIANT_WORDS).flatMap((r) => Object.values(r!).flat()))
+
+function variantFor(action: TagActionDef, word: string): string | null {
+  const words = VARIANT_WORDS[action.id]
+  if (!words) return null
+  for (const [id, list] of Object.entries(words)) if (list.includes(word)) return id
+  return null
 }
 
 const PLACE_WORDS: Record<string, VoicePlace> = {
@@ -192,6 +219,7 @@ export function parseTagCommand(text: string, ctx: VoiceContext): VoiceResult {
   let actionId: TagActionId | null = null
   let place: VoicePlace | null = null
   const resultWords: string[] = []
+  const variantWords: string[] = []
   const unknown: string[] = []
 
   for (const w of words) {
@@ -203,6 +231,7 @@ export function parseTagCommand(text: string, ctx: VoiceContext): VoiceResult {
       actionId = ACTION_WORDS[w]
     } else if (w in PLACE_WORDS) place = PLACE_WORDS[w]
     else if (ANY_RESULT.has(w)) resultWords.push(w)
+    else if (ANY_VARIANT.has(w)) variantWords.push(w)
     else if (numberWord(w) !== null) {
       if (number !== null) return { ok: false, error: 'Bitte nur eine Nummer nennen.' }
       number = numberWord(w)
@@ -212,6 +241,21 @@ export function parseTagCommand(text: string, ctx: VoiceContext): VoiceResult {
   if (unknown.length > 0) return { ok: false, error: `Nicht verstanden: „${unknown.join(' ')}“` }
   if (!actionId) return { ok: false, error: 'Welche Aktion? (z. B. Pass, Zweikampf, Schuss)' }
   const action = TAG_ACTIONS.find((a) => a.id === actionId)!
+
+  // A word that is a result of another action but a variant here ("Einwurf lang") is a variant.
+  for (const w of [...resultWords]) {
+    if (resultFor(action, w) === null && variantFor(action, w) !== null) {
+      resultWords.splice(resultWords.indexOf(w), 1)
+      variantWords.push(w)
+    }
+  }
+  let variant: string | undefined
+  if (variantWords.length > 0) {
+    const found = [...new Set(variantWords.map((w) => variantFor(action, w)))]
+    if (found.includes(null)) return { ok: false, error: `Das passt nicht zu ${action.label}: ${variantWords.join(' ')}` }
+    if (found.length > 1) return { ok: false, error: 'Bitte nur eine Art nennen.' }
+    variant = found[0]!
+  }
 
   // Result: actions with one result need none; otherwise exactly one matching word.
   let result: string | null = null
@@ -228,7 +272,7 @@ export function parseTagCommand(text: string, ctx: VoiceContext): VoiceResult {
   if (place && action.id !== 'shot' && !action.location) return { ok: false, error: `Bei ${action.label} gibt es keinen Ort.` }
 
   if (opponent && (own || keeper)) return { ok: false, error: 'Wir oder Gegner?' }
-  const command = (side: TagSide, playerId: string | null): VoiceResult => ({ ok: true, command: { side, playerId, action: action.id, result: result!, place } })
+  const command = (side: TagSide, playerId: string | null): VoiceResult => ({ ok: true, command: { side, playerId, action: action.id, result: result!, place, ...(variant ? { variant } : {}) } })
 
   if (opponent) {
     if (number === null || action.teamOnly) return command('opponent', null)

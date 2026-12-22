@@ -37,7 +37,7 @@ export function tagCsv(match: Match, teamName: string): string {
     line([`Analyse ${teamName} – ${match.opponent || 'Gegner'}`, dateText(match.date)]),
     line(['Nur erfasste Aktionen']),
     '',
-    line(['Halbzeit', 'Minute', 'Mannschaft', 'Spieler', 'Aktion', 'Ergebnis', 'x (m)', 'y (m)', 'Ort', 'Torecke', 'Vorlage x (m)', 'Vorlage y (m)', 'Notiz']),
+    line(['Halbzeit', 'Minute', 'Mannschaft', 'Spieler', 'Aktion', 'Art', 'Ergebnis', 'x (m)', 'y (m)', 'Ort', 'Torecke', 'Vorlage x (m)', 'Vorlage y (m)', 'Notiz']),
     ...tags.map((t) => {
       const action = tagAction(t.action)
       const result = action?.results.find((r) => r.id === t.result)
@@ -47,6 +47,7 @@ export function tagCsv(match: Match, teamName: string): string {
         t.side === 'own' ? 'Wir' : 'Gegner',
         t.playerId ? tagWho(match, t) : '',
         action?.label ?? t.action,
+        action?.variants?.find((v) => v.id === t.variant)?.label ?? '',
         result?.label || tagLabel(t.action, t.result),
         t.x === undefined ? '' : String(t.x).replace('.', ','),
         t.y === undefined ? '' : String(t.y).replace('.', ','),

@@ -5,7 +5,7 @@ import { createId, matchPlayerLabel, type Match } from './match'
 import { addLiveEvent, halfElapsed, liveMinute, livePhase, removeLiveEvent } from './liveMatch'
 import { MAX_OPPONENT_NAME, MAX_OPPONENT_NUMBER, MAX_OPPONENT_PLAYERS, type MatchTag, type OpponentPlayer, type TagHalf, type TagSide } from './matchTagData'
 import { canHaveGoalZone } from './tagGoal'
-import { GOAL_RESULT, tagAction, tagLabel, type TagActionId } from './tagActions'
+import { GOAL_ACTIONS, GOAL_RESULT, tagAction, tagLabel, type TagActionId } from './tagActions'
 
 type ClockMatch = Pick<Match, 'live' | 'durationMin'>
 
@@ -37,7 +37,7 @@ export function createTag(stamp: TagStamp, side: TagSide, playerId: string | nul
 }
 
 export function isGoalTag(tag: Pick<MatchTag, 'action' | 'result'>): boolean {
-  return tag.action === 'shot' && tag.result === GOAL_RESULT
+  return GOAL_ACTIONS.includes(tag.action) && tag.result === GOAL_RESULT
 }
 
 export function addTag(match: Pick<Match, 'tags'>, tag: MatchTag): Partial<Match> {
@@ -140,7 +140,7 @@ export function tagWho(match: Pick<Match, 'players' | 'opponentPlayers'>, tag: P
 
 /** "10 Max · Pass +" */
 export function tagText(match: Pick<Match, 'players' | 'opponentPlayers'>, tag: MatchTag): string {
-  return `${tagWho(match, tag)} · ${tagLabel(tag.action, tag.result)}`
+  return `${tagWho(match, tag)} · ${tagLabel(tag.action, tag.result, tag.variant)}`
 }
 
 /** Short text for the toast: "✓ 10 Pass +" (number instead of the full name). */
@@ -148,7 +148,7 @@ export function tagToastText(match: Pick<Match, 'players' | 'opponentPlayers'>, 
   let who: string
   if (tag.side === 'own') who = tag.playerId ? match.players.find((p) => p.playerId === tag.playerId)?.number || tagWho(match, tag) : 'Wir'
   else who = tag.playerId ? `Gegner ${match.opponentPlayers?.find((p) => p.id === tag.playerId)?.number ?? ''}`.trim() : 'Gegner'
-  return `✓ ${who} ${tagLabel(tag.action, tag.result)}`
+  return `✓ ${who} ${tagLabel(tag.action, tag.result, tag.variant)}`
 }
 
 /** Newest first (by creation). */
