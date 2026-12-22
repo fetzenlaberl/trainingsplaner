@@ -4,6 +4,7 @@ import { ageText, areaAverage, AREAS, FEET, overallAverage, positionList, report
 import { bestMarks, fitOf, profileOf, PROFILES, weightsFor, type ProfileKey, type Weights } from '../../scouting/scoutFit'
 import { inputClass } from '../ui'
 import { MarkBadge } from './ScoutParts'
+import { ScoutFormCurve, ScoutRadar } from './ScoutCharts'
 
 const MAX_COMPARE = 3
 
@@ -73,6 +74,18 @@ export function ScoutCompare({ players, today, weights, initial, onOpen }: { pla
           </select>
         </label>
       </div>
+      {chosen.length >= 2 && (
+        <div className="grid gap-4 rounded-xl border border-slate-700 bg-slate-900 p-3 md:grid-cols-2">
+          <div>
+            <h3 className="mb-1 text-xs font-semibold text-slate-300">Radar (Ø je Bereich)</h3>
+            <ScoutRadar players={chosen} />
+          </div>
+          <div>
+            <h3 className="mb-1 text-xs font-semibold text-slate-300">Formkurve (Noten der Sichtungen)</h3>
+            <ScoutFormCurve players={chosen} />
+          </div>
+        </div>
+      )}
       {chosen.length >= 2 && (
         <div className="overflow-x-auto rounded-xl border border-slate-700 bg-slate-900">
           <table className="w-full">
