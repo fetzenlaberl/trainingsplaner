@@ -22,7 +22,7 @@ const MESSAGES: Record<string, string> = {
   data: 'Die Daten des Tippspiels sind ungültig.',
   link: 'Diesen Link gibt es nicht (mehr). Bitte beim Spielleiter nach einem neuen fragen.',
   used: 'Dieser Link wurde schon abgeschickt. Jeder Link gilt nur einmal.',
-  expired: 'Dieser Link ist abgelaufen oder alle Spiele haben schon begonnen.',
+  expired: 'Dieser Link ist nicht mehr gültig: entweder ist seine Frist abgelaufen oder alle Spiele, für die er gedacht war, haben schon begonnen. Bitte beim Spielleiter einen neuen Link holen.',
   none: 'Kein Tipp angenommen – die Spiele haben vielleicht schon begonnen.',
   'link-limit': 'Es sind schon 20 offene Links unterwegs. Bitte erst alte zurückziehen.',
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { applyExpertPull, expertLink, expertMessage, expiryText, linkState, reportExpertPull, type ExpertLinkInfo, type ExpertPull } from '../../tipgame/expertLink'
+import { applyExpertPull, expertLink, expertMessage, expiryText, linkState, openMatchCount, reportExpertPull, type ExpertLinkInfo, type ExpertPull } from '../../tipgame/expertLink'
 import { OnlineError, rpc } from '../../tipgame/onlineApi'
 import { withExpertOn } from '../../tipgame/tipExpert'
 import type { TipGame } from '../../tipgame/tipGame'
@@ -51,6 +51,17 @@ export function TipExpertLinks({ game, onChange }: { game: TipGame; onChange: (g
     setBusy(true)
     setError(null)
     setNotice(null)
+    const d = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    const nowText = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+    if (openMatchCount(game, day || null, nowText) === 0) {
+      setError(
+        (day ? 'In diesem Spieltag haben schon alle Spiele begonnen' : 'In diesem Tippspiel hat schon jedes Spiel begonnen') +
+          ' – ein Link würde sofort „abgelaufen“ zeigen. Bitte zuerst neue Spiele eintragen (und „Jetzt abgleichen“) oder einen anderen Spieltag wählen.',
+      )
+      setBusy(false)
+      return
+    }
     try {
       const a = await rpc<{ id: string; token: string; expires: string }>('tip_expert_link_create', { p_game: online.id, p_key: online.key, p_day: day || null, p_days: validDays })
       // the expert is part of the round from now on (the tips arrive into it)

@@ -162,3 +162,13 @@ export function expertRound(open: ExpertOpen, now: string): TipGame | null {
   const shown = open.day !== null ? days.filter((d) => d.id === open.day) : days.filter((d) => d.matches.some((m) => !started(m, now))).slice(0, 1)
   return { ...all, days: shown }
 }
+
+/**
+ * How many matches an expert link could still take tips for: those that have not started, in all
+ * match days (day null) or in the one match day. `now` is "YYYY-MM-DDTHH:MM" (local time).
+ */
+export function openMatchCount(game: TipGame, day: string | null, now: string): number {
+  return game.days
+    .filter((d) => day === null || d.id === day)
+    .reduce((n, d) => n + d.matches.filter((m) => !started(m, now)).length, 0)
+}
