@@ -3,7 +3,7 @@
 Einmalig, ca. 15 Minuten. Danach kann die App Übungen, Einheiten, Wochenplan, Designs und
 Zeichenbrett-Hefte über einen **versteckten App-Ordner in deinem Google Drive** zwischen deinen
 Geräten abgleichen. Die App sieht nur diesen eigenen Ordner, keine anderen Dateien in deinem Drive.
-Kader, Spielberichte und Anwesenheit bleiben immer nur auf dem Gerät. Journal, „Im Fokus“ (auch Fotos der Spieler), Schocken, Quiz und Darts werden mit abgeglichen; wurde dasselbe auf zwei Geräten geändert, wird zusammengeführt statt überschrieben.
+Mannschaften (Kader mit Spielerprofil, Einschätzungen und Ausfällen), Spielberichte (auch Analyse-Tags), Anwesenheit und Heimprogramme werden mit abgeglichen. Journal, „Im Fokus“ (auch Fotos der Spieler), Schocken, Quiz und Darts werden mit abgeglichen; wurde dasselbe auf zwei Geräten geändert, wird zusammengeführt statt überschrieben.
 
 Am Ende hast du eine **Client-ID** (endet auf `.apps.googleusercontent.com`). Sie ist nicht geheim
 und steht später im Code der Webseite. Ein „Clientschlüssel“ (Client Secret) wird **nicht** gebraucht –

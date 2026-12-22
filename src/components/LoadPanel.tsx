@@ -23,6 +23,7 @@ import {
 import { listMatches } from '../teams/matchDb'
 import { playerLabel, type Team } from '../teams/team'
 import { buttonClass, inputClass } from './ui'
+import { useCloudRevision } from '../cloud/cloudSync'
 
 const WEEKS = 8
 const SORT_KEY = 'trainingsplaner.loadSort'
@@ -71,6 +72,7 @@ export function LoadPanel({ team }: { team: Team }) {
   const [anchor, setAnchor] = useState(todayIso)
   const [sort, setSort] = useState<LoadSort>(storedSort)
   const [busy, setBusy] = useState(false)
+  const cloudRevision = useCloudRevision()
 
   useEffect(() => {
     let cancelled = false
@@ -88,7 +90,7 @@ export function LoadPanel({ team }: { team: Team }) {
     return () => {
       cancelled = true
     }
-  }, [team.id])
+  }, [team.id, cloudRevision])
 
   if (!entries) return <p className="text-sm text-slate-400">Wird geladen …</p>
 

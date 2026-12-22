@@ -1,3 +1,4 @@
+import { useCloudRevision } from '../cloud/cloudSync'
 import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { contrastTextColor } from '../items/colors'
 import type { ItemTemplate } from '../items/palette'
@@ -64,6 +65,7 @@ export function SquadPanel({ onStartDrag }: SquadPanelProps) {
       // Only a convenience; the choice is simply not remembered.
     }
   }
+  const cloudRevision = useCloudRevision()
   const setView = useViewStore((s) => s.setView)
   const sceneItems = useDrillStore((s) => currentScene(s).items)
   // Players already on the pitch (same name and number) get a check mark.
@@ -85,7 +87,7 @@ export function SquadPanel({ onStartDrag }: SquadPanelProps) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [cloudRevision])
 
   const team = teams?.find((t) => t.id === teamId) ?? null
   const formation = FORMATIONS.find((f) => f.key === formationKey) ?? FORMATIONS[0]

@@ -161,7 +161,7 @@ export function PlayerProfileDialog({
           </div>
           <RatingList profile={profile} today={today} onChange={set} />
           <p className="text-xs text-slate-500">
-            Bleibt nur auf diesem Gerät (kein Abgleich mit Google Drive) und kommt mit in die Sicherungsdatei.
+            Wird mit dem Kader über Google Drive abgeglichen (wenn verbunden) und kommt in die Sicherungsdatei.
           </p>
         </div>
         <div className="flex justify-end">

@@ -1,6 +1,7 @@
 import { mergeJournalData } from '../journal/journal'
 import { mergeScoutData } from '../scouting/scout'
 import { mergeTipGameData } from '../tipgame/tipMerge'
+import { mergeAttendanceData, mergeHomeProgramData, mergeMatchData, mergeTeamData } from '../teams/teamMerge'
 import { mergeSchockData } from '../schocken/schockMerge'
 import { adoptDartsMirror, mergeDartsRecords, seedDartsMirror } from '../darts/dartsStorage'
 import { adoptQuizMirror, mergeQuizRecords, seedQuizMirror } from '../quiz/quizStorage'
@@ -40,6 +41,10 @@ const CONFLICT_MERGERS: Partial<Record<SyncedStore, (mine: unknown, theirs: unkn
   schocken: mergeSchockData,
   quiz: mergeQuizRecords,
   darts: mergeDartsRecords,
+  teams: mergeTeamData,
+  matches: mergeMatchData,
+  attendance: mergeAttendanceData,
+  homePrograms: mergeHomeProgramData,
 }
 
 /**

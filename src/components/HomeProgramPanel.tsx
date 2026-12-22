@@ -42,6 +42,7 @@ import { MarkSelect } from './MarkSelect'
 import { QuickMarkSheet } from './QuickRatingSheet'
 import { markText } from '../teams/performance'
 import { homeProgramMessage } from '../export/messages'
+import { useCloudRevision } from '../cloud/cloudSync'
 
 const clock = () => Date.now()
 
@@ -58,6 +59,7 @@ export function HomeProgramPanel({ team }: { team: Team }) {
   const [importing, setImporting] = useState<ParsedHomeFile | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const today = todayIso()
+  const cloudRevision = useCloudRevision()
 
   useEffect(() => {
     let cancelled = false
@@ -80,7 +82,7 @@ export function HomeProgramPanel({ team }: { team: Team }) {
     return () => {
       cancelled = true
     }
-  }, [team.id])
+  }, [team.id, cloudRevision])
 
   if (!programs) return <p className="text-sm text-slate-400">Wird geladen …</p>
 
@@ -132,7 +134,7 @@ export function HomeProgramPanel({ team }: { team: Team }) {
             )
           }}
         />
-        <p className="text-xs text-slate-400">Übungen für zu Hause und wer sie gemacht hat – bleibt nur auf diesem Gerät (kommt mit in die Sicherung).</p>
+        <p className="text-xs text-slate-400">Übungen für zu Hause und wer sie gemacht hat – wird mit Google Drive abgeglichen, wenn verbunden (kommt auch in die Sicherung).</p>
       </div>
       {programs.length === 0 ? (
         <p className="text-sm text-slate-400">Noch kein Heimprogramm. Leg mit „+ Neues Heimprogramm“ los.</p>

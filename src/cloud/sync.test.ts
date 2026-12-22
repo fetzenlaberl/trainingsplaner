@@ -91,14 +91,13 @@ describe('sync with Drive', () => {
     expect(result.removed).toBe(1)
   })
 
-  it('leaves squad, match reports and attendance out', async () => {
+  it('syncs squad, match reports and attendance too', async () => {
     const drive = fakeDrive()
     await putAll('teams', [{ id: 't' }])
     await putAll('attendance', [{ id: 'j' }])
     await putAll('matches', [{ id: 'm' }])
     await syncAll(drive.remote)
-    expect([...drive.files.values()].join('')).not.toMatch(/"id":"(t|j|m)"/)
-    expect([...drive.files.keys()].sort()).toEqual([])
+    expect([...drive.files.keys()].sort()).toEqual(['attendance', 'matches', 'teams'])
   })
 
   it('does not write Drive when nothing changed', async () => {

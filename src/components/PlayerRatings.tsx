@@ -26,10 +26,12 @@ import { PlayerTagHistory } from './tagging/PlayerTagHistory'
 import { playerTagHistory } from '../teams/tagSeason'
 import { TrashIcon } from './TrashIcon'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
+import { useCloudRevision } from '../cloud/cloudSync'
 
 /** Season figures of one player (current season 1 July – 30 June): training, matches, minutes, goals. */
 export function PlayerSeasonLine({ team, playerId, today }: { team: Team; playerId: string; today: string }) {
   const [data, setData] = useState<{ matches: Match[]; attendance: Attendance[]; home: HomeEntry[] } | null>(null)
+  const cloudRevision = useCloudRevision()
   useEffect(() => {
     let cancelled = false
     Promise.all([listMatches(), listAttendance(), listHomePrograms()]).then(
@@ -49,7 +51,7 @@ export function PlayerSeasonLine({ team, playerId, today }: { team: Team; player
     return () => {
       cancelled = true
     }
-  }, [team.id])
+  }, [team.id, cloudRevision])
   if (!data) return null
   const range = presetRange('season', today)
   const seasonMatches = data.matches.filter((m) => inRange(m.date, range))

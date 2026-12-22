@@ -6,6 +6,7 @@ import { listTeams } from '../teams/teamDb'
 import type { TrainingSession } from '../sessions/session'
 import { kindInfo, toIsoDate } from '../sessions/week'
 import { absentListText, absentPlayers } from '../teams/absence'
+import { useCloudRevision } from '../cloud/cloudSync'
 
 interface Props {
   sessions: TrainingSession[]
@@ -19,6 +20,7 @@ export function TodayAttendanceCard({ sessions, onOpen }: Props) {
   const todays = attendanceSessionsOn(sessions, today)
   const [data, setData] = useState<{ teams: Team[]; all: Attendance[] } | null>(null)
   const hasToday = todays.length > 0
+  const cloudRevision = useCloudRevision()
 
   // Squads and attendance, again after every change of an attendance list.
   useEffect(() => {
@@ -37,7 +39,7 @@ export function TodayAttendanceCard({ sessions, onOpen }: Props) {
       cancelled = true
       window.removeEventListener(ATTENDANCE_CHANGED, load)
     }
-  }, [hasToday])
+  }, [hasToday, cloudRevision])
 
   function teamOf(session: TrainingSession): Team | null {
     if (!data) return null
