@@ -23,3 +23,11 @@ describe('scoutTrial', () => {
     expect((await buildTrialPdf(null, null, '2026-12-22')).size).toBeGreaterThan(1000)
   })
 })
+
+describe('observation sheet', () => {
+  it('builds a pdf', async () => {
+    const { buildObservationPdf } = await import('./scoutSheets')
+    expect((await buildObservationPdf({ ...createScout('p', 1), name: 'Max' }, null, '2026-12-22')).size).toBeGreaterThan(1000)
+    expect((await buildObservationPdf(null, null, '2026-12-22')).size).toBeGreaterThan(1000)
+  })
+})

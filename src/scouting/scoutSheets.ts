@@ -3,7 +3,7 @@
 
 import { fileNameFromTitle } from '../model/serialize'
 import { downloadBlob } from '../export/download'
-import { ageText, dateText, positionList, type ScoutPlayer } from './scout'
+import { AREAS, ageText, dateText, MARK_NAMES, positionList, type ScoutPlayer, type ScoutReport } from './scout'
 import { TRIAL_CRITERIA, TRIAL_DECISIONS, trialAverage, type ScoutTrial } from './scoutTrial'
 
 type Doc = InstanceType<Awaited<typeof import('jspdf')>['jsPDF']>
@@ -44,11 +44,11 @@ export function writeLine(doc: Doc, label: string, value: string, x: number, y: 
 }
 
 /** Row "label … 1 2 3 4 5" with boxes; the chosen mark is filled. */
-export function markRow(doc: Doc, label: string, mark: number, x: number, y: number, w: number) {
+export function markRow(doc: Doc, label: string, mark: number, x: number, y: number, w: number, compact = false) {
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(9)
+  doc.setFontSize(compact ? 8 : 9)
   doc.text(label, x, y)
-  const box = 5.5
+  const box = compact ? 4.6 : 5.5
   for (let m = 1; m <= 5; m++) {
     const bx = x + w - (6 - m) * (box + 1.5)
     doc.setDrawColor(120)
@@ -57,7 +57,7 @@ export function markRow(doc: Doc, label: string, mark: number, x: number, y: num
       doc.rect(bx, y - 4, box, box, 'FD')
       doc.setTextColor(255)
     } else doc.rect(bx, y - 4, box, box)
-    doc.setFontSize(8)
+    doc.setFontSize(compact ? 7 : 8)
     doc.text(String(m), bx + box / 2, y - 0.2, { align: 'center' })
     doc.setTextColor(0)
   }
@@ -142,4 +142,66 @@ export async function buildTrialPdf(player: ScoutPlayer | null, trial: ScoutTria
 export async function downloadTrialPdf(player: ScoutPlayer | null, trial: ScoutTrial | null, today: string): Promise<void> {
   const name = player?.name ? ` ${player.name}` : ''
   downloadBlob(await buildTrialPdf(player, trial, today), `${fileNameFromTitle(`Probetraining Protokoll${name}`)}.pdf`)
+}
+
+/** One A4 page: observation sheet for watching a match (criteria with boxes 1–5, free fields). Header from the player and the report if given. */
+export async function buildObservationPdf(player: ScoutPlayer | null, report: ScoutReport | null, today: string): Promise<Blob> {
+  const { jsPDF } = await import('jspdf')
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  doc.setProperties({ title: 'Beobachtungsbogen' })
+  const inner = SHEET_W - 2 * SHEET_M
+  let y = sheetHeader(doc, 'Beobachtungsbogen', player, today)
+  writeLine(doc, 'Spiel / Anlass', report?.match ?? '', SHEET_M, y, 100)
+  writeLine(doc, 'Datum', report ? dateText(report.date) : '', SHEET_M + 106, y, 40)
+  writeLine(doc, 'Minuten', report?.minutes != null ? String(report.minutes) : '', SHEET_M + 152, y, inner - 152)
+  y += 8
+  writeLine(doc, 'Gespielt als', report?.position ?? '', SHEET_M, y, 60)
+  writeLine(doc, 'Beobachtet von', report?.observer ?? '', SHEET_M + 66, y, inner - 66)
+  y += 9
+  markRow(doc, 'Gesamteindruck dieser Sichtung', report?.mark ?? 0, SHEET_M, y, inner)
+  y += 4
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(7)
+  doc.setTextColor(110)
+  doc.text(`1 = ${MARK_NAMES[1]} · 3 = ${MARK_NAMES[3]} · 5 = ${MARK_NAMES[5]}`, SHEET_M, y + 2)
+  doc.setTextColor(0)
+  y += 8
+
+  const colW = (inner - 8) / 2
+  const columns = [AREAS.slice(0, 2), AREAS.slice(2)]
+  const top = y
+  columns.forEach((areas, ci) => {
+    const x = SHEET_M + ci * (colW + 8)
+    let yy = top
+    for (const a of areas) {
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9.5)
+      doc.setFillColor(226, 232, 240)
+      doc.rect(x, yy - 4.2, colW, 6, 'F')
+      doc.text(a.name, x + 1.5, yy)
+      const m = report?.areas[a.key]
+      if (m) doc.text(`Bereich: ${m}`, x + colW - 1.5, yy, { align: 'right' })
+      yy += 6.2
+      for (const c of a.criteria) {
+        markRow(doc, c.name, 0, x, yy, colW, true)
+        yy += 5.9
+      }
+      yy += 2.5
+    }
+  })
+  // the right column (3 areas, 20 criteria) is the longer one
+  y = top + 6.2 * 3 + 5.9 * 20 + 2.5 * 3
+  y += 4
+  const half = (inner - 6) / 2
+  textBox(doc, 'Stärken / Auffälliges', '', SHEET_M, y, half, 30)
+  textBox(doc, 'Schwächen / Entwicklungsfelder', '', SHEET_M + half + 6, y, half, 30)
+  y += 38
+  textBox(doc, 'Notizen und Fazit', report?.notes ?? '', SHEET_M, y, inner, Math.max(20, 282 - y - 6))
+  footer(doc, 'Spieler im Fokus – Beobachtungsbogen. Vertrauliche Angaben über eine dritte Person, nur für den internen Gebrauch.')
+  return doc.output('blob')
+}
+
+export async function downloadObservationPdf(player: ScoutPlayer | null, report: ScoutReport | null, today: string): Promise<void> {
+  const name = player?.name ? ` ${player.name}` : ''
+  downloadBlob(await buildObservationPdf(player, report, today), `${fileNameFromTitle(`Beobachtungsbogen${name}`)}.pdf`)
 }
