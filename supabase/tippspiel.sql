@@ -287,6 +287,26 @@ end
 $$;
 
 /**
+ * The tips of the other fellow players for matches that have kicked off (not before: nobody can copy).
+ * Only tips of players who joined online; the game master's own entries are not on the server.
+ */
+create or replace function public.tip_match_tips(p_game uuid, p_token text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if public.tip_player(p_game, p_token) is null then
+    return jsonb_build_object('error', 'token');
+  end if;
+  return jsonb_build_object('tips', coalesce((
+    select jsonb_agg(jsonb_build_object('m', t.match_id, 'p', t.player_id, 'n', mem.name, 'h', t.home, 'a', t.away))
+    from public.tip_tips t
+    join public.tip_matches tm on tm.game_id = t.game_id and tm.match_id = t.match_id
+    join public.tip_members mem on mem.game_id = t.game_id and mem.player_id = t.player_id
+    where t.game_id = p_game and t.home is not null and t.away is not null
+      and tm.kickoff is not null and tm.kickoff <= now()), '[]'));
+end
+$$;
+
+/**
  * Saves own tips: p_tips = [{"m": match id, "h": 2, "a": 1}] (h/a null = delete),
  * p_jokers = {"day id": "match id" or null}. Matches that have started are refused and listed in "late".
  */
@@ -358,8 +378,8 @@ language sql stable set search_path = '' as $$ select '{"expert": true}'::jsonb 
 
 revoke execute on function public.tip_hash(text), public.tip_secret(), public.tip_kickoff(text, text), public.tip_is_owner(uuid, text), public.tip_player(uuid, text), public.tip_member_data(uuid),
   public.tip_publish(jsonb, uuid, text), public.tip_owner_pull(uuid, text, timestamptz), public.tip_unpublish(uuid, text), public.tip_owner_reset(uuid, text, text),
-  public.tip_join(text, text, text), public.tip_member_state(uuid, text), public.tip_save(uuid, text, jsonb, jsonb), public.tip_ping(), public.tip_features()
+  public.tip_join(text, text, text), public.tip_member_state(uuid, text), public.tip_match_tips(uuid, text), public.tip_save(uuid, text, jsonb, jsonb), public.tip_ping(), public.tip_features()
   from public, anon, authenticated;
 grant execute on function public.tip_publish(jsonb, uuid, text), public.tip_owner_pull(uuid, text, timestamptz), public.tip_unpublish(uuid, text), public.tip_owner_reset(uuid, text, text),
-  public.tip_join(text, text, text), public.tip_member_state(uuid, text), public.tip_save(uuid, text, jsonb, jsonb), public.tip_ping(), public.tip_features()
+  public.tip_join(text, text, text), public.tip_member_state(uuid, text), public.tip_match_tips(uuid, text), public.tip_save(uuid, text, jsonb, jsonb), public.tip_ping(), public.tip_features()
   to anon, authenticated;

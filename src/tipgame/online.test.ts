@@ -5,6 +5,8 @@ import {
   codeFromHash,
   joinLink,
   memberGame,
+  othersByMatch,
+  othersFromData,
   publicGameData,
   standingsFromData,
   standingsOf,
@@ -314,5 +316,25 @@ describe("online api", () => {
       rows: [{ p: "p1", n: "Hansi", r: 1, pts: 7, ex: 0, td: 0, t: 2, dw: 1 }],
       expert: { name: "Prohaska", pts: 4 },
     });
+  });
+});
+
+describe("tips of the others", () => {
+  it("drops own and broken entries, sorts by name and groups by match", () => {
+    const list = othersFromData(
+      { tips: [
+        { m: "m1", p: "b", n: "Zora", h: 2, a: 1 },
+        { m: "m1", p: "a", n: "Anna", h: 0, a: 0 },
+        { m: "m1", p: "me", n: "Ich", h: 1, a: 1 },
+        { m: "m2", p: "a", n: "Anna", h: null, a: 1 },
+      ] },
+      "me",
+    );
+    expect(list.map((t) => t.n)).toEqual(["Anna", "Zora"]);
+    expect(Object.keys(othersByMatch(list))).toEqual(["m1"]);
+  });
+  it("gives an empty list for an error answer", () => {
+    expect(othersFromData({ error: "token" }, "me")).toEqual([]);
+    expect(othersFromData(null, "me")).toEqual([]);
   });
 });

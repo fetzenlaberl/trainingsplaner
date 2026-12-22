@@ -47,3 +47,7 @@ Online-Schocken (Online-Tisch) nutzt dasselbe Projekt: zusätzlich einmal [`supa
 ## Verknüpfung auf dem Startbildschirm
 Solange das Tippfenster offen ist, tauscht `src/hooks/useTipManifest.ts` das Manifest gegen eines mit Name „Fetzenlaberl Tippspiel“ und Startadresse `…/#tipprunde=CODE` (eigene `id`, damit es neben der App bestehen kann). Chrome-Menü „Zum Startbildschirm hinzufügen“ soll so direkt ins Tippspiel führen. Nicht auf einem Handy getestet; liest Chrome das Manifest nur beim Laden der Seite, bleibt es beim Namen „Trainingsplaner“ (Ausweg: Link `…/tipp/?v4#CODE` als Lesezeichen/Verknüpfung, oder ein statisches Manifest in `public/tipp/`).
 Das Symbol der Verknüpfung ist das Bild der WhatsApp-Vorschau (`public/tipp/vorschau.jpg`, zugeschnitten auf den Kreis: `public/tipp/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, weißer Grund).
+
+## Tipps der anderen (ab Anstoß)
+
+Die Funktion `tip_match_tips` in `supabase/tippspiel.sql` liefert Mitspielern die Tipps der anderen nur für Spiele, die angepfiffen sind. Dafür `tippspiel.sql` einmal neu im SQL Editor ausführen (danach `expertenlink.sql` nicht nötig). Ohne das läuft die App wie bisher, nur ohne den Kasten „👥 Tipps der anderen“.
