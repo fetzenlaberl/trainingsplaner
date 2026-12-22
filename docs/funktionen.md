@@ -194,3 +194,5 @@ Aus der CLAUDE.md ausgelagert, damit sie kurz bleibt. Bei neuen oder geänderten
 - Design-Fenster: „Rasen Karo groß hell“, „Rasen dunkelgrün Streifen (12)“, „Rasen hell, ohne Streifen“, „Rasen hell mit breiten Streifen“; das Karo ist jetzt größer (Zellen wie beim echten Mähen).
 - Objekte: „Hütchen blau-weiß/orange-weiß (stehend)“, „Dummy gelb (Umriss)“, Tore „schräg von links/rechts“ (Großtor und Minitor).
 - Datei → Neu aus Vorlage → Trainingsfelder … → „Perspektive: Felder“: sechs neue Felder (Karo ganz, Streifen-Halbfeld, flacher Blick, Endzonen, Seitenzonen, Tribünenblick).
+
+- Tippspiel: „🎲 Quicktipp“ (ab dem 4. Spieltag, gezählt als Platz in der Spieltag-Liste): tippt alle noch nicht angepfiffenen Spiele ohne Tipp zufällig (realistische Torverteilung, Heim leicht stärker), vorhandene Tipps bleiben; beim Spielleiter je gewähltem Mitspieler (ein Rückgängig-Schritt), beim Online-Tippen für sich selbst (danach noch änderbar); `src/tipgame/tipQuick.ts`.
