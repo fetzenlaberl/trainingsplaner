@@ -85,7 +85,7 @@ export function WeekView({ sessions, onOpen, onCreate, onImport, onDeleteMany, s
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [cloudRevision])
 
   // Measured load (exertion × minutes) of the shown days, all teams together.
   const entries = loadEntries(

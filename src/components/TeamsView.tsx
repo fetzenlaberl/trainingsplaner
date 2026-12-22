@@ -50,6 +50,7 @@ import { deleteMatch, listMatches } from '../teams/matchDb'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 import { useIsPhone } from '../hooks/useIsPhone'
 import { BackupReminder } from './BackupReminder'
+import { useCloudRevision } from '../cloud/cloudSync'
 
 const LOAD_ERROR =
   'Die Mannschaften konnten nicht geladen werden. Möglicherweise erlaubt dieser Browser (z. B. im privaten Modus) keine dauerhafte Speicherung.'
@@ -65,6 +66,7 @@ const changed = (team: Team, change: Partial<Team>): Team => ({ ...team, ...chan
 export function TeamsView() {
   const [teams, setTeams] = useState<Team[] | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const cloudRevision = useCloudRevision()
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<'squad' | 'matches' | 'stats' | 'development' | 'load' | 'home'>('squad')
   const phone = useIsPhone()
@@ -90,7 +92,7 @@ export function TeamsView() {
       (loaded) => {
         if (cancelled) return
         setTeams(loaded)
-        setSelectedId(loaded[0]?.id ?? null)
+        setSelectedId((id) => (id && loaded.some((t) => t.id === id) ? id : (loaded[0]?.id ?? null)))
       },
       (err) => {
         console.error(err)
@@ -100,7 +102,7 @@ export function TeamsView() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [cloudRevision])
 
   const selected = teams?.find((t) => t.id === selectedId) ?? null
   const { stateOf, track } = useSaveState()
@@ -185,7 +187,7 @@ export function TeamsView() {
     tab === 'squad' ? (
       <>
         <div className="mb-3">
-          <BackupReminder what="Kader, Spielberichte und Anwesenheit liegen nur auf diesem Gerät – nur eine Sicherungsdatei schützt sie." />
+          <BackupReminder what="Kader, Spielberichte und Anwesenheit liegen auf diesem Gerät – eine Sicherungsdatei oder der Abgleich mit Google Drive schützt sie." />
         </div>
         <TeamEditor
           key={selected.id}

@@ -32,6 +32,7 @@ import { buttonClass, inputClass } from './ui'
 import { TagSeasonSection } from './tagging/TagSeason'
 import { MarkGridSection } from './MarkGridSection'
 import { tagSeasonComparison, tagSeasonCsvLines, tagSeasonRows } from '../teams/tagSeason'
+import { useCloudRevision } from '../cloud/cloudSync'
 
 // "Auswertung" of a squad: team record and a sortable table per player over a date range.
 
@@ -48,6 +49,7 @@ function tagPdfData(team: Team, matches: Match[]) {
 
 export function SeasonStatsPanel({ team }: { team: Team }) {
   const [data, setData] = useState<{ matches: Match[]; attendance: Attendance[]; home: HomeEntry[] } | null>(null)
+  const cloudRevision = useCloudRevision()
   const [preset, setPreset] = useState<RangePreset>('season')
   const [custom, setCustom] = useState<DateRange>(() => presetRange('season', todayText()))
   const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: 'number', descending: false })
@@ -71,7 +73,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
     return () => {
       cancelled = true
     }
-  }, [team.id])
+  }, [team.id, cloudRevision])
 
   if (!data) return <p className="text-sm text-slate-400">Wird geladen …</p>
 

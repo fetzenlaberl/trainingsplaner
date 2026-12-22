@@ -20,7 +20,7 @@ const dateTime = (ms: number) => new Date(ms).toLocaleString('de-AT', { day: '2-
 
 /**
  * "Datensicherung": one file with everything (also squads, match reports, journal, attendance and
- * home programmes, which never leave this device otherwise), optionally with a password; reading
+ * home programmes, which are only synced when Google Drive is connected), optionally with a password; reading
  * a backup back; protecting the browser storage against being cleared.
  */
 export function BackupDialog() {
@@ -169,7 +169,7 @@ function BackupWindow({ onClose, lastBackup, backedUp }: { onClose: () => void; 
           Letzte Sicherung: <strong>{old}</strong>
         </p>
         <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-amber-100">
-          <strong>Nur auf diesem Gerät:</strong> {counts ? deviceOnlyText(counts) : '…'}. Diese Daten gehen nie zu Google Drive – geht das Gerät verloren oder wird der Browser geleert, sind sie nur in einer Sicherungsdatei noch da.
+          <strong>Auf diesem Gerät:</strong> {counts ? deviceOnlyText(counts) : '…'}. Mannschaften, Spielberichte, Anwesenheit, Heimprogramme, Journal, „Im Fokus“, Schocken, Quiz und Darts gleichen mit Google Drive ab, wenn es verbunden ist – sonst sind sie bei Verlust des Geräts oder geleertem Browser nur in einer Sicherungsdatei noch da.
         </div>
         <p className="text-sm text-slate-300">
           Speicher im Browser:{' '}

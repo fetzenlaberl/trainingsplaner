@@ -24,6 +24,7 @@ import { buttonClass, inputClass } from './ui'
 import { RpeSelect } from './RpeSelect'
 import { MAX_SESSION_MINUTES, MIN_SESSION_MINUTES, withRpeForAll, withRpeValue } from '../teams/effort'
 import { totalMinutes } from '../sessions/session'
+import { useCloudRevision } from '../cloud/cloudSync'
 
 // "Anwesenheit" in a training session: one status per player of the chosen squad. Stays on
 // this device (squads are not synced either).
@@ -50,6 +51,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
   const [teams, setTeams] = useState<Team[] | null>(null)
   const [attendance, setAttendance] = useState<Attendance | null>(null)
   const [open, setOpen] = useState(focus)
+  const cloudRevision = useCloudRevision()
   const sectionRef = useRef<HTMLElement>(null)
   /** Latest attendance, so quick taps in a row build on each other */
   const latest = useRef<Attendance | null>(null)
@@ -79,7 +81,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
       cancelled = true
     }
     // Loaded once per session (the editor is remounted for another session).
-  }, [session.id, session.team, session.date, focus, presetMinutes])
+  }, [session.id, session.team, session.date, focus, presetMinutes, cloudRevision])
 
   // Scrolls the list into view once it is there.
   const ready = attendance !== null
@@ -171,7 +173,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
             <button type="button" className={buttonClass} disabled={counts.open === 0} onClick={() => store((a) => allPresent(a, team, nowMs(), presets))} title="Alle ohne Eintrag als „da“ markieren – wer laut Kader ausfällt, bekommt seinen Ausfall">
               ✓ Alle da
             </button>
-            <span className="text-xs text-slate-400">Bleibt nur auf diesem Gerät (wie der Kader).</span>
+            <span className="text-xs text-slate-400">Wird mit dem Kader über Google Drive abgeglichen, wenn verbunden.</span>
           </div>
           {presentIds.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-800/60 px-2 py-1.5 text-sm text-slate-300">

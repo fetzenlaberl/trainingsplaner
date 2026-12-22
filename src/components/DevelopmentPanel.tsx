@@ -141,7 +141,7 @@ export function DevelopmentPanel({ team, onChange }: { team: Team; onChange: (ch
         ))}
       </ul>
       <p className="text-xs text-slate-500">
-        Tipp: alle 4–6 Wochen kurz einschätzen. Die Daten bleiben nur auf diesem Gerät und kommen mit in die Sicherungsdatei.
+        Tipp: alle 4–6 Wochen kurz einschätzen. Die Daten werden mit dem Kader über Google Drive abgeglichen (wenn verbunden) und kommen in die Sicherungsdatei.
       </p>
       {openPlayer && (
         <PlayerProfileDialog

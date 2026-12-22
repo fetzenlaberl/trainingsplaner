@@ -152,7 +152,7 @@ export function AbsenceDialog({
           })}
         </div>
         <p className="text-xs text-slate-500">
-          Bleibt nur auf diesem Gerät. Notiz kurz und sachlich halten (keine Diagnosen).
+          Wird mit dem Kader über Google Drive abgeglichen (wenn verbunden). Notiz kurz und sachlich halten (keine Diagnosen).
         </p>
         <div className="flex justify-end">
           <button type="button" className={buttonClass} onClick={onClose}>

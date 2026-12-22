@@ -49,6 +49,7 @@ import { AutoTextarea } from './AutoTextarea'
 import { SaveButton } from './SaveButton'
 import { TrashIcon } from './TrashIcon'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
+import { useCloudRevision } from '../cloud/cloudSync'
 
 const OUTCOME_STYLE = {
   S: 'bg-emerald-600 text-white',
@@ -77,6 +78,7 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
   const [messageFor, setMessageFor] = useState<Match | null>(null)
   const [live, setLive] = useState(false)
   const [afterwards, setAfterwards] = useState(false)
+  const cloudRevision = useCloudRevision()
 
   useEffect(() => {
     let cancelled = false
@@ -92,7 +94,7 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
     return () => {
       cancelled = true
     }
-  }, [team.id])
+  }, [team.id, cloudRevision])
 
   const open = matches?.find((m) => m.id === openId) ?? null
   const { stateOf, track } = useSaveState()
@@ -508,6 +510,7 @@ function MatchEditor({
   ]
   const roleOf = (id: string) => match.players.find((p) => p.playerId === id)?.role ?? 'none'
   const [attendance, setAttendance] = useState<Attendance[]>([])
+  const cloudRevision = useCloudRevision()
   useEffect(() => {
     let cancelled = false
     listAttendance().then(
@@ -519,7 +522,7 @@ function MatchEditor({
     return () => {
       cancelled = true
     }
-  }, [team.id])
+  }, [team.id, cloudRevision])
   const [today] = useState(() => new Date().toISOString().slice(0, 10))
   const until = match.date || today
   const setRole = (row: (typeof rows)[number], role: 'starter' | 'bench' | 'none') => {
