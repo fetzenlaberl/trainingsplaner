@@ -15,6 +15,10 @@ export type TagActionId =
   | 'rescue'
   | 'keeper'
   | 'error'
+  | 'corner'
+  | 'freekick'
+  | 'penalty'
+  | 'throwin'
 
 /** good = green, bad = red, neutral = no colour */
 export type TagQuality = 'good' | 'bad' | 'neutral'
@@ -27,6 +31,12 @@ export interface TagResultDef {
   quality: TagQuality
 }
 
+/** A way a set piece is taken (corner short, inswinger …); stored as `tag.variant`. */
+export interface TagVariantDef {
+  id: string
+  label: string
+}
+
 export interface TagActionDef {
   id: TagActionId
   label: string
@@ -36,6 +46,8 @@ export interface TagActionDef {
   location: boolean
   /** Only for a whole team (asks "Wir / Gegner"), never for a single player */
   teamOnly: boolean
+  /** Ways of taking it (set pieces); asked after the result, never required */
+  variants?: TagVariantDef[]
 }
 
 const plusMinus: TagResultDef[] = [
@@ -127,6 +139,68 @@ export const TAG_ACTIONS: TagActionDef[] = [
     location: true,
     teamOnly: false,
   },
+  // Set pieces (phase S): who takes it, how, and what came of it
+  {
+    id: 'corner',
+    label: 'Ecke',
+    short: 'Ecke',
+    results: [
+      { id: 'shot', label: 'Abschluss', short: 'Abschluss', quality: 'good' },
+      { id: 'goalAfter', label: 'Tor danach', short: 'Tor danach', quality: 'good' },
+      { id: 'cleared', label: 'geklärt', short: 'geklärt', quality: 'neutral' },
+    ],
+    variants: [
+      { id: 'short', label: 'kurz' },
+      { id: 'inswing', label: 'Innenschwinger' },
+      { id: 'outswing', label: 'Außenschwinger' },
+    ],
+    location: true,
+    teamOnly: false,
+  },
+  {
+    id: 'freekick',
+    label: 'Freistoß',
+    short: 'Freistoß',
+    results: [
+      { id: GOAL_RESULT, label: 'Tor', short: 'Tor', quality: 'good' },
+      { id: 'shot', label: 'Abschluss', short: 'Abschluss', quality: 'good' },
+      { id: 'cleared', label: 'geklärt', short: 'geklärt', quality: 'neutral' },
+    ],
+    variants: [
+      { id: 'direct', label: 'direkt' },
+      { id: 'cross', label: 'Flanke' },
+      { id: 'short', label: 'kurz' },
+    ],
+    location: true,
+    teamOnly: false,
+  },
+  {
+    id: 'penalty',
+    label: 'Elfmeter',
+    short: 'Elfmeter',
+    results: [
+      { id: GOAL_RESULT, label: 'Tor', short: 'Tor', quality: 'good' },
+      { id: 'saved', label: 'gehalten', short: 'gehalten', quality: 'bad' },
+      { id: 'missed', label: 'verschossen', short: 'verschossen', quality: 'bad' },
+    ],
+    location: false,
+    teamOnly: false,
+  },
+  {
+    id: 'throwin',
+    label: 'Einwurf',
+    short: 'Einwurf',
+    results: [
+      { id: 'kept', label: 'behalten', short: 'behalten', quality: 'good' },
+      { id: 'lost', label: 'verloren', short: 'verloren', quality: 'bad' },
+    ],
+    variants: [
+      { id: 'short', label: 'kurz' },
+      { id: 'long', label: 'lang' },
+    ],
+    location: true,
+    teamOnly: false,
+  },
 ]
 
 export function tagAction(id: string): TagActionDef | undefined {
@@ -137,13 +211,17 @@ export function tagResult(action: TagActionDef, id: string): TagResultDef | unde
   return action.results.find((r) => r.id === id)
 }
 
-/** "Pass +", "Schuss daneben", "Ballgewinn" */
-export function tagLabel(actionId: string, resultId: string): string {
+/** "Pass +", "Schuss daneben", "Ballgewinn", with a variant "Ecke Innenschwinger Abschluss" */
+export function tagLabel(actionId: string, resultId: string, variantId?: string): string {
   const action = tagAction(actionId)
   if (!action) return ''
   const result = tagResult(action, resultId)
-  return result?.short ? `${action.label} ${result.short}` : action.label
+  const variant = variantId ? action.variants?.find((v) => v.id === variantId)?.label : undefined
+  return [action.label, variant, result?.short].filter(Boolean).join(' ')
 }
+
+/** Set-piece actions: a shot-like "Tor" result there also enters the goal. */
+export const GOAL_ACTIONS: TagActionId[] = ['shot', 'freekick', 'penalty']
 
 /** Up to two results get one button each ("Pass +", "Pass −"); more results get one button and a choice. */
 export function splitButtons(action: TagActionDef): boolean {

@@ -38,6 +38,8 @@ export interface MatchTag {
   /** Metres on a 105 × 68 m pitch, own team attacking to the right (from phase Z2 on) */
   x?: number
   y?: number
+  /** How a set piece was taken (id of one of the action's variants) */
+  variant?: string
   /** Part of the goal the shot went to (only shots on target and goals) */
   goalZone?: GoalZone
   /** Where the assist came from, like x/y (only own goals) */
@@ -84,6 +86,7 @@ export function tagFromData(value: unknown): MatchTag | null {
     return null
   }
   const place = inRange(value.x, PITCH_LENGTH) && inRange(value.y, PITCH_WIDTH)
+  const variant = typeof value.variant === 'string' && action.variants?.some((v) => v.id === value.variant) ? value.variant : undefined
   const shotOnTarget = action.id === 'shot' && (value.result === 'goal' || value.result === 'onTarget')
   const goalZone = shotOnTarget && (GOAL_ZONES as readonly unknown[]).includes(value.goalZone) ? (value.goalZone as GoalZone) : undefined
   const assistPlace = action.id === 'shot' && value.result === 'goal' && value.side === 'own' && inRange(value.assistX, PITCH_LENGTH) && inRange(value.assistY, PITCH_WIDTH)
@@ -98,6 +101,7 @@ export function tagFromData(value: unknown): MatchTag | null {
     minute: value.minute,
     ...(inRange(value.ms, Number.MAX_SAFE_INTEGER) ? { ms: Math.round(value.ms) } : {}),
     ...(place ? { x: value.x as number, y: value.y as number } : {}),
+    ...(variant ? { variant } : {}),
     ...(goalZone ? { goalZone } : {}),
     ...(assistPlace ? { assistX: value.assistX as number, assistY: value.assistY as number } : {}),
     ...(note ? { note } : {}),

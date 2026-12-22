@@ -157,7 +157,7 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
 
   function handleGoalTag(tag: MatchTag) {
     // Own goal: ask for the assist like the goal button does; goal against: straight in.
-    if (tag.side === 'own') setStep({ kind: 'tagGoal', minute: tag.minute, tag })
+    if (tag.side === 'own' && tag.action === 'shot') setStep({ kind: 'tagGoal', minute: tag.minute, tag })
     else saveGoalTag(tag, null)
   }
 

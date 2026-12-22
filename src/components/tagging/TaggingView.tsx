@@ -49,9 +49,11 @@ interface Flow {
   direction?: TagDirection
   /** Note given with a voice/text command ("Strafraum") */
   note?: string
+  /** Way a set piece is taken */
+  variant?: string
   /** The tag waiting for goal details (shot on target or goal) */
   draft?: MatchTag
-  step: 'side' | 'result' | 'player' | 'direction' | 'place' | 'goalZone' | 'assistPlace'
+  step: 'side' | 'result' | 'player' | 'variant' | 'direction' | 'place' | 'goalZone' | 'assistPlace'
 }
 
 const QUALITY_BORDER: Record<TagQuality, string> = {
@@ -62,6 +64,9 @@ const QUALITY_BORDER: Record<TagQuality, string> = {
 
 /** Time of a tap (outside the component, so the linter sees it is only used in event handlers) */
 const clock = () => Date.now()
+
+/** "Ohne Angabe" in the variant question */
+const NO_VARIANT = '-'
 
 const sameWho = (a: Who | null, b: Who) => !!a && a.side === b.side && a.playerId === b.playerId
 
@@ -121,16 +126,21 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
   }
 
   /** Last step before saving: the place, when "📍 Ort" is on and a place is useful for the action. */
-  function commit(who: Who, action: TagActionDef, result: string, stamp: TagStamp, note?: string) {
-    if (settings.askPlace && (action.location || settings.placeAlways)) {
-      setFlow({ action, stamp, result, who, note, step: match.tagDirection ? 'place' : 'direction' })
+  function commit(who: Who, action: TagActionDef, result: string, stamp: TagStamp, note?: string, variant?: string) {
+    // Set pieces ask how they were taken (can be skipped), before the place.
+    if (action.variants && variant === undefined) {
+      setFlow({ action, stamp, result, who, note, step: 'variant' })
       return
     }
-    save(who, action, result, stamp, null, note)
+    if (settings.askPlace && (action.location || settings.placeAlways)) {
+      setFlow({ action, stamp, result, who, note, variant, step: match.tagDirection ? 'place' : 'direction' })
+      return
+    }
+    save(who, action, result, stamp, null, note, variant)
   }
 
-  function save(who: Who, action: TagActionDef, result: string, stamp: TagStamp, place: PitchPoint | null, note?: string) {
-    const tag = { ...createTag(stamp, who.side, who.playerId, action.id, result, Date.now()), ...(place ?? {}), ...(note ? { note } : {}) }
+  function save(who: Who, action: TagActionDef, result: string, stamp: TagStamp, place: PitchPoint | null, note?: string, variant?: string) {
+    const tag = { ...createTag(stamp, who.side, who.playerId, action.id, result, Date.now()), ...(place ?? {}), ...(note ? { note } : {}), ...(variant && variant !== NO_VARIANT ? { variant } : {}) }
     if (settings.goalDetails && canHaveGoalZone(tag)) {
       setFlow({ action, stamp, result, who, draft: tag, step: 'goalZone' })
       return
@@ -180,7 +190,7 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
     const { command } = r
     const action = TAG_ACTIONS.find((a) => a.id === command.action)!
     setFlow(null)
-    commit({ side: command.side, playerId: command.playerId }, action, command.result, stamp, command.place ? PLACE_NOTES[command.place] : undefined)
+    commit({ side: command.side, playerId: command.playerId }, action, command.result, stamp, command.place ? PLACE_NOTES[command.place] : undefined, command.variant ?? (action.variants ? NO_VARIANT : undefined))
   }
 
   function tapAction(action: TagActionDef, result: string | undefined) {
@@ -419,9 +429,21 @@ export function TaggingView({ match, onChange, onGoalTag, undoTag, notify, onLea
           title={`${tagWho(match, flow.who)} · ${tagLabel(flow.action.id, flow.result)}`}
           minute={flow.stamp.minute}
           direction={screenDirection((match.tagDirection ?? flow.direction)!, flow.stamp.half)}
-          onPick={(screen) => save(flow.who!, flow.action, flow.result!, flow.stamp, toStored(screen, (match.tagDirection ?? flow.direction)!, flow.stamp.half), flow.note)}
-          onSkip={() => save(flow.who!, flow.action, flow.result!, flow.stamp, null, flow.note)}
+          onPick={(screen) => save(flow.who!, flow.action, flow.result!, flow.stamp, toStored(screen, (match.tagDirection ?? flow.direction)!, flow.stamp.half), flow.note, flow.variant)}
+          onSkip={() => save(flow.who!, flow.action, flow.result!, flow.stamp, null, flow.note, flow.variant)}
           onCancel={() => setFlow(null)}
+        />
+      )}
+      {flow?.step === 'variant' && flow.who && flow.result && (
+        <ChoiceSheet
+          title={`${tagWho(match, flow.who)} · ${tagLabel(flow.action.id, flow.result)}`}
+          subtitle={flow.stamp.minute ? `${flow.stamp.minute}′` : undefined}
+          text="Wie wurde es ausgeführt?"
+          onCancel={() => setFlow(null)}
+          options={[
+            ...flow.action.variants!.map((v) => ({ label: v.label, onClick: () => commit(flow.who!, flow.action, flow.result!, flow.stamp, flow.note, v.id) })),
+            { label: 'Ohne Angabe', onClick: () => commit(flow.who!, flow.action, flow.result!, flow.stamp, flow.note, NO_VARIANT), className: 'border border-dashed border-slate-500 bg-transparent' },
+          ]}
         />
       )}
       {flow?.step === 'goalZone' && flow.draft && (
