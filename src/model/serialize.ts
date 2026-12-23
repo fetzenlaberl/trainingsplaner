@@ -59,6 +59,7 @@ import {
 } from '../items/zones'
 import { legacyBendToPoints } from '../lines/geometry'
 import { cleanCaption } from '../animation/caption'
+import { parseDrillP3, parseItemP3, parseSceneP3 } from './p3'
 import { BALL_HEIGHTS } from '../lines/ballHeight'
 import { isDefaultCamera, normalizeCamera } from '../perspective/camera'
 import { clampStep, parseStepStyle } from '../lines/steps'
@@ -173,8 +174,9 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 77: board text color `surround.textColor`, rounded board ring `surround.rounded`, design `darkKaro`.
 // Version 78: `pitch.marks.tweaks` line kind `s` (solid/dashed/dotted), thicker `w` 2 and 4; labels no longer follow `mx`/`my`.
 // Version 79: mark tweaks `c` (own color), `ls` (label size), `lh` (label off), thicker `w` up to 12; highlight look `glowStyle`, `glowSize`, `glowShade`; opacity of marks down to 10 %.
-// Version 80: arena around the pitch (`pitch.surround.kind` 'arena' with `colors` for the seats and `rim`), position badges (player shape 'badge').
-export const FILE_VERSION = 80
+// Version 80: extras of the view "3D-Figuren" in `p3` (item: `act`, `height`, `gk`, `look`, `face`; scene: `cam`; drill: `view`), as in the standalone 3D planner.
+// Version 81: arena around the pitch (`pitch.surround.kind` 'arena' with `colors` for the seats and `rim`), position badges (player shape 'badge').
+export const FILE_VERSION = 81
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -324,6 +326,8 @@ export function drillFromData(data: unknown): Drill {
     ...parseCamera(data.camera),
     ...parseGuides(data.guides),
     ...parseTitleCard(data.titleCard),
+    // 3D extras (version 80).
+    ...((p3) => (p3 ? { p3 } : {}))(parseDrillP3(data.p3)),
   }
 }
 
@@ -691,6 +695,8 @@ function parseItem(value: unknown): Item {
     ...(value.typeIn === true && canTypeIn(value.type as ItemType) ? { typeIn: true as const } : {}),
     // Picture or crest on the grass (version 51).
     ...(value.flat === true && (value.type === 'image' || value.type === 'crest' || LYING_TYPES.includes(value.type as ItemType)) ? { flat: true as const } : {}),
+    // 3D extras (version 80).
+    ...((p3) => (p3 ? { p3 } : {}))(parseItemP3(value.p3, value.type === 'ball')),
   }
 }
 
@@ -850,6 +856,8 @@ function parseScene(value: unknown): Scene {
     ...(caption ? { caption } : {}),
     // An own camera of the scene (version 44) is kept even when flat: it overrides a 3D base camera.
     ...(value.camera !== undefined ? { camera: cameraFromData(value.camera) } : {}),
+    // 3D camera of the scene (version 80).
+    ...((p3) => (p3 ? { p3 } : {}))(parseSceneP3(value.p3)),
   }
   const ids = [...scene.items, ...scene.lines, ...scene.zones].map((e) => e.id)
   if (new Set(ids).size !== ids.length) throw corrupt()

@@ -18,6 +18,7 @@ const CAMERAS: { value: FigureCamera; label: string; title: string }[] = [
   { value: 'tief', label: 'Tief', title: 'Auf Augenhöhe der Spieler' },
   { value: 'oben', label: 'Oben', title: 'Senkrecht von oben' },
   { value: 'ball', label: 'Ball', title: 'Die Kamera folgt dem Ball' },
+  { value: 'regie', label: 'Regie', title: 'Die in den Szenen gemerkten Kameras – beim Abspielen gleitet die Kamera von Szene zu Szene' },
 ]
 
 function webGl2Available() {
@@ -119,8 +120,17 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
         const rect = wrap.getBoundingClientRect()
         stage.resize(rect.width, rect.height)
         show()
-        stage.setView(store.camera === 'frei' ? 'seite' : store.camera)
-        if (store.camera === 'frei') store.setCamera('seite')
+        // start: the drill's own start view, else "Regie" when scenes have cameras, else the last camera
+        const d0 = useDrillStore.getState()
+        const withCams = d0.scenes.some((sc) => sc.p3?.cam)
+        if (d0.view3d) {
+          stage.setCameraPose({ position: d0.view3d.p, target: d0.view3d.t })
+          store.setCamera('frei')
+        } else {
+          const start: FigureCamera = withCams ? 'regie' : store.camera === 'frei' || store.camera === 'regie' ? 'seite' : store.camera
+          stage.setView(start, false)
+          store.setCamera(start)
+        }
         observer = new ResizeObserver(([entry]) => stage?.resize(entry.contentRect.width, entry.contentRect.height))
         observer.observe(wrap)
         let wasPlaying = usePlaybackStore.getState().playing
@@ -166,6 +176,45 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
     setCamera(value)
     stageRef.current?.setView(value)
   }
+  const hasSceneCams = useDrillStore((s) => s.scenes.some((sc) => sc.p3?.cam))
+  const sceneIndex = useDrillStore((s) => s.sceneIndex)
+  const sceneCam = useDrillStore((s) => s.scenes[s.sceneIndex]?.p3?.cam)
+  // no remembered cameras left: "Regie" has nothing to show
+  useEffect(() => {
+    if (ready && !hasSceneCams && camera === 'regie') {
+      setCamera('seite')
+      stageRef.current?.setView('seite')
+    }
+  }, [ready, hasSceneCams, camera, setCamera])
+  /** Remembers the camera as it is now for the selected scene (or removes it); one undo step. */
+  const toggleSceneCam = () => {
+    const stage = stageRef.current
+    if (!stage) return
+    if (sceneCam) {
+      useDrillStore.getState().setSceneCamera3d(undefined)
+      return
+    }
+    const pose = stage.cameraPose()
+    const round = (v: number[]) => v.map((n) => Math.round(n * 100) / 100) as [number, number, number]
+    useDrillStore.getState().setSceneCamera3d({ p: round(pose.position), t: round(pose.target) })
+    chooseCamera('regie')
+  }
+  const camButton = (
+    <button
+      type="button"
+      aria-pressed={!!sceneCam}
+      title={
+        sceneCam
+          ? `Die gemerkte Kamera von Szene ${sceneIndex + 1} wieder lösen`
+          : `Die Kamera, wie sie jetzt steht, für Szene ${sceneIndex + 1} merken – beim Abspielen gleitet sie von Szene zu Szene („Regie“)`
+      }
+      disabled={!ready}
+      className={`${smallButton(!!sceneCam)} shrink-0 disabled:opacity-40`}
+      onClick={toggleSceneCam}
+    >
+      📌{compact ? '' : sceneCam ? ' Kamera lösen' : ' Kamera merken'}
+    </button>
+  )
 
   const lightSelect = (
     <select
@@ -232,7 +281,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
       </button>
     </>
   )
-  const cameraButtons = CAMERAS.map((c) => (
+  const cameraButtons = CAMERAS.filter((c) => c.value !== 'regie' || hasSceneCams).map((c) => (
     <button
       key={c.value}
       type="button"
@@ -269,6 +318,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
             >
               ⚙
             </button>
+            {camButton}
             {exportButtons}
           </div>
           {settingsOpen && (
@@ -289,7 +339,10 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
             {sizeSelect}
             {numbersButton}
           </div>
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg bg-slate-950/70 p-1">{exportButtons}</div>
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg bg-slate-950/70 p-1">
+            {camButton}
+            {exportButtons}
+          </div>
         </div>
       )}
       {shownCaption && (

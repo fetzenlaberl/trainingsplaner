@@ -1,3 +1,5 @@
+import { Figure3dControls } from './Figure3dControls'
+import { hasFigures3d } from '../../model/p3'
 import {
   BALL_STYLES,
   COLORABLE_TYPES,
@@ -120,6 +122,8 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
       {part === 'more' && item.type === 'figure' && (
         <PosePicker value={item.pose ?? 'stand'} onChange={(pose) => useDrillStore.getState().setItemPose(item.id, pose)} />
       )}
+
+      {part === 'more' && hasFigures3d([item]) && <Figure3dControls items={[item]} heading />}
 
       {part === 'more' && (item.type === 'goalFront' || item.type === 'minigoalFront') && (
         <div role="group" aria-label="Ansicht" className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-800 p-1">

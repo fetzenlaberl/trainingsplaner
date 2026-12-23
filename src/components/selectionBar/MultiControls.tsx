@@ -18,6 +18,8 @@ import { canLieOnGrass } from '../../perspective/upright'
 import { canLabelTilt, canTilt } from '../../items/tilt'
 import { MonoButton } from './MonoButton'
 import { TypeInButton } from './TypeInButton'
+import { Figure3dControls } from './Figure3dControls'
+import { hasFigures3d } from '../../model/p3'
 import { canTypeIn } from '../../animation/typeIn'
 import { canBeMono } from '../../items/mono'
 import { LineTypeSelect } from './LineTypeSelect'
@@ -161,6 +163,11 @@ export function MultiControls() {
                 <FacingButton on={arrows.every((i) => i.facing !== false)} onChange={(facing) => setLook(ids(arrows), { facing })} />
               )}
             </div>
+          </PopoverSection>
+        )}
+        {hasFigures3d(items) && (
+          <PopoverSection title="3D-Figuren">
+            <Figure3dControls items={items} />
           </PopoverSection>
         )}
         {flightLines.length > 0 && (

@@ -1,4 +1,6 @@
 import type { TextBoxStyle } from '../items/textBoxStyle'
+import type { Camera3d, FigureAct } from '../model/p3'
+import { figure3dActions } from './figure3dActions'
 import type { DrillSections, SectionKey } from '../model/drillSections'
 import { create } from 'zustand'
 import type { FieldArea, FieldType } from '../field/dimensions'
@@ -89,6 +91,8 @@ export interface DrillState extends DrillContent {
   stepTiming: boolean
   /** "Blickrichtung" in the animation */
   faceRun: boolean
+  /** Start view of "3D-Figuren" (from the drill's `p3.view`; kept when saving) */
+  view3d: Camera3d | undefined
   /** The single selected element, or null when nothing or several elements are selected */
   selectedId: string | null
   /** All selected elements (rectangle, Shift/Ctrl + click, "Mehrfach") */
@@ -224,6 +228,14 @@ export interface DrillState extends DrillContent {
   setItemsLook: (ids: string[], change: ItemsLook) => void
   /** Pose of a player figure. */
   setItemPose: (id: string, pose: FigurePose) => void
+  /** 3D action of figures in the current scene ('auto' removes it) */
+  setFiguresAct: (ids: string[], act: FigureAct) => void
+  /** Goalkeeper in 3D in all scenes (undefined = from the label) */
+  setFiguresKeeper: (ids: string[], gk: boolean | undefined) => void
+  /** Figure look in all scenes: a number 0–11, a function per item, or undefined = picked from the id */
+  setFiguresLook: (ids: string[], look: number | undefined | ((item: Item) => number | undefined)) => void
+  /** Remembers a 3D camera for a scene (current one when no index), undefined removes it */
+  setSceneCamera3d: (cam: Camera3d | undefined, index?: number) => void
   /** Lean of a pole on a disc. */
   setItemLean: (id: string, lean: PoleLean) => void
   /** From where the full-size goal is seen. */
@@ -367,6 +379,7 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
   ...arcActions(set),
   ...arrangeActions(set),
   ...propertyActions(set, get),
+  ...figure3dActions(set),
 
   loadDrill: (drill) => rawSet(stateFromDrill(drill)),
   newDrill: () => rawSet({ ...stateFromDrill(emptyDrill()), changedAt: todayIso() }),

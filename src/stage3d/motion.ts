@@ -7,6 +7,7 @@
 // still flies into the net); the timeline itself ends at T[n-1].
 
 import type { Item, Line, Scene } from '../model/types'
+import { actFromPose, FIGURE_3D_TYPES, keeperFromPose, type ItemP3 } from '../model/p3'
 
 const HZ = 30
 /** Seconds of motion after the last scene (only when there are at least two scenes). */
@@ -14,15 +15,9 @@ export const OUTRO = 1.1
 /** Lead time before a pass leaves the foot. */
 export const LEAD = 0.43
 
-/** 3D extras a drill made with the stand-alone planer may carry (read only; phase 3 stores them). */
-export interface P3Item {
-  act?: string
-  height?: 'flat' | 'mid' | 'high'
-  gk?: boolean
-  look?: number
-  face?: number | null
-}
-export type MotionItem = Item & { p3?: P3Item }
+/** 3D extras of an item (`p3`, file version 80; see src/model/p3.ts). */
+export type P3Item = ItemP3
+export type MotionItem = Item
 export type MotionScene = Pick<Scene, 'durationMs' | 'items'> & { lines?: Line[] }
 
 /** A goal the ball can be shot into: middle of the goal line, opening direction, width, depth. */
@@ -41,9 +36,11 @@ export const sm = (a: number, b: number, x: number) => {
   return x * x * (3 - 2 * x)
 }
 
-const FIGURE_TYPES = new Set(['player', 'coach', 'referee', 'assistant', 'refereeFigure', 'assistantFigure', 'figure'])
-export const isFig = (i: Pick<Item, 'type'>) => FIGURE_TYPES.has(i.type)
-export const isGk = (i: MotionItem) => (i.p3 && i.p3.gk !== undefined ? !!i.p3.gk : /^(tw|tm|gk)$/i.test(i.label || ''))
+export const isFig = (i: Pick<Item, 'type'>) => FIGURE_3D_TYPES.has(i.type)
+export const isGk = (i: MotionItem) =>
+  i.p3 && i.p3.gk !== undefined ? !!i.p3.gk : keeperFromPose(i.pose) || /^(tw|tm|gk)$/i.test(i.label || '')
+/** Action of the figure in this scene: its own, or the one its 2D pose stands for (header, demand, tackle, keeper dive). */
+export const actOf = (i: MotionItem): string | undefined => i.p3?.act ?? actFromPose(i.pose)
 
 export function lerpAng(a: number, b: number, t: number) {
   const d = ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI
@@ -175,7 +172,7 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
         return fx < 0.5 && fx > -g.depth - 1 && sd < g.w / 2 + 1
       })
       const shot = !!g || ln?.type === 'shot'
-      const head = !!o && at(o, k)!.p3?.act === 'header'
+      const head = !!o && actOf(at(o, k)!) === 'header'
       const lead = head ? (prevPass ? 0.02 : 0.5) : Math.min(LEAD, D * 0.42)
       const ht = a.p3?.height || ln?.height || 'flat'
       let fl = D - lead
@@ -195,7 +192,7 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
   for (const f of figs) for (let k = 0; k < n; k++) {
     const q = at(f, k)
     if (!q) continue
-    const act = q.p3?.act
+    const act = actOf(q)
     if (!act || act === 'auto' || (act === 'header' && events[f].some((e) => e.k === k))) continue
     const D = k < n - 1 ? T[k + 1] - T[k] : OUTRO
     const e: FigureEvent = { t: T[k] + Math.min(0.45, D * 0.35), act, k, D }
