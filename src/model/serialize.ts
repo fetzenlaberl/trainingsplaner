@@ -175,7 +175,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 78: `pitch.marks.tweaks` line kind `s` (solid/dashed/dotted), thicker `w` 2 and 4; labels no longer follow `mx`/`my`.
 // Version 79: mark tweaks `c` (own color), `ls` (label size), `lh` (label off), thicker `w` up to 12; highlight look `glowStyle`, `glowSize`, `glowShade`; opacity of marks down to 10 %.
 // Version 80: extras of the view "3D-Figuren" in `p3` (item: `act`, `height`, `gk`, `look`, `face`; scene: `cam`; drill: `view`), as in the standalone 3D planner.
-export const FILE_VERSION = 80
+// Version 81: arena around the pitch (`pitch.surround.kind` 'arena' with `colors` for the seats and `rim`), position badges (player shape 'badge').
+export const FILE_VERSION = 81
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',

@@ -24,7 +24,7 @@ function drillWith(): Drill {
 
 describe('3D extras in the file (version 80)', () => {
   it('saves and loads them', () => {
-    expect(FILE_VERSION).toBe(80)
+    expect(FILE_VERSION).toBeGreaterThanOrEqual(80)
     const back = parseDrill(serializeDrill(drillWith()))
     expect(back.p3).toEqual({ view: cam })
     expect(back.scenes[0].p3).toEqual({ cam })

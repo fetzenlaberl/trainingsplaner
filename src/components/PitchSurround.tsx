@@ -16,6 +16,7 @@ import {
 import { useLoadedImage } from '../import/imageCache'
 import { MeterText } from './MeterText'
 import { StadiumGround } from './StadiumGround'
+import { ArenaGround } from './ArenaGround'
 import { ImagesContext } from './imagesContext'
 
 /** Accent line on the field side of the boards */
@@ -29,6 +30,7 @@ const LANE_WIDTH = 1.22
  */
 export function PitchSurround(props: SurroundProps) {
   if (props.surround.kind === 'stadium') return <StadiumGround {...props} />
+  if (props.surround.kind === 'arena') return <ArenaGround surround={props.surround} viewport={props.viewport} size={props.size} />
   return <FlatSurround {...props} />
 }
 

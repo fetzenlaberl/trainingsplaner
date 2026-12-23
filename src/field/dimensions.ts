@@ -1,5 +1,6 @@
 import type { PitchSurround } from './surround'
 import { stadiumViewport } from './stadium'
+import { arenaViewport } from './arena'
 
 // All values in meters (FIFA Laws of the Game, standard international pitch).
 // Coordinate system: x runs along the length (goal line to goal line),
@@ -116,6 +117,10 @@ export function getViewport(type: FieldType, area?: FieldArea, surround?: PitchS
   // A stadium around the whole field makes the view bigger.
   if (surround?.kind === 'stadium') {
     const big = stadiumViewport(type, fieldSize(type, area), surround)
+    if (big) return big
+  }
+  if (surround?.kind === 'arena') {
+    const big = arenaViewport(type, fieldSize(type, area))
     if (big) return big
   }
   return getBaseViewport(type, area)

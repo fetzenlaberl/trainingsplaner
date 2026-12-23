@@ -1,5 +1,6 @@
 import { DEFAULT_BOARD_TEXT_COLOR, MAX_SURROUND_TEXT, type PitchSurround } from '../field/surround'
 import { parseStadium } from '../field/stadium'
+import { parseArena } from '../field/arena'
 import { MAX_AREA, MIN_AREA } from '../field/dimensions'
 import { cleanFunctional, cleanTweaks, FUNNEL_DEFAULTS, marksAlpha, funnelLook, funnelSizes, hasMarks, MARKS_OPACITY, PRESS_COLORS, type PitchMarks, type PitchStyle } from '../field/pitchStyle'
 import { emptyDrill } from '../model/serialize'
@@ -74,6 +75,7 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
         if (hasBoards && surround.textColor) next.textColor = surround.textColor
         if (surround.kind === 'boards' && surround.rounded) next.rounded = true
         if (surround.kind === 'stadium') Object.assign(next, parseStadium({ ...surround }))
+        if (surround.kind === 'arena') Object.assign(next, parseArena({ ...surround }))
         if (next.textColor && !/^#[0-9a-fA-F]{6}$/.test(next.textColor)) delete next.textColor
         if (next.textColor?.toLowerCase() === DEFAULT_BOARD_TEXT_COLOR) delete next.textColor
         pitch.surround = next

@@ -524,6 +524,13 @@ function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol,
       </Group>
     )
   }
+  if (shape === 'badge') {
+    return (
+      <Group rotation={upright}>
+        <PositionBadge color={color} label={label} rim={rim} outline={outline} flat={symbol === 'flat'} />
+      </Group>
+    )
+  }
   if (shape === 'shirt') {
     // Own jersey outline (sleeves, V collar); always upright so it reads like a line-up sheet,
     // and never with a direction arrow.
@@ -578,6 +585,70 @@ function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol,
       )}
       <Group rotation={upright}>
         <PlayerLabel label={label} color={kit?.half && !outline ? '#ffffff' : textColor} box={PLAYER_RADIUS * 2} outlined={outline || Boolean(kit?.half)} />
+      </Group>
+    </Group>
+  )
+}
+
+/** Darker/lighter shade of a #rrggbb color for the badge stripes (other colors stay as they are). */
+function badgeShade(hex: string, factor: number): string {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return hex
+  const n = parseInt(hex.slice(1), 16)
+  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(factor > 1 ? v + (255 - v) * (factor - 1) : v * factor)))
+  return `#${((1 << 24) | (ch((n >> 16) & 255) << 16) | (ch((n >> 8) & 255) << 8) | ch(n & 255)).toString(16).slice(1)}`
+}
+
+const BADGE_RADIUS = 1.05
+const BADGE_STRIPES = Array.from({ length: 9 }, (_, i) => -0.8 + i * 0.2)
+
+/**
+ * Position badge (shape 'badge'): round, silver rim, jersey with fine stripes and a V collar, and a
+ * short label (LW, CM, ZM10 …) in the middle. The jersey color is the team color of the item.
+ */
+function PositionBadge({ color, label, rim, outline, flat }: { color: string; label: string; rim?: string; outline: boolean; flat: boolean }) {
+  const lean = useContext(LabelLeanContext)
+  const text = label.length <= 2 ? 0.86 : label.length === 3 ? 0.68 : 0.55
+  const inner = BADGE_RADIUS * 0.82
+  const rimColor = rim ?? '#cfd6e0'
+  return (
+    <Group listening={false}>
+      {!outline && !flat && <Circle radius={BADGE_RADIUS + 0.08} fill="rgba(0,0,0,0.35)" x={0.06} y={0.1} />}
+      {outline ? (
+        <Circle radius={BADGE_RADIUS - 0.1} stroke={color} strokeWidth={0.24} fill="rgba(0,0,0,0)" />
+      ) : (
+        <>
+          <Circle
+            radius={BADGE_RADIUS}
+            fillLinearGradientStartPoint={{ x: -BADGE_RADIUS, y: -BADGE_RADIUS }}
+            fillLinearGradientEndPoint={{ x: BADGE_RADIUS, y: BADGE_RADIUS }}
+            fillLinearGradientColorStops={[0, badgeShade(rimColor, 1.35), 0.5, rimColor, 1, badgeShade(rimColor, 0.55)]}
+          />
+          <Circle radius={inner} fill={color} />
+          <Group clipFunc={(ctx) => ctx.arc(0, 0, inner, 0, Math.PI * 2)}>
+            {BADGE_STRIPES.map((x) => (
+              <Line key={x} points={[x, -inner, x, inner]} stroke={badgeShade(color, 0.62)} strokeWidth={0.075} opacity={0.65} />
+            ))}
+            <Circle radius={inner} fillRadialGradientStartPoint={{ x: -0.3, y: -0.4 }} fillRadialGradientEndPoint={{ x: 0, y: 0 }} fillRadialGradientStartRadius={0} fillRadialGradientEndRadius={inner * 1.25} fillRadialGradientColorStops={[0, 'rgba(255,255,255,0.28)', 1, 'rgba(0,0,0,0.22)']} />
+          </Group>
+          <Line points={[-0.3, -inner + 0.02, 0, -inner + 0.3, 0.3, -inner + 0.02]} stroke="rgba(255,255,255,0.8)" strokeWidth={0.08} lineJoin="round" lineCap="round" />
+        </>
+      )}
+      <Group scaleY={lean}>
+        <MeterText
+          text={label}
+          width={BADGE_RADIUS * 2}
+          height={BADGE_RADIUS * 2}
+          offsetX={BADGE_RADIUS}
+          offsetY={BADGE_RADIUS - 0.1}
+          align="center"
+          verticalAlign="middle"
+          fontSize={text}
+          fontStyle="bold"
+          fill={outline ? outlineTextColor(color) : '#ffffff'}
+          stroke="rgba(15,23,42,0.85)"
+          strokeWidth={0.1}
+          fillAfterStrokeEnabled
+        />
       </Group>
     </Group>
   )
