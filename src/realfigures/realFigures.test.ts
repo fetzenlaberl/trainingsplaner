@@ -13,6 +13,7 @@ import { shadowShape } from '../perspective/shadows'
 import { useDrillStore } from '../store/drillStore'
 import { figureSpec, flatFigureSpecs } from './figureImages'
 import { directionIndex, inDepthOrder, pictureName, REAL_FIGURES, realFigureOf, samePose, turnedRotation } from './figureList'
+import { ballsAtFoot } from './ballAtFoot'
 import { channels, paintFigure } from './figurePaint'
 
 // Only the file names; nothing is loaded.
@@ -245,5 +246,28 @@ describe('turning normal players into realistic figures', () => {
     useDrillStore.setState({ scenes: [scene(...list)], sceneIndex: 0 })
     useDrillStore.getState().setPlayersReal(list.map((i) => i.id), true)
     expect(items()[0].map((i) => i.real?.id)).toEqual(['K_tw_bereit', 'K_tw_bereit', 'K_tw_bereit', 'K_tw_bereit', 'P_stehen', 'A_zeigen'])
+  })
+})
+
+describe('ball at the foot of a realistic figure', () => {
+  const figureAt = (x: number, real = true): Item => coach({ id: `f${x}`, type: 'player', x, y: 0, size: 1.6, ...(real ? { real: { id: 'P_stehen' } } : { real: undefined }) })
+  const ball = (x: number): Item => coach({ id: 'b', type: 'ball', x, y: 0, size: 1, real: undefined })
+  const shown = (items: Item[]) => items.find((i) => i.id === 'b')!.x + (ballsAtFoot(items).get('b')?.x ?? 0)
+
+  it('pulls the ball from the edge of the symbol to the foot, not the drawing', () => {
+    expect(shown([figureAt(0), ball(2.1)])).toBeCloseTo(0.35 * 1.6 + 0.55)
+    expect(shown([figureAt(0), ball(0.8)])).toBe(0.8)
+    expect(shown([figureAt(0), ball(6)])).toBe(6)
+    expect(shown([figureAt(0, false), ball(2.1)])).toBe(2.1)
+  })
+
+  it('lets a pass leave and arrive without a jump', () => {
+    let last = shown([figureAt(0), figureAt(8), ball(1)])
+    for (let x = 1.02; x < 7; x += 0.02) {
+      const now = shown([figureAt(0), figureAt(8), ball(x)])
+      expect(now).toBeGreaterThanOrEqual(last - 1e-9)
+      expect(now - last).toBeLessThan(0.12)
+      last = now
+    }
   })
 })

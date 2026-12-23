@@ -12,6 +12,7 @@ import type { Rect as ViewRect } from '../field/dimensions'
 import { clampToRect } from '../field/layout'
 import { canRotate, ITEM_EXTENT } from '../items/palette'
 import { inDepthOrder, realFigureOf } from '../realfigures/figureList'
+import { ballsAtFoot } from '../realfigures/ballAtFoot'
 import { RealFigureFrame } from './RealFigureShape'
 import { ballLiftScale } from '../lines/ballHeight'
 import { ViewRotationContext } from './viewRotationContext'
@@ -67,6 +68,9 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
   const moveItem = useDrillStore((s) => s.moveItem)
   const draggingId = useToolStore((s) => s.draggingId)
   const setDraggingId = useToolStore((s) => s.setDraggingId)
+
+  // Shown at the foot of a realistic figure; dragging still works with the ball's own place.
+  const atFoot = ballsAtFoot(items)
 
   const selectedItem = interactive ? items.find((i) => i.id === selectedId) : undefined
 
@@ -129,6 +133,7 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
               moveItem(item.id, pos.x, pos.y, useFollowStore.getState().on && !e.evt.altKey)
             }}
           >
+            <Group {...atFoot.get(item.id)}>
             {real ? (
               <RealFigureFrame item={item} scale={scale} minSize={2 * MIN_HIT_RADIUS_PX} selected={selected} selection={selection} />
             ) : item.type === 'text' ? (
@@ -214,6 +219,7 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
                 glow={item.glow ?? (item.highlight ? 1 : 0)}
                 typed={item.typed}
               />
+            </Group>
             </Group>
           </Group>
         )

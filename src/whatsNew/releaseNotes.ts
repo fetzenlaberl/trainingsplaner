@@ -15,6 +15,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       '🏃 „Echtes Tempo“ in der Zeitleiste: Alle laufen glaubwürdig schnell, wer den kürzeren Weg hat, ist früher da. Je Szene Traben, Laufen oder Sprint. In vorhandenen Übungen einmal einschalten.',
       '👁 Spieler schauen in „3D-Figuren“ jetzt so, wie du sie gezeichnet hast. Mit „Blick“ drehst du sie zum Ball oder zu einem Tor – auch viele auf einmal.',
+      '⚽ Der Ball liegt bei den realistischen Figuren und in „3D-Figuren“ am Fuß, auch beim Dribbeln und Passen.',
       '⏱ Feste Dauer je Szene jetzt auch mit eigenen Werten, z. B. 2,7 Sekunden.',
     ],
   },

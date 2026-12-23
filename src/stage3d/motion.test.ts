@@ -85,7 +85,8 @@ describe('buildMotion', () => {
     expect(m.end).toBe(0)
     expect(m.fig('a', 0)).toMatchObject({ x: 10, y: 10, vis: true })
     expect(m.fig('a', 5).x).toBe(10)
-    expect(m.ball('ball', 3)).toEqual([11, 10, 0])
+    // the ball at the edge of the symbol lies at the foot
+    expect(m.ball('ball', 3)[0]).toBeCloseTo(10.45)
   })
 
   it('works with scenes without a ball', () => {
@@ -163,5 +164,51 @@ describe('fieldLayout', () => {
   it('uses the own size of an empty field and has no goals there', () => {
     const f = fieldLayout('empty', { area: { length: 30, width: 20 } })
     expect([f.L, f.W, f.goals.length]).toEqual([30, 20, 0])
+  })
+})
+
+describe('ball at the foot', () => {
+  const gap = (m: ReturnType<typeof buildMotion>, id: string, t: number) => {
+    const f = m.fig(id, t), b = m.ball('ball', t)
+    return Math.hypot(f.x - b[0], f.y - b[1])
+  }
+  const big = { size: 1.5 }
+  // Ball drawn right at the edge of a symbol of the usual size: 2.05 m from its middle
+  const player = (id: string, x: number, y = 30, extra: Partial<Item> = {}) => item(id, 'player', x, y, { ...big, ...extra })
+  const ball = (x: number, y = 30) => item('ball', 'ball', x, y)
+  const smooth = (m: ReturnType<typeof buildMotion>) => {
+    let most = 0
+    for (let t = 0; t < m.T[m.T.length - 1]; t += 0.02) {
+      const a = m.ball('ball', t), b = m.ball('ball', t + 0.02)
+      most = Math.max(most, Math.hypot(a[0] - b[0], a[1] - b[1]))
+    }
+    return most
+  }
+
+  it('stays there while standing and dribbling, in any direction', () => {
+    for (const [x, y] of [[50, 30], [10, 30], [30, 60]]) {
+      const m = buildMotion([scene([player('a', 30), ball(32.05)], 4000), scene([player('a', x, y), ball(x + 2.05, y)])], goals)
+      expect(m.balls.ball[0].k).toBe('dribble')
+      for (let t = 0; t <= 4; t += 0.1) expect(gap(m, 'a', t)).toBeLessThan(0.8)
+      expect(smooth(m)).toBeLessThan(0.45)
+    }
+  })
+
+  it('goes from foot to foot without a jump, also with "Echtes Tempo"', () => {
+    for (const pace of [undefined, 'run' as const]) {
+      const first = { ...scene([player('a', 20), player('c', 40), ball(22)], 2500), ...(pace ? { pace } : {}) }
+      const m = buildMotion([first, scene([player('a', 20), player('c', 40), ball(38)], 2000), scene([player('a', 20), player('c', 50), ball(52)])], goals)
+      expect(gap(m, 'a', 0)).toBeCloseTo(0.45)
+      expect(gap(m, 'c', 2.5)).toBeCloseTo(0.45)
+      expect(gap(m, 'c', 3.5)).toBeLessThan(0.8)
+      expect(smooth(m)).toBeLessThan(1)
+    }
+  })
+
+  it('leaves a ball lying when the player runs away, and a loose ball where it is', () => {
+    const m = buildMotion([scene([player('a', 30), ball(32)]), scene([player('a', 50), ball(32)])], goals)
+    expect(m.ball('ball', 1.5)).toEqual(m.ball('ball', 0))
+    const loose = buildMotion([scene([player('a', 30), ball(40)]), scene([player('a', 20), ball(40)])], goals)
+    expect(loose.ball('ball', 1)).toEqual([40, 30, 0])
   })
 })

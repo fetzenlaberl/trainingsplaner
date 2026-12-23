@@ -338,7 +338,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
 
   function rebuild() {
     if (!drill) return
-    TL = buildMotion(drill.scenes, field.goals, FOOT.header[2] * opt.size, { steps: drill.stepTiming })
+    TL = buildMotion(drill.scenes, field.goals, FOOT.header[2] * opt.size, { steps: drill.stepTiming, size: opt.size })
   }
 
   /* ---------- poses ---------- */

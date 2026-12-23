@@ -1,3 +1,4 @@
+import { ballsAtFoot } from '../realfigures/ballAtFoot'
 import { Group, Rect, Shape } from 'react-konva'
 import { viewRotation, type Orientation } from '../field/orientation'
 import { PITCH_COLORS, type PitchColor } from '../field/pitchStyle'
@@ -33,9 +34,10 @@ interface UprightItemsProps {
  * spot of each item, back to front so near items cover far ones.
  */
 export function UprightItems({ items, project, pitchColor, orientation, images = NO_IMAGES, field }: UprightItemsProps) {
+  const atFoot = ballsAtFoot(items)
   const placed = items
     .filter((item) => isStanding(item))
-    .map((item) => ({ item, at: project(item.x, item.y) }))
+    .map((item) => ({ item, at: project(item.x + (atFoot.get(item.id)?.x ?? 0), item.y + (atFoot.get(item.id)?.y ?? 0)) }))
     .sort((a, b) => a.at.y - b.at.y)
   // Tails of bubbles must not cover these numbers.
   const labels = items.map((item) => labelCircle(project, item)).filter((c) => c !== null)

@@ -6,6 +6,7 @@
 // (`totalDuration`). After the last scene the motion has an outro of OUTRO seconds (a shot
 // still flies into the net); the timeline itself ends at T[n-1].
 
+import { ballOwner } from '../animation/ballOwner'
 import { pacedTimes, pacedWindow } from '../animation/pace'
 import { canRotate } from '../items/palette'
 import type { Item, Line, Scene } from '../model/types'
@@ -115,7 +116,7 @@ interface Track {
  * Builds all motion of a drill. `goals` are the goals of the field (the goal items of the drill
  * are added here), `HH` the height of the head at a header (meters).
  */
-export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 1.86, options: { steps?: boolean } = {}): Motion {
+export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 1.86, options: { steps?: boolean; /** Size of the figures in the view */ size?: number } = {}): Motion {
   const S = scenes
   const n = S.length
   const T = [0]
@@ -145,17 +146,8 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
   const balls = ids.filter((id) => S.some((_s, k) => at(id, k)?.type === 'ball'))
   const events: Record<string, FigureEvent[]> = {}
   const ballLegs: Record<string, BallLeg[]> = {}
-  const near = (b: MotionItem, k: number, r: number) => {
-    let o: string | null = null
-    let m = r
-    for (const f of figs) {
-      const q = at(f, k)
-      if (!q) continue
-      const d = hyp(q.x - b.x, q.y - b.y)
-      if (d < m) { m = d; o = f }
-    }
-    return o
-  }
+  /** The figure that has the ball in scene k (drawn at the edge of its symbol) */
+  const near = (b: MotionItem, k: number) => ballOwner(b, S[k].items)?.id ?? null
 
   /* --- what happens to every ball in every transition --- */
   for (const f of figs) events[f] = []
@@ -165,7 +157,7 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
     for (let k = 0; k < n - 1; k++) {
       const a = at(b, k), z = at(b, k + 1)
       if (!a || !z) { const q = (a || z)!; L.push({ k: 'hold', a: a || q, z: z || q }); prevPass = false; continue }
-      const o = near(a, k, 1.7), o2 = near(z, k + 1, 1.7), d = hyp(a.x - z.x, a.y - z.y), D = T[k + 1] - T[k]
+      const o = near(a, k), o2 = near(z, k + 1), d = hyp(a.x - z.x, a.y - z.y), D = T[k + 1] - T[k]
       let ln: Line | null = null, bs = 4
       for (const l of S[k].lines || []) {
         if ((l.type !== 'pass' && l.type !== 'shot') || !l.points || l.points.length < 2) continue
@@ -173,7 +165,7 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
         const q = hyp(s.x - a.x, s.y - a.y) + hyp(e.x - z.x, e.y - z.y)
         if (q < bs) { bs = q; ln = l }
       }
-      if (d < 0.35) { L.push({ k: 'hold', a, z }); prevPass = false; continue }
+      if (d < 0.35) { L.push({ k: 'hold', a, z, o, o2 }); prevPass = false; continue }
       if (o && o === o2) { L.push({ k: 'dribble', a, z, o }); prevPass = false; continue }
       const g = goals.find((g) => {
         const u = g.dir
@@ -422,20 +414,65 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
       vis: Q.vis[sceneAt(t)], gk: Q.gk,
     }
   }
-  const ball = (b: string, t: number): [number, number, number] => {
-    const p = ballRaw(b, t), L = ballLegs[b]
-    if (L.length && t > 0) {
-      const k = seg(Math.min(t, end)), e = L[k]
-      if (e.k === 'dribble' && t < T[n - 1] && e.o) {
-        // the ball stays at the foot of the dribbling figure
-        const q = fig(e.o, t)
-        const w = sm(T[k], T[k] + 0.35, t) * sm(T[k + 1], T[k + 1] - 0.35, t)
-        const ah = 0.52 + 0.2 * Math.abs(Math.sin(q.ph * Math.PI * 2))
-        const x = q.x + Math.sin(q.yaw) * ah + Math.cos(q.yaw) * -0.1, y = q.y + Math.cos(q.yaw) * ah + Math.sin(q.yaw) * 0.1
-        return [p[0] * (1 - w) + x * w, p[1] * (1 - w) + y * w, 0]
-      }
+  /* --- the ball at the foot --- */
+  // The symbols of the drawing are much wider than a body: a ball at the edge of a symbol lies at the foot.
+  const reach = 0.45 * (options.size ?? 1)
+  /** Place at the foot of figure f: on the side where the ball is drawn, while running in front. */
+  const atFoot = (f: string, side: number | null, t: number): [number, number] => {
+    const q = fig(f, t), ahead = Math.PI / 2 - q.yaw, w = side === null ? 1 : sm(0.3, 1.6, q.v)
+    const dir = lerpAng(side ?? ahead, ahead, w)
+    const d = reach * (1 + w * 0.45 * Math.abs(Math.sin(q.ph * Math.PI * 2)))
+    // while running a little to the right, at the striking foot
+    const right = 0.1 * w * (options.size ?? 1)
+    return [q.x + Math.cos(dir) * d - Math.sin(dir) * right, q.y + Math.sin(dir) * d + Math.cos(dir) * right]
+  }
+  /** Direction from the figure to its ball in scene k as drawn; null when the ball lies on the figure */
+  const sideOf = (f: string, b: MotionItem, k: number) => {
+    const q = at(f, k)
+    return q && hyp(b.x - q.x, b.y - q.y) > 0.2 ? Math.atan2(b.y - q.y, b.x - q.x) : null
+  }
+  /** Where every ball lies when scene k is reached */
+  const rest: Record<string, [number, number][]> = {}
+  for (const b of balls) {
+    const R: [number, number][] = [], L = ballLegs[b]
+    for (let k = 0; k < n; k++) {
+      const q = at(b, k), before = L[k - 1]
+      if (!q) { R.push(R[k - 1] ?? [0, 0]); continue }
+      const shotIn = before?.k === 'pass' && before.g
+      const o = shotIn ? null : near(q, k)
+      // a ball left lying does not move when its player runs away
+      if (!o && before?.k === 'hold' && before.o) R.push(R[k - 1])
+      else R.push(o ? atFoot(o, sideOf(o, q, k), T[k]) : [q.x, q.y])
     }
-    return p
+    rest[b] = R
+    L.forEach((leg, k) => {
+      if (leg.k !== 'pass') return
+      const from = leg.o && !leg.head ? atFoot(leg.o, sideOf(leg.o, leg.a, k), leg.t0!) : R[k]
+      const e = leg.o ? events[leg.o].find((e) => e.ball === leg.a && e.k === k) : undefined
+      leg.a = { ...leg.a, x: from[0], y: from[1] }
+      leg.z = { ...leg.z, x: R[k + 1][0], y: R[k + 1][1] }
+      if (e) { e.ball = leg.a; e.dir = Math.atan2(leg.z.x - leg.a.x, leg.z.y - leg.a.y) }
+    })
+  }
+  const ball = (b: string, t: number): [number, number, number] => {
+    const L = ballLegs[b], R = rest[b]
+    if (n < 2) return at(b, 0) ? [R[0][0], R[0][1], 0] : ballRaw(b, t)
+    const k = t <= 0 ? 0 : seg(Math.min(t, end)), e = L[k]
+    if (!at(b, k) || !at(b, k + 1)) return ballRaw(b, t)
+    if (e.k === 'pass') {
+      if (e.o && !e.head && t < e.t0!) { const q = atFoot(e.o, sideOf(e.o, at(b, k)!, k), t); return [q[0], q[1], 0] }
+      return fly(e, t, T[k], T[k + 1])
+    }
+    const o = e.o ?? null
+    if (o && (e.k === 'dribble' || o === e.o2)) {
+      const s0 = sideOf(o, e.a, k), s1 = sideOf(o, e.z, k + 1)
+      const u = cl((t - T[k]) / (T[k + 1] - T[k]), 0, 1)
+      const q = atFoot(o, s0 === null || s1 === null ? (u < 0.5 ? s0 : s1) : lerpAng(s0, s1, u), Math.min(t, T[n - 1]))
+      return [q[0], q[1], 0]
+    }
+    // lying ball: moves only the last bit when a player takes it
+    const u = sm(T[k + 1] - 0.35, T[k + 1], t)
+    return [R[k][0] + (R[k + 1][0] - R[k][0]) * u, R[k][1] + (R[k + 1][1] - R[k][1]) * u, 0]
   }
   return { T, end, seg, balls: ballLegs, events, figures: figs, ballIds: balls, fig, ball, sceneAt }
 }
