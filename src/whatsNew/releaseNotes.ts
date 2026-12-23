@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23c',
+    title: '3D-Figuren: Aktionen, Torwart und Regie-Kamera',
+    items: [
+      '⚽ Unter „Mehr ▾“ bei Spielern: Aktion in der Szene (Kopfball, Ball fordern, Grätsche, Hechtsprung, Jubel), Torwart ja/nein und Aussehen der Figur.',
+      '📌 In der 3D-Ansicht die Kamera je Szene merken – mit „Regie“ gleitet sie beim Abspielen und im Video von Szene zu Szene.',
+      '🧍 Haltungen wie Kopfball oder Torwart hechtet werden in 3D von selbst gezeigt.',
+    ],
+  },
+  {
     id: '2026-12-23b',
     title: '3D-Figuren am Handy, als Bild und Video',
     items: [

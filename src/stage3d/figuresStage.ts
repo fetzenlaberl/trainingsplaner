@@ -15,8 +15,10 @@ import { buildMotion, goalOfItem, isFig, isGk, type GoalInfo, type Motion, type 
 import * as F from './pitch'
 import * as P from './players'
 import { sharedGpu, viewClosed, viewOpened } from './sharedGpu'
+import { figureLookOf } from '../model/p3'
 
-export type CameraView = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'frei'
+/** 'regie': glides between the cameras remembered in the scenes (`scene.p3.cam`). */
+export type CameraView = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'regie' | 'frei'
 export type LightName = keyof typeof F.LIGHTS
 export interface StageOptions {
   light: LightName
@@ -297,7 +299,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       num: opt.nums && !coach && !ref && /^\d+$/.test(i.label || '') ? i.label : null,
     }
   }
-  const lookOf = (i: MotionItem) => i.p3?.look ?? hash(i.id + 'x') % P.NLOOK
+  const lookOf = (i: MotionItem) => figureLookOf(i) % P.NLOOK
   const eqKey = (i: MotionItem) => [i.type, i.color, i.size].join()
 
   function sync() {
@@ -586,6 +588,25 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
     return true
   }
 
+  /** "Regie": the camera of the scene shown, gliding to the next scene's camera on the way there. */
+  function regieCam(t: number) {
+    if (view !== 'regie' || !TL || !drill) return false
+    const sc = drill.scenes, n = sc.length
+    const first = sc.find((s) => s.p3?.cam)?.p3?.cam
+    if (!first) return false
+    const k = n < 2 ? 0 : Math.min(n - 1, t >= TL.T[n - 1] ? n - 1 : TL.seg(t))
+    const get = (j: number) => {
+      for (let i = j; i >= 0; i--) if (sc[i].p3?.cam) return sc[i].p3!.cam!
+      return first
+    }
+    const a = get(k), b = get(Math.min(n - 1, k + 1))
+    const u = k < n - 1 ? sm(TL.T[k] + (TL.T[k + 1] - TL.T[k]) * 0.15, TL.T[k + 1], t) : 0
+    cam.position.set(a.p[0] + (b.p[0] - a.p[0]) * u, a.p[1] + (b.p[1] - a.p[1]) * u, a.p[2] + (b.p[2] - a.p[2]) * u)
+    ctl.target.set(a.t[0] + (b.t[0] - a.t[0]) * u, a.t[1] + (b.t[1] - a.t[1]) * u, a.t[2] + (b.t[2] - a.t[2]) * u)
+    cam.lookAt(ctl.target)
+    return true
+  }
+
   /* ---------- drawing on demand ---------- */
   function frame() {
     frameId = 0
@@ -598,7 +619,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       if (u >= 1) tween = null
       again = true
     }
-    if (!ballCam(time)) {
+    if (!ballCam(time) && !regieCam(time)) {
       if (ctl.update()) again = true
     }
     draw(time)
@@ -675,7 +696,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       if (disposed) return
       view = n
       // the ball camera starts from the side view (and stays there when the drill has no ball)
-      if (n !== 'frei') goTo(n === 'ball' ? 'seite' : n, animate)
+      if (n !== 'frei' && n !== 'regie') goTo(n === 'ball' ? 'seite' : n, animate)
       schedule()
     },
     cameraPose() {

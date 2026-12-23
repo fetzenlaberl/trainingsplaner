@@ -36,6 +36,14 @@ function nearestItem(items: Item[], type: ItemType, point: Point, exclude: Set<s
  * (markings, same ids), and every
  * ball/player standing at the start of a matching line moved to that line's end.
  */
+/** The 3D action and ball flight belong to one scene only; a new scene starts without them. */
+function withoutSceneP3(item: Item): Item {
+  if (!item.p3 || (item.p3.act === undefined && item.p3.height === undefined)) return item
+  const { act: _act, height: _height, ...rest } = item.p3
+  const { p3: _p3, ...plain } = item
+  return Object.keys(rest).length ? { ...plain, p3: rest } : plain
+}
+
 export function nextSceneFrom(scene: Scene): Scene {
   const targets = new Map<string, Point>()
   for (const line of scene.lines) {
@@ -48,7 +56,8 @@ export function nextSceneFrom(scene: Scene): Scene {
     durationMs: scene.durationMs,
     items: scene.items.map((item) => {
       const target = targets.get(item.id)
-      return target ? { ...item, x: target.x, y: target.y } : item
+      const next = target ? { ...item, x: target.x, y: target.y } : item
+      return withoutSceneP3(next)
     }),
     lines: scene.lines.filter((line) => line.locked === true),
     zones: scene.zones,

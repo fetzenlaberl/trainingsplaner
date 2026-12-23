@@ -4,7 +4,8 @@ import { create } from 'zustand'
 // kept per device (localStorage). The view itself lives in src/stage3d/.
 
 export type FigureLight = 'tag' | 'abend' | 'flutlicht'
-export type FigureCamera = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'frei'
+/** 'regie': glides between the cameras remembered in the scenes (`scene.p3.cam`). */
+export type FigureCamera = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'regie' | 'frei'
 
 export interface Figures3dSettings {
   light: FigureLight

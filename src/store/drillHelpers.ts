@@ -89,7 +89,7 @@ export function findElement(
 /** Builds the drill (as saved to a file) from the current state. */
 export function currentDrill(
   state: Pick<DrillState, 'title' | 'description' | 'category' | 'area' | 'info' | 'fieldType' | 'pitch' | 'scenes'> &
-    Partial<Pick<DrillState, 'images' | 'changedAt' | 'hideFootnote' | 'stepTiming' | 'faceRun' | 'camera' | 'guides' | 'titleCard' | 'sections'>>,
+    Partial<Pick<DrillState, 'images' | 'changedAt' | 'hideFootnote' | 'stepTiming' | 'faceRun' | 'camera' | 'guides' | 'titleCard' | 'sections' | 'view3d'>>,
 ): Drill {
   const images = usedImages(state.images ?? {}, state.pitch, state.scenes)
   return {
@@ -111,6 +111,7 @@ export function currentDrill(
     ...(state.camera && !isDefaultCamera(state.camera) ? { camera: state.camera } : {}),
     ...(state.guides && state.guides.length > 0 ? { guides: state.guides } : {}),
     ...(state.titleCard ? { titleCard: state.titleCard } : {}),
+    ...(state.view3d ? { p3: { view: state.view3d } } : {}),
   }
 }
 
@@ -252,6 +253,7 @@ export function stateFromDrill(drill: Drill) {
     hideFootnote: drill.hideFootnote === true,
     stepTiming: drill.stepTiming === true,
     faceRun: drill.faceRun === true,
+    view3d: drill.p3?.view,
     camera: drill.camera ? normalizeCamera(drill.camera) : { ...DEFAULT_CAMERA },
     guides: drill.guides ?? [],
     titleCard: drill.titleCard ?? null,
@@ -264,7 +266,7 @@ export function stateFromDrill(drill: Drill) {
 }
 
 /** Parts of the state that belong to the drill itself; changing one of them is a change of the drill. */
-const DRILL_KEYS: (keyof DrillState)[] = ['title', 'description', 'sections', 'category', 'area', 'info', 'fieldType', 'pitch', 'scenes', 'images', 'hideFootnote', 'stepTiming', 'faceRun', 'camera', 'guides', 'titleCard']
+const DRILL_KEYS: (keyof DrillState)[] = ['title', 'description', 'sections', 'category', 'area', 'info', 'fieldType', 'pitch', 'scenes', 'images', 'hideFootnote', 'stepTiming', 'faceRun', 'camera', 'guides', 'titleCard', 'view3d']
 
 /** Today as YYYY-MM-DD (local time). */
 export function todayIso(now = new Date()): string {

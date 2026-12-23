@@ -125,6 +125,23 @@ describe('buildMotion', () => {
     expect(m.fig('tw', 0).gk).toBe(true)
   })
 
+  it('uses p3 for goalkeeper and actions, and 2D poses where p3 is missing', () => {
+    const scenes = [
+      scene([
+        item('tw', 'player', 104, 34, { label: 'TW', p3: { gk: false } }),
+        item('f', 'figure', 60, 30, { pose: 'keeperCatch' }),
+        item('h', 'figure', 50, 20, { pose: 'demand' }),
+        item('c', 'player', 40, 20, { p3: { act: 'cheer' } }),
+      ]),
+      scene([item('tw', 'player', 104, 34), item('f', 'figure', 60, 30), item('h', 'figure', 50, 20), item('c', 'player', 40, 20)]),
+    ]
+    const m = buildMotion(scenes, goals)
+    expect(m.fig('tw', 0).gk).toBe(false)
+    expect(m.fig('f', 0).gk).toBe(true)
+    expect(m.events.h.some((e) => e.act === 'demand')).toBe(true)
+    expect(m.events.c.some((e) => e.act === 'cheer')).toBe(true)
+  })
+
   it('does not break on unknown item types or empty scenes', () => {
     const odd = item('x', 'spaceship' as ItemType, 1, 1)
     const m = buildMotion([scene([odd]), scene([])], goals)

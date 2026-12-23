@@ -1,4 +1,5 @@
 import type { TextBoxStyle } from '../items/textBoxStyle'
+import type { DrillP3, ItemP3, SceneP3 } from './p3'
 import type { TextFamily } from '../items/fonts'
 import type { FieldType } from '../field/dimensions'
 import type { PitchStyle } from '../field/pitchStyle'
@@ -132,6 +133,8 @@ export interface Item {
   facing?: boolean
   /** Pose of a player figure (only type 'figure'; missing = standing) */
   pose?: FigurePose
+  /** Extras of the view "3D-Figuren" (version 80; `act`, `face`, `height` per scene, `gk`, `look` in all scenes) */
+  p3?: ItemP3
   /** Fixed: cannot be selected or moved on the pitch (missing = free) */
   locked?: boolean
   /** Own opacity 0.05–1, e.g. for faint size labels (missing = fully visible) */
@@ -307,6 +310,8 @@ export interface Scene {
   caption?: string
   /** Own camera of this scene; the view glides to it from the previous scene (missing = the drill's base camera) */
   camera?: Camera
+  /** Remembered camera of the view "3D-Figuren" (version 80) */
+  p3?: SceneP3
 }
 
 export type Category =
@@ -350,6 +355,8 @@ export interface Drill {
   stepTiming?: true
   /** "Blickrichtung": moving players look where they run in the animation (missing = keep their facing) */
   faceRun?: true
+  /** Start view of the view "3D-Figuren" (version 80) */
+  p3?: DrillP3
 }
 
 /**
