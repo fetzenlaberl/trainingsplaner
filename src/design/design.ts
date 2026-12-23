@@ -125,7 +125,7 @@ export const NAME_TAG_MODES: { value: NameTagMode; label: string }[] = [
   { value: 'none', label: 'Ohne Namen' },
 ]
 
-const PLAYER_SHAPES: PlayerShape[] = ['circle', 'triangle', 'cross', 'shirt']
+const PLAYER_SHAPES: PlayerShape[] = ['circle', 'triangle', 'cross', 'shirt', 'badge']
 const CONE_TYPES = new Set<Item['type']>(['cone', 'disc'])
 const GOAL_TYPES = new Set<Item['type']>(['goal', 'minigoal', 'goalFront', 'minigoalFront'])
 /** Items with a name tag */

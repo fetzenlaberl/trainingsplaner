@@ -71,7 +71,9 @@ describe('team helpers', () => {
   it('validates teams from backups', () => {
     const team = addPlayer(createTeam(0, '#dc2626'))
     expect(teamFromData(JSON.parse(JSON.stringify(team)))).toEqual(team)
-    expect(teamFromData({ ...team, players: [{ ...team.players[0], position: 'Libero' }] })).toBeNull()
+    // A position from a newer app version becomes "no position"; the team stays
+    expect(teamFromData({ ...team, players: [{ ...team.players[0], position: 'Libero' }] })?.players[0].position).toBeNull()
+    expect(teamFromData({ ...team, players: [{ ...team.players[0], position: 7 }] })).toBeNull()
     expect(teamFromData({ ...team, name: 3 })).toBeNull()
   })
 })

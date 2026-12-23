@@ -32,7 +32,8 @@ describe('parsePosition', () => {
   it('accepts codes, names and common aliases', () => {
     expect(parsePosition('st')).toBe('ST')
     expect(parsePosition('Torwart')).toBe('TW')
-    expect(parsePosition('TM')).toBe('TW')
+    expect(parsePosition('TM')).toBe('TM')
+    expect(parsePosition('Linker Offensivverteidiger')).toBe('LOV')
     expect(parsePosition('Linksaußen')).toBe('LA')
     expect(parsePosition('Libero')).toBeNull()
     expect(parsePosition('')).toBeNull()

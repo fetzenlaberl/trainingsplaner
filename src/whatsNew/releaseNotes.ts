@@ -15,6 +15,8 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       '🏟️ Im Feld-Fenster unter „Umgebung“: „Fußballstadion“ mit Unter- und Oberrang, Treppen, Dach und Flutlicht – in der 3D-Ansicht steigen die Ränge an.',
       '🎨 Farben „Klassisch“, „Flutlicht-Nacht“, „Schwarz-Gold“, „Weiß-Grün“ oder jede Farbe selbst wählen.',
+      '🔘 Neue Spieler-Form „Positions-Icon“ mit Kürzel wie ZM10, F9 oder RB – auch beim Aufstellen aus dem Kader („Spieler: Positions-Icon“).',
+      '📋 Alle Positions-Kürzel (deutsch und englisch, z. B. Sechser, Achter, Zehner, Falsche Neun) und eine nach Tor/Abwehr/Mittelfeld/Angriff gruppierte Auswahl im Kader.',
     ],
   },
   {

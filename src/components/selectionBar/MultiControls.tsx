@@ -8,6 +8,7 @@ import { ColorPopover, Popover, PopoverSection } from '../Popover'
 import { buttonClass, dangerButtonClass } from '../ui'
 import { AlphaSlider } from './AlphaSlider'
 import { KitControls } from './KitControls'
+import { BadgeControls } from './BadgeControls'
 import { HalfColorControls } from './HalfColorControls'
 import { canHalfColor } from '../../items/palette'
 import { AllScenesButton } from './AllScenesButton'
@@ -111,6 +112,7 @@ export function MultiControls() {
       {typeLines.length > 0 && <LineTypeSelect lines={typeLines} />}
       {numberedLines.length > 0 && <StepLookPopover lines={numberedLines} />}
       {items.some(showsKit) && <KitControls items={items.filter(showsKit)} />}
+      {players.some((i) => i.shape === 'badge') && <BadgeControls items={players.filter((i) => i.shape === 'badge')} />}
       {items.some(canHalfColor) && <HalfColorControls items={items.filter(canHalfColor)} />}
       {grassItems.length > 1 && <GrassButton items={grassItems} />}
       {tiltItems.length > 0 && view3d && <TiltPopover items={tiltItems} />}

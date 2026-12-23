@@ -21,6 +21,8 @@ export function itemForPlayer(team: Team, player: TeamPlayer, nameStyle: NameSty
     label: player.number || (keeper ? KEEPER_LABEL : undefined),
     name: nameForStyle(player.name, nameStyle) || undefined,
     ...lookOf(look),
+    // Position icon: the player's position code (without a position the number shows)
+    ...(look === 'badge' && player.position ? { position: player.position } : {}),
   }
 }
 
@@ -44,8 +46,8 @@ export function placeLineup(
     const item: NewItem = player
       ? itemForPlayer(team, player, nameStyle, look)
       : slot.position === 'TW'
-        ? { type: 'player', color: TEAM_COLORS.keeper, label: KEEPER_LABEL, ...lookOf(look) }
-        : { type: 'player', color: team.color, ...lookOf(look) }
+        ? { type: 'player', color: TEAM_COLORS.keeper, label: KEEPER_LABEL, ...lookOf(look), ...(look === 'badge' ? { position: 'TW' } : {}) }
+        : { type: 'player', color: team.color, ...lookOf(look), ...(look === 'badge' ? { position: slot.position } : {}) }
     return { item: { ...item, rotation }, x, y }
   })
   usePlaybackStore.getState().stop()

@@ -95,8 +95,9 @@ function columnOf(header: string): Column | null {
 }
 
 const POSITION_ALIASES: Record<string, Position> = {
-  tm: 'TW',
-  tormann: 'TW',
+  tormann: 'TM',
+  'linker offensivverteidiger': 'LOV',
+  'rechter offensivverteidiger': 'ROV',
   torhüter: 'TW',
   goalkeeper: 'TW',
   gk: 'TW',

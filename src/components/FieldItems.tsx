@@ -185,6 +185,8 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
                 view={item.view}
                 symbol={item.symbol}
                 kit={item.kit}
+                position={item.position}
+                badgeText={item.badgeText}
                 rim={item.rim ?? (isLyingDisc(item) && item.symbol === undefined ? shadeColor(item.color, 0.55) : undefined)}
                 glowColor={item.glowColor}
                 glowStyle={item.glowStyle}

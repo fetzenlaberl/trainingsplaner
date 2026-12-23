@@ -1,6 +1,7 @@
 import { LabelLeanContext } from './labelLeanContext'
 import { fontStack, konvaFontStyle } from '../items/fonts'
 import { TEXT_SIZE, textWrapWidth } from '../items/textExtent'
+import { badgeFontSize } from '../items/badge'
 import { useContext, useMemo } from 'react'
 import { Circle, Ellipse, Group, Line, Rect, RegularPolygon, Shape, Wedge } from 'react-konva'
 import { MeterText } from './MeterText'
@@ -80,7 +81,7 @@ const GOAL_DEPTH = 2
 const NAME_FONT_SIZE = 0.8
 const GLOW_COLOR = '#fde047'
 
-type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'glowColor' | 'glowStyle' | 'glowSize' | 'glowShade' | 'textGlow' | 'textOutline' | 'textThin' | 'textFamily' | 'textItalic' | 'textCaps' | 'textSpacing' | 'textAlign' | 'textLineHeight' | 'textBand' | 'textBandAlpha' | 'mono'> & {
+type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'position' | 'badgeText' | 'glowColor' | 'glowStyle' | 'glowSize' | 'glowShade' | 'textGlow' | 'textOutline' | 'textThin' | 'textFamily' | 'textItalic' | 'textCaps' | 'textSpacing' | 'textAlign' | 'textLineHeight' | 'textBand' | 'textBandAlpha' | 'mono'> & {
   /** Player name tag (empty = none) */
   name?: string
   /** Highlight ring strength 0..1 */
@@ -90,7 +91,7 @@ type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' |
 }
 
 /** Draws an item centered at (0, 0) in meter units. */
-export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, glowColor, glowStyle, glowSize, glowShade, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing, textAlign, textLineHeight, textBand, textBandAlpha, mono, typed }: ShapeProps) {
+export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, position, badgeText, glowColor, glowStyle, glowSize, glowShade, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing, textAlign, textLineHeight, textBand, textBandAlpha, mono, typed }: ShapeProps) {
   // Black and white: every color of the item as a grey of the same brightness.
   if (mono) {
     color = toGray(color)
@@ -107,7 +108,11 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
       return (
         <Group>
           {glow > 0 && <HighlightRing strength={glow} color={glowColor} look={{ style: glowStyle, size: glowSize, shade: glowShade }} />}
-          <PlayerShapeView color={color} label={label} rotation={rotation} shape={shape} facing={facing} symbol={symbol} kit={kit} rim={rim} />
+          {shape === 'badge' ? (
+            <PositionBadge color={color} code={position || label} symbol={symbol} rim={rim} textColor={badgeText} strong={glow > 0} />
+          ) : (
+            <PlayerShapeView color={color} label={label} rotation={rotation} shape={shape} facing={facing} symbol={symbol} kit={kit} rim={rim} />
+          )}
           {name && <NameTag name={name} />}
         </Group>
       )
@@ -524,13 +529,6 @@ function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol,
       </Group>
     )
   }
-  if (shape === 'badge') {
-    return (
-      <Group rotation={upright}>
-        <PositionBadge color={color} label={label} rim={rim} outline={outline} flat={symbol === 'flat'} />
-      </Group>
-    )
-  }
   if (shape === 'shirt') {
     // Own jersey outline (sleeves, V collar); always upright so it reads like a line-up sheet,
     // and never with a direction arrow.
@@ -590,64 +588,66 @@ function PlayerShapeView({ color, label, rotation, shape, facing = true, symbol,
   )
 }
 
-/** Darker/lighter shade of a #rrggbb color for the badge stripes (other colors stay as they are). */
-function badgeShade(hex: string, factor: number): string {
-  if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return hex
-  const n = parseInt(hex.slice(1), 16)
-  const ch = (v: number) => Math.max(0, Math.min(255, Math.round(factor > 1 ? v + (255 - v) * (factor - 1) : v * factor)))
-  return `#${((1 << 24) | (ch((n >> 16) & 255) << 16) | (ch((n >> 8) & 255) << 8) | ch(n & 255)).toString(16).slice(1)}`
-}
-
-const BADGE_RADIUS = 1.05
-const BADGE_STRIPES = Array.from({ length: 9 }, (_, i) => -0.8 + i * 0.2)
-
 /**
- * Position badge (shape 'badge'): round, silver rim, jersey with fine stripes and a V collar, and a
- * short label (LW, CM, ZM10 …) in the middle. The jersey color is the team color of the item.
+ * Position icon (shape 'badge'): disc in the team color with a ring (white unless `rim`), a gloss
+ * at the top left and a soft shadow, the position code in bold narrow letters in the middle.
+ * Highlighted players get a thicker ring. Always upright, never with a direction arrow.
  */
-function PositionBadge({ color, label, rim, outline, flat }: { color: string; label: string; rim?: string; outline: boolean; flat: boolean }) {
+function PositionBadge({ color, code, symbol, rim, textColor, strong }: { color: string; code: string; symbol?: Item['symbol']; rim?: string; textColor?: string; strong: boolean }) {
+  const upright = -useContext(ViewRotationContext)
   const lean = useContext(LabelLeanContext)
-  const text = label.length <= 2 ? 0.86 : label.length === 3 ? 0.68 : 0.55
-  const inner = BADGE_RADIUS * 0.82
-  const rimColor = rim ?? '#cfd6e0'
+  const r = PLAYER_RADIUS * 1.05
+  const outline = symbol === 'outline'
+  const ring = symbol === 'flat' ? 0 : strong ? 0.3 : 0.16
+  const letters = textColor ?? (outline ? outlineTextColor(color) : contrastTextColor(color))
+  const font = badgeFontSize(code)
   return (
-    <Group listening={false}>
-      {!outline && !flat && <Circle radius={BADGE_RADIUS + 0.08} fill="rgba(0,0,0,0.35)" x={0.06} y={0.1} />}
+    <Group rotation={upright} listening={false}>
+      {/* Soft shadow, a little below and to the right */}
+      <Circle
+        x={0.12}
+        y={0.18}
+        radius={r * 1.18}
+        fillRadialGradientStartPoint={{ x: 0, y: 0 }}
+        fillRadialGradientEndPoint={{ x: 0, y: 0 }}
+        fillRadialGradientStartRadius={r * 0.7}
+        fillRadialGradientEndRadius={r * 1.18}
+        fillRadialGradientColorStops={[0, 'rgba(0,0,0,0.42)', 1, 'rgba(0,0,0,0)']}
+      />
       {outline ? (
-        <Circle radius={BADGE_RADIUS - 0.1} stroke={color} strokeWidth={0.24} fill="rgba(0,0,0,0)" />
+        <Circle radius={r - 0.12} stroke={color} strokeWidth={0.24} />
       ) : (
         <>
-          <Circle
-            radius={BADGE_RADIUS}
-            fillLinearGradientStartPoint={{ x: -BADGE_RADIUS, y: -BADGE_RADIUS }}
-            fillLinearGradientEndPoint={{ x: BADGE_RADIUS, y: BADGE_RADIUS }}
-            fillLinearGradientColorStops={[0, badgeShade(rimColor, 1.35), 0.5, rimColor, 1, badgeShade(rimColor, 0.55)]}
+          {ring > 0 && <Circle radius={r} fill={rim ?? '#ffffff'} />}
+          <Circle radius={r - ring} fill={color} />
+          {/* Gloss at the top left */}
+          <Ellipse
+            x={-r * 0.28}
+            y={-r * 0.4}
+            radiusX={r * 0.56}
+            radiusY={r * 0.32}
+            rotation={-28}
+            fillLinearGradientStartPoint={{ x: 0, y: -r * 0.32 }}
+            fillLinearGradientEndPoint={{ x: 0, y: r * 0.32 }}
+            fillLinearGradientColorStops={[0, 'rgba(255,255,255,0.55)', 1, 'rgba(255,255,255,0)']}
           />
-          <Circle radius={inner} fill={color} />
-          <Group clipFunc={(ctx) => ctx.arc(0, 0, inner, 0, Math.PI * 2)}>
-            {BADGE_STRIPES.map((x) => (
-              <Line key={x} points={[x, -inner, x, inner]} stroke={badgeShade(color, 0.62)} strokeWidth={0.075} opacity={0.65} />
-            ))}
-            <Circle radius={inner} fillRadialGradientStartPoint={{ x: -0.3, y: -0.4 }} fillRadialGradientEndPoint={{ x: 0, y: 0 }} fillRadialGradientStartRadius={0} fillRadialGradientEndRadius={inner * 1.25} fillRadialGradientColorStops={[0, 'rgba(255,255,255,0.28)', 1, 'rgba(0,0,0,0.22)']} />
-          </Group>
-          <Line points={[-0.3, -inner + 0.02, 0, -inner + 0.3, 0.3, -inner + 0.02]} stroke="rgba(255,255,255,0.8)" strokeWidth={0.08} lineJoin="round" lineCap="round" />
         </>
       )}
       <Group scaleY={lean}>
         <MeterText
-          text={label}
-          width={BADGE_RADIUS * 2}
-          height={BADGE_RADIUS * 2}
-          offsetX={BADGE_RADIUS}
-          offsetY={BADGE_RADIUS - 0.1}
+          text={code}
+          width={r * 2}
+          height={r * 2}
+          offsetX={r}
+          offsetY={r}
           align="center"
           verticalAlign="middle"
-          fontSize={text}
+          fontSize={font}
           fontStyle="bold"
-          fill={outline ? outlineTextColor(color) : '#ffffff'}
-          stroke="rgba(15,23,42,0.85)"
-          strokeWidth={0.1}
-          fillAfterStrokeEnabled
+          fontFamily={fontStack('narrow')}
+          fill={letters}
+          wrap="none"
+          {...(outline ? { stroke: 'rgba(15,23,42,0.75)', strokeWidth: 0.1, fillAfterStrokeEnabled: true } : {})}
         />
       </Group>
     </Group>

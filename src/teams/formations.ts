@@ -143,6 +143,22 @@ const POSITION_SPOTS: Record<Position, { depth: number; width: number }> = {
   ST: { depth: 0.93, width: 0.5 },
   MS9: { depth: 0.93, width: 0.5 },
   MSF9: { depth: 0.84, width: 0.5 },
+  TM: { depth: 0.06, width: 0.5 },
+  CB: { depth: 0.27, width: 0.5 },
+  LB: { depth: 0.32, width: 0.1 },
+  RB: { depth: 0.32, width: 0.9 },
+  ZM6: { depth: 0.5, width: 0.5 },
+  DM: { depth: 0.5, width: 0.5 },
+  ZM8: { depth: 0.6, width: 0.5 },
+  CM: { depth: 0.58, width: 0.5 },
+  ZM10: { depth: 0.72, width: 0.5 },
+  AM: { depth: 0.72, width: 0.5 },
+  LW: { depth: 0.88, width: 0.12 },
+  RW: { depth: 0.88, width: 0.88 },
+  LF: { depth: 0.92, width: 0.3 },
+  RF: { depth: 0.92, width: 0.7 },
+  MS: { depth: 0.93, width: 0.5 },
+  F9: { depth: 0.84, width: 0.5 },
 }
 
 /**

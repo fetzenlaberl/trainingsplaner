@@ -217,6 +217,8 @@ export interface DrillState extends DrillContent {
   setItemsSpot: (ids: string[], spot: boolean) => void
   /** Border color of players and markers in every scene (null = usual border), one undo step. */
   setItemsRim: (ids: string[], rim: string | null) => void
+  /** Position code and letter color of position icons (all scenes; null = remove) */
+  setItemsBadge: (ids: string[], change: { position?: string | null; badgeText?: string | null }) => void
   /** Color of the highlight glow in every scene (null = yellow); also switches the highlight on. */
   setItemsGlowColor: (ids: string[], glowColor: string | null) => void
   /** Form, size (0,5–3) and shadow strength (0 = none) of the highlight; also switches the highlight on */

@@ -35,6 +35,23 @@ export type Position =
   | 'ST'
   | 'MS9'
   | 'MSF9'
+  // Since the position icons: more German short codes and the usual English ones
+  | 'TM'
+  | 'RB'
+  | 'LB'
+  | 'CB'
+  | 'DM'
+  | 'CM'
+  | 'ZM6'
+  | 'ZM8'
+  | 'ZM10'
+  | 'AM'
+  | 'RW'
+  | 'LW'
+  | 'RF'
+  | 'LF'
+  | 'F9'
+  | 'MS'
 
 export interface PositionInfo {
   /** Stored value (unique) */
@@ -57,31 +74,75 @@ export const POSITIONS: PositionInfo[] = [
   pos('TW', 'Torwart'),
   pos('ET', 'Ersatztorwart', 'ET', 'TW'),
   pos('TSP', 'Torwart als Torspieler', 'TSP', 'TW'),
+  pos('TM', 'Tormann', 'TM', 'TW'),
   pos('IV', 'Innenverteidiger'),
   pos('RIV', 'Rechter Innenverteidiger', 'RIV', 'IV'),
   pos('LIV', 'Linker Innenverteidiger', 'LIV', 'IV'),
   pos('ZIV', 'Zentraler Innenverteidiger', 'ZIV', 'IV'),
+  pos('CB', 'Innenverteidiger (Center Back)', 'CB', 'IV'),
   pos('LV', 'Linker Verteidiger'),
-  pos('LOV', 'Linker Offensivverteidiger', 'LOV', 'LV'),
+  pos('LOV', 'Linker offensiver Verteidiger', 'LOV', 'LV'),
+  pos('LB', 'Linker Verteidiger (Left Back)', 'LB', 'LV'),
   pos('RV', 'Rechter Verteidiger'),
-  pos('ROV', 'Rechter Offensivverteidiger', 'ROV', 'RV'),
+  pos('ROV', 'Rechter offensiver Verteidiger', 'ROV', 'RV'),
+  pos('RB', 'Rechter Verteidiger (Right Back)', 'RB', 'RV'),
   pos('ZDM', 'Defensives Mittelfeld'),
   pos('ZDM6', '6er', 'ZDM', 'ZDM'),
   pos('ZDM6A', '6er abkippend', 'ZDM', 'ZDM'),
   pos('ZDM6S', '6er defensiver Schwimmer', 'ZDM', 'ZDM'),
+  pos('ZM6', 'Sechser', 'ZM6', 'ZDM'),
+  pos('DM', 'Defensives Mittelfeld (Defensive Midfielder)', 'DM', 'ZDM'),
   pos('ZM', 'Zentrales Mittelfeld'),
   pos('ZOM8', '8er', 'ZOM', 'ZM'),
+  pos('ZM8', 'Achter', 'ZM8', 'ZM'),
+  pos('CM', 'Zentrales Mittelfeld (Central Midfielder)', 'CM', 'ZM'),
   pos('LM', 'Linkes Mittelfeld'),
   pos('RM', 'Rechtes Mittelfeld'),
   pos('ZOM', 'Offensives Mittelfeld'),
   pos('ZOM10', '10er', 'ZOM', 'ZOM'),
   pos('ZOM10S', '10er offensiver Schwimmer', 'ZOM', 'ZOM'),
+  pos('ZM10', 'Zehner', 'ZM10', 'ZOM'),
+  pos('AM', 'Offensives Mittelfeld (Attacking Midfielder)', 'AM', 'ZOM'),
   pos('LA', 'Linksaußen'),
   pos('RA', 'Rechtsaußen'),
+  pos('LW', 'Linker Flügel (Left Winger)', 'LW', 'LA'),
+  pos('RW', 'Rechter Flügel (Right Winger)', 'RW', 'RA'),
+  pos('LF', 'Linker Stürmer (Left Forward)', 'LF', 'LA'),
+  pos('RF', 'Rechter Stürmer (Right Forward)', 'RF', 'RA'),
   pos('ST', 'Stürmer'),
   pos('MS9', '9er', 'MS', 'ST'),
   pos('MSF9', 'falscher 9er', 'MS', 'ST'),
+  pos('MS', 'Mittelstürmer', 'MS', 'ST'),
+  pos('F9', 'Falsche Neun', 'F9', 'ST'),
 ]
+
+export type PositionGroup = 'Tor' | 'Abwehr' | 'Mittelfeld' | 'Angriff'
+export const POSITION_GROUPS: PositionGroup[] = ['Tor', 'Abwehr', 'Mittelfeld', 'Angriff']
+
+const GROUP_OF_BASE: Partial<Record<Position, PositionGroup>> = {
+  TW: 'Tor',
+  IV: 'Abwehr',
+  LV: 'Abwehr',
+  RV: 'Abwehr',
+  ZDM: 'Mittelfeld',
+  ZM: 'Mittelfeld',
+  ZOM: 'Mittelfeld',
+  LM: 'Mittelfeld',
+  RM: 'Mittelfeld',
+  LA: 'Angriff',
+  RA: 'Angriff',
+  ST: 'Angriff',
+}
+
+/** Part of the team a position belongs to (for grouped menus). */
+export function positionGroup(info: PositionInfo): PositionGroup {
+  return GROUP_OF_BASE[info.base] ?? 'Mittelfeld'
+}
+
+/** The positions of each group, in list order (for menus with <optgroup>). */
+export function groupedPositions(): { group: PositionGroup; positions: PositionInfo[] }[] {
+  return POSITION_GROUPS.map((group) => ({ group, positions: POSITIONS.filter((p) => positionGroup(p) === group) }))
+}
 
 /** Basic position of a role (the formations know only these). */
 export function basePosition(position: Position | null): Position | null {
@@ -269,13 +330,14 @@ export const NAME_STYLES: { value: NameStyle; label: string }[] = [
 ]
 
 /** How squad players look on the pitch: a circle with direction arrow, or a shape without arrow. */
-export type SquadLook = 'arrow' | 'circle' | 'triangle' | 'shirt'
+export type SquadLook = 'arrow' | 'circle' | 'triangle' | 'shirt' | 'badge'
 
 export const SQUAD_LOOKS: { value: SquadLook; label: string }[] = [
   { value: 'arrow', label: 'Spieler: Kreis mit Pfeil' },
   { value: 'circle', label: 'Spieler: Kreis ohne Pfeil' },
   { value: 'triangle', label: 'Spieler: Dreieck ohne Pfeil' },
   { value: 'shirt', label: 'Spieler: Trikot' },
+  { value: 'badge', label: 'Spieler: Positions-Icon' },
 ]
 
 /** First letters of first name and surname(s): "Max Müller" -> "MM". */
@@ -345,7 +407,8 @@ function playersFromData(list: unknown[]): TeamPlayer[] | null {
       typeof p.id !== 'string' ||
       typeof p.name !== 'string' ||
       typeof p.number !== 'string' ||
-      !(p.position === null || POSITION_CODES.includes(p.position as Position)) ||
+      // Unknown positions (from a newer app version) become "no position" instead of losing the team.
+      !(p.position === null || typeof p.position === 'string') ||
       typeof p.starter !== 'boolean'
     ) {
       return null
@@ -356,7 +419,7 @@ function playersFromData(list: unknown[]): TeamPlayer[] | null {
       id: p.id,
       name: p.name,
       number: p.number,
-      position: p.position as Position | null,
+      position: POSITION_CODES.includes(p.position as Position) ? (p.position as Position) : null,
       starter: p.starter,
       ...(profile ? { profile } : {}),
       ...(absences ? { absences } : {}),

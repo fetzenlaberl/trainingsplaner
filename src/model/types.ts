@@ -104,7 +104,7 @@ export type GoalView = 'front' | 'back' | 'left' | 'right' | 'frontLeft' | 'fron
 export type SymbolStyle = 'flat' | 'outline'
 
 /** How a player is drawn; other item types ignore it. */
-/** 'badge' = round position badge with silver rim, jersey stripes and a short label (LW, CM, ZM10 …; version 80). */
+/** 'badge' = position icon (version 81): glossy disc with the position code. */
 export type PlayerShape = 'circle' | 'triangle' | 'cross' | 'shirt' | 'badge'
 
 export type GlowStyle = 'ring' | 'double' | 'dashed' | 'disc' | 'halo'
@@ -152,6 +152,10 @@ export interface Item {
   kit?: Kit
   /** Border color of a player or number/letter marker drawn "with border" (missing = usual: white for players, dark for markers) */
   rim?: string
+  /** Position code shown on a position icon (shape 'badge', version 81; missing = the label) */
+  position?: string
+  /** Letter color of a position icon (#rrggbb; missing = black or white to fit the fill) */
+  badgeText?: string
   /** Color of the highlight glow, for text the glow around the letters (missing = yellow) */
   glowColor?: string
   /** Form of the highlight (missing = ring) */

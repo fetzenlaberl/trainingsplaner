@@ -3,7 +3,7 @@ import { BALL_LOOK_STYLES } from './ballLooks'
 import type { FigurePose, Item, ItemType, PlayerShape } from '../model/types'
 
 export type NewItem = Pick<Item, 'type' | 'color'> &
-  Partial<Pick<Item, 'label' | 'rotation' | 'size' | 'shape' | 'name' | 'highlight' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'flat'>>
+  Partial<Pick<Item, 'label' | 'rotation' | 'size' | 'shape' | 'name' | 'highlight' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'flat' | 'position'>>
 
 export const PLAYER_SHAPES: PlayerShape[] = ['circle', 'triangle', 'cross', 'shirt', 'badge']
 
@@ -200,7 +200,7 @@ export const ITEM_TEMPLATES: ItemTemplate[] = [
   ...POSITION_BADGES.map(({ label, name }) => ({
     key: `pos-${label}`,
     name: `Position ${label} (${name})`,
-    item: { ...player(label === 'TM' ? POSITION_BADGE_KEEPER_COLOR : POSITION_BADGE_COLOR, 'badge'), label, size: 1.8, facing: false },
+    item: { ...player(label === 'TM' ? POSITION_BADGE_KEEPER_COLOR : POSITION_BADGE_COLOR, 'badge'), position: label, size: 1.8, facing: false },
   })),
   { key: 'player-red', name: 'Spieler Rot', item: player(TEAM_COLORS.red, 'circle') },
   { key: 'player-blue', name: 'Spieler Blau', item: player(TEAM_COLORS.blue, 'circle') },

@@ -112,6 +112,7 @@ export function elementActions(set: SetDrill, get: GetDrill): Pick<DrillState, '
         ...(item.view ? { view: item.view } : {}),
         ...(item.symbol ? { symbol: item.symbol } : {}),
         ...(item.kit ? { kit: { ...item.kit } } : {}),
+        ...(item.type === 'player' && item.position ? { position: item.position } : {}),
         // New texts, crests and pictures lie on the grass: in 3D they run with the perspective
         // ("▯ Aufrecht" stands them up).
         ...(item.type === 'text' ? { textFlat: true as const } : {}),

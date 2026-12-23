@@ -667,6 +667,8 @@ function parseItem(value: unknown): Item {
     ...(value.symbol !== undefined ? { symbol: value.symbol as SymbolStyle } : {}),
     ...(kit ? { kit } : {}),
     ...(typeof value.rim === 'string' && value.rim ? { rim: value.rim } : {}),
+    // Position icon (version 81): code and letter color, only for players.
+    ...badgeOf(value),
     ...(typeof value.glowColor === 'string' && value.glowColor ? { glowColor: value.glowColor } : {}),
     // Highlight look (version 79): unknown values drop out, usual values are not written.
     ...(GLOW_STYLES.includes(value.glowStyle as GlowStyle) && value.glowStyle !== 'ring' ? { glowStyle: value.glowStyle as GlowStyle } : {}),
@@ -698,6 +700,22 @@ function parseItem(value: unknown): Item {
     // 3D extras (version 80).
     ...((p3) => (p3 ? { p3 } : {}))(parseItemP3(value.p3, value.type === 'ball')),
   }
+}
+
+/** Position code (up to 6 letters/digits, capitals) and letter color of a player; invalid values drop out. */
+function badgeOf(value: Record<string, unknown>): { position?: string; badgeText?: string } {
+  if (value.type !== 'player') return {}
+  const result: { position?: string; badgeText?: string } = {}
+  const position = cleanPositionCode(value.position)
+  if (position) result.position = position
+  if (typeof value.badgeText === 'string' && /^#[0-9a-fA-F]{6}$/.test(value.badgeText)) result.badgeText = value.badgeText.toLowerCase()
+  return result
+}
+
+/** Short position code for an icon: letters and digits, capitals, at most 6; '' when nothing is left. */
+export function cleanPositionCode(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  return value.toUpperCase().replace(/[^A-Z0-9ÄÖÜ]/g, '').slice(0, 6)
 }
 
 /** Shorts and socks colors; empty parts are left out, an empty kit is none. */

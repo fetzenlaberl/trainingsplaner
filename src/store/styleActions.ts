@@ -1,4 +1,5 @@
 import { SPOT_TYPES } from '../items/spotlight'
+import { cleanPositionCode } from '../model/serialize'
 import { applyLookToAllScenes } from '../animation/allScenes'
 import { changeTextBoxStyle } from '../items/textBoxStyle'
 import { rememberStyle } from '../items/rememberedStyle'
@@ -8,7 +9,7 @@ import { MIN_ALPHA, currentScene, contentOf, recorded, editAllScenes, updateItem
 import type { DrillState } from './drillStore'
 
 /** Size, color, kit, highlight, opacity and fixing: everything that applies in every scene. */
-export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'resizeItems' | 'setItemsColor' | 'setItemsKit' | 'setElementsColor' | 'setLocked' | 'applyToAllScenes' | 'setAlphaLive' | 'setItemSize' | 'setItemColor' | 'setTextBoxStyle' | 'setTextBoxStyleLive' | 'setItemHighlight' | 'setAllItemSizes' | 'setItemsRim' | 'setItemsSpot' | 'setItemsGlowColor' | 'setItemsGlowLook'> {
+export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'resizeItems' | 'setItemsColor' | 'setItemsKit' | 'setElementsColor' | 'setLocked' | 'applyToAllScenes' | 'setAlphaLive' | 'setItemSize' | 'setItemColor' | 'setTextBoxStyle' | 'setTextBoxStyleLive' | 'setItemHighlight' | 'setAllItemSizes' | 'setItemsRim' | 'setItemsBadge' | 'setItemsSpot' | 'setItemsGlowColor' | 'setItemsGlowLook'> {
   return {
   resizeItems: (ids, step) =>
     set((s) => {
@@ -183,6 +184,27 @@ export function styleActions(set: SetDrill, get: GetDrill): Pick<DrillState, 're
           if (!ids.includes(item.id) || !RIM_TYPES.includes(item.type)) return item
           const { rim: _old, ...rest } = item
           return rim ? { ...rest, rim } : rest
+        }),
+      })),
+    })),
+  setItemsBadge: (ids, change) =>
+    set((s) => ({
+      ...recorded(s),
+      // In every scene, like the color: the code belongs to the player, not to the moment.
+      scenes: editAllScenes(s, (scene) => ({
+        items: scene.items.map((item) => {
+          if (!ids.includes(item.id) || item.type !== 'player') return item
+          const next = { ...item }
+          if (change.position !== undefined) {
+            const code = cleanPositionCode(change.position)
+            if (code) next.position = code
+            else delete next.position
+          }
+          if (change.badgeText !== undefined) {
+            if (change.badgeText && /^#[0-9a-fA-F]{6}$/.test(change.badgeText)) next.badgeText = change.badgeText.toLowerCase()
+            else delete next.badgeText
+          }
+          return next
         }),
       })),
     })),

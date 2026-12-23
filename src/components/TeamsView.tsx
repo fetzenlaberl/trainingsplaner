@@ -11,7 +11,7 @@ import {
   purgeTrash,
   restorePlayer,
   trashPlayer,
-  POSITIONS,
+  groupedPositions,
   positionText,
   sortTeams,
   type ImportMode,
@@ -583,10 +583,14 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
               }
             >
               <option value="">Position –</option>
-              {POSITIONS.map((p) => (
-                <option key={p.code} value={p.code}>
-                  {positionText(p)}
-                </option>
+              {groupedPositions().map((g) => (
+                <optgroup key={g.group} label={g.group}>
+                  {g.positions.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {positionText(p)}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
             <label className="flex items-center gap-1 px-1 text-sm text-slate-300">
