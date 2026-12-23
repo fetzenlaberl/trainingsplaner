@@ -54,6 +54,7 @@ export function nextSceneFrom(scene: Scene): Scene {
   }
   return {
     durationMs: scene.durationMs,
+    ...(scene.pace ? { pace: scene.pace } : {}),
     items: scene.items.map((item) => {
       const target = targets.get(item.id)
       const next = target ? { ...item, x: target.x, y: target.y } : item
@@ -84,7 +85,7 @@ export function scenesFromSteps(scene: Scene): Scene[] {
   steps.forEach((step, i) => {
     const own = scene.lines.filter((l) => l.locked !== true && (l.step === step || (i === 0 && l.step === null)))
     // Keep the first scene's caption and camera; later scenes only take the content.
-    const shown: Scene = i === 0 ? { ...scene, lines: [...fixed, ...own] } : { durationMs: scene.durationMs, items: current.items, lines: [...fixed, ...own], zones: scene.zones }
+    const shown: Scene = i === 0 ? { ...scene, lines: [...fixed, ...own] } : { durationMs: scene.durationMs, ...(scene.pace ? { pace: scene.pace } : {}), items: current.items, lines: [...fixed, ...own], zones: scene.zones }
     result.push(shown)
     current = nextSceneFrom(shown)
   })

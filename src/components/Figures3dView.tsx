@@ -70,7 +70,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
     const show = () => {
       if (!stage) return
       const d = useDrillStore.getState()
-      stage.setDrill({ fieldType: d.fieldType, pitch: d.pitch, scenes: d.scenes })
+      stage.setDrill({ fieldType: d.fieldType, pitch: d.pitch, scenes: d.scenes, stepTiming: d.stepTiming })
       const { time } = usePlaybackStore.getState()
       stage.renderAt(time ?? sceneStartTime(d.scenes, d.sceneIndex))
     }
@@ -135,7 +135,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
         observer.observe(wrap)
         let wasPlaying = usePlaybackStore.getState().playing
         const unsubDrill = useDrillStore.subscribe((s, prev) => {
-          if (s.scenes !== prev.scenes || s.fieldType !== prev.fieldType || s.pitch !== prev.pitch || s.sceneIndex !== prev.sceneIndex) show()
+          if (s.scenes !== prev.scenes || s.stepTiming !== prev.stepTiming || s.fieldType !== prev.fieldType || s.pitch !== prev.pitch || s.sceneIndex !== prev.sceneIndex) show()
         })
         const unsubPlay = usePlaybackStore.subscribe((s, prev) => {
           if (s.time === prev.time && s.playing === prev.playing) return

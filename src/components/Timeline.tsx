@@ -4,6 +4,7 @@ import { useFigures3dStore } from '../store/figures3dStore'
 import { locateTime, sceneStartTime, totalDuration } from '../animation/interpolate'
 import { useRef } from 'react'
 import { CAMERA_PRESETS, cameraPreset, matchingPreset, sceneCamera } from '../perspective/camera'
+import { PaceButton, SceneTiming } from './PaceControls'
 import { Popover } from './Popover'
 import { cleanCaption, MAX_CAPTION_LENGTH } from '../animation/caption'
 import { movingSteps } from '../animation/scenes'
@@ -13,8 +14,6 @@ import { togglePlayback } from '../store/playbackActions'
 import { DEFAULT_DISTANCE, DEFAULT_TILT, MAX_DISTANCE, MAX_TILT, MAX_TURN, MIN_DISTANCE, MIN_TILT, MIN_TURN } from '../perspective/perspective'
 import { SPEEDS, usePlaybackStore } from '../store/playbackStore'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
-
-const DURATION_OPTIONS_S = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 8, 10]
 
 /** Camera distance as shown next to the slider, e.g. "2,5×". */
 function distanceText(value: number): string {
@@ -33,11 +32,9 @@ function formatNumber(value: number): string {
 export function Timeline() {
   const scenes = useDrillStore((s) => s.scenes)
   const sceneIndex = useDrillStore((s) => s.sceneIndex)
-  const duration = useDrillStore((s) => currentScene(s).durationMs)
   const selectScene = useDrillStore((s) => s.selectScene)
   const addScene = useDrillStore((s) => s.addScene)
   const deleteScene = useDrillStore((s) => s.deleteScene)
-  const setSceneDuration = useDrillStore((s) => s.setSceneDuration)
   const time = usePlaybackStore((s) => s.time)
   const playing = usePlaybackStore((s) => s.playing)
   const speed = usePlaybackStore((s) => s.speed)
@@ -63,7 +60,6 @@ export function Timeline() {
   const animating = time !== null
   const shownIndex = animating ? locateTime(scenes, time).index : sceneIndex
   const sliderValue = time ?? sceneStartTime(scenes, sceneIndex)
-  const isLastScene = sceneIndex === scenes.length - 1
 
   const editScene = (index: number) => {
     stop()
@@ -285,26 +281,8 @@ export function Timeline() {
         >
           − Szene
         </button>
-        <label className="flex items-center gap-1.5 text-sm text-slate-400" title="Dauer bis zur nächsten Szene">
-          ⏱
-          <select
-            aria-label="Dauer bis zur nächsten Szene"
-            className={inputClass}
-            value={duration / 1000}
-            disabled={isLastScene}
-            title={isLastScene ? 'Die letzte Szene hat keinen Übergang' : undefined}
-            onChange={(e) => setSceneDuration(Number(e.target.value) * 1000)}
-          >
-            {!DURATION_OPTIONS_S.includes(duration / 1000) && (
-              <option value={duration / 1000}>{formatNumber(duration / 1000)} s</option>
-            )}
-            {DURATION_OPTIONS_S.map((s) => (
-              <option key={s} value={s}>
-                {formatNumber(s)} s
-              </option>
-            ))}
-          </select>
-        </label>
+        <PaceButton />
+        <SceneTiming />
         <FitDurationsButton onBefore={stop} />
         <StepTimingButton />
         <FaceRunButton />
@@ -420,7 +398,8 @@ function GhostButton() {
 
 /** "⏱ passend": every scene gets the length its ways need. */
 function FitDurationsButton({ onBefore }: { onBefore: () => void }) {
-  const many = useDrillStore((s) => s.scenes.length > 1)
+  // Scenes with "Echtes Tempo" have a fitting length anyway.
+  const many = useDrillStore((s) => s.scenes.slice(0, -1).some((scene) => !scene.pace))
   const fit = useDrillStore((s) => s.fitSceneDurations)
   return (
     <button
@@ -428,7 +407,7 @@ function FitDurationsButton({ onBefore }: { onBefore: () => void }) {
       className={buttonClass}
       disabled={!many}
       aria-label="Dauer aller Szenen passend zu den Wegen setzen"
-      title="Setzt die Dauer jeder Szene nach ihren Wegen (Spieler ca. 5 m/s, Pass und Schuss dreimal so schnell; bei „Schritte nacheinander“ zählen die Schritte zusammen), 1–10 s"
+      title="Setzt die Dauer jeder Szene mit fester Dauer nach ihren Wegen (Spieler ca. 5 m/s, Pass und Schuss dreimal so schnell; bei „Schritte nacheinander“ zählen die Schritte zusammen), 1–10 s"
       onClick={() => {
         onBefore()
         fit()

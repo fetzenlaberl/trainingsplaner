@@ -309,8 +309,14 @@ export interface Zone {
   corners: Point[] | null
 }
 
+/** How fast the players run on the way to the next scene (version 83). */
+export type Pace = 'jog' | 'run' | 'sprint'
+
 export interface Scene {
+  /** Length of the way to the next scene; with a `pace` it follows from the movements */
   durationMs: number
+  /** "Echtes Tempo": everybody runs at this pace and arrives in his own time (missing = every movement takes the whole length) */
+  pace?: Pace
   items: Item[]
   lines: Line[]
   zones: Zone[]

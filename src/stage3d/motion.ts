@@ -6,6 +6,7 @@
 // (`totalDuration`). After the last scene the motion has an outro of OUTRO seconds (a shot
 // still flies into the net); the timeline itself ends at T[n-1].
 
+import { pacedTimes, pacedWindow } from '../animation/pace'
 import type { Item, Line, Scene } from '../model/types'
 import { actFromLook, FIGURE_3D_TYPES, keeperFromLook, type ItemP3 } from '../model/p3'
 
@@ -18,7 +19,7 @@ export const LEAD = 0.43
 /** 3D extras of an item (`p3`, file version 80; see src/model/p3.ts). */
 export type P3Item = ItemP3
 export type MotionItem = Item
-export type MotionScene = Pick<Scene, 'durationMs' | 'items'> & { lines?: Line[] }
+export type MotionScene = Pick<Scene, 'durationMs' | 'items' | 'pace'> & { lines?: Line[] }
 
 /** A goal the ball can be shot into: middle of the goal line, opening direction, width, depth. */
 export interface GoalInfo {
@@ -113,7 +114,7 @@ interface Track {
  * Builds all motion of a drill. `goals` are the goals of the field (the goal items of the drill
  * are added here), `HH` the height of the head at a header (meters).
  */
-export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 1.86): Motion {
+export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 1.86, options: { steps?: boolean } = {}): Motion {
   const S = scenes
   const n = S.length
   const T = [0]
@@ -129,6 +130,13 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
     return i
   }
   const sceneAt = (t: number) => (n < 2 ? 0 : t >= T[n - 1] - 1e-6 ? n - 1 : seg(t))
+  // "Echtes Tempo": start and end (seconds) of an item's own movement in transition k, as in the 2D animation
+  const own = (id: string, k: number): [number, number] => {
+    const paced = pacedTimes(S[k], S[k + 1], options.steps === true)
+    const w = paced && pacedWindow(paced, id, S[k].durationMs)
+    const D = T[k + 1] - T[k]
+    return w ? [T[k] + w[0] * D, T[k] + w[1] * D] : [T[k], T[k + 1]]
+  }
   const goals = [...fieldGoals]
   for (const i of S[0]?.items ?? []) if (i.type === 'goal' || i.type === 'minigoal') goals.push(goalOfItem(i))
 
@@ -175,11 +183,15 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
       const head = !!o && actOf(at(o, k)!) === 'header'
       const lead = head ? (prevPass ? 0.02 : 0.5) : Math.min(LEAD, D * 0.42)
       const ht = a.p3?.height || ln?.height || 'flat'
-      let fl = D - lead
+      // A pass into the run waits until it arrives together with the receiver.
+      const [bs0, be] = own(b, k)
+      const wait = Math.max(lead, Math.min(bs0 - T[k], D - 0.3))
+      let fl = D - wait
       if (shot) fl = Math.min(fl, Math.max(0.35, d / (head ? 14 : 21)))
+      else if (S[k].pace) fl = Math.min(fl, Math.max(be - bs0, 0.35))
       else fl = Math.min(fl * 0.96, Math.max(d / (ht === 'flat' ? 7.5 : 8.5), 0.5))
       fl = Math.max(0.05, fl)
-      const e: BallLeg = { k: 'pass', a, z, o, o2, t0: T[k] + lead, fl, shot, head, ht, g }
+      const e: BallLeg = { k: 'pass', a, z, o, o2, t0: T[k] + wait, fl, shot, head, ht, g }
       L.push(e)
       if (o) events[o].push({ t: e.t0!, act: head ? 'header' : shot || ht === 'high' || d > 24 ? 'kick' : 'pass', dir: Math.atan2(z.x - a.x, z.y - a.y), ball: a, k })
       prevPass = true
@@ -265,13 +277,19 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
       const e = ev.find((e) => e.k === k && (e.act === 'pass' || e.act === 'kick' || e.act === 'header'))
       return e ? Math.min(0.12 + e.t - T[k], (T[k + 1] - T[k]) * 0.6) : 0
     }
+    // time in which the figure is on its way in transition k
+    const way = (k: number): [number, number] => {
+      const [t0, t1] = own(f, k), h = T[k] + hold(k)
+      return h <= t0 ? [t0, t1] : [h, Math.max(h + 0.05, Math.min(T[k + 1], t1 + h - t0))]
+    }
     const M: [number, number][] = []
     for (let k = 0; k < n; k++) {
       let m: [number, number] = [0, 0]
-      if (k > 0 && k < n - 1 && !hold(k)) {
+      // runs on without a stop only when the ways follow each other directly
+      if (k > 0 && k < n - 1 && !hold(k) && T[k] - way(k - 1)[1] < 0.12 && way(k)[0] - T[k] < 0.05) {
         const a = [P[k].x - P[k - 1].x, P[k].y - P[k - 1].y], b = [P[k + 1].x - P[k].x, P[k + 1].y - P[k].y]
         const da = hyp(a[0], a[1]), db = hyp(b[0], b[1])
-        const ta = Math.max(0.05, T[k] - T[k - 1] - hold(k - 1)), tb = T[k + 1] - T[k]
+        const ta = Math.max(0.05, T[k] - way(k - 1)[0]), tb = Math.max(0.05, way(k)[1] - T[k])
         if (da > 0.5 && db > 0.5) {
           const va = da / ta, vb = db / tb, c = (a[0] * b[0] + a[1] * b[1]) / da / db
           const v = Math.min(va, vb) * 1.15 * cl(0.35 + c * 0.75, 0, 1)
@@ -286,13 +304,14 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
     for (let i = 0; i < N; i++) {
       const t = i / HZ
       if (n < 2 || t >= T[n - 1]) { X[i] = P[n - 1].x; Y[i] = P[n - 1].y; continue }
-      const k = seg(t), h0 = hold(k), t0 = T[k] + h0, D = Math.max(1e-3, T[k + 1] - t0)
+      const k = seg(t), h0 = hold(k), [t0, t1] = way(k), D = Math.max(1e-3, t1 - t0)
       const u = cl((t - t0) / D, 0, 1)
       const m0 = h0 ? [0, 0] : M[k], m1 = M[k + 1], a = P[k], b = P[k + 1]
       const dist = hyp(b.x - a.x, b.y - a.y)
       if (dist > 0.3 && hyp(m0[0], m0[1]) < 0.1 && hyp(m1[0], m1[1]) < 0.1) {
         // start and stop with constant acceleration, steady speed in between
-        const A = 0.3
+        // (with "Echtes Tempo" everybody needs about the same time to get going)
+        const A = S[k].pace ? cl(0.7 / D, 0.05, 0.3) : 0.3
         const tr = (q: number) => (q < A ? (q * q) / (2 * A) : q < 1 - A ? q - A / 2 : 1 - A - ((1 - q) * (1 - q)) / (2 * A))
         const w = tr(u) / (1 - A)
         X[i] = a.x + (b.x - a.x) * w

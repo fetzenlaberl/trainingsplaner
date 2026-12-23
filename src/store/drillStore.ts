@@ -14,8 +14,8 @@ import type { ZoneTemplate } from '../items/zones'
 import type { DrillInfo } from '../model/drillInfo'
 import { emptyDrill } from '../model/serialize'
 import type { Design } from '../design/design'
-import type { Camera, Category, Drill, DrillArea, Guide, TitleCard, FigurePose, GlowStyle, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, BallHeight, PlayerShape, Point, Scene, Zone, StepStyle } from '../model/types'
-import { currentScene, stateFromDrill, todayIso, withChangeDay, type Element, type SetDrill } from './drillHelpers'
+import type { Camera, Category, Drill, DrillArea, Guide, TitleCard, FigurePose, GlowStyle, GoalView, Item, PoleLean, SymbolStyle, Line, LineEnd, LineType, Kit, BallHeight, Pace, PlayerShape, Point, Scene, Zone, StepStyle } from '../model/types'
+import { currentScene, stateFromDrill, todayIso, withChangeDay, withPace, type Element, type SetDrill } from './drillHelpers'
 import { pitchActions } from './pitchActions'
 import { sceneActions } from './sceneActions'
 import { selectionActions } from './selectionActions'
@@ -188,6 +188,8 @@ export interface DrillState extends DrillContent {
   /** Adds the follow-up scene after the current one (lines applied) and shows it. */
   addScene: () => void
   deleteScene: () => void
+  /** "Echtes Tempo" of the selected scene or of all scenes; undefined = fixed length */
+  setPace: (pace: Pace | undefined, all?: boolean) => void
   setSceneDuration: (durationMs: number) => void
   /** Caption of the current scene while typing (no undo step of its own: snapshot() before, pushHistory after). */
   setSceneCaptionLive: (caption: string) => void
@@ -379,7 +381,7 @@ export const selectZones = (state: DrillState) => currentScene(state).zones
 
 export const useDrillStore = create<DrillState>((rawSet, get) => {
   const set: SetDrill = (partial) =>
-    rawSet((state) => withChangeDay(state, typeof partial === 'function' ? partial(state) : partial))
+    rawSet((state) => withChangeDay(state, withPace(state, typeof partial === 'function' ? partial(state) : partial)))
   return {
   ...stateFromDrill(emptyDrill()),
 

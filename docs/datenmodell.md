@@ -42,6 +42,11 @@ Aus der CLAUDE.md ausgelagert, damit sie kurz bleibt. Bei Änderungen am Datenmo
 
 - Teilen als Link (`src/share/`, ohne Server): „Datei → 🔗 Als Link teilen …“ und 🔗 in der Handy-Übungsansicht. Die Übung steckt mit fflate gepackt hinter `#uebung=1.<base64url>` (Link-Version 1; kompaktes JSON, Zahlen auf 1 cm gerundet; der Teil nach `#` geht nie an den Server). Ohne importierte Bilder, Wappen-Bilder und Hintergrundbild; Spielernamen standardmäßig weggelassen (Häkchen). Fenster mit QR-Code (`qrcode-generator` rechnet nur das Muster, gezeichnet als eigenes SVG mit ganzen Pixeln je Modul; bis 2.953 Zeichen, sonst Hinweis), „Teilen …“ (Web Share) bzw. „Link kopieren“. Beim Start und bei `hashchange` fragt `SharedDrillGate.tsx` „Übung übernehmen?“ (Öffnen / In Bibliothek speichern / Abbrechen) und entfernt die Übung danach aus der Adresse; kaputte Links bekommen eine Meldung. Alle Fango-Vorlagen passen in einen QR-Code (ca. 1.000–2.200 Zeichen).
 
+## Version 83: Echtes Tempo (`scene.pace`)
+- Je Szene freiwillig `pace`: `jog` (3 m/s), `run` (5 m/s) oder `sprint` (7,5 m/s) = Tempo der Spieler auf dem Weg zur nächsten Szene (`src/animation/pace.ts`). Fehlt = feste Dauer wie bisher (alle Bewegungen dauern gleich lang); unbekannte Werte fallen weg. Neue Übungen beginnen mit `run`, „+ Szene“ und „Szenen aus Schritten“ übernehmen das Tempo.
+- `durationMs` wird bei Szenen mit Tempo bei jeder Änderung neu berechnet (`withPace` im `set` des Übungs-Stores): der längste Weg, auf 0,1 s aufgerundet, 0,5–60 s. Bewegt sich niemand, bleibt die eingestellte Dauer.
+- Ältere Programmversionen öffnen Dateien ab Version 83 nicht. Die Sicherung bleibt bei Version 52.
+
 ## Version 82: Realistische Figuren (`real`)
 - Am `Item`, nur bei `coach` und `player`: `real: { id, ball?, noShadow? }`. Gespeichert wird nur die `id` der Figur, nie ein Bild. Liste, Personen, Bildgröße, Fußpunkt und Zahl der Farbmasken je Paket: `src/realfigures/figureList.ts`; Bilder `src/assets/realfigures/<paket>/<id>_<winkel>.webp`, Vorschaubilder `thumbs-<paket>.json`.
 - Je Szene: Haltung (`id`), `ball` und Richtung (`rotation`); in allen Szenen gleich: Person, Farbe, Größe, `noShadow`. `ball: true` = Ball im Bild (nur bei Figuren mit beiden Fassungen; fehlt = ohne Ball), `noShadow: true` = ohne Schatten.

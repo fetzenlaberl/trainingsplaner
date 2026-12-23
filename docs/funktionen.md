@@ -223,3 +223,8 @@ Aus der CLAUDE.md ausgelagert, damit sie kurz bleibt. Bei neuen oder geänderten
 - Bilder (`src/realfigures/figureImages.ts`): nacheinander geladen, in halber Auflösung nach der Formel in `figurePaint.ts` gefärbt, zugeschnitten und in vier Größen behalten (höchstens 180, auf Touch-Geräten 90); das große Grundbild wird sofort freigegeben. Bis das erste Bild da ist, erscheint das normale Symbol. Bilder aller Szenen und der unterwegs sichtbaren Richtungen werden vor dem Abspielen geladen (`usePreloadFigures`). PNG, PDF, Video und Zeichenbrett-Export warten auf die Bilder (`holdFigures`).
 - Offline: Cache `real-figures`; verfügbar sind Figuren, die auf dem Gerät schon einmal geladen waren.
 - Quellen (im Fenster „Haltung“ genannt): Körper MakeHuman (CC0); Gehen, Laufen, Pass und Schuss CMU Motion Capture Database.
+
+## Realistische Bewegung (Version 83)
+- Echtes Tempo (`src/animation/pace.ts`, Bedienung `src/components/PaceControls.tsx`): „🏃 Echtes Tempo“ in der Zeitleiste schaltet alle Szenen um (neue Übungen an, vorhandene aus). Je Szene daneben Feste Dauer/Traben/Laufen/Sprint. Jeder läuft mit diesem Tempo; wer den kürzeren Weg hat, ist früher da und wartet. Pass 14 m/s, Schuss 22 m/s; ein gedribbelter Ball bleibt beim Spieler; ein Pass in den Lauf kommt zusammen mit dem Empfänger an; wer passt, läuft erst 0,5 s später los. „Schritte nacheinander“ gilt weiter. Die Dauer wird berechnet und nur angezeigt.
+- Feste Dauer: wie bisher Auswahl 0,5–10 s, neu „Eigene …“ zum Eintippen (z. B. 2,7). „⏱ passend“ wirkt nur auf Szenen mit fester Dauer.
+- Gilt gleich in 2D, 3D-Ansicht, „3D-Figuren“, Video und auf dem Handy.

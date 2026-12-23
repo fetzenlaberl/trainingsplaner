@@ -1,9 +1,10 @@
 import { realFigureOf } from '../realfigures/figureList'
 import { linePath } from '../lines/arc'
-import { distance, pointAtDistance, polylineLength } from '../lines/geometry'
+import { pointAtDistance, polylineLength } from '../lines/geometry'
 import type { Item, Line, Scene, Zone } from '../model/types'
 import { zoneCorners } from '../items/zones'
-import { ATTACH_DISTANCE } from './scenes'
+import { pacedTimes, pacedWindow } from './pace'
+import { findPathLine } from './pathLine'
 import { ballHeightAt, hasBallHeight } from '../lines/ballHeight'
 import { typeInProgress } from './typeIn'
 import { faceWeight, headingBetween, lineWindows, shouldFace, windowProgress, type MotionOptions } from './stepTiming'
@@ -67,20 +68,7 @@ export function lerpAngle(from: number, to: number, t: number): number {
   return (((from + diff * t) % 360) + 360) % 360
 }
 
-/** The line an item travels along: it starts near the line's start and ends near its end. */
-export function findPathLine(lines: Line[], from: Item, to: Item): Line | undefined {
-  let best: Line | undefined
-  let bestScore = Infinity
-  for (const line of lines) {
-    const dStart = distance(from, line.points[0])
-    const dEnd = distance(to, line.points[line.points.length - 1])
-    if (dStart <= ATTACH_DISTANCE && dEnd <= ATTACH_DISTANCE && dStart + dEnd < bestScore) {
-      best = line
-      bestScore = dStart + dEnd
-    }
-  }
-  return best
-}
+export { findPathLine }
 
 function positionAt(from: Item, to: Item, path: Line | undefined, t: number) {
   if (!path) return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }
@@ -115,13 +103,15 @@ function facing(item: Item, target: Item, path: Line | undefined, p: number, at:
 /** Item states between two scenes at progress t (0..1). */
 export function interpolateScenes(from: Scene, to: Scene, t: number, options: MotionOptions = {}): FrameItem[] {
   const targets = new Map(to.items.map((item) => [item.id, item]))
-  const windows = options.steps ? lineWindows(from.lines) : null
+  const paced = pacedTimes(from, to, options.steps === true)
+  const windows = options.steps && !from.pace ? lineWindows(from.lines) : null
   const result: FrameItem[] = from.items.map((item) => {
     const target = targets.get(item.id)
     if (!target) return { ...item, opacity: 1 - t, glow: glowOf(item) }
     const path = findPathLine(from.lines, item, target)
     // With "Schritte nacheinander" an item on a numbered line moves only in the time of its step.
-    const window = path ? windows?.get(path.id) : undefined
+    // With a pace everybody needs the time of his own way.
+    const window = paced ? pacedWindow(paced, item.id, from.durationMs) : path ? windows?.get(path.id) : undefined
     const p = window ? windowProgress(t, window) : t
     const position = positionAt(item, target, path, p)
     // A ball on a lofted pass or shot flies a parabola above its line.

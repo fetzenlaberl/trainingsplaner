@@ -1,3 +1,4 @@
+import { withPacedDurations } from '../animation/pace'
 import { fromView, toView, type Orientation } from '../field/orientation'
 import { DEFAULT_CAMERA, isDefaultCamera, normalizeCamera } from '../perspective/camera'
 import type { PitchStyle } from '../field/pitchStyle'
@@ -282,6 +283,14 @@ export function withChangeDay(state: DrillState, change: Partial<DrillState>): P
   const changed = DRILL_KEYS.some((key) => key in change && change[key] !== state[key])
   const today = todayIso()
   return changed && state.changedAt !== today ? { ...change, changedAt: today } : change
+}
+
+/** Scenes with "Echtes Tempo" always have the length their movements need, whatever was edited. */
+export function withPace(state: DrillState, change: Partial<DrillState>): Partial<DrillState> {
+  if (!change.scenes && change.stepTiming === undefined) return change
+  const scenes = change.scenes ?? state.scenes
+  const timed = withPacedDurations(scenes, change.stepTiming ?? state.stepTiming)
+  return timed === scenes ? change : { ...change, scenes: timed }
 }
 
 /** The store's `set` (which also notes the day of the change) and `get`, handed to the action slices. */

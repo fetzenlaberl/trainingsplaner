@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23g',
+    title: 'Realistische Bewegung',
+    items: [
+      '🏃 „Echtes Tempo“ in der Zeitleiste: Alle laufen glaubwürdig schnell, wer den kürzeren Weg hat, ist früher da. Je Szene Traben, Laufen oder Sprint. In vorhandenen Übungen einmal einschalten.',
+      '⏱ Feste Dauer je Szene jetzt auch mit eigenen Werten, z. B. 2,7 Sekunden.',
+    ],
+  },
+  {
     id: '2026-12-23f',
     title: 'Realistische Figuren aus dem Kader',
     items: [

@@ -9,7 +9,7 @@ import type { DrillState } from './drillStore'
 import { SHOWCASE_CAMERA, showcaseLook } from '../model/showcase'
 
 /** Scenes: choosing, adding, deleting, duration, caption, content and the camera (also per scene). */
-export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'replaceSceneContent' | 'replaceSceneContentShared' | 'selectScene' | 'addScene' | 'addScenesFromSteps' | 'fitSceneDurations' | 'deleteScene' | 'setSceneCaptionLive' | 'setSceneDuration' | 'setCamera' | 'setSceneOwnCamera' | 'applyShowcase'> {
+export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'replaceSceneContent' | 'replaceSceneContentShared' | 'selectScene' | 'addScene' | 'addScenesFromSteps' | 'fitSceneDurations' | 'deleteScene' | 'setSceneCaptionLive' | 'setSceneDuration' | 'setPace' | 'setCamera' | 'setSceneOwnCamera' | 'applyShowcase'> {
   return {
   replaceSceneContent: ({ items, lines, zones }) =>
     set((s) => ({ ...recorded(s), scenes: editScene(s, () => ({ items, lines, zones })), ...selection([]) })),
@@ -56,6 +56,8 @@ export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'r
   fitSceneDurations: () =>
     set((s) => {
       const scenes = s.scenes.map((scene, i) => {
+        // Scenes with a pace already have their length.
+        if (scene.pace) return scene
         const durationMs = suggestedDuration(scene, s.scenes[i + 1], s.stepTiming, findPathLine)
         return durationMs === scene.durationMs ? scene : { ...scene, durationMs }
       })
@@ -86,6 +88,15 @@ export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'r
         }),
       }
     }),
+  setPace: (pace, all = false) =>
+    set((s) => ({
+      ...recorded(s),
+      scenes: s.scenes.map((scene, i) => {
+        if ((!all && i !== s.sceneIndex) || scene.pace === pace) return scene
+        const { pace: _old, ...rest } = scene
+        return pace ? { ...rest, pace } : rest
+      }),
+    })),
   setSceneDuration: (durationMs) =>
     set((s) => {
       const clamped = Math.min(Math.max(durationMs, MIN_SCENE_DURATION_MS), MAX_SCENE_DURATION_MS)

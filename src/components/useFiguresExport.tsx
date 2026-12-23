@@ -18,7 +18,7 @@ function exportInput(): FigureExportInput {
   const d = useDrillStore.getState()
   const f = useFigures3dStore.getState()
   return {
-    drill: { title: d.title, fieldType: d.fieldType, pitch: d.pitch, scenes: d.scenes },
+    drill: { title: d.title, fieldType: d.fieldType, pitch: d.pitch, scenes: d.scenes, stepTiming: d.stepTiming },
     settings: f.settings,
     camera: f.camera,
     pose: liveFiguresView()?.pose() ?? null,

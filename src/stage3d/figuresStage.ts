@@ -27,7 +27,7 @@ export interface StageOptions {
   /** Shirt numbers from the label */
   nums: boolean
 }
-export type Stage3dDrill = Pick<Drill, 'fieldType' | 'pitch' | 'scenes'>
+export type Stage3dDrill = Pick<Drill, 'fieldType' | 'pitch' | 'scenes'> & { stepTiming: boolean }
 
 export interface Stage3d {
   setDrill(drill: Stage3dDrill): void
@@ -338,7 +338,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
 
   function rebuild() {
     if (!drill) return
-    TL = buildMotion(drill.scenes, field.goals, FOOT.header[2] * opt.size)
+    TL = buildMotion(drill.scenes, field.goals, FOOT.header[2] * opt.size, { steps: drill.stepTiming })
   }
 
   /* ---------- poses ---------- */

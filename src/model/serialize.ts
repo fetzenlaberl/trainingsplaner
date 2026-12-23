@@ -59,6 +59,7 @@ import {
 } from '../items/zones'
 import { legacyBendToPoints } from '../lines/geometry'
 import { cleanCaption } from '../animation/caption'
+import { DEFAULT_PACE, isPace } from '../animation/pace'
 import { parseRealFigure } from '../realfigures/figureList'
 import { parseDrillP3, parseItemP3, parseSceneP3 } from './p3'
 import { BALL_HEIGHTS } from '../lines/ballHeight'
@@ -178,7 +179,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 80: extras of the view "3D-Figuren" in `p3` (item: `act`, `height`, `gk`, `look`, `face`; scene: `cam`; drill: `view`), as in the standalone 3D planner.
 // Version 81: football stadium around the pitch (`pitch.surround.kind` 'arena' with `arenaColors`; the briefly published first arena with `colors`/`rim` still loads); player shape 'badge' (position icon) with `position` and `badgeText`.
 // Version 82: realistic figures (`real` at coach and player: `id`, `ball`, `noShadow`); unknown ids show the usual symbol.
-export const FILE_VERSION = 82
+// Version 83: pace of a scene (`pace` jog/run/sprint, "Echtes Tempo"); missing = fixed length as before.
+export const FILE_VERSION = 83
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -259,7 +261,7 @@ export function emptyDrill(): Drill {
     info: { ...EMPTY_DRILL_INFO },
     fieldType: 'full',
     pitch: { ...NEW_DRILL_PITCH_STYLE },
-    scenes: [{ durationMs: DEFAULT_SCENE_DURATION_MS, items: [], lines: [], zones: [] }],
+    scenes: [{ durationMs: DEFAULT_SCENE_DURATION_MS, pace: DEFAULT_PACE, items: [], lines: [], zones: [] }],
     // New drills play numbered steps one after the other; older files keep playing everything at once.
     stepTiming: true,
     faceRun: true,
@@ -872,6 +874,7 @@ function parseScene(value: unknown): Scene {
   const caption = typeof value.caption === 'string' ? cleanCaption(value.caption) : ''
   const scene: Scene = {
     durationMs: value.durationMs,
+    ...(isPace(value.pace) ? { pace: value.pace } : {}),
     items: value.items.map(parseItem),
     lines: value.lines.map(parseLine),
     zones: ((value.zones as unknown[] | undefined) ?? []).map(parseZone),
