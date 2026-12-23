@@ -198,6 +198,12 @@ export function realPoseOf(item: { type: ItemType; real?: RealFigureStyle }): st
   return figure && poseOf(figure.id)
 }
 
+/** The same person in another pose, without a ball in the picture; undefined if there is no such picture. */
+export function withRealPose(real: RealFigureStyle, pose: string): RealFigureStyle | undefined {
+  const id = `${real.id.slice(0, real.id.indexOf('_'))}_${pose}`
+  return BY_ID.has(id) ? { id, ...(real.noShadow ? { noShadow: true as const } : {}) } : undefined
+}
+
 /** The figure of another person of the same group in the same pose, or that person's first pose. */
 export function samePose(figure: RealFigure, person: string): RealFigure {
   const own = REAL_FIGURES.filter((f) => f.group === figure.group && f.person === person)

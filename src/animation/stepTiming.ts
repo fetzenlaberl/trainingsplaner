@@ -16,6 +16,8 @@ export interface MotionOptions {
   steps?: boolean
   /** Players turn in the direction they run while moving */
   face?: boolean
+  /** Standing realistic players show what they are doing */
+  pose?: boolean
 }
 
 /** Running players and dribbling (meters per second, as it looks good in the animation). */
@@ -64,10 +66,14 @@ const TURN_SHARE = 0.15
 /** Players moving less than this (meters) keep their own facing. */
 const MIN_FACE_DISTANCE = 1
 
+/** On long ways turning takes no longer than this (seconds). */
+const TURN_SECONDS = 0.35
+export const turnShare = (seconds: number) => Math.min(TURN_SHARE, TURN_SECONDS / Math.max(0.01, seconds))
+
 /** How much a moving player looks in the running direction (0..1): turns in at the start, back at the end. */
-export function faceWeight(p: number): number {
+export function faceWeight(p: number, share = TURN_SHARE): number {
   if (p <= 0 || p >= 1) return 0
-  return Math.min(1, p / TURN_SHARE, (1 - p) / TURN_SHARE)
+  return Math.min(1, p / share, (1 - p) / share)
 }
 
 export function shouldFace(item: Item, target: Item): boolean {

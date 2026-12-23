@@ -243,22 +243,22 @@ export function usePaintedFigure(spec: FigureSpec | null): PaintedFigure | undef
 /** Step for looking ahead at the directions figures pass through while playing (ms) */
 const LOOK_AHEAD_MS = 120
 
-/** Pictures of all scenes, then those only seen on the way ("Blickrichtung" turns figures while they run). */
+/** Pictures of all scenes, then those only seen on the way ("Blickrichtung" and "Haltung automatisch" change figures while they run). */
 export function animationFigureSpecs(scenes: Scene[], orientation: Orientation, motion: MotionOptions): FigureSpec[] {
   if (!scenes.some((s) => s.items.some((i) => realFigureOf(i)))) return []
   const specs = new Map<string, FigureSpec>()
   const add = (items: Item[]) => flatFigureSpecs(items, orientation).forEach((s) => specs.set(s.key, s))
   scenes.forEach((s) => add(s.items))
-  if (motion.face) for (let t = 0; t < totalDuration(scenes); t += LOOK_AHEAD_MS) add(frameAt(scenes, t, motion).items)
+  if (motion.face || motion.pose) for (let t = 0; t < totalDuration(scenes); t += LOOK_AHEAD_MS) add(frameAt(scenes, t, motion).items)
   return [...specs.values()]
 }
 
 /** Gets these pictures ready ahead, so that poses and directions change without delay while playing. */
 export function usePreloadFigures(scenes: Scene[], orientation: Orientation, motion: MotionOptions, on = true) {
-  const { steps, face } = motion
+  const { steps, face, pose } = motion
   const specs = useMemo(
-    () => (on ? animationFigureSpecs(scenes, orientation, { steps, face }).slice(0, MAX_KEPT / 2) : []),
-    [scenes, orientation, steps, face, on],
+    () => (on ? animationFigureSpecs(scenes, orientation, { steps, face, pose }).slice(0, MAX_KEPT / 2) : []),
+    [scenes, orientation, steps, face, pose, on],
   )
   useEffect(() => {
     const running = specs.map(request)

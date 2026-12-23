@@ -94,6 +94,8 @@ export interface DrillState extends DrillContent {
   stepTiming: boolean
   /** "Blickrichtung" in the animation */
   faceRun: boolean
+  /** "Haltung automatisch" in the animation */
+  autoPose: boolean
   /** Start view of "3D-Figuren" (from the drill's `p3.view`; kept when saving) */
   view3d: Camera3d | undefined
   /** The single selected element, or null when nothing or several elements are selected */
@@ -344,6 +346,7 @@ export interface DrillState extends DrillContent {
   setHideFootnote: (hide: boolean) => void
   setStepTiming: (on: boolean) => void
   setFaceRun: (on: boolean) => void
+  setAutoPose: (on: boolean) => void
   /** "⏱ Dauer passend": every scene gets the length its ways need (one undo step) */
   fitSceneDurations: () => void
   /** "Szenen aus Schritten": the current scene's numbered steps become a series of scenes; later scenes are replaced (one undo step) */

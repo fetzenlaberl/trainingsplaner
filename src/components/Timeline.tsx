@@ -6,6 +6,7 @@ import { useRef } from 'react'
 import { CAMERA_PRESETS, cameraPreset, matchingPreset, sceneCamera } from '../perspective/camera'
 import { PaceButton, SceneTiming } from './PaceControls'
 import { Popover } from './Popover'
+import { realFigureOf } from '../realfigures/figureList'
 import { cleanCaption, MAX_CAPTION_LENGTH } from '../animation/caption'
 import { movingSteps } from '../animation/scenes'
 import { currentScene, useDrillStore, type DrillContent } from '../store/drillStore'
@@ -286,6 +287,7 @@ export function Timeline() {
         <FitDurationsButton onBefore={stop} />
         <StepTimingButton />
         <FaceRunButton />
+        <AutoPoseButton />
         <CaptionInput />
       </div>
     </div>
@@ -414,6 +416,26 @@ function FitDurationsButton({ onBefore }: { onBefore: () => void }) {
       }}
     >
       ⏱<span className="hidden lg:inline">passend</span>
+    </button>
+  )
+}
+
+/** "🤸 Haltung automatisch": only for drills with realistic players. */
+function AutoPoseButton() {
+  const on = useDrillStore((s) => s.autoPose)
+  const setOn = useDrillStore((s) => s.setAutoPose)
+  const shown = useDrillStore((s) => s.scenes.some((scene) => scene.items.some((i) => realFigureOf(i)?.group === 'player')))
+  if (!shown) return null
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label="Haltung der realistischen Spieler automatisch"
+      title="Beim Abspielen laufen, sprinten, dribbeln, passen und schießen die realistischen Spieler von selbst – alle, die auf „Stehen“ gestellt sind. Eine andere gewählte Haltung bleibt. Gilt für die ganze Übung, auch im Video."
+      onClick={() => setOn(!on)}
+      className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+    >
+      🤸<span className="hidden lg:inline">Haltung automatisch</span>
     </button>
   )
 }

@@ -286,8 +286,9 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const drawing = tool !== 'select' && !animating
   const stepTiming = useDrillStore((s) => s.stepTiming)
   const faceRun = useDrillStore((s) => s.faceRun)
-  usePreloadFigures(scenes, pitch.orientation, { steps: stepTiming, face: faceRun }, perspective === null)
-  const frame = animating ? frameAt(scenes, time, { steps: stepTiming, face: faceRun }) : null
+  const autoPose = useDrillStore((s) => s.autoPose)
+  usePreloadFigures(scenes, pitch.orientation, { steps: stepTiming, face: faceRun, pose: autoPose }, perspective === null)
+  const frame = animating ? frameAt(scenes, time, { steps: stepTiming, face: faceRun, pose: autoPose }) : null
   const items = frame ? frame.items : scenes[sceneIndex].items
   const lines = frame ? frame.lines : scenes[sceneIndex].lines
   const zones = frame ? frame.zones : scenes[sceneIndex].zones

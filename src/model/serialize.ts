@@ -180,7 +180,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 81: football stadium around the pitch (`pitch.surround.kind` 'arena' with `arenaColors`; the briefly published first arena with `colors`/`rim` still loads); player shape 'badge' (position icon) with `position` and `badgeText`.
 // Version 82: realistic figures (`real` at coach and player: `id`, `ball`, `noShadow`); unknown ids show the usual symbol.
 // Version 83: pace of a scene (`pace` jog/run/sprint, "Echtes Tempo"); missing = fixed length as before.
-export const FILE_VERSION = 83
+// Version 84: standing realistic players show what they do while playing (`autoPose`).
+export const FILE_VERSION = 84
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -265,6 +266,7 @@ export function emptyDrill(): Drill {
     // New drills play numbered steps one after the other; older files keep playing everything at once.
     stepTiming: true,
     faceRun: true,
+    autoPose: true,
   }
 }
 
@@ -327,6 +329,8 @@ export function drillFromData(data: unknown): Drill {
     ...(data.stepTiming === true ? { stepTiming: true as const } : {}),
     // Version 56.
     ...(data.faceRun === true ? { faceRun: true as const } : {}),
+    // Version 84.
+    ...(data.autoPose === true ? { autoPose: true as const } : {}),
     ...parseCamera(data.camera),
     ...parseGuides(data.guides),
     ...parseTitleCard(data.titleCard),

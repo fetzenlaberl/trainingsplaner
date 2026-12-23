@@ -369,6 +369,8 @@ export interface Drill {
   stepTiming?: true
   /** "Blickrichtung": moving players look where they run in the animation (missing = keep their facing) */
   faceRun?: true
+  /** "Haltung automatisch": standing realistic players run, pass … in the animation (version 84; missing = keep their pose) */
+  autoPose?: true
   /** Start view of the view "3D-Figuren" (version 80) */
   p3?: DrillP3
 }

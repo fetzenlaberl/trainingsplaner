@@ -10,6 +10,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24b',
+    title: 'Realistische Spieler bewegen sich passend',
+    items: ['🤸 „Haltung automatisch“ in der Zeitleiste: Realistische Spieler laufen, sprinten, dribbeln, passen und schießen beim Abspielen von selbst. In vorhandenen Übungen einmal einschalten.'],
+  },
+  {
     id: '2026-12-24a',
     title: 'Vorlagen im richtigen Tempo',
     items: ['🛠 Fertige Vorlagen mit mehreren Szenen laufen jetzt sofort im echten Tempo (vorher bis zur ersten Änderung zu schnell).'],
