@@ -1,219 +1,263 @@
-// Arena around the pitch (surround kind 'arena'): a stand with rounded corners on all four sides,
-// seen from above like in a modern line-up picture: silver rim next to the grass, lower tier of
-// seats in blocks, walkway, upper tier, dark fascia. Pure geometry and drawing in meters; used by
-// ArenaGround.tsx (on the ground, so it follows the 3D view) and the export.
+// Football stadium around the pitch (surround kind 'arena'): grass up to the boards, a moat, a
+// lower and an upper tier with rows of seats, stairs and entrances, a roof ring and floodlights
+// in the corners. Pure geometry in meters; drawn flat in ArenaGround.tsx and standing up in the
+// 3D view (src/perspective/arenaDraw.ts).
+//
+// Every ring is a rounded rectangle around the same four corner centers (radius = corner radius +
+// offset), so the stand runs round in the corners. Offsets are measured outwards from the edge of
+// the grass.
 
 import type { Rect } from './dimensions'
-import { shade } from './stadium'
 
-/** Default colors: seats of the even blocks and of the odd blocks (a little lighter) */
-export const DEFAULT_ARENA_COLORS: [string, string] = ['#1d4ed8', '#2f63f0']
-export const DEFAULT_ARENA_RIM = '#c4ccd8'
-/** Colors offered in the field window (seats, second seats) */
-export const ARENA_COLOR_PRESETS: { name: string; colors: [string, string]; rim?: string }[] = [
-  { name: 'Blau', colors: DEFAULT_ARENA_COLORS },
-  { name: 'Rot', colors: ['#c81e1e', '#e23a3a'] },
-  { name: 'Grün', colors: ['#15803d', '#22a355'] },
-  { name: 'Gelb', colors: ['#e0b60a', '#f5cc2a'] },
-  { name: 'Schwarz', colors: ['#27303f', '#384459'] },
-  { name: 'Weiß', colors: ['#cbd5e1', '#e8eef6'] },
-  { name: 'Violett', colors: ['#6d28d9', '#8247f0'] },
-  { name: 'Orange', colors: ['#ea580c', '#fb7a2c'] },
-  { name: 'Hellblau', colors: ['#0ea5e9', '#38bdf8'] },
-]
+/** Grass beyond the touchlines and behind the goal lines, and its corner radius (meters) */
+export const ARENA_GRASS_SIDE = 4
+export const ARENA_GRASS_END = 5
+export const ARENA_CORNER = 6
+/** Dark board strip right at the grass, then the moat */
+export const ARENA_BOARD = 0.4
+export const ARENA_MOAT = 1.2
+/** The lower tier starts this far from the grass */
+export const ARENA_LOWER_START = 3
+export const ARENA_ROW = 1.2
+export const ARENA_LOWER_ROWS = 8
+export const ARENA_CONCOURSE = 1.4
+export const ARENA_UPPER_ROWS = 6
+/** Room outside the roof in the view */
+export const ARENA_MARGIN = 1
+/** Seat and gap of the dashed rows */
+export const ARENA_SEAT = 1.0
+export const ARENA_SEAT_GAP = 0.34
+/** Heights in the 3D view: lower tier up to 6 m, upper tier up to 14 m */
+export const ARENA_LOWER_TOP = 6
+export const ARENA_UPPER_FOOT = 7
+export const ARENA_UPPER_TOP = 14
 
-/** Run-off between pitch and rim, radius of the rim corner, rim width */
-export const ARENA_GAP = 3.4
-export const ARENA_CORNER = 10
-export const ARENA_RIM = 1.1
-export const ARENA_ROW = 0.85
-export const ARENA_LOWER_ROWS = 6
-export const ARENA_UPPER_ROWS = 7
-export const ARENA_WALK = 0.9
-export const ARENA_FASCIA = 1.2
-export const ARENA_MARGIN = 0.6
-/** Depth of the whole stand from the inner edge of the rim */
-export const ARENA_DEPTH = ARENA_RIM + (ARENA_LOWER_ROWS + ARENA_UPPER_ROWS) * ARENA_ROW + ARENA_WALK + ARENA_FASCIA
-
-export interface ArenaOptions {
-  colors?: [string, string]
-  rim?: string
+export interface ArenaColors {
+  seatA: string
+  seatB: string
+  stairs: string
+  roof: string
+  board: string
 }
 
+export const ARENA_COLOR_KEYS: (keyof ArenaColors)[] = ['seatA', 'seatB', 'stairs', 'roof', 'board']
+export const ARENA_COLOR_NAMES: Record<keyof ArenaColors, string> = {
+  seatA: 'Sitze 1',
+  seatB: 'Sitze 2',
+  stairs: 'Treppen',
+  roof: 'Dach',
+  board: 'Bande',
+}
+
+export const ARENA_COLOR_PRESETS: { name: string; colors: ArenaColors }[] = [
+  { name: 'Klassisch', colors: { seatA: '#c8102e', seatB: '#9e0d24', stairs: '#c9cdd0', roof: '#16191b', board: '#1d2226' } },
+  { name: 'Flutlicht-Nacht', colors: { seatA: '#1f5fd6', seatB: '#16469f', stairs: '#7f8b96', roof: '#0a0e14', board: '#151b22' } },
+  { name: 'Schwarz-Gold', colors: { seatA: '#f2b705', seatB: '#1b1b1b', stairs: '#3a3a3a', roof: '#0d0d0d', board: '#111111' } },
+  { name: 'Weiß-Grün', colors: { seatA: '#0f7a3d', seatB: '#e9ecea', stairs: '#9aa39d', roof: '#1a1f1c', board: '#20262a' } },
+]
+/** Colors when the file has none ("Klassisch") */
+export const DEFAULT_ARENA_COLORS: ArenaColors = ARENA_COLOR_PRESETS[0].colors
+
+/** Fields that show the whole stadium (others are a part of a pitch; it is then only drawn where it reaches into the view). */
 const WHOLE_FIELDS = ['full', 'empty', 'futsal', 'hall', 'corridor', 'quarter']
 
-/** Visible area with the arena around the whole field (null for parts of a pitch). */
+export interface Band {
+  from: number
+  to: number
+}
+
+export interface ArenaRow {
+  /** Offset of the middle of the row */
+  offset: number
+  tier: 'lower' | 'upper'
+  /** Number of the row in its tier, from the front (0) */
+  index: number
+}
+
+export interface ArenaStair {
+  /** Start (front of the lower tier) and end (back of the upper tier) */
+  from: { x: number; y: number }
+  to: { x: number; y: number }
+  /** The entrance in the concourse, and the direction of the stair (unit vector outwards) */
+  entrance: { x: number; y: number }
+  nx: number
+  ny: number
+}
+
+export interface ArenaLight {
+  /** Middle of the bar, its direction along the bar (unit vector) and the five lamps */
+  x: number
+  y: number
+  ux: number
+  uy: number
+  length: number
+  lamps: { x: number; y: number }[]
+}
+
+export interface ArenaLayout {
+  /** Edge of the grass (rounded rectangle) */
+  grass: Rect
+  /** Corner radius of the grass and the four corner centers (top left, top right, bottom right, bottom left) */
+  radius: number
+  centers: { x: number; y: number }[]
+  board: Band
+  moat: Band
+  walk: Band
+  lower: Band
+  concourse: Band
+  upper: Band
+  roof: Band
+  /** Offset of the outer edge of everything */
+  outer: number
+  rows: ArenaRow[]
+  stairs: ArenaStair[]
+  lights: ArenaLight[]
+}
+
+/** Width of the roof ring: 4–8 m, wider around bigger fields. */
+export function roofWidth(size: { length: number }): number {
+  return Math.min(8, Math.max(4, Math.round(size.length * 0.06 * 10) / 10))
+}
+
+export function arenaLayout(size: { length: number; width: number }): ArenaLayout {
+  const grass = { x: -ARENA_GRASS_END, y: -ARENA_GRASS_SIDE, width: size.length + 2 * ARENA_GRASS_END, height: size.width + 2 * ARENA_GRASS_SIDE }
+  const radius = Math.max(0.5, Math.min(ARENA_CORNER, grass.width / 2, grass.height / 2))
+  const x0 = grass.x + radius
+  const x1 = grass.x + grass.width - radius
+  const y0 = grass.y + radius
+  const y1 = grass.y + grass.height - radius
+  const centers = [
+    { x: x0, y: y0 },
+    { x: x1, y: y0 },
+    { x: x1, y: y1 },
+    { x: x0, y: y1 },
+  ]
+  const board = { from: 0, to: ARENA_BOARD }
+  const moat = { from: ARENA_BOARD, to: ARENA_BOARD + ARENA_MOAT }
+  const walk = { from: moat.to, to: ARENA_LOWER_START }
+  const lower = { from: ARENA_LOWER_START, to: ARENA_LOWER_START + ARENA_LOWER_ROWS * ARENA_ROW }
+  const concourse = { from: lower.to, to: lower.to + ARENA_CONCOURSE }
+  const upper = { from: concourse.to, to: concourse.to + ARENA_UPPER_ROWS * ARENA_ROW }
+  const roof = { from: upper.to, to: upper.to + roofWidth(size) }
+  const rows: ArenaRow[] = [
+    ...Array.from({ length: ARENA_LOWER_ROWS }, (_, i) => ({ offset: lower.from + (i + 0.5) * ARENA_ROW, tier: 'lower' as const, index: i })),
+    ...Array.from({ length: ARENA_UPPER_ROWS }, (_, i) => ({ offset: upper.from + (i + 0.5) * ARENA_ROW, tier: 'upper' as const, index: i })),
+  ]
+  const stair = (cx: number, cy: number, nx: number, ny: number): ArenaStair => {
+    const r = radius
+    const at = (o: number) => ({ x: cx + nx * (r + o), y: cy + ny * (r + o) })
+    return { from: at(lower.from), to: at(upper.to), entrance: at((concourse.from + concourse.to) / 2), nx, ny }
+  }
+  const stairs: ArenaStair[] = []
+  // Long sides (along the touchlines): 6 each, ends (behind the goals): 8 each, evenly spread on the straight part.
+  const spread = (count: number, from: number, to: number) => Array.from({ length: count }, (_, i) => from + ((i + 0.5) * (to - from)) / count)
+  if (x1 - x0 > 1) {
+    for (const x of spread(6, x0, x1)) {
+      stairs.push(stair(x, y0, 0, -1))
+      stairs.push(stair(x, y1, 0, 1))
+    }
+  }
+  if (y1 - y0 > 1) {
+    for (const y of spread(8, y0, y1)) {
+      stairs.push(stair(x0, y, -1, 0))
+      stairs.push(stair(x1, y, 1, 0))
+    }
+  }
+  // Corners: three stairs fanning out around the diagonal (−22°, 0°, +22°).
+  const diagonals = [225, 315, 45, 135]
+  centers.forEach((c, k) => {
+    for (const d of [-22, 0, 22]) {
+      const a = ((diagonals[k] + d) * Math.PI) / 180
+      stairs.push(stair(c.x, c.y, Math.cos(a), Math.sin(a)))
+    }
+  })
+  // Floodlights: a bar in every roof corner, turned to face the middle of the pitch.
+  const lightLength = 7
+  const lights = centers.map((c, k) => {
+    const a = (diagonals[k] * Math.PI) / 180
+    const nx = Math.cos(a)
+    const ny = Math.sin(a)
+    const o = radius + (roof.from + roof.to) / 2
+    const x = c.x + nx * o
+    const y = c.y + ny * o
+    const ux = -ny
+    const uy = nx
+    const lamps = Array.from({ length: 5 }, (_, i) => {
+      const t = (i - 2) * (lightLength / 5.6)
+      return { x: x + ux * t, y: y + uy * t }
+    })
+    return { x, y, ux, uy, length: lightLength, lamps }
+  })
+  return { grass, radius, centers, board, moat, walk, lower, concourse, upper, roof, outer: roof.to + ARENA_MARGIN, rows, stairs, lights }
+}
+
+/** Visible area of a field with the stadium around it; null for parts of the pitch (they keep their view). */
 export function arenaViewport(type: string, size: { length: number; width: number }): Rect | null {
   if (!WHOLE_FIELDS.includes(type)) return null
-  const o = ARENA_GAP + ARENA_DEPTH + ARENA_MARGIN
-  return { x: -o, y: -o, width: size.length + 2 * o, height: size.width + 2 * o }
+  const l = arenaLayout(size)
+  return { x: l.grass.x - l.outer, y: l.grass.y - l.outer, width: l.grass.width + 2 * l.outer, height: l.grass.height + 2 * l.outer }
 }
 
-interface Segment {
-  /** Length along the rim */
-  len: number
-  /** Point and outward normal at distance t (0…len) */
-  at: (t: number) => { x: number; y: number; nx: number; ny: number }
-  corner: boolean
+export interface ArenaRingPoint {
+  x: number
+  y: number
+  /** Unit vector pointing outwards */
+  nx: number
+  ny: number
 }
 
-/** The eight pieces of the rounded rectangle at the inner edge of the rim, clockwise from the top left. */
-function segments(size: { length: number; width: number }): Segment[] {
-  const x0 = -ARENA_GAP
-  const y0 = -ARENA_GAP
-  const x1 = size.length + ARENA_GAP
-  const y1 = size.width + ARENA_GAP
-  const r = ARENA_CORNER
-  const straight = (ax: number, ay: number, dx: number, dy: number, nx: number, ny: number, len: number): Segment => ({
-    len,
-    corner: false,
-    at: (t) => ({ x: ax + dx * t, y: ay + dy * t, nx, ny }),
-  })
-  const arc = (cx: number, cy: number, a0: number): Segment => ({
-    len: (Math.PI / 2) * r,
-    corner: true,
-    at: (t) => {
-      const a = a0 + t / r
-      return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a), nx: Math.cos(a), ny: Math.sin(a) }
-    },
-  })
-  return [
-    straight(x0 + r, y0, 1, 0, 0, -1, x1 - x0 - 2 * r),
-    arc(x1 - r, y0 + r, -Math.PI / 2),
-    straight(x1, y0 + r, 0, 1, 1, 0, y1 - y0 - 2 * r),
-    arc(x1 - r, y1 - r, 0),
-    straight(x1 - r, y1, -1, 0, 0, 1, x1 - x0 - 2 * r),
-    arc(x0 + r, y1 - r, Math.PI / 2),
-    straight(x0, y1 - r, 0, -1, -1, 0, y1 - y0 - 2 * r),
-    arc(x0 + r, y0 + r, Math.PI),
-  ]
-}
-
-/** Edges of the blocks: about every 9 m on straights, three blocks per corner. Each is {segment, from, to} in meters along the segment. */
-export function arenaBlocks(size: { length: number; width: number }): { seg: number; t0: number; t1: number }[] {
-  const out: { seg: number; t0: number; t1: number }[] = []
-  segments(size).forEach((s, seg) => {
-    const n = s.corner ? 3 : Math.max(1, Math.round(s.len / 9))
-    for (let i = 0; i < n; i++) out.push({ seg, t0: (s.len * i) / n, t1: (s.len * (i + 1)) / n })
-  })
-  return out
-}
-
-/** Parses the arena values read from a file (colors and rim). */
-export function parseArena(v: Record<string, unknown>): { colors?: [string, string]; rim?: string } {
-  const result: { colors?: [string, string]; rim?: string } = {}
-  const hex = (c: unknown): c is string => typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c)
-  if (Array.isArray(v.colors) && v.colors.length === 2 && hex(v.colors[0]) && hex(v.colors[1])) {
-    if (v.colors[0] !== DEFAULT_ARENA_COLORS[0] || v.colors[1] !== DEFAULT_ARENA_COLORS[1]) result.colors = [v.colors[0], v.colors[1]]
-  }
-  if (hex(v.rim) && v.rim.toLowerCase() !== DEFAULT_ARENA_RIM) result.rim = v.rim
-  return result
-}
-
-function roundRectPath(ctx: CanvasRenderingContext2D, size: { length: number; width: number }, offset: number) {
-  const x = -ARENA_GAP - offset
-  const y = -ARENA_GAP - offset
-  const w = size.length + 2 * (ARENA_GAP + offset)
-  const h = size.width + 2 * (ARENA_GAP + offset)
-  const r = Math.max(0.01, ARENA_CORNER + offset)
-  ctx.beginPath()
-  ctx.moveTo(x + r, y)
-  ctx.arcTo(x + w, y, x + w, y + h, r)
-  ctx.arcTo(x + w, y + h, x, y + h, r)
-  ctx.arcTo(x, y + h, x, y, r)
-  ctx.arcTo(x, y, x + w, y, r)
-  ctx.closePath()
-}
-
-/** Band between two offsets from the inner edge of the rim (concentric, like a stroked rounded rectangle). */
-function band(ctx: CanvasRenderingContext2D, size: { length: number; width: number }, from: number, to: number, color: string) {
-  roundRectPath(ctx, size, (from + to) / 2)
-  ctx.lineWidth = to - from
-  ctx.strokeStyle = color
-  ctx.stroke()
-}
-
-/** Draws the whole arena in meters (the pitch lies at 0…length, 0…width). */
-export function drawArena(ctx: CanvasRenderingContext2D, size: { length: number; width: number }, options: ArenaOptions = {}): void {
-  const [seatA, seatB] = options.colors ?? DEFAULT_ARENA_COLORS
-  const rim = options.rim ?? DEFAULT_ARENA_RIM
-  const segs = segments(size)
-  const blocks = arenaBlocks(size)
-  ctx.save()
-  ctx.lineJoin = 'round'
-  ctx.lineCap = 'butt'
-  ctx.setLineDash([])
-
-  // Soft shadow on the grass next to the rim
-  band(ctx, size, -0.9, 0, 'rgba(0,0,0,0.18)')
-  band(ctx, size, -0.4, 0, 'rgba(0,0,0,0.22)')
-  // Dark floor of the whole stand and everything outside
-  band(ctx, size, 0, ARENA_DEPTH + 300, '#0b101c')
-  // Rim: silver with a bright inner edge and a dark outer edge
-  band(ctx, size, 0, ARENA_RIM, rim)
-  band(ctx, size, 0, 0.2, shade(rim, 1.45))
-  band(ctx, size, ARENA_RIM - 0.22, ARENA_RIM, shade(rim, 0.55))
-
-  const rowDepth = ARENA_ROW
-  const tiers = [
-    { from: ARENA_RIM, rows: ARENA_LOWER_ROWS, factor: 1 },
-    { from: ARENA_RIM + ARENA_LOWER_ROWS * rowDepth + ARENA_WALK, rows: ARENA_UPPER_ROWS, factor: 0.8 },
-  ]
-  const gap = 0.3
-  const point = (seg: Segment, t: number, o: number) => {
-    const p = seg.at(t)
-    return { x: p.x + p.nx * o, y: p.y + p.ny * o }
-  }
-  /** Points of the line at offset `o` along a block, every ~0.8 m. */
-  const line = (seg: Segment, t0: number, t1: number, o: number) => {
-    const n = Math.max(1, Math.ceil((t1 - t0) / (seg.corner ? 0.6 : 3)))
-    return Array.from({ length: n + 1 }, (_, i) => point(seg, t0 + ((t1 - t0) * i) / n, o))
-  }
-  const trace = (pts: { x: number; y: number }[], closePath = false) => {
-    ctx.beginPath()
-    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)))
-    if (closePath) ctx.closePath()
-  }
-
-  tiers.forEach((tier, ti) => {
-    const depth = tier.rows * rowDepth
-    // Walkway in front of the upper tier
-    if (ti === 1) {
-      band(ctx, size, tier.from - ARENA_WALK, tier.from, shade(seatA, 0.3))
-      band(ctx, size, tier.from - ARENA_WALK, tier.from - ARENA_WALK + 0.1, 'rgba(210,218,230,0.55)')
+/**
+ * Points of the ring `offset` meters outside the grass edge (closed, clockwise from the top left).
+ * Every ring has the same number of points: `steps` per corner and `split` pieces per straight side.
+ */
+export function arenaRing(layout: ArenaLayout, offset: number, steps = 8, split = 4): ArenaRingPoint[] {
+  const r = layout.radius + offset
+  const points: ArenaRingPoint[] = []
+  // Corner k turns from angle start[k] by 90°; after it comes the straight side to the next corner.
+  const start = [180, 270, 0, 90]
+  layout.centers.forEach((c, k) => {
+    for (let i = 0; i <= steps; i++) {
+      const a = ((start[k] + (90 * i) / steps) * Math.PI) / 180
+      points.push({ x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a), nx: Math.cos(a), ny: Math.sin(a) })
     }
-    blocks.forEach((b, bi) => {
-      const seg = segs[b.seg]
-      // Aisles: the blocks are a little shorter than their part of the rim, wider the farther out they are
-      const g0 = b.t0 + gap
-      const g1 = b.t1 - gap
-      if (g1 <= g0) return
-      const inner = line(seg, g0, g1, tier.from)
-      const outer = line(seg, g0, g1, tier.from + depth).reverse()
-      trace([...inner, ...outer], true)
-      ctx.fillStyle = shade(bi % 2 === 0 ? seatA : seatB, tier.factor)
-      ctx.fill()
-      // Rows: thin dark joints and a dotted light line for the seats
-      for (let r = 0; r < tier.rows; r++) {
-        const o = tier.from + r * rowDepth
-        trace(line(seg, g0, g1, o))
-        ctx.strokeStyle = 'rgba(0,0,0,0.38)'
-        ctx.lineWidth = 0.09
-        ctx.stroke()
-        trace(line(seg, g0, g1, o + rowDepth * 0.5))
-        ctx.strokeStyle = 'rgba(255,255,255,0.26)'
-        ctx.lineWidth = rowDepth * 0.34
-        ctx.setLineDash([0.4, 0.2])
-        ctx.stroke()
-        ctx.setLineDash([])
-      }
-    })
-    // Edge of the tier
-    band(ctx, size, tier.from + depth - 0.08, tier.from + depth + 0.04, 'rgba(210,218,230,0.4)')
+    const last = points[points.length - 1]
+    const next = layout.centers[(k + 1) % 4]
+    const a = ((start[k] + 90) * Math.PI) / 180
+    const end = { x: next.x + r * Math.cos(a), y: next.y + r * Math.sin(a) }
+    for (let i = 1; i < split; i++) {
+      const t = i / split
+      points.push({ x: last.x + (end.x - last.x) * t, y: last.y + (end.y - last.y) * t, nx: last.nx, ny: last.ny })
+    }
   })
-  // Fascia / roof edge with a thin light line
-  const fasciaFrom = ARENA_DEPTH - ARENA_FASCIA
-  band(ctx, size, fasciaFrom, ARENA_DEPTH, '#141b2b')
-  band(ctx, size, fasciaFrom, fasciaFrom + 0.1, 'rgba(210,218,230,0.55)')
-  ctx.restore()
+  return points
+}
+
+/** Flat [x, y, …] list of a ring, for a closed Konva line (one path per ring). */
+export function arenaRingLine(layout: ArenaLayout, offset: number, steps = 8): number[] {
+  return arenaRing(layout, offset, steps, 1).flatMap((p) => [p.x, p.y])
+}
+
+const HEX = /^#[0-9a-fA-F]{6}$/
+
+/**
+ * A first, simpler arena was published briefly with the same kind 'arena': two seat colors in
+ * `colors` and a light `rim` next to the grass. Its seat colors carry over; the light rim becomes
+ * the stairs, roof and boards stay dark.
+ */
+function legacyArenaColors(v: Record<string, unknown>): ArenaColors | undefined {
+  const c = v.colors
+  if (!Array.isArray(c) || c.length !== 2 || !c.every((x) => typeof x === 'string' && HEX.test(x))) return undefined
+  const stairs = typeof v.rim === 'string' && HEX.test(v.rim) ? v.rim : '#c4ccd8'
+  return { seatA: c[0], seatB: c[1], stairs, roof: '#0a0e14', board: '#151b22' }
+}
+
+/** Checks the stadium colors read from a file; "Klassisch" (the default) is not kept. */
+export function parseArena(v: Record<string, unknown>): { arenaColors?: ArenaColors } {
+  const c = v.arenaColors ?? legacyArenaColors(v)
+  if (typeof c !== 'object' || c === null) return {}
+  const raw = c as Record<string, unknown>
+  if (!ARENA_COLOR_KEYS.every((k) => typeof raw[k] === 'string' && HEX.test(raw[k] as string))) return {}
+  const colors = Object.fromEntries(ARENA_COLOR_KEYS.map((k) => [k, (raw[k] as string).toLowerCase()])) as unknown as ArenaColors
+  const same = ARENA_COLOR_KEYS.every((k) => colors[k] === DEFAULT_ARENA_COLORS[k])
+  return same ? {} : { arenaColors: colors }
 }

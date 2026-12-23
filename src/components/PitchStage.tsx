@@ -758,7 +758,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
         <div className="pointer-events-none absolute inset-0">
           <Stage width={size.width} height={size.height} listening={false}>
             <Layer listening={false}>
-              {pitch.surround?.kind === 'stadium' && (
+              {(pitch.surround?.kind === 'stadium' || pitch.surround?.kind === 'arena') && (
                 <StadiumUpright
                   surround={pitch.surround}
                   field={fieldSize(fieldType, pitch.area)}

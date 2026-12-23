@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { BOARD_TEXT_COLORS, DEFAULT_BOARD_TEXT, DEFAULT_BOARD_TEXT_COLOR, MAX_SURROUND_TEXT, SURROUND_OPTIONS } from '../field/surround'
 import { DEFAULT_LANES, DEFAULT_STAND_COLORS, STADIUM_LANE_OPTIONS, STAND_COLOR_PRESETS } from '../field/stadium'
-import { ARENA_COLOR_PRESETS, DEFAULT_ARENA_COLORS, DEFAULT_ARENA_RIM } from '../field/arena'
+import { ARENA_COLOR_KEYS, ARENA_COLOR_NAMES, ARENA_COLOR_PRESETS, DEFAULT_ARENA_COLORS } from '../field/arena'
 import { importPictureFile, ImportError } from '../import/fileImport'
 import { useDrillStore } from '../store/drillStore'
 
@@ -34,8 +34,6 @@ export function SurroundControls() {
   const surround = useDrillStore((s) => s.pitch.surround)
   const images = useDrillStore((s) => s.images)
   const setSurround = useDrillStore((s) => s.setPitchSurround)
-  const pitchColor = useDrillStore((s) => s.pitch.color)
-  const setPitchColor = useDrillStore((s) => s.setPitchColor)
   const fileRef = useRef<HTMLInputElement>(null)
   const [error, setError] = useState<string | null>(null)
   const crestSrc = surround?.crest ? images[surround.crest] : undefined
@@ -87,77 +85,6 @@ export function SurroundControls() {
           </button>
         ))}
       </div>
-      {surround?.kind === 'arena' && (
-        <>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="mr-1 text-xs font-medium text-slate-400">Sitze</span>
-            {[0, 1].map((i) => (
-              <label key={i} className="flex items-center gap-1 text-xs text-slate-400">
-                {i === 0 ? 'Farbe 1' : 'Farbe 2'}
-                <input
-                  type="color"
-                  className="h-8 w-8 cursor-pointer rounded border border-slate-700 bg-slate-800"
-                  value={(surround.colors ?? DEFAULT_ARENA_COLORS)[i]}
-                  onChange={(e) => {
-                    const colors: [string, string] = [...(surround.colors ?? DEFAULT_ARENA_COLORS)]
-                    colors[i] = e.target.value
-                    setSurround({ ...surround, colors })
-                  }}
-                />
-              </label>
-            ))}
-            <label className="flex items-center gap-1 text-xs text-slate-400">
-              Rand
-              <input
-                type="color"
-                className="h-8 w-8 cursor-pointer rounded border border-slate-700 bg-slate-800"
-                value={surround.rim ?? DEFAULT_ARENA_RIM}
-                onChange={(e) => setSurround({ ...surround, rim: e.target.value })}
-              />
-            </label>
-            {(surround.colors || surround.rim) && (
-              <button type="button" className={chip(false)} onClick={() => setSurround({ ...surround, colors: undefined, rim: undefined })}>
-                Zurücksetzen
-              </button>
-            )}
-          </div>
-          <div className="flex w-full flex-wrap items-center gap-1">
-            <span className="mr-1 text-xs font-medium text-slate-400">Tribünenfarbe</span>
-            {ARENA_COLOR_PRESETS.map((p) => {
-              const current = surround.colors ?? DEFAULT_ARENA_COLORS
-              const on = current[0] === p.colors[0] && current[1] === p.colors[1]
-              return (
-                <button
-                  key={p.name}
-                  type="button"
-                  title={p.name}
-                  aria-label={p.name}
-                  className={`flex h-9 items-center gap-0.5 rounded-md border px-1.5 ${on ? 'border-emerald-400 bg-slate-700' : 'border-slate-700 bg-slate-800 hover:bg-slate-700'}`}
-                  onClick={() => setSurround({ ...surround, colors: [p.colors[0], p.colors[1]] })}
-                >
-                  <span className="h-5 w-5 rounded-full border border-white/30" style={{ background: p.colors[0] }} />
-                  <span className="h-5 w-5 rounded-full border border-white/30" style={{ background: p.colors[1] }} />
-                </button>
-              )
-            })}
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="mr-1 text-xs font-medium text-slate-400">Rasen</span>
-            {([
-              ['darkKaro', 'Dunkles Karo'],
-              ['grassKaro', 'Karo hell'],
-              ['grassPro', 'Stadion-Rasen'],
-              ['grassDarkStripes', 'Dunkel gestreift'],
-              ['grassProDark', 'Dunkelgrün'],
-            ] as const).map(([value, label]) => (
-              <button key={value} type="button" className={chip(pitchColor === value)} onClick={() => setPitchColor(value)}>
-                {label}
-              </button>
-            ))}
-            <span className="w-full text-xs text-slate-500">Weitere Farben und eigene Rasenfarbe: Abschnitt „Farbe“ im Feld-Fenster.</span>
-          </div>
-        </>
-      )}
       {surround?.kind === 'stadium' && (
         <>
           <div className="flex flex-wrap items-center gap-1">
@@ -229,6 +156,44 @@ export function SurroundControls() {
           </div>
         </>
       )}
+      {surround?.kind === 'arena' && (
+        <>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 text-xs font-medium text-slate-400">Farben</span>
+            {ARENA_COLOR_PRESETS.map((p) => {
+              const current = surround.arenaColors ?? DEFAULT_ARENA_COLORS
+              const on = ARENA_COLOR_KEYS.every((k) => current[k] === p.colors[k])
+              return (
+                <button
+                  key={p.name}
+                  type="button"
+                  title={p.name}
+                  className={`flex h-9 items-center gap-1 rounded-md border px-1.5 text-xs ${on ? 'border-emerald-400 bg-slate-700 text-white' : 'border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700'}`}
+                  onClick={() => setSurround({ ...surround, arenaColors: { ...p.colors } })}
+                >
+                  <span className="h-4 w-4 rounded-full border border-white/30" style={{ background: p.colors.seatA }} />
+                  <span className="h-4 w-4 rounded-full border border-white/30" style={{ background: p.colors.seatB }} />
+                  {p.name}
+                </button>
+              )
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {ARENA_COLOR_KEYS.map((k) => (
+              <label key={k} className="flex items-center gap-1 text-xs text-slate-400">
+                {ARENA_COLOR_NAMES[k]}
+                <input
+                  type="color"
+                  aria-label={`Fußballstadion: ${ARENA_COLOR_NAMES[k]}`}
+                  className="h-8 w-8 cursor-pointer rounded border border-slate-700 bg-slate-800"
+                  value={(surround.arenaColors ?? DEFAULT_ARENA_COLORS)[k]}
+                  onChange={(e) => setSurround({ ...surround, arenaColors: { ...(surround.arenaColors ?? DEFAULT_ARENA_COLORS), [k]: e.target.value } })}
+                />
+              </label>
+            ))}
+          </div>
+        </>
+      )}
       {(surround?.kind === 'boards' || (surround?.kind === 'stadium' && surround.board !== false)) && (
         <>
           <label className="flex flex-col gap-1">
@@ -290,7 +255,7 @@ export function SurroundControls() {
       )}
       <p className="text-xs text-slate-500">
         {surround?.kind === 'arena'
-          ? 'Arena zeigt sich im Ganzfeld, Futsal, Halle und Leerfeld; sie liegt flach um das Feld und kippt in der 3D-Ansicht mit.'
+          ? 'Fußballstadion mit Tribüne rundum: zeigt sich ganz im Ganzfeld, Futsal, Halle, Korridor, Viertelfeld und Leerfeld, bei Feldausschnitten nur der Teil im Bild. In der 3D-Ansicht steigen die Ränge an.'
           : surround?.kind === 'stadium'
           ? 'Stadion zeigt sich im Ganzfeld, Futsal, Halle und Leerfeld. Hohe Bande und Tribüne stehen in der 3D-Ansicht auf; von oben sieht man sie flach.'
           : 'Liegt flach im Rand ums Feld und geht in der 3D-Ansicht mit.'}

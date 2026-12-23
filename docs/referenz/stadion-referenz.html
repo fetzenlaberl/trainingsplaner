@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stadion und Positions-Icons</title>
+<meta name="claude:search" content="Taktiktafel mit Stadion-Ansicht von oben: Fußballfeld mit umlaufender Tribüne, Sitzreihen, Treppen und Dach. Spielericons mit deutschen Positionskürzeln wie TM, IV, ZM6 oder ST lassen sich auf Formationen setzen, verschieben und umbenennen. Farben von Rasen, Sitzen, Linien und Icons sind einstellbar, die Grafik lässt sich als SVG kopieren.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1ee,#0c0f0d);--panel:light-dark(#ffffff,#161b18);--ink:light-dark(#121614,#e9eee9);--mute:light-dark(#5b665f,#9aa69e);--line:light-dark(#d6ddd8,#2a332e);--acc:#e4002b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",sans-serif;font-weight:800;line-height:1.05;margin:0}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1240px;margin:0 auto;padding:22px 16px 8px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,5vw,48px)}
+header p{margin:0;color:var(--mute);max-width:60ch}
+main{max-width:1240px;margin:0 auto;padding:8px 16px 40px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:880px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{background:#050806;border-radius:18px;overflow:hidden;perspective:1700px;position:relative}
+#wrap{transition:transform .5s ease;transform-origin:50% 60%}
+#wrap.tilt{transform:rotateX(26deg) scale(.94)}
+#pitch{display:block;width:100%;height:auto;touch-action:none;user-select:none}
+.tok{cursor:grab;transition:transform .55s cubic-bezier(.3,.7,.2,1)}
+.tok.drag{transition:none;cursor:grabbing}
+.hint{position:absolute;left:12px;bottom:10px;color:#fff;font-size:13px;opacity:.75;pointer-events:none}
+</style>
+<header>
+  <h1>Stadion mit Positions-Icons</h1>
+  <p>Icon antippen und Kürzel wählen, ziehen zum Verschieben. Farben rechts anpassen.</p>
+</header>
+<main>
+  <section class="stage" aria-label="Spielfeld">
+    <div id="wrap"><svg id="pitch" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Stadion von oben mit Spielfeld und Tribüne"></svg></div>
+    <div class="hint" id="hint">Tippe ein Icon an</div>
+  </section>
+
+<style>
+aside{display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.card h2{font-size:24px;margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-width:56px;font-family:"Barlow Condensed",sans-serif;font-size:18px;font-weight:700;padding:0 10px}
+.grp{font-size:13px;color:var(--mute);margin:10px 0 4px}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 14px}
+label.c{display:flex;align-items:center;gap:10px;min-height:44px}
+label.c input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:8px;padding:2px;background:none}
+select,input[type=range]{min-height:40px}
+select{border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--panel);font-size:16px}
+#sel{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:22px;color:var(--acc)}
+.msg{font-size:13px;color:var(--mute);min-height:1.4em;margin-top:6px}
+</style>
+<aside>
+  <div class="card">
+    <h2>Formation</h2>
+    <div class="row" id="forms"></div>
+    <div class="row" style="margin-top:10px">
+      <button id="tilt">3D-Tribünenblick</button>
+      <button id="ringBtn">Ring am Icon</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Position <span id="sel">–</span></h2>
+    <div id="chips" class="chips"></div>
+  </div>
+
+  <div class="card">
+    <h2>Farben</h2>
+    <div class="row" id="presets"></div>
+    <div class="grp">Feld und Tribüne</div>
+    <div class="cols" id="colsA"></div>
+    <div class="grp">Icons</div>
+    <div class="cols" id="colsB"></div>
+    <div class="cols" style="margin-top:8px">
+      <label class="c">Rasenmuster
+        <select id="mow"><option value="stripes">Streifen</option><option value="check">Karo</option><option value="none">Keins</option></select></label>
+      <label class="c">Icon-Größe <input id="size" type="range" min="16" max="40" value="30"></label>
+    </div>
+  </div>
+</aside>
+</main>
+
+<style>
+.gal{max-width:1240px;margin:0 auto;padding:0 16px 48px}
+.gal h2{font-size:32px;margin-bottom:4px}
+.gal p{margin:0 0 14px;color:var(--mute)}
+#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px}
+.gi{background:#0f1411;border-radius:14px;padding:10px 4px 6px;text-align:center;color:#cfd8d2;font-size:12px;line-height:1.25}
+.gi svg{width:56px;height:56px;display:block;margin:0 auto 4px}
+.gi button{min-height:32px;font-size:12px;padding:0 8px;margin-top:4px;background:#1b231e;border-color:#2b352f;color:#cfd8d2}
+.exp{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+</style>
+<section class="gal">
+  <h2>Alle Positions-Icons</h2>
+  <p>In den aktuellen Farben. Jedes Icon und das ganze Stadion lassen sich als SVG kopieren.</p>
+  <div class="exp">
+    <button id="cpStad">Stadion mit Spielern als SVG kopieren</button>
+    <button id="cpEmpty">Leeres Stadion als SVG kopieren</button>
+  </div>
+  <div class="msg" id="msg"></div>
+  <div id="gallery"></div>
+</section>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const W=680,H=1050,PAD=330,VW=W+PAD*2,VH=H+PAD*2; // 10 units = 1 m
+const PX=PAD,PY=PAD;
+const SURF={x:PX-40,y:PY-50,w:W+80,h:H+100,r:60};
+const LABELS={
+ 'Tor':['TM'],
+ 'Abwehr':['RV','ROV','RB','LV','LOV','LB','IV','CB','RIV','LIV','ZIV'],
+ 'Mittelfeld':['ZDM','DM','CM','ZM','ZM6','ZM8','ZM10','ZOM','AM','RM','LM'],
+ 'Angriff':['RW','LW','RF','LF','F9','ST','MS']};
+const NAMES={TM:'Tormann',RV:'Rechter Verteidiger',ROV:'Rechter offensiver Verteidiger',RB:'Right Back',LV:'Linker Verteidiger',LOV:'Linker offensiver Verteidiger',LB:'Left Back',IV:'Innenverteidiger',CB:'Centre Back',RIV:'Rechter Innenverteidiger',LIV:'Linker Innenverteidiger',ZIV:'Zentraler Innenverteidiger',ZDM:'Zentrales defensives Mittelfeld',DM:'Defensives Mittelfeld',CM:'Central Midfield',ZM:'Zentrales Mittelfeld',ZM6:'Sechser',ZM8:'Achter',ZM10:'Zehner',ZOM:'Zentrales offensives Mittelfeld',AM:'Attacking Midfield',RM:'Rechtes Mittelfeld',LM:'Linkes Mittelfeld',RW:'Rechter Flügel',LW:'Linker Flügel',RF:'Rechter Stürmer',LF:'Linker Stürmer',F9:'Falsche Neun',ST:'Stürmer',MS:'Mittelstürmer'};
+// x across (0–68 m), y = distance from own goal (0–105 m)
+const FORMS={
+ '4-2-3-1':[['TM',34,5],['LV',8,27],['LIV',25,23],['RIV',43,23],['RV',60,27],['ZM6',26,40],['ZM8',42,40],['LW',10,62],['ZOM',34,60],['RW',58,62],['ST',34,80]],
+ '3-4-3':[['TM',34,5],['LIV',18,24],['ZIV',34,21],['RIV',50,24],['LM',8,50],['ZM6',26,44],['ZM8',42,44],['RM',60,50],['LF',14,75],['MS',34,82],['RF',54,75]],
+ '4-3-3':[['TM',34,5],['LV',8,27],['LIV',25,23],['RIV',43,23],['RV',60,27],['DM',34,38],['ZM8',23,50],['ZM10',45,50],['LW',10,74],['F9',34,77],['RW',58,74]],
+ '4-4-2':[['TM',34,5],['LV',8,27],['LIV',25,23],['RIV',43,23],['RV',60,27],['LM',8,50],['ZM6',26,46],['ZM8',42,46],['RM',60,50],['ST',27,79],['MS',41,81]],
+ '3-5-2':[['TM',34,5],['LIV',18,24],['ZIV',34,21],['RIV',50,24],['LOV',6,52],['ZDM',34,39],['ZM8',23,53],['ZM10',45,53],['ROV',62,52],['ST',28,79],['F9',40,76]]};
+const PRESETS={
+ 'Klassisch grün':{grass:'#2f7d3a',mowA:'#ffffff',lines:'#ffffff',seatA:'#c8102e',seatB:'#9e0d24',stairs:'#c9cdd0',roof:'#16191b',board:'#1d2226',team:'#c8102e',ring:'#ffffff',text:'#ffffff'},
+ 'Flutlicht-Nacht':{grass:'#1d2a24',mowA:'#ffffff',lines:'#e8ecef',seatA:'#1f5fd6',seatB:'#16469f',stairs:'#7f8b96',roof:'#0a0e14',board:'#151b22',team:'#1d4fb8',ring:'#dfe8ff',text:'#ffffff'},
+ 'Schwarz-Gold':{grass:'#2a6b35',mowA:'#ffffff',lines:'#ffffff',seatA:'#f2b705',seatB:'#1b1b1b',stairs:'#3a3a3a',roof:'#0d0d0d',board:'#111111',team:'#111111',ring:'#f2b705',text:'#f2b705'},
+ 'Weiß-Grün':{grass:'#33803f',mowA:'#ffffff',lines:'#ffffff',seatA:'#0f7a3d',seatB:'#e9ecea',stairs:'#9aa39d',roof:'#1a1f1c',board:'#20262a',team:'#ffffff',ring:'#0f7a3d',text:'#0f7a3d'}};
+const COLDEF=[['grass','Rasen','A'],['lines','Linien','A'],['seatA','Sitze','A'],['seatB','Sitze 2','A'],['stairs','Treppen','A'],['roof','Dach','A'],['board','Bande','A'],['team','Icon-Füllung','B'],['ring','Icon-Ring','B'],['text','Kürzel','B']];
+
+let S={preset:'Klassisch grün',col:{...PRESETS['Klassisch grün']},form:'4-2-3-1',players:[],mow:'stripes',size:30,tilt:false,sel:-1};
+
+const svg=document.getElementById('pitch');
+const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const rr=(e,inset)=>{const x=SURF.x-e,y=SURF.y-e,w=SURF.w+2*e,h=SURF.h+2*e,r=SURF.r+e;
+  return `M${x+r},${y}H${x+w-r}A${r},${r} 0 0 1 ${x+w},${y+r}V${y+h-r}A${r},${r} 0 0 1 ${x+w-r},${y+h}H${x+r}A${r},${r} 0 0 1 ${x},${y+h-r}V${y+r}A${r},${r} 0 0 1 ${x+r},${y}Z`};
+
+function applyVars(){for(const k in S.col)svg.style.setProperty('--'+k,S.col[k])}
+
+function drawStadium(){
+  svg.setAttribute('viewBox',`0 0 ${VW} ${VH}`);
+  svg.innerHTML='';
+  const defs=el('defs',{},svg);
+  defs.innerHTML=`
+  <radialGradient id="tokG" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
+  <radialGradient id="flood" cx="50%" cy="50%" r="60%"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset="1" stop-color="#000" stop-opacity=".18"/></radialGradient>
+  <linearGradient id="roofG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></linearGradient>
+  <pattern id="net" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 0H8M0 0V8" stroke="#fff" stroke-opacity=".7" stroke-width="1.2" fill="none"/></pattern>
+  <filter id="sh" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-opacity=".55"/></filter>`;
+  el('rect',{x:0,y:0,width:VW,height:VH,fill:'var(--roof)'},svg);
+  // stands: lower tier, walkway, upper tier, roof
+  const st=el('g',{id:'stands'},svg);
+  const ROW=12, L1=30, N1=8, WALK=L1+N1*ROW+6, N2=6, L2=WALK+22;
+  const END=L2+N2*ROW;
+  el('path',{d:rr(L1-12+(END-L1)/2),fill:'none',stroke:'#2b3034','stroke-width':END-L1+20},st);
+  for(let i=0;i<N1+N2;i++){
+    const e=i<N1?L1+i*ROW+6:L2+(i-N1)*ROW+6;
+    el('path',{d:rr(e),fill:'none',stroke:i%2?'var(--seatB)':'var(--seatA)','stroke-width':9,'stroke-dasharray':'10 3.4',opacity:i<N1?1:.92},st);
+  }
+  el('path',{d:rr(WALK+8),fill:'none',stroke:'var(--stairs)','stroke-width':14,opacity:.85},st);
+  // aisles (stairs)
+  const aisles=el('g',{stroke:'var(--stairs)','stroke-width':11,'stroke-linecap':'butt'},st);
+  const sx0=SURF.x,sy0=SURF.y,sx1=SURF.x+SURF.w,sy1=SURF.y+SURF.h;
+  const seg=(x1,y1,x2,y2)=>el('line',{x1,y1,x2,y2},aisles);
+  const vom=(x,y,w,h)=>el('rect',{x:x-w/2,y:y-h/2,width:w,height:h,fill:'#0b0d0e',rx:2},st);
+  const along=(a,b,n)=>Array.from({length:n},(_,i)=>a+(b-a)*(i+1)/(n+1));
+  for(const x of along(sx0+SURF.r,sx1-SURF.r,6)){seg(x,sy0-L1,x,sy0-END);seg(x,sy1+L1,x,sy1+END);vom(x,sy0-WALK-8,26,14);vom(x,sy1+WALK+8,26,14)}
+  for(const y of along(sy0+SURF.r,sy1-SURF.r,8)){seg(sx0-L1,y,sx0-END,y);seg(sx1+L1,y,sx1+END,y);vom(sx0-WALK-8,y,14,26);vom(sx1+WALK+8,y,14,26)}
+  const cs=[[sx0+SURF.r,sy0+SURF.r,225],[sx1-SURF.r,sy0+SURF.r,315],[sx1-SURF.r,sy1-SURF.r,45],[sx0+SURF.r,sy1-SURF.r,135]];
+  for(const [cx,cy,a] of cs)for(const d of [-22,0,22]){const t=(a+d)*Math.PI/180,r0=SURF.r+L1,r1=SURF.r+END;
+    seg(cx+Math.cos(t)*r0,cy+Math.sin(t)*r0,cx+Math.cos(t)*r1,cy+Math.sin(t)*r1)}
+  // roof ring + shadow on upper rows
+  el('path',{d:rr(END+40),fill:'none',stroke:'var(--roof)','stroke-width':80},st);
+  el('path',{d:rr(END+2),fill:'none',stroke:'#000','stroke-opacity':.35,'stroke-width':6},st);
+  el('path',{d:rr(END-30),fill:'none',stroke:'#000','stroke-opacity':.18,'stroke-width':60},st);
+  // floodlight pylons in roof corners
+  for(const [cx,cy,a] of cs){const t=a*Math.PI/180,r=SURF.r+END+38;
+    const g=el('g',{transform:`translate(${cx+Math.cos(t)*r},${cy+Math.sin(t)*r}) rotate(${a+90})`},st);
+    el('rect',{x:-34,y:-8,width:68,height:16,rx:3,fill:'#2a2f33'},g);
+    for(let i=0;i<5;i++)el('rect',{x:-30+i*12.5,y:-5,width:10,height:10,rx:2,fill:'#fffbe6',opacity:.9},g)}
+  // ad boards + pitch surface
+  el('path',{d:rr(16),fill:'var(--board)'},svg);
+  el('path',{d:rr(4),fill:'#0e1112'},svg);
+  el('path',{d:rr(0),fill:'var(--grass)'},svg);
+  const mow=el('g',{id:'mow',fill:'var(--mowA)'},svg);
+  const clip=el('clipPath',{id:'surfClip'},defs);el('path',{d:rr(0)},clip);
+  mow.setAttribute('clip-path','url(#surfClip)');
+  if(S.mow!=='none'){const n=14,bh=SURF.h/n;
+    for(let i=0;i<n;i+=2)el('rect',{x:SURF.x,y:SURF.y+i*bh,width:SURF.w,height:bh,opacity:.07},mow);
+    if(S.mow==='check'){const m=9,bw=SURF.w/m;for(let i=0;i<m;i+=2)el('rect',{x:SURF.x+i*bw,y:SURF.y,width:bw,height:SURF.h,opacity:.05},mow)}}
+  el('path',{d:rr(0),fill:'url(#flood)'},svg);
+  // lines
+  const L=el('g',{fill:'none',stroke:'var(--lines)','stroke-width':2.4},svg);
+  const m=v=>v*10;
+  el('rect',{x:PX,y:PY,width:W,height:H},L);
+  el('line',{x1:PX,y1:PY+H/2,x2:PX+W,y2:PY+H/2},L);
+  el('circle',{cx:PX+W/2,cy:PY+H/2,r:m(9.15)},L);
+  el('circle',{cx:PX+W/2,cy:PY+H/2,r:3,fill:'var(--lines)'},L);
+  for(const top of [true,false]){
+    const y0=top?PY:PY+H,s=top?1:-1;
+    el('rect',{x:PX+W/2-m(20.16),y:top?y0:y0-m(16.5),width:m(40.32),height:m(16.5)},L);
+    el('rect',{x:PX+W/2-m(9.16),y:top?y0:y0-m(5.5),width:m(18.32),height:m(5.5)},L);
+    el('circle',{cx:PX+W/2,cy:y0+s*m(11),r:3,fill:'var(--lines)'},L);
+    const dy=m(16.5)-m(11),dx=Math.sqrt(m(9.15)**2-dy**2);
+    el('path',{d:`M${PX+W/2-dx},${y0+s*m(16.5)}A${m(9.15)},${m(9.15)} 0 0 ${top?0:1} ${PX+W/2+dx},${y0+s*m(16.5)}`},L);
+    el('rect',{x:PX+W/2-m(3.66),y:top?y0-22:y0,width:m(7.32),height:22,fill:'url(#net)',stroke:'var(--lines)','stroke-width':2},svg);
+  }
+  for(const [x,y,a] of [[PX,PY,0],[PX+W,PY,90],[PX+W,PY+H,180],[PX,PY+H,270]])
+    el('path',{d:`M${x+10*Math.cos(a*Math.PI/180)},${y+10*Math.sin(a*Math.PI/180)}A10,10 0 0 1 ${x+10*Math.cos((a+90)*Math.PI/180)},${y+10*Math.sin((a+90)*Math.PI/180)}`},L);
+  el('g',{id:'players'},svg);
+}
+
+function tokenSVG(label,R,ring){
+  const fs=R*(label.length<=2?0.92:label.length===3?0.74:0.6);
+  return `<circle r="${R+R*0.16}" fill="var(--ring)" ${ring?'':'opacity=".0"'}/>
+  <circle r="${R}" fill="var(--team)" stroke="var(--ring)" stroke-width="${R*(ring?0.1:0.14)}"/>
+  <circle r="${R}" fill="url(#tokG)"/>
+  <text y="${fs*0.36}" text-anchor="middle" font-family="'Barlow Condensed',Arial Narrow,sans-serif" font-weight="800" font-size="${fs}" fill="var(--text)" letter-spacing=".3">${label}</text>`;
+}
+
+const toXY=p=>[PX+p.x*10,PY+H-p.y*10];
+function drawPlayers(){
+  const g=svg.querySelector('#players');g.innerHTML='';
+  S.players.forEach((p,i)=>{
+    const [x,y]=toXY(p);
+    const t=el('g',{class:'tok','data-i':i,filter:'url(#sh)'},g);
+    t.style.transform=`translate(${x}px,${y}px)`;
+    t.innerHTML=tokenSVG(p.l,S.size,p.ring)+(S.sel===i?`<circle r="${S.size*1.55}" fill="none" stroke="#ffe14d" stroke-width="4" stroke-dasharray="8 6"/>`:'');
+  });
+}
+function movePlayers(){svg.querySelectorAll('.tok').forEach(t=>{const p=S.players[+t.dataset.i];const [x,y]=toXY(p);t.style.transform=`translate(${x}px,${y}px)`})}
+
+function setForm(f,keep){
+  const old=S.players;S.form=f;
+  S.players=FORMS[f].map(([l,x,y],i)=>({l,x,y,ring:old[i]?.ring||false}));
+  if(old.length&&!keep){movePlayers();svg.querySelectorAll('.tok text').forEach((t,i)=>t.textContent=S.players[i].l);requestAnimationFrame(()=>setTimeout(drawPlayers,560))}
+  else drawPlayers();
+  renderForms();save();
+}
+
+// drag + select
+let drag=null;
+svg.addEventListener('pointerdown',e=>{
+  const t=e.target.closest('.tok');if(!t)return;
+  const i=+t.dataset.i;
+  if(S.tilt){select(i);return}
+  drag={i,t,moved:false,x0:e.clientX,y0:e.clientY};t.classList.add('drag');svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>5)drag.moved=true;
+  if(!drag.moved)return;
+  const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+  const q=pt.matrixTransform(svg.getScreenCTM().inverse());
+  const p=S.players[drag.i];
+  p.x=Math.max(-3,Math.min(71,(q.x-PX)/10));p.y=Math.max(-4,Math.min(109,(PY+H-q.y)/10));
+  const [x,y]=toXY(p);drag.t.style.transform=`translate(${x}px,${y}px)`;
+});
+const end=()=>{if(!drag)return;drag.t.classList.remove('drag');if(!drag.moved)select(drag.i);else save();drag=null};
+svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
+
+function select(i){S.sel=S.sel===i?-1:i;drawPlayers();renderSel();save()}
+function renderSel(){
+  const p=S.players[S.sel];
+  document.getElementById('sel').textContent=p?p.l:'–';
+  document.getElementById('hint').textContent=p?`${p.l} · ${NAMES[p.l]||''}`:(S.tilt?'Tippe ein Icon an':'Tippe ein Icon an · ziehen zum Verschieben');
+  document.getElementById('ringBtn').classList.toggle('on',!!p?.ring);
+  document.querySelectorAll('#chips button').forEach(b=>b.classList.toggle('on',p&&b.dataset.l===p.l));
+}
+
+// UI
+function renderForms(){document.getElementById('forms').innerHTML=Object.keys(FORMS).map(f=>`<button data-f="${f}" class="${f===S.form?'on':''}">${f}</button>`).join('')}
+document.getElementById('forms').onclick=e=>{const b=e.target.closest('button');if(b)setForm(b.dataset.f)};
+document.getElementById('chips').innerHTML=Object.entries(LABELS).map(([g,ls])=>`<div class="grp">${g}</div><div class="row">${ls.map(l=>`<button data-l="${l}" title="${NAMES[l]}">${l}</button>`).join('')}</div>`).join('');
+document.getElementById('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(S.sel<0){msg('Zuerst ein Icon auf dem Feld antippen.');return}
+  S.players[S.sel].l=b.dataset.l;drawPlayers();renderSel();save()};
+document.getElementById('ringBtn').onclick=()=>{const p=S.players[S.sel];if(!p){msg('Zuerst ein Icon antippen.');return}p.ring=!p.ring;drawPlayers();renderSel();save()};
+document.getElementById('tilt').onclick=()=>{S.tilt=!S.tilt;applyTilt();save()};
+function applyTilt(){document.getElementById('wrap').classList.toggle('tilt',S.tilt);document.getElementById('tilt').classList.toggle('on',S.tilt);renderSel()}
+
+function renderPresets(){document.getElementById('presets').innerHTML=Object.keys(PRESETS).map(n=>`<button data-p="${n}" class="${n===S.preset?'on':''}">${n}</button>`).join('')}
+document.getElementById('presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.preset=b.dataset.p;S.col={...PRESETS[S.preset]};applyVars();renderColors();renderPresets();renderGallery();save()};
+function renderColors(){
+  for(const g of ['A','B'])document.getElementById('cols'+g).innerHTML=COLDEF.filter(c=>c[2]===g).map(([k,n])=>`<label class="c"><input type="color" id="c-${k}" data-k="${k}" value="${S.col[k]}">${n}</label>`).join('');
+}
+document.querySelector('aside').addEventListener('input',e=>{
+  const k=e.target.dataset.k;
+  if(k){S.col[k]=e.target.value;S.preset='';applyVars();renderPresets();renderGallery();save()}
+  if(e.target.id==='size'){S.size=+e.target.value;drawPlayers();save()}
+  if(e.target.id==='mow'){S.mow=e.target.value;drawStadium();drawPlayers();save()}
+});
+
+// gallery + export
+const DEFS=`<defs><radialGradient id="tokG" cx="35%" cy="30%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient></defs>`;
+const resolve=s=>s.replace(/var\(--(\w+)\)/g,(_,k)=>S.col[k]||'#000');
+const iconFile=(l,ring)=>resolve(`<svg xmlns="${NS}" viewBox="-32 -32 64 64" width="128" height="128">${DEFS}${tokenSVG(l,24,ring)}</svg>`);
+function renderGallery(){
+  const all=Object.values(LABELS).flat();
+  document.getElementById('gallery').innerHTML=all.map(l=>`<div class="gi"><svg viewBox="-32 -32 64 64" style="${Object.entries(S.col).map(([k,v])=>`--${k}:${v}`).join(';')}">${tokenSVG(l,24,false)}</svg>${NAMES[l]}<br><button data-l="${l}">SVG kopieren</button></div>`).join('');
+}
+document.getElementById('gallery').onclick=e=>{const b=e.target.closest('button');if(b)copy(iconFile(b.dataset.l,false),`Icon ${b.dataset.l} kopiert.`)};
+function stadiumFile(withPlayers){
+  const c=svg.cloneNode(true);c.removeAttribute('style');c.removeAttribute('id');
+  if(!withPlayers)c.querySelector('#players').innerHTML='';
+  else c.querySelectorAll('.tok').forEach(t=>{const m=t.style.transform.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/);t.removeAttribute('style');t.removeAttribute('class');if(m)t.setAttribute('transform',`translate(${m[1]},${m[2]})`);t.querySelectorAll('circle[stroke-dasharray]').forEach(x=>x.remove())});
+  c.setAttribute('width',VW/2);c.setAttribute('height',VH/2);
+  return resolve(c.outerHTML);
+}
+document.getElementById('cpStad').onclick=()=>copy(stadiumFile(true),'Stadion mit Spielern als SVG kopiert.');
+document.getElementById('cpEmpty').onclick=()=>copy(stadiumFile(false),'Leeres Stadion als SVG kopiert.');
+async function copy(t,ok){try{await navigator.clipboard.writeText(t);msg(ok+' In eine .svg-Datei einfügen.')}catch{msg('Kopieren hat hier nicht geklappt.')}}
+let mt;function msg(t){const m=document.getElementById('msg');m.textContent=t;clearTimeout(mt);mt=setTimeout(()=>m.textContent='',4000)}
+
+// state
+function save(){}
+const hot=window.claude?.hot;
+hot?.snapshot(()=>({preset:S.preset,col:S.col,form:S.form,players:S.players,mow:S.mow,size:S.size,tilt:S.tilt}));
+function start(d){
+  if(d&&d.col)Object.assign(S,d);
+  applyVars();drawStadium();
+  if(S.players?.length)drawPlayers();else setForm(S.form,true);
+  document.getElementById('mow').value=S.mow;document.getElementById('size').value=S.size;
+  renderForms();renderPresets();renderColors();renderGallery();applyTilt();
+}
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>

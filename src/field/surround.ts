@@ -3,8 +3,9 @@
 
 import type { Rect } from './dimensions'
 import { parseStadium } from './stadium'
-import { parseArena } from './arena'
+import { parseArena, type ArenaColors } from './arena'
 
+/** 'arena' = football stadium with stands all round (src/field/arena.ts, version 81). */
 export type SurroundKind = 'track' | 'boards' | 'stadium' | 'arena'
 
 export interface PitchSurround {
@@ -22,10 +23,10 @@ export interface PitchSurround {
   textColor?: string
   /** Boards only: the board ring has rounded corners */
   rounded?: true
-  /** Stadium: the two colors of the stand (missing = blue and yellow); arena: seats of even and odd blocks (missing = blue) */
+  /** Stadium only: the two colors of the stand (missing = blue and yellow) */
   colors?: [string, string]
-  /** Arena only: color of the rim next to the grass (missing = silver) */
-  rim?: string
+  /** Football stadium only: seats, stairs, roof and boards (missing = "Klassisch") */
+  arenaColors?: ArenaColors
 }
 
 export const MAX_SURROUND_TEXT = 40
@@ -39,7 +40,7 @@ export const SURROUND_OPTIONS: { value: SurroundKind | null; label: string }[] =
   { value: 'track', label: 'Laufbahn' },
   { value: 'boards', label: 'Bande' },
   { value: 'stadium', label: 'Stadion' },
-  { value: 'arena', label: 'Arena (Tribüne rundum)' },
+  { value: 'arena', label: 'Fußballstadion' },
 ]
 
 /** Colors of the track and the boards. */

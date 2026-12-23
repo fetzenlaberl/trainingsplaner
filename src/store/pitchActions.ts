@@ -75,7 +75,8 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
         if (hasBoards && surround.textColor) next.textColor = surround.textColor
         if (surround.kind === 'boards' && surround.rounded) next.rounded = true
         if (surround.kind === 'stadium') Object.assign(next, parseStadium({ ...surround }))
-        if (surround.kind === 'arena') Object.assign(next, parseArena({ ...surround }))
+        // Only the stadium colors: `colors` left over from the "Stadion" must not count as an old arena file
+        if (surround.kind === 'arena') Object.assign(next, parseArena({ arenaColors: surround.arenaColors }))
         if (next.textColor && !/^#[0-9a-fA-F]{6}$/.test(next.textColor)) delete next.textColor
         if (next.textColor?.toLowerCase() === DEFAULT_BOARD_TEXT_COLOR) delete next.textColor
         pitch.surround = next

@@ -30,7 +30,7 @@ const LANE_WIDTH = 1.22
  */
 export function PitchSurround(props: SurroundProps) {
   if (props.surround.kind === 'stadium') return <StadiumGround {...props} />
-  if (props.surround.kind === 'arena') return <ArenaGround surround={props.surround} viewport={props.viewport} size={props.size} />
+  if (props.surround.kind === 'arena') return <ArenaGround {...props} />
   return <FlatSurround {...props} />
 }
 

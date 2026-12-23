@@ -122,7 +122,7 @@ export async function renderScenePerspective(
   )
   const overlay = await renderOffscreen(out.width, out.height, (
     <>
-    {pitch.surround?.kind === 'stadium' && <StadiumUpright surround={pitch.surround} field={fieldSize(fieldType, pitch.area)} project={project} images={images} />}
+    {(pitch.surround?.kind === 'stadium' || pitch.surround?.kind === 'arena') && <StadiumUpright surround={pitch.surround} field={fieldSize(fieldType, pitch.area)} project={project} images={images} />}
     <UprightItems items={scene.items} project={project} pitchColor={pitch.color} orientation={pitch.orientation} images={images} field={fieldSize(fieldType, pitch.area)} />
     </>
   ))

@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23d',
+    title: 'Neue Umgebung Fußballstadion mit Tribüne, neue Positions-Icons mit allen Kürzeln',
+    items: [
+      '🏟️ Im Feld-Fenster unter „Umgebung“: „Fußballstadion“ mit Unter- und Oberrang, Treppen, Dach und Flutlicht – in der 3D-Ansicht steigen die Ränge an.',
+      '🎨 Farben „Klassisch“, „Flutlicht-Nacht“, „Schwarz-Gold“, „Weiß-Grün“ oder jede Farbe selbst wählen.',
+    ],
+  },
+  {
     id: '2026-12-23c',
     title: '3D-Figuren: Aktionen, Torwart und Regie-Kamera',
     items: [
