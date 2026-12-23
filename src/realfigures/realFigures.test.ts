@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { frameAt } from '../animation/interpolate'
 import { emptyDrill, parseDrill, serializeDrill } from '../model/serialize'
 import type { Item } from '../model/types'
+import thumbsPlayers from '../assets/realfigures/thumbs-players.json'
 import thumbsTrainer from '../assets/realfigures/thumbs-trainer.json'
-import { ITEM_TEMPLATES } from '../items/palette'
+import { goalkeeperIds } from '../design/design'
+import { ITEM_TEMPLATES, showsKit } from '../items/palette'
+import { actFromLook, keeperFromLook } from '../model/p3'
 import { paletteGroup } from '../items/paletteGroups'
 import { isLyingDisc, isStanding } from '../perspective/upright'
 import { shadowShape } from '../perspective/shadows'
@@ -14,7 +17,7 @@ import { channels, paintFigure } from './figurePaint'
 
 // Only the file names; nothing is loaded.
 const pictures = new Set(Object.keys(import.meta.glob('../assets/realfigures/*/*.webp')))
-const thumbs: Record<string, string> = { ...thumbsTrainer }
+const thumbs: Record<string, string> = { ...thumbsTrainer, ...thumbsPlayers }
 
 const coach = (extra: Partial<Item> = {}): Item => ({
   id: 'c1', type: 'coach', x: 10, y: 20, rotation: 90, size: 1.5, shape: 'circle', color: '#1f4fa8', label: '', name: '', highlight: false, real: { id: 'A_zeigen' }, ...extra,
@@ -32,8 +35,10 @@ describe('realistic figures: list and pictures', () => {
     expect(new Set(REAL_FIGURES.map((f) => f.id)).size).toBe(REAL_FIGURES.length)
   })
 
-  it('offers all 27 coaches in their own sidebar group', () => {
+  it('offers coaches, players and goalkeepers in their own sidebar groups', () => {
     expect(ITEM_TEMPLATES.filter((t) => paletteGroup(t) === 'realTrainers')).toHaveLength(27)
+    expect(ITEM_TEMPLATES.filter((t) => paletteGroup(t) === 'realPlayers')).toHaveLength(54)
+    expect(ITEM_TEMPLATES.filter((t) => paletteGroup(t) === 'realKeepers')).toHaveLength(6)
   })
 
   it('picks the closest of the eight sides', () => {
@@ -165,5 +170,53 @@ describe('realistic figures: actions', () => {
     const t = ITEM_TEMPLATES.find((x) => x.key === 'real-A_ruhe')!
     const id = useDrillStore.getState().addItem(t.item, 3, 4)
     expect(useDrillStore.getState().scenes[0].items.find((i) => i.id === id)).toMatchObject({ type: 'coach', real: { id: 'A_ruhe' }, rotation: 45 })
+  })
+})
+
+describe('realistic players and goalkeepers', () => {
+  const player = (id: string, extra: Partial<Item> = {}) => coach({ id: 'p1', type: 'player', color: '#dc2626', real: { id }, ...extra })
+
+  it('takes shirt, shorts and socks from the usual fields; missing: white shorts, socks like the shirt', () => {
+    expect(figureSpec(player('P_sprint'), 0)?.colors).toEqual(['#dc2626', '#ffffff', '#dc2626'])
+    expect(figureSpec(player('P_sprint', { kit: { shorts: '#111827', socks: '#facc15' } }), 0)?.colors).toEqual(['#dc2626', '#111827', '#facc15'])
+    expect(showsKit(player('P_sprint'))).toBe(true)
+    expect(showsKit(coach())).toBe(false)
+  })
+
+  it('shows the ball only on request, and always where it belongs to the pose', () => {
+    expect(REAL_FIGURES.filter((f) => f.ball === 'optional')).toHaveLength(15)
+    expect(figureSpec(player('P_schuss'), 0)?.name).toBe('P_schuss_ohne_000')
+    expect(figureSpec(player('P_schuss', { real: { id: 'P_schuss', ball: true } }), 0)?.name).toBe('P_schuss_000')
+    expect(figureSpec(player('K_tw_halten'), 0)?.name).toBe('K_tw_halten_000')
+    // This person has no picture with ball: the wish is kept, the picture stays without.
+    expect(figureSpec(player('F_schuss', { real: { id: 'F_schuss', ball: true } }), 0)?.name).toBe('F_schuss_000')
+  })
+
+  it('changes the person and keeps the pose, never into a goalkeeper', () => {
+    expect(samePose(figure('P_sprint'), 'Spielerin').id).toBe('F_sprint')
+    expect(samePose(figure('F_kopfball'), 'Spieler 2').id).toBe('Q_kopfball')
+    for (const f of REAL_FIGURES.filter((x) => x.id.startsWith('P_'))) for (const who of ['Q', 'F']) expect(figure(who + f.id.slice(1)), f.id).toBeDefined()
+  })
+
+  it('saves and loads ball and kit; an unknown figure is a normal player', () => {
+    const items = [player('P_schuss', { real: { id: 'P_schuss', ball: true }, kit: { shorts: '#111827' } }), player('Z_neu', { id: 'p2' })]
+    const back = parseDrill(serializeDrill({ ...emptyDrill(), scenes: [scene(...items)] })).scenes[0].items
+    expect(back).toEqual(items)
+    expect(realFigureOf(back[1])).toBeUndefined()
+  })
+
+  it('switches the ball in the current scene only', () => {
+    useDrillStore.setState({ scenes: [scene(player('P_schuss')), scene(player('P_passen'))], sceneIndex: 0 })
+    useDrillStore.getState().setRealBall(['p1'], true)
+    expect(useDrillStore.getState().scenes.map((s) => s.items[0].real?.ball)).toEqual([true, undefined])
+  })
+
+  it('counts as goalkeeper and keeps its action in "3D-Figuren" and designs', () => {
+    expect(keeperFromLook(player('K_tw_bereit'))).toBe(true)
+    expect(keeperFromLook(player('P_stehen'))).toBe(false)
+    expect(actFromLook(player('K_tw_hecht'))).toBe('dive')
+    expect(actFromLook(player('F_kopfball'))).toBe('header')
+    expect(actFromLook(player('P_stehen'))).toBeUndefined()
+    expect(goalkeeperIds({ scenes: [scene(player('K_tw_bereit'))] })).toEqual(new Set(['p1']))
   })
 })

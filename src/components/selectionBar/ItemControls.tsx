@@ -170,7 +170,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
         </div>
       )}
 
-      {part === 'main' && ROTATABLE_TYPES.includes(item.type) && (
+      {part === 'main' && !real && ROTATABLE_TYPES.includes(item.type) && (
         <>
           <button
             type="button"

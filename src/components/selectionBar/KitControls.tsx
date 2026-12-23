@@ -27,7 +27,7 @@ export function KitControls({ items, shirt = false }: { items: Item[]; shirt?: b
           <span className="flex -space-x-1">
             {shirt && dot(shirtColor)}
             {dot(common('shorts') === 'mixed' ? '' : common('shorts') || '#ffffff')}
-            {dot(common('socks') === 'mixed' ? '' : common('socks') || '#ffffff')}
+            {dot(common('socks') === 'mixed' ? '' : common('socks') || (items.every((i) => i.real) ? shirtColor : '#ffffff'))}
           </span>
           <span className="hidden sm:inline">Trikot</span>
         </>

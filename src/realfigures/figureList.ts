@@ -1,4 +1,4 @@
-// Rendered ("realistic") figures: coaches, later players and goalkeepers. An item only stores the
+// Rendered ("realistic") figures: coaches, players and goalkeepers. An item only stores the
 // id of its figure (`real`, file version 82); the pictures lie in src/assets/realfigures.
 // Every picture shows one figure from one of eight sides as a sheet of equally wide fields:
 // base picture (clothes in neutral grey, shadow included), one mask per colored garment, and
@@ -41,6 +41,8 @@ export interface RealFigureStyle {
 }
 
 const TRAINER_PACK: FigurePack = { folder: 'trainer', width: 800, height: 920, footX: 400, footY: 781, masks: 1 }
+/** Masks: shirt, shorts, socks */
+const PLAYER_PACK: FigurePack = { folder: 'players', width: 1000, height: 920, footX: 500, footY: 781, masks: 3 }
 
 /** Item units (meters at size 1) per picture pixel: a standing figure is as high as a drawn player figure. */
 export const UNITS_PER_PIXEL = 2.2 / 650
@@ -77,10 +79,76 @@ const TRAINER_ROWS: Row[] = [
   ['C_klemmbrett', 'Klemmbrett', 'Trainerin'],
 ]
 
+const PLAYER_ROWS: Row[] = [
+  ['P_stehen', 'Stehen', 'Spieler'],
+  ['P_traben', 'Traben', 'Spieler'],
+  ['P_sprint', 'Sprint', 'Spieler'],
+  ['P_dribbeln', 'Dribbeln', 'Spieler', 'optional'],
+  ['P_annahme', 'Ballannahme', 'Spieler', 'optional'],
+  ['P_passen', 'Pass', 'Spieler', 'optional'],
+  ['P_ausholen', 'Schuss ausholen', 'Spieler', 'optional'],
+  ['P_schuss', 'Schuss', 'Spieler', 'optional'],
+  ['P_kopfball', 'Kopfball', 'Spieler', 'optional'],
+  ['P_einwurf', 'Einwurf', 'Spieler', 'optional'],
+  ['P_anfordern', 'Ball fordern', 'Spieler'],
+  ['P_abwehr', 'Zweikampf-Haltung', 'Spieler'],
+  ['P_graetsche', 'Grätsche', 'Spieler', 'optional'],
+  ['P_mauer', 'In der Mauer', 'Spieler'],
+  ['P_kniehebe', 'Kniehebelauf', 'Spieler'],
+  ['P_dehnen', 'Dehnen', 'Spieler'],
+  ['P_jubel', 'Jubel', 'Spieler'],
+  ['P_verletzt', 'Verletzt am Boden', 'Spieler'],
+  ['K_tw_bereit', 'Bereit', 'Torwart'],
+  ['K_tw_hecht', 'Hechtsprung', 'Torwart', 'optional'],
+  ['K_tw_fangen', 'Hoher Ball', 'Torwart', 'optional'],
+  ['K_tw_halten', 'Ball gesichert', 'Torwart', 'always'],
+  ['K_tw_abwurf', 'Abwurf', 'Torwart', 'optional'],
+  ['K_tw_flach', 'Flacher Ball', 'Torwart', 'optional'],
+  ['Q_stehen', 'Stehen', 'Spieler 2'],
+  ['Q_traben', 'Traben', 'Spieler 2'],
+  ['Q_sprint', 'Sprint', 'Spieler 2'],
+  ['Q_dribbeln', 'Dribbeln', 'Spieler 2'],
+  ['Q_annahme', 'Ballannahme', 'Spieler 2'],
+  ['Q_passen', 'Pass', 'Spieler 2'],
+  ['Q_ausholen', 'Schuss ausholen', 'Spieler 2'],
+  ['Q_schuss', 'Schuss', 'Spieler 2', 'optional'],
+  ['Q_kopfball', 'Kopfball', 'Spieler 2'],
+  ['Q_einwurf', 'Einwurf', 'Spieler 2'],
+  ['Q_anfordern', 'Ball fordern', 'Spieler 2'],
+  ['Q_abwehr', 'Zweikampf-Haltung', 'Spieler 2'],
+  ['Q_graetsche', 'Grätsche', 'Spieler 2'],
+  ['Q_mauer', 'In der Mauer', 'Spieler 2'],
+  ['Q_kniehebe', 'Kniehebelauf', 'Spieler 2'],
+  ['Q_dehnen', 'Dehnen', 'Spieler 2'],
+  ['Q_jubel', 'Jubel', 'Spieler 2'],
+  ['Q_verletzt', 'Verletzt am Boden', 'Spieler 2'],
+  ['F_stehen', 'Stehen', 'Spielerin'],
+  ['F_traben', 'Traben', 'Spielerin'],
+  ['F_sprint', 'Sprint', 'Spielerin'],
+  ['F_dribbeln', 'Dribbeln', 'Spielerin', 'optional'],
+  ['F_annahme', 'Ballannahme', 'Spielerin'],
+  ['F_passen', 'Pass', 'Spielerin', 'optional'],
+  ['F_ausholen', 'Schuss ausholen', 'Spielerin'],
+  ['F_schuss', 'Schuss', 'Spielerin'],
+  ['F_kopfball', 'Kopfball', 'Spielerin'],
+  ['F_einwurf', 'Einwurf', 'Spielerin'],
+  ['F_anfordern', 'Ball fordern', 'Spielerin'],
+  ['F_abwehr', 'Zweikampf-Haltung', 'Spielerin'],
+  ['F_graetsche', 'Grätsche', 'Spielerin'],
+  ['F_mauer', 'In der Mauer', 'Spielerin'],
+  ['F_kniehebe', 'Kniehebelauf', 'Spielerin'],
+  ['F_dehnen', 'Dehnen', 'Spielerin'],
+  ['F_jubel', 'Jubel', 'Spielerin'],
+  ['F_verletzt', 'Verletzt am Boden', 'Spielerin'],
+]
+
 const figures = (rows: Row[], pack: FigurePack, groupOf: (id: string) => FigureGroup): RealFigure[] =>
   rows.map(([id, name, person, ball]) => ({ id, name, person, group: groupOf(id), pack, ...(ball ? { ball } : {}) }))
 
-export const REAL_FIGURES: RealFigure[] = [...figures(TRAINER_ROWS, TRAINER_PACK, () => 'trainer')]
+export const REAL_FIGURES: RealFigure[] = [
+  ...figures(TRAINER_ROWS, TRAINER_PACK, () => 'trainer'),
+  ...figures(PLAYER_ROWS, PLAYER_PACK, (id) => (id.startsWith('K_') ? 'keeper' : 'player')),
+]
 
 const BY_ID = new Map(REAL_FIGURES.map((f) => [f.id, f]))
 
@@ -123,6 +191,12 @@ export function pictureName(figure: RealFigure, direction: number, ball: boolean
 
 /** Pose part of the id ("P_sprint" → "sprint"), the same for every person. */
 const poseOf = (id: string) => id.slice(id.indexOf('_') + 1)
+
+/** Pose of an item's realistic figure without the person ("sprint"), or undefined. */
+export function realPoseOf(item: { type: ItemType; real?: RealFigureStyle }): string | undefined {
+  const figure = realFigureOf(item)
+  return figure && poseOf(figure.id)
+}
 
 /** The figure of another person of the same group in the same pose, or that person's first pose. */
 export function samePose(figure: RealFigure, person: string): RealFigure {

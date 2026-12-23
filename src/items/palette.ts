@@ -204,7 +204,18 @@ export const REAL_START_ROTATION = 45
 /** Like the drawn figures (referee, player figure) */
 const REAL_START_SIZE = 1.6
 
+/** Start colors of realistic players per person, and of the goalkeeper */
+const REAL_PLAYER_COLORS: Record<string, string> = { Spieler: TEAM_COLORS.red, 'Spieler 2': TEAM_COLORS.blue, Spielerin: TEAM_COLORS.red, Torwart: TEAM_COLORS.keeper }
+
 function realTemplate(figure: RealFigure): ItemTemplate {
+  if (figure.group !== 'trainer') {
+    return {
+      key: `real-${figure.id}`,
+      name: `${figure.name} (${figure.person})`,
+      // Without a number at first; a number or name appears as a small tag below the figure.
+      item: { type: 'player', color: REAL_PLAYER_COLORS[figure.person], label: '', size: REAL_START_SIZE, rotation: REAL_START_ROTATION, real: { id: figure.id } },
+    }
+  }
   return {
     key: `real-${figure.id}`,
     name: `${figure.name} (${figure.person})`,
@@ -427,7 +438,9 @@ export function canHalfColor(item: Pick<Item, 'type' | 'shape' | 'symbol' | 'rea
   return !realFigureOf(item) && item.type === 'player' && (item.shape ?? 'circle') === 'circle' && item.symbol !== 'outline'
 }
 
-export function showsKit(item: Pick<Item, 'type' | 'shape'>): boolean {
+export function showsKit(item: Pick<Item, 'type' | 'shape' | 'real'>): boolean {
+  const real = realFigureOf(item)
+  if (real) return real.group !== 'trainer'
   return item.type === 'player' ? item.shape === 'shirt' : KIT_TYPES.includes(item.type)
 }
 

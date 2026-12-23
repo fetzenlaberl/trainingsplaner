@@ -2,9 +2,11 @@
 // worked on one after the other, at half resolution, and released right after coloring; only the
 // finished, cropped figures stay (a limited number, the longest unused go first).
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { frameAt, totalDuration } from '../animation/interpolate'
+import type { MotionOptions } from '../animation/stepTiming'
 import { viewRotation, type Orientation } from '../field/orientation'
-import type { Item } from '../model/types'
+import type { Item, Scene } from '../model/types'
 import { projectedRotation, type FieldProjector } from '../perspective/upright'
 import { directionIndex, pictureName, realFigureOf, UNITS_PER_PIXEL, type FigurePack } from './figureList'
 import { paintFigure, type PixelBox } from './figurePaint'
@@ -238,13 +240,28 @@ export function usePaintedFigure(spec: FigureSpec | null): PaintedFigure | undef
   return key ? (finished(key) ?? last) : undefined
 }
 
-/** Gets the pictures of all scenes ready, so that poses change without delay while playing. */
-export function usePreloadFigures(scenes: { items: Item[] }[], orientation: Orientation, on = true) {
-  const specs = on ? [...new Map(scenes.flatMap((s) => flatFigureSpecs(s.items, orientation)).map((s) => [s.key, s])).values()].slice(0, MAX_KEPT / 2) : []
-  const keys = specs.map((s) => s.key).join('\n')
+/** Step for looking ahead at the directions figures pass through while playing (ms) */
+const LOOK_AHEAD_MS = 120
+
+/** Pictures of all scenes, then those only seen on the way ("Blickrichtung" turns figures while they run). */
+export function animationFigureSpecs(scenes: Scene[], orientation: Orientation, motion: MotionOptions): FigureSpec[] {
+  if (!scenes.some((s) => s.items.some((i) => realFigureOf(i)))) return []
+  const specs = new Map<string, FigureSpec>()
+  const add = (items: Item[]) => flatFigureSpecs(items, orientation).forEach((s) => specs.set(s.key, s))
+  scenes.forEach((s) => add(s.items))
+  if (motion.face) for (let t = 0; t < totalDuration(scenes); t += LOOK_AHEAD_MS) add(frameAt(scenes, t, motion).items)
+  return [...specs.values()]
+}
+
+/** Gets these pictures ready ahead, so that poses and directions change without delay while playing. */
+export function usePreloadFigures(scenes: Scene[], orientation: Orientation, motion: MotionOptions, on = true) {
+  const { steps, face } = motion
+  const specs = useMemo(
+    () => (on ? animationFigureSpecs(scenes, orientation, { steps, face }).slice(0, MAX_KEPT / 2) : []),
+    [scenes, orientation, steps, face, on],
+  )
   useEffect(() => {
     const running = specs.map(request)
     return () => running.forEach((r) => r.release())
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [keys])
+  }, [specs])
 }

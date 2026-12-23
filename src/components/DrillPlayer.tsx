@@ -41,7 +41,7 @@ export function DrillPlayer({ drill }: { drill: Drill }) {
     return () => cancelAnimationFrame(frame)
   }, [drill, run, length])
 
-  usePreloadFigures(drill.scenes, drill.pitch.orientation)
+  usePreloadFigures(drill.scenes, drill.pitch.orientation, { steps: drill.stepTiming === true, face: drill.faceRun === true })
   const viewport = getViewport(drill.fieldType, drill.pitch.area, drill.pitch.surround)
   const vr = viewRect(viewport, drill.pitch.orientation)
   const scale = size.width > 0 && size.height > 0 ? Math.min(size.width / vr.width, size.height / vr.height) : 0

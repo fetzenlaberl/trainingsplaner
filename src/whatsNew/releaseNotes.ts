@@ -14,6 +14,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     title: 'Realistische Figuren für Übungen',
     items: [
       '🧑‍🏫 Neue Gruppe „Trainer (realistisch)“ in der Seitenleiste: 27 Figuren – Trainer, Masseur, Co-Trainer und Trainerin.',
+      '🏃 Dazu „Spieler (realistisch)“ und „Torwart (realistisch)“ mit 60 Figuren; Trikot, Hose und Stutzen frei färben, Ball im Bild an oder aus.',
       '🔄 Haltung mit Vorschaubildern wählen, in acht Richtungen drehen, Farbe ändern, Schatten ein- oder ausschalten.',
     ],
   },

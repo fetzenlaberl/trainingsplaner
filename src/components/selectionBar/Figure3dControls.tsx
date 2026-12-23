@@ -1,4 +1,4 @@
-import { actFromPose, FIGURE_3D_TYPES, FIGURE_ACTS, FIGURE_LOOKS, figureLookOf, keeperFromPose, type FigureAct } from '../../model/p3'
+import { actFromLook, FIGURE_3D_TYPES, FIGURE_ACTS, FIGURE_LOOKS, figureLookOf, keeperFromLook, type FigureAct } from '../../model/p3'
 import type { Item } from '../../model/types'
 import { useDrillStore } from '../../store/drillStore'
 
@@ -25,9 +25,9 @@ export function Figure3dControls({ items, heading = false }: { items: Item[]; he
   const store = useDrillStore.getState()
   const act = same(figures, (i) => i.p3?.act ?? 'auto')
   // a 2D pose that stands for an action (e.g. "Kopfball") is used while no own action is set
-  const fromPose = act === 'auto' ? same(figures, (i) => actFromPose(i.pose)) : undefined
+  const fromPose = act === 'auto' ? same(figures, (i) => actFromLook(i)) : undefined
   const keeper = same(figures, keeperOf)
-  const keeperByPose = keeper === 'auto' && figures.every((i) => keeperFromPose(i.pose) || /^(tw|tm|gk)$/i.test(i.label || ''))
+  const keeperByPose = keeper === 'auto' && figures.every((i) => keeperFromLook(i) || /^(tw|tm|gk)$/i.test(i.label || ''))
   const look = same(figures, (i) => i.p3?.look)
   const chosenLook = figures.every((i) => i.p3?.look !== undefined)
 

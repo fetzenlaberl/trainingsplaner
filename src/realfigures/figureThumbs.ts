@@ -7,8 +7,8 @@ let thumbs: Record<string, string> | null = null
 let loading: Promise<Record<string, string>> | null = null
 
 async function load(): Promise<Record<string, string>> {
-  const trainer = await import('../assets/realfigures/thumbs-trainer.json')
-  return { ...trainer.default }
+  const [trainer, players] = await Promise.all([import('../assets/realfigures/thumbs-trainer.json'), import('../assets/realfigures/thumbs-players.json')])
+  return { ...trainer.default, ...players.default }
 }
 
 /** The preview pictures; empty while they are loading. */

@@ -2,6 +2,7 @@
 // contents are the same as in the standalone 3D planner, so its files open without loss.
 // Everything is optional; loading keeps only valid values and never writes an empty `p3`.
 
+import { realFigureOf, realPoseOf, type RealFigureStyle } from '../realfigures/figureList'
 import type { FigurePose, ItemType } from './types'
 
 /** Item types shown as human figures in "3D-Figuren". */
@@ -123,6 +124,21 @@ export function actFromPose(pose: FigurePose | undefined): FigureAct | undefined
 /** Goalkeeper poses count as goalkeeper (only when the item has no own setting). */
 export function keeperFromPose(pose: FigurePose | undefined): boolean {
   return pose === 'keeper' || pose === 'keeperDive' || pose === 'keeperCatch' || pose === 'keeperThrow'
+}
+
+const REAL_ACTS: Record<string, FigureAct> = { kopfball: 'header', anfordern: 'demand', graetsche: 'slide', tw_hecht: 'dive', jubel: 'cheer' }
+
+type Posed = { type: ItemType; pose?: FigurePose; real?: RealFigureStyle }
+
+/** Action shown by the 2D look of an item: pose of a drawn or of a realistic player. */
+export function actFromLook(item: Posed): FigureAct | undefined {
+  const pose = item.type === 'player' ? realPoseOf(item) : undefined
+  return pose ? REAL_ACTS[pose] : actFromPose(item.pose)
+}
+
+/** The 2D look shows a goalkeeper. */
+export function keeperFromLook(item: Posed): boolean {
+  return realFigureOf(item)?.group === 'keeper' || keeperFromPose(item.pose)
 }
 
 const idHash = (s: string) => {

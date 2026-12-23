@@ -5,7 +5,7 @@ import { FigureThumb } from '../FigureThumb'
 import { Popover, PopoverSection } from '../Popover'
 import { buttonClass, toggleButtonClass } from '../ui'
 
-/** Realistic figures (one or several): pose with preview pictures, person, direction and shadow. */
+/** Realistic figures (one or several): pose with preview pictures, person, direction, ball and shadow. */
 export function RealFigureControls({ items }: { items: Item[] }) {
   const setPose = useDrillStore((s) => s.setRealPose)
   const setPerson = useDrillStore((s) => s.setRealPerson)
@@ -19,6 +19,10 @@ export function RealFigureControls({ items }: { items: Item[] }) {
   const person = figures.every((f) => f.person === first.person) ? first.person : undefined
   const pose = figures.every((f) => f.id === first.id) ? first.id : undefined
   const persons = personsOf(first.group)
+  // Only poses that exist with and without ball have the choice.
+  const balls = items.filter((i) => realFigureOf(i)?.ball === 'optional')
+  const ball = balls.length > 0 && balls.every((i) => i.real?.ball === true)
+  const setBall = useDrillStore.getState().setRealBall
   const shadow = items.every((i) => i.real?.noShadow !== true)
 
   return (
@@ -65,6 +69,11 @@ export function RealFigureControls({ items }: { items: Item[] }) {
       <button type="button" className={buttonClass} title="Um 45° im Uhrzeigersinn drehen" aria-label="Um 45° im Uhrzeigersinn drehen" onClick={() => turn(ids, 1)}>
         ⟳
       </button>
+      {balls.length > 0 && (
+        <button type="button" aria-pressed={ball} className={toggleButtonClass(ball)} title="Ball der Haltung mitzeichnen (gilt für diese Szene); aus, wenn die Übung einen eigenen Ball hat" onClick={() => setBall(balls.map((i) => i.id), !ball)}>
+          Ball im Bild
+        </button>
+      )}
       <button type="button" aria-pressed={shadow} className={toggleButtonClass(shadow)} title="Schatten der Figur ein- oder ausschalten" onClick={() => setShadow(ids, !shadow)}>
         Schatten
       </button>

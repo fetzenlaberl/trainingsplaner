@@ -7,7 +7,7 @@
 // still flies into the net); the timeline itself ends at T[n-1].
 
 import type { Item, Line, Scene } from '../model/types'
-import { actFromPose, FIGURE_3D_TYPES, keeperFromPose, type ItemP3 } from '../model/p3'
+import { actFromLook, FIGURE_3D_TYPES, keeperFromLook, type ItemP3 } from '../model/p3'
 
 const HZ = 30
 /** Seconds of motion after the last scene (only when there are at least two scenes). */
@@ -38,9 +38,9 @@ export const sm = (a: number, b: number, x: number) => {
 
 export const isFig = (i: Pick<Item, 'type'>) => FIGURE_3D_TYPES.has(i.type)
 export const isGk = (i: MotionItem) =>
-  i.p3 && i.p3.gk !== undefined ? !!i.p3.gk : keeperFromPose(i.pose) || /^(tw|tm|gk)$/i.test(i.label || '')
+  i.p3 && i.p3.gk !== undefined ? !!i.p3.gk : keeperFromLook(i) || /^(tw|tm|gk)$/i.test(i.label || '')
 /** Action of the figure in this scene: its own, or the one its 2D pose stands for (header, demand, tackle, keeper dive). */
-export const actOf = (i: MotionItem): string | undefined => i.p3?.act ?? actFromPose(i.pose)
+export const actOf = (i: MotionItem): string | undefined => i.p3?.act ?? actFromLook(i)
 
 export function lerpAng(a: number, b: number, t: number) {
   const d = ((((b - a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI
