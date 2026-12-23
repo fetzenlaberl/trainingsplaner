@@ -8,6 +8,7 @@ import { usePlaybackStore } from '../store/playbackStore'
 import { useToolStore } from '../store/toolStore'
 import { CollapseButton } from './CollapseControls'
 import { ItemPreview } from './ItemPreview'
+import { FigureThumb } from './FigureThumb'
 import { SquadPanel } from './SquadPanel'
 import { GroupDots, GroupPanel } from './GroupPanel'
 import { facingCentre, formationFacing, groupPositions, groupTemplate, type GroupSettings } from '../items/groupShapes'
@@ -168,7 +169,10 @@ export function ItemSidebar({ dropTargetRef }: ItemSidebarProps) {
       }
       let id: string
       if (dragged.kind === 'item') {
-        id = addItem(withRememberedStyle(dragged.template), pos.x, pos.y)
+        const item = withRememberedStyle(dragged.template)
+        // A realistic figure looks to the viewer as in its preview, also on an upright pitch.
+        const turned = item.real ? { ...item, rotation: ((item.rotation ?? 0) - (dropTargetRef.current?.rotation ?? 0) + 360) % 360 } : item
+        id = addItem(turned, pos.x, pos.y)
         noteOrigin(id, dragged.template.key)
       } else {
         id = addZone(dragged.template, pos.x, pos.y)
@@ -272,11 +276,15 @@ export function ItemSidebar({ dropTargetRef }: ItemSidebarProps) {
                             onPointerDown={(e) => startDrag(e, { kind: 'item', template })}
                             className="flex w-20 cursor-grab touch-pan-x md:touch-pan-y flex-col items-center gap-1 rounded-md p-1 text-center text-[11px] leading-tight wrap-anywhere text-slate-300 select-none hover:bg-slate-800 md:w-full"
                           >
-                            <span className="pointer-events-none flex h-10 items-center justify-center">
-                              <ItemPreview
-                                item={template.item}
-                                scale={ICON_SIZE_PX / (ITEM_EXTENT[template.item.type] * (template.item.size ?? 1))}
-                              />
+                            <span className={`pointer-events-none flex items-center justify-center ${template.item.real ? 'h-16' : 'h-10'}`}>
+                              {template.item.real ? (
+                                <FigureThumb id={template.item.real.id} className="h-16 w-15" />
+                              ) : (
+                                <ItemPreview
+                                  item={template.item}
+                                  scale={ICON_SIZE_PX / (ITEM_EXTENT[template.item.type] * (template.item.size ?? 1))}
+                                />
+                              )}
                             </span>
                             {breakable(template.name)}
                           </button>
@@ -316,7 +324,9 @@ export function ItemSidebar({ dropTargetRef }: ItemSidebarProps) {
           style={{ left: drag.clientX, top: drag.clientY, rotate: `${drag.rotation}deg` }}
         >
           {drag.dragged.kind === 'item' ? (
-            <ItemPreview item={withRememberedStyle(drag.dragged.template)} scale={drag.scale} />
+            <div style={{ rotate: drag.dragged.template.item.real ? `${-drag.rotation}deg` : undefined }}>
+              <ItemPreview item={withRememberedStyle(drag.dragged.template)} scale={drag.scale} />
+            </div>
           ) : drag.dragged.kind === 'group' ? (
             // Places are worked out on the screen already: shown without the field's turn.
             <div style={{ rotate: `${-drag.rotation}deg` }}>

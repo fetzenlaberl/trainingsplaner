@@ -10,7 +10,9 @@ import { shadeColor } from '../items/colors'
 const DISC_HALO = 1.45
 import type { Rect as ViewRect } from '../field/dimensions'
 import { clampToRect } from '../field/layout'
-import { ITEM_EXTENT, ROTATABLE_TYPES } from '../items/palette'
+import { canRotate, ITEM_EXTENT } from '../items/palette'
+import { inDepthOrder, realFigureOf } from '../realfigures/figureList'
+import { RealFigureFrame } from './RealFigureShape'
 import { ballLiftScale } from '../lines/ballHeight'
 import { ViewRotationContext } from './viewRotationContext'
 import type { Item } from '../model/types'
@@ -70,7 +72,8 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
 
   return (
     <Group listening={interactive}>
-      {items.map((item) => {
+      {inDepthOrder(items, -upright).map((item) => {
+        const real = realFigureOf(item) !== undefined
         const selected = interactive && selectedIds.includes(item.id)
         const extent = ITEM_EXTENT[item.type] * item.size
         const openQuickMenu = (x: number, y: number) => {
@@ -126,7 +129,9 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
               moveItem(item.id, pos.x, pos.y, useFollowStore.getState().on && !e.evt.altKey)
             }}
           >
-            {item.type === 'text' ? (
+            {real ? (
+              <RealFigureFrame item={item} scale={scale} minSize={2 * MIN_HIT_RADIUS_PX} selected={selected} selection={selection} />
+            ) : item.type === 'text' ? (
               <TextFrame item={item} size={item.size} rotation={item.rotation + upright} scale={scale} selected={selected} selection={selection} />
             ) : item.type === 'image' || item.type === 'crest' ? (
               <PictureFrame item={item} type={item.type} rotation={item.rotation + upright} scale={scale} selected={selected} selection={selection} />
@@ -136,7 +141,7 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
               fill="transparent"
             />
             )}
-            {selected && item.type !== 'text' && item.type !== 'image' && item.type !== 'crest' && (
+            {selected && !real && item.type !== 'text' && item.type !== 'image' && item.type !== 'crest' && (
               <Circle
                 radius={extent / 2 + (selection.dashed ? 0.3 : 0.45)}
                 stroke={selection.color}
@@ -180,6 +185,7 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
                 shape={item.shape}
                 facing={item.facing}
                 pose={item.pose}
+                real={item.real}
                 box={item.box}
                 lean={item.lean}
                 view={item.view}
@@ -215,7 +221,7 @@ export function FieldItems({ items, viewport, scale, interactive }: FieldItemsPr
       {selectedItem &&
         !selectedItem.locked &&
         draggingId !== selectedItem.id &&
-        ROTATABLE_TYPES.includes(selectedItem.type) && (
+        canRotate(selectedItem) && (
           <RotationHandle item={selectedItem} scale={scale} />
         )}
       {selectedItem && !selectedItem.locked && draggingId !== selectedItem.id && selectedItem.type === 'textbox' && (
@@ -264,9 +270,9 @@ function RotationHandle({ item, scale }: { item: Item; scale: number }) {
           beforeRef.current = snapshot()
         }}
         onDragMove={(e) => {
-          const angle = snapAngle(
-            (Math.atan2(e.target.y() - item.y, e.target.x() - item.x) * 180) / Math.PI,
-          )
+          const free = (Math.atan2(e.target.y() - item.y, e.target.x() - item.x) * 180) / Math.PI
+          // Realistic figures have eight sides.
+          const angle = realFigureOf(item) ? Math.round(free / 45) * 45 : snapAngle(free)
           const a = (angle * Math.PI) / 180
           e.target.position({ x: item.x + Math.cos(a) * distance, y: item.y + Math.sin(a) * distance })
           setItemRotation(item.id, angle)

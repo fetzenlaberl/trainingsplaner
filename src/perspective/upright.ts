@@ -6,6 +6,7 @@
 import type { Rect } from '../field/dimensions'
 import { toView, viewRect, type Orientation } from '../field/orientation'
 import type { Item, ItemType } from '../model/types'
+import { realFigureOf, type RealFigureStyle } from '../realfigures/figureList'
 import { cameraDistance, type FitArea, fitProjected, projectPointScaled, type Point2 } from './perspective'
 
 /** Items that stand upright in the perspective view; all others lie on the ground. */
@@ -57,13 +58,14 @@ export function canLieOnGrass(type: ItemType): boolean {
 }
 
 /** A player disc lying on the grass: drawn above lines like other items, but flat in 3D. */
-export function isLyingDisc(item: { type: ItemType; flat?: boolean }): boolean {
-  return item.flat === true && DISC_TYPES.includes(item.type)
+export function isLyingDisc(item: { type: ItemType; flat?: boolean; real?: RealFigureStyle }): boolean {
+  return !realFigureOf(item) && item.flat === true && DISC_TYPES.includes(item.type)
 }
 
 /** Stands upright in the 3D view; texts, pictures, crests and discs on the grass lie flat. */
-export function isStanding(item: ItemType | { type: ItemType; textFlat?: boolean; flat?: boolean }): boolean {
+export function isStanding(item: ItemType | { type: ItemType; textFlat?: boolean; flat?: boolean; real?: RealFigureStyle }): boolean {
   if (typeof item === 'string') return STANDING_TYPES.includes(item)
+  if (realFigureOf(item)) return true
   return STANDING_TYPES.includes(item.type) && !isOnGrass(item) && !(item.flat === true && LYING_TYPES.includes(item.type))
 }
 

@@ -4,6 +4,8 @@ import { Layer, Stage } from 'react-konva'
 import { BoardPageShapes } from '../components/board/BoardPageShapes'
 import { downloadBlob } from '../export/download'
 import { preloadImages } from '../import/imageCache'
+import { pageFields } from './pageGeometry'
+import { flatFigureSpecs, holdFigures } from '../realfigures/figureImages'
 import { pageSize, type BoardPage, type Notebook } from './board'
 
 /** Draws a page off screen into a canvas `pixelWidth` wide (the height follows the page). */
@@ -17,6 +19,8 @@ export async function renderBoardPage(page: BoardPage, pixelWidth: number): Prom
   document.body.appendChild(container)
   const root = createRoot(container)
   if (page.background.kind === 'image') await preloadImages([page.background.src])
+  // Realistic figures of drills on the page
+  const release = await holdFigures(pageFields(page).flatMap((f) => flatFigureSpecs(f.scene?.items ?? [], f.pitch.orientation)))
   try {
     const stage = await new Promise<Konva.Stage>((resolve) => {
       root.render(
@@ -32,6 +36,7 @@ export async function renderBoardPage(page: BoardPage, pixelWidth: number): Prom
     await new Promise((resolve) => requestAnimationFrame(resolve))
     return stage.toCanvas({ pixelRatio: ratio })
   } finally {
+    release()
     root.unmount()
     container.remove()
   }

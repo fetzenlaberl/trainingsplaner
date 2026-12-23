@@ -12,7 +12,7 @@ const ROUND: readonly ItemType[] = ['ball', 'medicineBall']
 export const TILT_TYPES: readonly ItemType[] = STANDING_TYPES.filter((t) => !ROUND.includes(t))
 
 /** Stands in 3D and is of a type that can lean (texts on the grass already lie flat). */
-export function canTilt(item: Pick<Item, 'type'> & { textFlat?: boolean; flat?: boolean }): boolean {
+export function canTilt(item: Pick<Item, 'type' | 'real'> & { textFlat?: boolean; flat?: boolean }): boolean {
   return TILT_TYPES.includes(item.type) && isStanding(item)
 }
 
@@ -20,9 +20,9 @@ export function canTilt(item: Pick<Item, 'type'> & { textFlat?: boolean; flat?: 
 export const LABEL_TILT_TYPES: readonly ItemType[] = ['player', 'figure', 'coach', 'referee', 'assistant', 'refereeFigure', 'assistantFigure']
 
 /** Name and number of this item can lean in 3D. */
-export function canLabelTilt(item: Pick<Item, 'type'> & { flat?: boolean }): boolean {
+export function canLabelTilt(item: Pick<Item, 'type' | 'real'> & { flat?: boolean }): boolean {
   // A disc lying on the grass has its number lying with it.
-  return LABEL_TILT_TYPES.includes(item.type) && !isLyingDisc({ type: item.type, flat: item.flat })
+  return LABEL_TILT_TYPES.includes(item.type) && !isLyingDisc(item)
 }
 
 /** Quick choices of the "⟋ Neigen" panel. */

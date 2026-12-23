@@ -1,6 +1,8 @@
 import { LINE_COLORS } from '../../lines/styles'
 import { COLORABLE_TYPES, ITEM_SIZE_STEP, PLAYER_COLORS, RIM_TYPES, showsKit, SYMBOL_TYPES } from '../../items/palette'
 import type { Item, Line } from '../../model/types'
+import { realFigureOf } from '../../realfigures/figureList'
+import { RealFigureControls } from './RealFigureControls'
 import { currentScene, findElement, isLine, isZone, useDrillStore } from '../../store/drillStore'
 import { hasBallHeight } from '../../lines/ballHeight'
 import { BallHeightPicker } from '../BallHeightPicker'
@@ -58,19 +60,21 @@ export function MultiControls() {
   // Objects and lines have an own opacity; zones have their fill opacity instead.
   const alphaTargets = elements
   // Same look settings as "Mehr" for a single object, each for the objects that have it.
-  const players = items.filter((i) => i.type === 'player')
-  const symbols = items.filter((i) => SYMBOL_TYPES.includes(i.type))
+  const realItems = items.filter((i) => realFigureOf(i))
+  const symbolItems = items.filter((i) => !realFigureOf(i))
+  const players = symbolItems.filter((i) => i.type === 'player')
+  const symbols = symbolItems.filter((i) => SYMBOL_TYPES.includes(i.type))
   const figures = items.filter((i) => i.type === 'figure')
   const people = items.filter((i) => i.type === 'player' || i.type === 'figure')
   const arrows = players.filter((i) => i.shape !== 'shirt' && i.shape !== 'badge')
   // Border color only where a border is drawn ("with border").
-  const rims = items.filter((i) => RIM_TYPES.includes(i.type) && i.symbol === undefined)
+  const rims = symbolItems.filter((i) => RIM_TYPES.includes(i.type) && i.symbol === undefined)
   const setLook = useDrillStore((s) => s.setItemsLook)
   const ids = (list: Item[]) => list.map((i) => i.id)
   const monoItems = items.filter((i) => canBeMono(i.type))
   const typeItems = items.filter((i) => canTypeIn(i.type))
   const tiltItems = items.filter((i) => canTilt(i) || canLabelTilt(i))
-  const grassItems = items.filter((i) => canLieOnGrass(i.type))
+  const grassItems = symbolItems.filter((i) => canLieOnGrass(i.type))
   const spotItems = items.filter((i) => SPOT_TYPES.includes(i.type))
   const view3d = useDrillStore((s) => s.camera.on)
 
@@ -111,6 +115,7 @@ export function MultiControls() {
       )}
       {typeLines.length > 0 && <LineTypeSelect lines={typeLines} />}
       {numberedLines.length > 0 && <StepLookPopover lines={numberedLines} />}
+      {realItems.length > 0 && <RealFigureControls items={realItems} />}
       {items.some(showsKit) && <KitControls items={items.filter(showsKit)} />}
       {players.some((i) => i.shape === 'badge') && <BadgeControls items={players.filter((i) => i.shape === 'badge')} />}
       {items.some(canHalfColor) && <HalfColorControls items={items.filter(canHalfColor)} />}

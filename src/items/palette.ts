@@ -1,9 +1,10 @@
 import { NEON_COLORS } from '../lines/styles'
 import { BALL_LOOK_STYLES } from './ballLooks'
 import type { FigurePose, Item, ItemType, PlayerShape } from '../model/types'
+import { REAL_FIGURES, realFigureOf, type RealFigure } from '../realfigures/figureList'
 
 export type NewItem = Pick<Item, 'type' | 'color'> &
-  Partial<Pick<Item, 'label' | 'rotation' | 'size' | 'shape' | 'name' | 'highlight' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'flat' | 'position'>>
+  Partial<Pick<Item, 'label' | 'rotation' | 'size' | 'shape' | 'name' | 'highlight' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'flat' | 'position' | 'real'>>
 
 export const PLAYER_SHAPES: PlayerShape[] = ['circle', 'triangle', 'cross', 'shirt', 'badge']
 
@@ -196,6 +197,21 @@ export const POSITION_BADGES: { label: string; name: string }[] = [
 export const POSITION_BADGE_COLOR = '#1d4ed8'
 export const POSITION_BADGE_KEEPER_COLOR = '#facc15'
 
+/** Jacket of a new realistic coach */
+const REAL_TRAINER_COLOR = '#1f4fa8'
+/** A new realistic figure looks to the front right of the screen, like its preview picture. */
+export const REAL_START_ROTATION = 45
+/** Like the drawn figures (referee, player figure) */
+const REAL_START_SIZE = 1.6
+
+function realTemplate(figure: RealFigure): ItemTemplate {
+  return {
+    key: `real-${figure.id}`,
+    name: `${figure.name} (${figure.person})`,
+    item: { type: 'coach', color: REAL_TRAINER_COLOR, label: '', size: REAL_START_SIZE, rotation: REAL_START_ROTATION, real: { id: figure.id } },
+  }
+}
+
 export const ITEM_TEMPLATES: ItemTemplate[] = [
   ...POSITION_BADGES.map(({ label, name }) => ({
     key: `pos-${label}`,
@@ -307,6 +323,7 @@ export const ITEM_TEMPLATES: ItemTemplate[] = [
   },
   // Empty crest: the picture is chosen right after dropping it (picture id in the label).
   { key: 'crest', name: 'Wappen', item: { type: 'crest', color: '#ffffff', label: '' } },
+  ...REAL_FIGURES.map(realTemplate),
 ]
 
 /** Approximate size of each item type in meters (used for previews and hit areas). */
@@ -406,8 +423,8 @@ export const KIT_TYPES: ItemType[] = ['player', 'figure', 'refereeFigure', 'assi
 
 /** True if the item shows the shorts and socks: figures always, players as jersey. */
 /** Round player symbols that can get a second color (`kit.half`). */
-export function canHalfColor(item: Pick<Item, 'type' | 'shape' | 'symbol'>): boolean {
-  return item.type === 'player' && (item.shape ?? 'circle') === 'circle' && item.symbol !== 'outline'
+export function canHalfColor(item: Pick<Item, 'type' | 'shape' | 'symbol' | 'real'>): boolean {
+  return !realFigureOf(item) && item.type === 'player' && (item.shape ?? 'circle') === 'circle' && item.symbol !== 'outline'
 }
 
 export function showsKit(item: Pick<Item, 'type' | 'shape'>): boolean {
@@ -441,6 +458,11 @@ export const ROTATABLE_TYPES: ItemType[] = [
   'text',
   'textbox',
 ]
+
+/** Rotation is visible: also for realistic coaches, who look into a direction. */
+export function canRotate(item: Pick<Item, 'type' | 'real'>): boolean {
+  return ROTATABLE_TYPES.includes(item.type) || realFigureOf(item) !== undefined
+}
 
 /** Background colors for text boxes. */
 export const TEXTBOX_COLORS: { value: string; name: string }[] = [

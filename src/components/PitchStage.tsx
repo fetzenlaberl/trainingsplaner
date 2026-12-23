@@ -18,6 +18,7 @@ import { frameAt } from '../animation/interpolate'
 import { ghostsFor, trailsFor } from '../animation/ghosts'
 import { snapToItem } from '../model/snap'
 import { ITEM_EXTENT } from '../items/palette'
+import { usePreloadFigures } from '../realfigures/figureImages'
 import { MIN_HIT_RADIUS_PX } from './FieldItems'
 import { useGhostStore } from '../store/ghostStore'
 import { currentScene, selectZones, useDrillStore } from '../store/drillStore'
@@ -285,6 +286,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const drawing = tool !== 'select' && !animating
   const stepTiming = useDrillStore((s) => s.stepTiming)
   const faceRun = useDrillStore((s) => s.faceRun)
+  usePreloadFigures(scenes, pitch.orientation, perspective === null)
   const frame = animating ? frameAt(scenes, time, { steps: stepTiming, face: faceRun }) : null
   const items = frame ? frame.items : scenes[sceneIndex].items
   const lines = frame ? frame.lines : scenes[sceneIndex].lines

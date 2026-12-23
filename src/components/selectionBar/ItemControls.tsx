@@ -17,6 +17,8 @@ import {
   TEXTBOX_COLORS,
 } from '../../items/palette'
 import type { Item } from '../../model/types'
+import { realFigureOf } from '../../realfigures/figureList'
+import { RealFigureControls } from './RealFigureControls'
 import { useDrillStore } from '../../store/drillStore'
 import { useToolStore } from '../../store/toolStore'
 import { LabelInput } from '../controls'
@@ -52,6 +54,8 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
   const setItemFacing = useDrillStore((s) => s.setItemFacing)
   const setItemColor = useDrillStore((s) => s.setItemColor)
   const view3d = useDrillStore((s) => s.camera.on)
+  // A realistic figure is a picture: form, border and the like of the symbol do not apply.
+  const real = realFigureOf(item) !== undefined
 
   return (
     <>
@@ -93,6 +97,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
         </button>
       )}
 
+      {part === 'main' && real && <RealFigureControls items={[item]} />}
       {part === 'main' && item.type === 'ball' && (
         <ColorPopover label="Ball" colors={BALL_STYLES} value={item.color} onSelect={(color) => setItemColor(item.id, color)} />
       )}
@@ -106,18 +111,18 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
         />
       )}
       {part === 'main' && showsKit(item) && <KitControls items={[item]} shirt={COLORABLE_TYPES.includes(item.type)} />}
-      {part === 'main' && item.type === 'player' && item.shape === 'badge' && <BadgeControls items={[item]} />}
+      {part === 'main' && !real && item.type === 'player' && item.shape === 'badge' && <BadgeControls items={[item]} />}
       {part === 'main' && canHalfColor(item) && <HalfColorControls items={[item]} />}
 
       {part === 'more' && canTypeIn(item.type) && <TypeInButton ids={[item.id]} on={item.typeIn === true} />}
       {part === 'more' && canBeMono(item.type) && <MonoButton ids={[item.id]} on={item.mono === true} />}
-      {part === 'more' && item.type === 'player' && <ShapePicker value={item.shape} onChange={(shape) => setItemShape(item.id, shape)} />}
+      {part === 'more' && !real && item.type === 'player' && <ShapePicker value={item.shape} onChange={(shape) => setItemShape(item.id, shape)} />}
 
-      {part === 'more' && SYMBOL_TYPES.includes(item.type) && (
+      {part === 'more' && !real && SYMBOL_TYPES.includes(item.type) && (
         <SymbolPicker value={item.symbol ?? null} onChange={(symbol) => useDrillStore.getState().setSymbolStyle(item.id, symbol)} />
       )}
 
-      {part === 'more' && RIM_TYPES.includes(item.type) && item.symbol === undefined && (
+      {part === 'more' && !real && RIM_TYPES.includes(item.type) && item.symbol === undefined && (
         <RimPicker value={item.rim ?? ''} onChange={(rim) => useDrillStore.getState().setItemsRim([item.id], rim)} />
       )}
 
@@ -248,7 +253,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
           onChange={(label) => setItemLabel(item.id, label)}
         />
       )}
-      {part === 'main' && canLieOnGrass(item.type) && <GrassButton items={[item]} />}
+      {part === 'main' && !real && canLieOnGrass(item.type) && <GrassButton items={[item]} />}
       {part === 'main' && item.type === 'text' && <TextLookControls item={item} />}
       {/* Leaning only shows in 3D: in the bar while the 3D view is on, otherwise under "Mehr". */}
       {part === (view3d ? 'main' : 'more') && (canTilt(item) || canLabelTilt(item)) && <TiltPopover items={[item]} />}
@@ -268,7 +273,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
           <HighlightButton on={item.highlight} onChange={(on) => setItemHighlight(item.id, on)} />
           <GlowColorPicker value={item.glowColor ?? ''} onChange={(color) => useDrillStore.getState().setItemsGlowColor([item.id], color)} />
           <GlowLookPicker style={item.glowStyle} size={item.glowSize} shade={item.glowShade} onChange={(look) => useDrillStore.getState().setItemsGlowLook([item.id], look)} />
-          {item.type === 'player' && item.shape !== 'shirt' && item.shape !== 'badge' && (
+          {!real && item.type === 'player' && item.shape !== 'shirt' && item.shape !== 'badge' && (
             <FacingButton on={item.facing !== false} onChange={(on) => setItemFacing(item.id, on)} />
           )}
         </>

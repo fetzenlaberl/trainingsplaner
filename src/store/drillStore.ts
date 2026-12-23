@@ -1,6 +1,7 @@
 import type { TextBoxStyle } from '../items/textBoxStyle'
 import type { Camera3d, FigureAct } from '../model/p3'
 import { figure3dActions } from './figure3dActions'
+import { realFigureActions } from './realFigureActions'
 import type { DrillSections, SectionKey } from '../model/drillSections'
 import { create } from 'zustand'
 import type { FieldArea, FieldType } from '../field/dimensions'
@@ -232,6 +233,16 @@ export interface DrillState extends DrillContent {
   setItemPose: (id: string, pose: FigurePose) => void
   /** 3D action of figures in the current scene ('auto' removes it) */
   setFiguresAct: (ids: string[], act: FigureAct) => void
+  /** Realistic figures: pose in the current scene (id of the figure) */
+  setRealPose: (ids: string[], id: string) => void
+  /** Realistic figures: another person in all scenes, every scene keeps its pose */
+  setRealPerson: (ids: string[], person: string) => void
+  /** Realistic figures: shadow on or off in all scenes */
+  setRealShadow: (ids: string[], on: boolean) => void
+  /** Realistic figures: ball of the pose shown or not (current scene) */
+  setRealBall: (ids: string[], on: boolean) => void
+  /** Realistic figures: turn to the next of the eight sides (current scene) */
+  turnRealFigures: (ids: string[], step: 1 | -1) => void
   /** Goalkeeper in 3D in all scenes (undefined = from the label) */
   setFiguresKeeper: (ids: string[], gk: boolean | undefined) => void
   /** Figure look in all scenes: a number 0–11, a function per item, or undefined = picked from the id */
@@ -382,6 +393,7 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
   ...arrangeActions(set),
   ...propertyActions(set, get),
   ...figure3dActions(set),
+  ...realFigureActions(set),
 
   loadDrill: (drill) => rawSet(stateFromDrill(drill)),
   newDrill: () => rawSet({ ...stateFromDrill(emptyDrill()), changedAt: todayIso() }),

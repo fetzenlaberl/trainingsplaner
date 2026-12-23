@@ -1,3 +1,4 @@
+import { realFigureOf } from '../realfigures/figureList'
 import { linePath } from '../lines/arc'
 import { distance, pointAtDistance, polylineLength } from '../lines/geometry'
 import type { Item, Line, Scene, Zone } from '../model/types'
@@ -101,7 +102,8 @@ function flightHeight(path: Line, t: number): number {
 
 /** Rotation of an item; with "Blickrichtung" a moving player looks where he runs. */
 function facing(item: Item, target: Item, path: Line | undefined, p: number, at: { x: number; y: number }, face: boolean): number {
-  const own = lerpAngle(item.rotation, target.rotation, p)
+  // A realistic figure has only eight sides: it turns when the next scene is reached.
+  const own = realFigureOf(item) ? item.rotation : lerpAngle(item.rotation, target.rotation, p)
   const weight = face && shouldFace(item, target) ? faceWeight(p) : 0
   if (weight === 0) return own
   // Direction of the way at this moment: a little further along it.

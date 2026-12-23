@@ -83,6 +83,12 @@ export default defineConfig({
             options: { cacheName: 'pdf-reader', expiration: { maxEntries: 6 } },
           },
           {
+            // Realistic figures (src/assets/realfigures): each picture when it is first used
+            urlPattern: /\/[A-Z]_[a-z0-9_]+_\d{3}-[^/]*\.webp$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'real-figures', expiration: { maxEntries: 500, purgeOnQuotaError: true } },
+          },
+          {
             // "3D-Figuren": three.js chunk, figure model and turf pictures (src/stage3d/assets)
             urlPattern: /\/(figuresStage-[^/]*\.js|(figures|skin|cloth|grass|grassn|tree0|tree1)-[^/]*\.(bin|jpg|webp))$/,
             handler: 'CacheFirst',

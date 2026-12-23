@@ -16,6 +16,8 @@ import { displayColor, isLightPitch, ON_WHITE_PITCH_COLOR } from '../field/pitch
 import { contrastTextColor, outlineTextColor } from '../items/colors'
 import { AGILITY_SQUARE } from '../items/palette'
 import { MINIGOAL } from '../items/equipment'
+import { realFigureOf } from '../realfigures/figureList'
+import { RealFigureShape } from './RealFigureShape'
 import {
   DiscShape,
   DummyShape,
@@ -81,7 +83,7 @@ const GOAL_DEPTH = 2
 const NAME_FONT_SIZE = 0.8
 const GLOW_COLOR = '#fde047'
 
-type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'position' | 'badgeText' | 'glowColor' | 'glowStyle' | 'glowSize' | 'glowShade' | 'textGlow' | 'textOutline' | 'textThin' | 'textFamily' | 'textItalic' | 'textCaps' | 'textSpacing' | 'textAlign' | 'textLineHeight' | 'textBand' | 'textBandAlpha' | 'mono'> & {
+type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' | 'facing' | 'pose' | 'real' | 'box' | 'lean' | 'view' | 'symbol' | 'kit' | 'rim' | 'position' | 'badgeText' | 'glowColor' | 'glowStyle' | 'glowSize' | 'glowShade' | 'textGlow' | 'textOutline' | 'textThin' | 'textFamily' | 'textItalic' | 'textCaps' | 'textSpacing' | 'textAlign' | 'textLineHeight' | 'textBand' | 'textBandAlpha' | 'mono'> & {
   /** Player name tag (empty = none) */
   name?: string
   /** Highlight ring strength 0..1 */
@@ -91,7 +93,7 @@ type ShapeProps = Pick<Item, 'type' | 'color' | 'label' | 'rotation' | 'shape' |
 }
 
 /** Draws an item centered at (0, 0) in meter units. */
-export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, box, lean, view, symbol, kit, rim, position, badgeText, glowColor, glowStyle, glowSize, glowShade, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing, textAlign, textLineHeight, textBand, textBandAlpha, mono, typed }: ShapeProps) {
+export function ItemShape({ type, color, label, rotation, shape, facing = true, name = '', glow = 0, pose, real, box, lean, view, symbol, kit, rim, position, badgeText, glowColor, glowStyle, glowSize, glowShade, textGlow, textOutline, textThin, textFamily, textItalic, textCaps, textSpacing, textAlign, textLineHeight, textBand, textBandAlpha, mono, typed }: ShapeProps) {
   // Black and white: every color of the item as a grey of the same brightness.
   if (mono) {
     color = toGray(color)
@@ -103,6 +105,34 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
   const pitchColor = useContext(PitchColorContext)
   const upright = -useContext(ViewRotationContext)
   const onWhite = isLightPitch(pitchColor)
+  if (real && realFigureOf({ type, real })) {
+    const tag = [label, name].filter(Boolean).join(' ')
+    return (
+      <Group>
+        {glow > 0 && (
+          // Lying on the grass around the feet
+          <Group rotation={upright}>
+            <Group scaleY={0.45}>
+              <HighlightRing strength={glow} color={glowColor} look={{ style: glowStyle, size: glowSize, shade: glowShade }} />
+            </Group>
+          </Group>
+        )}
+        <RealFigureShape
+          type={type}
+          color={color}
+          kit={kit}
+          real={real}
+          rotation={rotation}
+          loading={<ItemShape type={type} color={color} label={label || (type === 'coach' ? 'TR' : '')} rotation={rotation} shape="circle" facing={false} />}
+        />
+        {tag && (
+          <Group scaleX={0.6} scaleY={0.6}>
+            <NameTag name={tag} top={0.6} />
+          </Group>
+        )}
+      </Group>
+    )
+  }
   switch (type) {
     case 'player':
       return (
@@ -276,7 +306,7 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
                   : { fill: color, stroke: '#ffffff', strokeWidth: 0.15 })}
             />
             <MeterText
-              text={label}
+              text={label || (real ? 'TR' : '')}
               width={COACH_HALF * 2}
               height={COACH_HALF * 2}
               offsetX={COACH_HALF}
@@ -737,14 +767,13 @@ function HighlightRing({ strength, color = GLOW_COLOR, look }: { strength: numbe
 }
 
 /** Name tag below a player, for line-ups. Not rotated, so it always reads straight. */
-function NameTag({ name }: { name: string }) {
+function NameTag({ name, top = 1.55 }: { name: string; top?: number }) {
   const upright = -useContext(ViewRotationContext)
   // Leaning back in 3D: squeezed towards the feet, like lying on the grass in front of the player.
   const lean = useContext(LabelLeanContext)
   // Rough text width: average character is about half the font size wide.
-  const width = Math.max(2, name.length * NAME_FONT_SIZE * 0.55 + 0.8)
+  const width = Math.max(name.length <= 2 ? 1.4 : 2, name.length * NAME_FONT_SIZE * 0.55 + 0.8)
   const height = NAME_FONT_SIZE + 0.4
-  const top = 1.55
   return (
     <Group listening={false} rotation={upright} scaleY={lean}>
       <Rect

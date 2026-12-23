@@ -107,6 +107,7 @@ export function elementActions(set: SetDrill, get: GetDrill): Pick<DrillState, '
         label,
         ...(item.facing === false ? { facing: false } : {}),
         ...(item.pose ? { pose: item.pose } : {}),
+        ...(item.real ? { real: { ...item.real } } : {}),
         ...(item.box ? { box: { ...item.box } } : {}),
         ...(item.lean ? { lean: item.lean } : {}),
         ...(item.view ? { view: item.view } : {}),

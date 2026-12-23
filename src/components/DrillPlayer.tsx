@@ -4,6 +4,7 @@ import { frameAt, totalDuration } from '../animation/interpolate'
 import { getViewport } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
 import type { Drill } from '../model/types'
+import { usePreloadFigures } from '../realfigures/figureImages'
 import { FieldView } from './FieldView'
 
 /**
@@ -40,6 +41,7 @@ export function DrillPlayer({ drill }: { drill: Drill }) {
     return () => cancelAnimationFrame(frame)
   }, [drill, run, length])
 
+  usePreloadFigures(drill.scenes, drill.pitch.orientation)
   const viewport = getViewport(drill.fieldType, drill.pitch.area, drill.pitch.surround)
   const vr = viewRect(viewport, drill.pitch.orientation)
   const scale = size.width > 0 && size.height > 0 ? Math.min(size.width / vr.width, size.height / vr.height) : 0

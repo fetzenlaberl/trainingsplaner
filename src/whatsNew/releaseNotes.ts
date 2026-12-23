@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23e',
+    title: 'Realistische Figuren für Übungen',
+    items: [
+      '🧑‍🏫 Neue Gruppe „Trainer (realistisch)“ in der Seitenleiste: 27 Figuren – Trainer, Masseur, Co-Trainer und Trainerin.',
+      '🔄 Haltung mit Vorschaubildern wählen, in acht Richtungen drehen, Farbe ändern, Schatten ein- oder ausschalten.',
+    ],
+  },
+  {
     id: '2026-12-23d',
     title: 'Neue Umgebung Fußballstadion mit Tribüne, neue Positions-Icons mit allen Kürzeln',
     items: [

@@ -3,13 +3,15 @@
 
 import type { ItemType } from '../model/types'
 import type { ItemTemplate } from './palette'
+import { realFigureOf } from '../realfigures/figureList'
 
-export type PaletteGroup = 'players' | 'positions' | 'coaches' | 'goals' | 'equipment' | 'figures' | 'markers' | 'text' | 'zones'
+export type PaletteGroup = 'players' | 'positions' | 'coaches' | 'realTrainers' | 'goals' | 'equipment' | 'figures' | 'markers' | 'text' | 'zones'
 
 export const PALETTE_GROUPS: { key: PaletteGroup; name: string }[] = [
   { key: 'players', name: 'Spieler' },
   { key: 'positions', name: 'Positionen' },
   { key: 'coaches', name: 'Trainer' },
+  { key: 'realTrainers', name: 'Trainer (realistisch)' },
   { key: 'goals', name: 'Ball und Tore' },
   { key: 'equipment', name: 'Hütchen und Material' },
   { key: 'figures', name: 'Figuren und Dummys' },
@@ -70,6 +72,7 @@ const GROUP_OF_TYPE: Record<ItemType, PaletteGroup> = {
 
 export function paletteGroup(template: ItemTemplate): PaletteGroup {
   if (template.key.startsWith('pos-')) return 'positions'
+  if (realFigureOf(template.item)) return 'realTrainers'
   return GROUP_OF_TYPE[template.item.type]
 }
 

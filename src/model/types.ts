@@ -1,5 +1,6 @@
 import type { TextBoxStyle } from '../items/textBoxStyle'
 import type { DrillP3, ItemP3, SceneP3 } from './p3'
+import type { RealFigureStyle } from '../realfigures/figureList'
 import type { TextFamily } from '../items/fonts'
 import type { FieldType } from '../field/dimensions'
 import type { PitchStyle } from '../field/pitchStyle'
@@ -134,6 +135,8 @@ export interface Item {
   facing?: boolean
   /** Pose of a player figure (only type 'figure'; missing = standing) */
   pose?: FigurePose
+  /** Realistic figure instead of the symbol (only coach and player, version 82): pose and ball per scene, person and shadow in all scenes */
+  real?: RealFigureStyle
   /** Extras of the view "3D-Figuren" (version 80; `act`, `face`, `height` per scene, `gk`, `look` in all scenes) */
   p3?: ItemP3
   /** Fixed: cannot be selected or moved on the pitch (missing = free) */

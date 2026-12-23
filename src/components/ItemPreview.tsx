@@ -12,7 +12,8 @@ interface ItemPreviewProps {
 /** Small stand-alone canvas showing one item, used in the sidebar and while dragging. */
 export function ItemPreview({ item, scale }: ItemPreviewProps) {
   const itemScale = scale * (item.size ?? 1)
-  const size = Math.ceil(ITEM_EXTENT[item.type] * itemScale) + 4
+  // A realistic figure stands on its foot point in the middle, so it needs room above.
+  const size = Math.ceil((item.real ? 5.4 : ITEM_EXTENT[item.type]) * itemScale) + 4
   return (
     <Stage width={size} height={size} listening={false}>
       <Layer>
@@ -25,6 +26,8 @@ export function ItemPreview({ item, scale }: ItemPreviewProps) {
             shape={item.shape ?? 'circle'}
             facing={item.facing}
             pose={item.pose}
+            real={item.real}
+            kit={item.kit}
             box={item.box}
             lean={item.lean}
             view={item.view}

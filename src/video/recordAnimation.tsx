@@ -18,6 +18,8 @@ import { drawWarped } from '../perspective/warpCanvas'
 import { hasDepth, type PitchStyle } from '../field/pitchStyle'
 import type { Camera, Scene, TitleCard } from '../model/types'
 import { cameraAt, sceneCamera, viewOf } from '../perspective/camera'
+import { realFigureOf } from '../realfigures/figureList'
+import { flatFigureSpecs, holdFigures, uprightFigureSpecs, type FigureSpec } from '../realfigures/figureImages'
 import {
   animationTimeAt,
   pickMimeType,
@@ -100,8 +102,8 @@ export async function recordAnimation({
   let stage: Konva.Stage | null = null
   let uprightStage: Konva.Stage | null = null
 
-  const drawFrame = (time: number) => {
-    const frame = frameAt(scenes, time, motion)
+  /** Everything about the view at one moment; `project` only in perspective */
+  const viewAt = (time: number) => {
     // Camera of this moment; in perspective, standing items are drawn upright on top of the tilted ground.
     const { tilt, turn, distance } = cameraAt(scenes, camera, 0, time)
     // The flat picture shows exactly the visible field area, so the drill's own distance refers to it.
@@ -117,6 +119,23 @@ export async function recordAnimation({
             turn,
             dist,
           )
+    return { tilt, turn, dist, project }
+  }
+
+  // Realistic figures: every picture the video will show is ready before the recording starts.
+  const figureSpecs = new Map<string, FigureSpec>()
+  if (scenes.some((scene) => scene.items.some((i) => realFigureOf(i)))) {
+    for (let time = 0; time <= animationMs; time += 1000 / VIDEO_FPS) {
+      const { items } = frameAt(scenes, time, motion)
+      const { project } = viewAt(time)
+      for (const spec of project ? uprightFigureSpecs(items, project) : flatFigureSpecs(items, pitch.orientation)) figureSpecs.set(spec.key, spec)
+    }
+    for (const spec of flatFigureSpecs(scenes[scenes.length - 1].items, pitch.orientation)) figureSpecs.set(spec.key, spec)
+  }
+
+  const drawFrame = (time: number) => {
+    const frame = frameAt(scenes, time, motion)
+    const { tilt, turn, dist, project } = viewAt(time)
     flushSync(() =>
       root.render(
         <>
@@ -188,6 +207,7 @@ export async function recordAnimation({
     if (footnote) stampFootnote(ctx, output.width, output.height, footnote, pitch.color === 'white', band)
   }
 
+  const releaseFigures = await holdFigures([...figureSpecs.values()])
   const stream = output.captureStream(VIDEO_FPS)
   try {
     drawFrame(0)
@@ -226,6 +246,7 @@ export async function recordAnimation({
 
     return { blob: new Blob(chunks, { type: mimeType.split(';')[0] }), mimeType }
   } finally {
+    releaseFigures()
     stream.getTracks().forEach((track) => track.stop())
     root.unmount()
     container.remove()

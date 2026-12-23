@@ -16,6 +16,7 @@ import { ghostsFor, type Ghosts } from '../animation/ghosts'
 import { currentScene, useDrillStore } from '../store/drillStore'
 import { useGhostStore } from '../store/ghostStore'
 import { preloadImages } from '../import/imageCache'
+import { flatFigureSpecs, holdFigures, uprightFigureSpecs } from '../realfigures/figureImages'
 import { EXPORT_SCALE, exportSize } from './layout'
 
 /** Renders the scene shown in the editor (see renderSceneToCanvas), with earlier scenes faded when switched on. */
@@ -42,6 +43,7 @@ export async function renderSceneToCanvas(
 ): Promise<HTMLCanvasElement> {
   // Pictures must be loaded before drawing, or they would be missing in the export.
   await preloadImages(Object.values(images))
+  const release = await holdFigures(groundOnly ? [] : flatFigureSpecs([...items, ...(ghosts?.items ?? [])], pitch.orientation))
   const viewport = getViewport(fieldType, pitch.area, pitch.surround)
   const { width, height } = exportSize(viewRect(viewport, pitch.orientation), pxPerMeter)
 
@@ -87,6 +89,7 @@ export async function renderSceneToCanvas(
     await new Promise((resolve) => requestAnimationFrame(resolve))
     return stage.toCanvas({ pixelRatio: 1 })
   } finally {
+    release()
     root.unmount()
     container.remove()
   }
@@ -120,12 +123,13 @@ export async function renderScenePerspective(
     turn,
     dist,
   )
+  const release = await holdFigures(uprightFigureSpecs(scene.items, project))
   const overlay = await renderOffscreen(out.width, out.height, (
     <>
     {(pitch.surround?.kind === 'stadium' || pitch.surround?.kind === 'arena') && <StadiumUpright surround={pitch.surround} field={fieldSize(fieldType, pitch.area)} project={project} images={images} />}
     <UprightItems items={scene.items} project={project} pitchColor={pitch.color} orientation={pitch.orientation} images={images} field={fieldSize(fieldType, pitch.area)} />
     </>
-  ))
+  )).finally(release)
   out.getContext('2d')?.drawImage(overlay, 0, 0)
   return out
 }

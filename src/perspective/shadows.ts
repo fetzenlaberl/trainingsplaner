@@ -1,6 +1,7 @@
 // Soft ground shadows and a little depth for the standing items of the 3D view (phase AA5).
 
 import type { Item, ItemType } from '../model/types'
+import { realFigureOf } from '../realfigures/figureList'
 
 /**
  * Soft shadow of a standing item as an ellipse in the item's own drawing units (meters at
@@ -40,7 +41,9 @@ const GOALS: Partial<Record<ItemType, { front: ShadowShape; side: ShadowShape }>
 export const SHADOW_ALPHA = 0.55
 
 /** Shape of the soft shadow of an item, or null for items without one. */
-export function shadowShape(item: Pick<Item, 'type' | 'view'>): ShadowShape | null {
+export function shadowShape(item: Pick<Item, 'type' | 'view' | 'real'>): ShadowShape | null {
+  // Realistic figures have their shadow in the picture.
+  if (realFigureOf(item)) return null
   const goal = GOALS[item.type]
   if (goal) return item.view === 'left' || item.view === 'right' ? goal.side : goal.front
   return SHADOWS[item.type] ?? null

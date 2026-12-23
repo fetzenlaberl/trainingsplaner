@@ -59,6 +59,7 @@ import {
 } from '../items/zones'
 import { legacyBendToPoints } from '../lines/geometry'
 import { cleanCaption } from '../animation/caption'
+import { parseRealFigure } from '../realfigures/figureList'
 import { parseDrillP3, parseItemP3, parseSceneP3 } from './p3'
 import { BALL_HEIGHTS } from '../lines/ballHeight'
 import { isDefaultCamera, normalizeCamera } from '../perspective/camera'
@@ -176,7 +177,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 79: mark tweaks `c` (own color), `ls` (label size), `lh` (label off), thicker `w` up to 12; highlight look `glowStyle`, `glowSize`, `glowShade`; opacity of marks down to 10 %.
 // Version 80: extras of the view "3D-Figuren" in `p3` (item: `act`, `height`, `gk`, `look`, `face`; scene: `cam`; drill: `view`), as in the standalone 3D planner.
 // Version 81: football stadium around the pitch (`pitch.surround.kind` 'arena' with `arenaColors`; the briefly published first arena with `colors`/`rim` still loads); player shape 'badge' (position icon) with `position` and `badgeText`.
-export const FILE_VERSION = 81
+// Version 82: realistic figures (`real` at coach and player: `id`, `ball`, `noShadow`); unknown ids show the usual symbol.
+export const FILE_VERSION = 82
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -697,6 +699,8 @@ function parseItem(value: unknown): Item {
     ...(value.typeIn === true && canTypeIn(value.type as ItemType) ? { typeIn: true as const } : {}),
     // Picture or crest on the grass (version 51).
     ...(value.flat === true && (value.type === 'image' || value.type === 'crest' || LYING_TYPES.includes(value.type as ItemType)) ? { flat: true as const } : {}),
+    // Realistic figure (version 82).
+    ...((real) => (real ? { real } : {}))(parseRealFigure(value.real, value.type as ItemType)),
     // 3D extras (version 80).
     ...((p3) => (p3 ? { p3 } : {}))(parseItemP3(value.p3, value.type === 'ball')),
   }

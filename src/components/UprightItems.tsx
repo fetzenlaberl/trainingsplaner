@@ -107,6 +107,7 @@ export function UprightItems({ items, project, pitchColor, orientation, images =
                   shape={item.shape}
                   facing={item.facing}
                   pose={item.pose}
+                  real={item.real}
                   box={
                     item.box?.tailTip
                       ? { ...item.box, tailTip: projectedTailTip(project, item, item.box.tailTip, viewRotation(orientation), labels) }
