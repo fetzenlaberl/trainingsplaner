@@ -7,6 +7,7 @@
 // still flies into the net); the timeline itself ends at T[n-1].
 
 import { pacedTimes, pacedWindow } from '../animation/pace'
+import { canRotate } from '../items/palette'
 import type { Item, Line, Scene } from '../model/types'
 import { actFromLook, FIGURE_3D_TYPES, keeperFromLook, type ItemP3 } from '../model/p3'
 
@@ -200,6 +201,11 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
     ballLegs[b] = L
   }
 
+  /** Where a figure looks for a moment: at the ball coming from (x, y) between t0 and t1 */
+  const gaze: Record<string, { t0: number; t1: number; x: number; y: number }[]> = Object.fromEntries(figs.map((f) => [f, []]))
+  for (const b of balls) for (const L of ballLegs[b])
+    if (L.k === 'pass' && !L.g && L.o2 && L.o2 !== L.o) gaze[L.o2].push({ t0: L.t0! - 0.3, t1: L.t0! + L.fl!, x: L.a.x, y: L.a.y })
+
   /* --- actions chosen by hand (3D extras) --- */
   for (const f of figs) for (let k = 0; k < n; k++) {
     const q = at(f, k)
@@ -221,7 +227,9 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
       const d = hyp(q.x - L.g.x, q.y - L.g.y)
       if (d < m) { m = d; o = f }
     }
-    if (!o || events[o].some((e) => e.k === k)) return
+    if (!o) return
+    gaze[o].push({ t0: L.t0! - 0.6, t1: L.t0! + L.fl!, x: L.a.x, y: L.a.y })
+    if (events[o].some((e) => e.k === k)) return
     events[o].push({ t: L.t0! + L.fl! * 0.96, act: 'dive', k, auto: 1, L })
   })
   for (const f of figs) events[f].sort((a, b) => a.t - b.t)
@@ -330,32 +338,44 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
       vy[i] = ((Y[b] - Y[a]) * HZ) / (b - a || 1)
     }
     const gk = P.some((p) => isGk(p))
-    const fixed = (q: MotionItem) => q.p3?.face !== undefined && q.p3.face !== null
     const firstFigs = S[0].items.filter(isFig)
+    const rad = Math.PI / 180
+    // Direction chosen by hand for 3D, or as drawn; null for symbols without a direction (e.g. a normal coach).
+    const drawn = (q: MotionItem) => q.p3?.face ?? (canRotate(q) ? q.rotation || 0 : null)
     for (let i = 0; i < N; i++) {
       const t = i / HZ, k = n > 1 ? sceneAt(t) : 0, v = hyp(vx[i], vy[i])
+      const next = P[Math.min(k + 1, n - 1)]
+      const d0 = drawn(P[k]), d1 = drawn(next)
       let bx = 1, by_ = 0
-      if (mainBall) { const q = ballRaw(mainBall, t); bx = q[0] - X[i]; by_ = q[1] - Y[i] }
-      else if (goals[0]) { bx = goals[0].x - X[i]; by_ = goals[0].y - Y[i] }
-      else if (firstFigs.length) {
-        bx = firstFigs.reduce((s, q) => s + q.x, 0) / firstFigs.length - X[i]
-        by_ = firstFigs.reduce((s, q) => s + q.y, 0) / firstFigs.length - Y[i]
+      if (d0 !== null) {
+        // standing: looks as drawn, turning evenly to the direction of the next scene
+        const u = k < n - 1 ? cl((t - T[k]) / (T[k + 1] - T[k]), 0, 1) : 0
+        const r = lerpAng(d0 * rad, (d1 ?? d0) * rad, u)
+        bx = Math.cos(r); by_ = Math.sin(r)
+      } else {
+        if (mainBall) { const q = ballRaw(mainBall, t); bx = q[0] - X[i]; by_ = q[1] - Y[i] }
+        else if (goals[0]) { bx = goals[0].x - X[i]; by_ = goals[0].y - Y[i] }
+        else if (firstFigs.length) {
+          bx = firstFigs.reduce((s, q) => s + q.x, 0) / firstFigs.length - X[i]
+          by_ = firstFigs.reduce((s, q) => s + q.y, 0) / firstFigs.length - Y[i]
+        }
+        const lb = hyp(bx, by_)
+        if (lb < 0.25) { bx = 1; by_ = 0 } else { bx /= lb; by_ /= lb }
       }
-      const lb = hyp(bx, by_)
-      if (lb < 0.25) {
-        // nothing to look at: keep the facing of the 2D drawing (rotation 0 = towards the right goal)
-        const r = ((P[k].rotation || 0) * Math.PI) / 180
-        bx = vx[i] || Math.cos(r); by_ = vy[i] || Math.sin(r)
-      } else { bx /= lb; by_ /= lb }
-      if (fixed(P[k])) { const a = (P[k].p3!.face! * Math.PI) / 180; bx = Math.cos(a); by_ = Math.sin(a) }
+      // the receiver of a pass and the goalkeeper at a shot look at the incoming ball
+      for (const g of gaze[f]) {
+        const w = sm(g.t0, g.t0 + 0.25, t) * (1 - sm(g.t1 + 0.1, g.t1 + 0.5, t)), l = hyp(g.x - X[i], g.y - Y[i])
+        if (w <= 0 || l < 0.5) continue
+        const r = lerpAng(Math.atan2(by_, bx), Math.atan2(g.y - Y[i], g.x - X[i]), w)
+        bx = Math.cos(r); by_ = Math.sin(r)
+      }
       let fx = bx, fy = by_
       if (v > 0.15) {
-        const mx = vx[i] / v, my = vy[i] / v, c = mx * bx + my * by_
-        let w = sm(0.35, 1.5, v)
-        if (c < -0.35 && v < 3.4) w *= sm(2.4, 3.4, v)
-        if (gk && v < 4) w = 0
-        fx = bx * (1 - w) + mx * w
-        fy = by_ * (1 - w) + my * w
+        // running: looks where he runs (a goalkeeper goes short ways sideways)
+        const short = gk && v < 4 && hyp(next.x - P[k].x, next.y - P[k].y) < 6
+        const w = short ? 0 : sm(0.35, 1.5, v)
+        const r = lerpAng(Math.atan2(by_, bx), Math.atan2(vy[i], vx[i]), w)
+        fx = Math.cos(r); fy = Math.sin(r)
       }
       const l = hyp(fx, fy) || 1
       FX[i] = fx / l

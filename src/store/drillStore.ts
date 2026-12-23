@@ -1,6 +1,8 @@
 import type { TextBoxStyle } from '../items/textBoxStyle'
 import type { Camera3d, FigureAct } from '../model/p3'
 import { figure3dActions } from './figure3dActions'
+import { gazeActions } from './gazeActions'
+import type { GazeTarget } from '../items/gaze'
 import { realFigureActions } from './realFigureActions'
 import type { DrillSections, SectionKey } from '../model/drillSections'
 import { create } from 'zustand'
@@ -207,6 +209,8 @@ export interface DrillState extends DrillContent {
    * moves happen in a new scene after the current one, so playback shows the change.
    */
   placeItems: (moves: { id: string; x: number; y: number; rotation: number }[], newScene: boolean) => void
+  /** Players look at the ball or a goal, in this scene or in all scenes (one undo step) */
+  setItemsGaze: (ids: string[], target: GazeTarget, all: boolean) => void
   rotateItem: (id: string, rotation: number) => void
   setItemSize: (id: string, size: number) => void
   setItemShape: (id: string, shape: PlayerShape) => void
@@ -398,6 +402,7 @@ export const useDrillStore = create<DrillState>((rawSet, get) => {
   ...propertyActions(set, get),
   ...figure3dActions(set),
   ...realFigureActions(set),
+  ...gazeActions(set),
 
   loadDrill: (drill) => rawSet(stateFromDrill(drill)),
   newDrill: () => rawSet({ ...stateFromDrill(emptyDrill()), changedAt: todayIso() }),

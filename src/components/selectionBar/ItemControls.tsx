@@ -19,7 +19,9 @@ import {
 import type { Item } from '../../model/types'
 import { realFigureOf } from '../../realfigures/figureList'
 import { RealFigureControls } from './RealFigureControls'
+import { canGaze } from '../../items/gaze'
 import { RealToggle } from './RealToggle'
+import { GazePopover } from './GazePopover'
 import { useDrillStore } from '../../store/drillStore'
 import { useToolStore } from '../../store/toolStore'
 import { LabelInput } from '../controls'
@@ -99,6 +101,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
       )}
 
       {part === 'main' && real && <RealFigureControls items={[item]} />}
+      {part === 'main' && canGaze(item) && <GazePopover items={[item]} />}
       {part === 'main' && item.type === 'ball' && (
         <ColorPopover label="Ball" colors={BALL_STYLES} value={item.color} onSelect={(color) => setItemColor(item.id, color)} />
       )}

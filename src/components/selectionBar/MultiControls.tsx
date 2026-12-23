@@ -3,7 +3,9 @@ import { COLORABLE_TYPES, ITEM_SIZE_STEP, PLAYER_COLORS, RIM_TYPES, showsKit, SY
 import type { Item, Line } from '../../model/types'
 import { realFigureOf } from '../../realfigures/figureList'
 import { RealFigureControls } from './RealFigureControls'
+import { canGaze } from '../../items/gaze'
 import { RealToggle } from './RealToggle'
+import { GazePopover } from './GazePopover'
 import { currentScene, findElement, isLine, isZone, useDrillStore } from '../../store/drillStore'
 import { hasBallHeight } from '../../lines/ballHeight'
 import { BallHeightPicker } from '../BallHeightPicker'
@@ -119,6 +121,7 @@ export function MultiControls() {
       {numberedLines.length > 0 && <StepLookPopover lines={numberedLines} />}
       {allPlayers.length > 0 && <RealToggle players={allPlayers} />}
       {realItems.length > 0 && <RealFigureControls items={realItems} />}
+      {items.some(canGaze) && <GazePopover items={items.filter(canGaze)} />}
       {items.some(showsKit) && <KitControls items={items.filter(showsKit)} />}
       {players.some((i) => i.shape === 'badge') && <BadgeControls items={players.filter((i) => i.shape === 'badge')} />}
       {items.some(canHalfColor) && <HalfColorControls items={items.filter(canHalfColor)} />}
