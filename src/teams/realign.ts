@@ -3,6 +3,7 @@
 
 import { KEEPER_LABEL, TEAM_COLORS } from '../items/palette'
 import type { Item } from '../model/types'
+import { realFigureOf } from '../realfigures/figureList'
 import { assignLineup, slotPosition, type Formation, type Side } from './formations'
 import { isKeeper, nameInitials, type Team, type TeamPlayer } from './team'
 
@@ -16,7 +17,9 @@ export interface ItemMove {
 /** Does this pitch item show this squad member (color, number and name tag as placed by the squad)? */
 function showsPlayer(item: Item, team: Team, player: TeamPlayer): boolean {
   const keeper = isKeeper(player.position)
-  const color = keeper ? TEAM_COLORS.keeper : team.color
+  // Realistic figures: whoever stands in goal wears the goalkeeper color, not the one listed as goalkeeper.
+  const figure = realFigureOf(item)
+  const color = (figure ? figure.group === 'keeper' : keeper) ? TEAM_COLORS.keeper : team.color
   if (item.color.toLowerCase() !== color.toLowerCase()) return false
   const label = player.number || (keeper ? KEEPER_LABEL : '')
   if (item.label !== label) return false

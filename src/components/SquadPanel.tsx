@@ -2,6 +2,7 @@ import { useCloudRevision } from '../cloud/cloudSync'
 import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { contrastTextColor } from '../items/colors'
 import type { ItemTemplate } from '../items/palette'
+import { personsOf } from '../realfigures/figureList'
 import { currentScene, useDrillStore } from '../store/drillStore'
 import { FORMATION_GROUPS, FORMATIONS, type Side } from '../teams/formations'
 import { itemForPlayer, placeLineup, realignTeam } from '../teams/lineupActions'
@@ -34,6 +35,19 @@ function loadLook(): SquadLook {
   }
 }
 
+/** Person of realistic field players */
+const PERSON_KEY = 'trainingsplaner.squadPerson'
+const PERSONS = personsOf('player')
+
+function loadPerson(): string {
+  try {
+    const value = localStorage.getItem(PERSON_KEY)
+    return value !== null && PERSONS.includes(value) ? value : PERSONS[0]
+  } catch {
+    return PERSONS[0]
+  }
+}
+
 interface SquadPanelProps {
   /** Starts dragging a player onto the pitch (same mechanism as the item palette). */
   onStartDrag: (e: ReactPointerEvent, template: ItemTemplate) => void
@@ -53,6 +67,15 @@ export function SquadPanel({ onStartDrag }: SquadPanelProps) {
     setLookState(value)
     try {
       localStorage.setItem(LOOK_KEY, value)
+    } catch {
+      // Only a convenience; the choice is simply not remembered.
+    }
+  }
+  const [person, setPersonState] = useState(loadPerson)
+  const setPerson = (value: string) => {
+    setPersonState(value)
+    try {
+      localStorage.setItem(PERSON_KEY, value)
     } catch {
       // Only a convenience; the choice is simply not remembered.
     }
@@ -174,11 +197,26 @@ export function SquadPanel({ onStartDrag }: SquadPanelProps) {
                 </option>
               ))}
             </select>
+            {look === 'real' && (
+              <select
+                className={inputClass}
+                aria-label="Person"
+                title="Person für alle Feldspieler; im Tor steht die Torwart-Figur"
+                value={person}
+                onChange={(e) => setPerson(e.target.value)}
+              >
+                {PERSONS.map((p) => (
+                  <option key={p} value={p}>
+                    Person: {p}
+                  </option>
+                ))}
+              </select>
+            )}
             <button
               type="button"
               className={`${buttonClass} justify-center bg-emerald-700 text-white hover:bg-emerald-600`}
               title="Startelf in dieser Formation aufs Feld stellen"
-              onClick={() => placeLineup(team, formation, side, nameStyle, look)}
+              onClick={() => placeLineup(team, formation, side, nameStyle, look, person)}
             >
               Aufstellen
             </button>
@@ -208,7 +246,7 @@ export function SquadPanel({ onStartDrag }: SquadPanelProps) {
           <ul className="flex flex-col gap-0.5">
             {team.players.length === 0 && <li className="text-xs text-slate-400">Kader ist leer.</li>}
             {team.players.map((player) => {
-              const item = itemForPlayer(team, player, nameStyle, look)
+              const item = itemForPlayer(team, player, nameStyle, look, person)
               const placed = onPitch.has(`${item.label ?? ''}|${item.name ?? ''}`)
               const out = absenceOn(player.absences, todayIso())
               return (
@@ -217,7 +255,7 @@ export function SquadPanel({ onStartDrag }: SquadPanelProps) {
                     type="button"
                     title={`${playerLabel(player)} aufs Feld ziehen`}
                     onPointerDown={(e) =>
-                      onStartDrag(e, { key: player.id, name: playerLabel(player), item: { ...item, size: 1.5 } })
+                      onStartDrag(e, { key: player.id, name: playerLabel(player), item: { ...item, size: item.size ?? 1.5 } })
                     }
                     className="flex w-full cursor-grab touch-pan-y items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm text-slate-200 select-none hover:bg-slate-800"
                   >

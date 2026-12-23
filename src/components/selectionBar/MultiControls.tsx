@@ -3,6 +3,7 @@ import { COLORABLE_TYPES, ITEM_SIZE_STEP, PLAYER_COLORS, RIM_TYPES, showsKit, SY
 import type { Item, Line } from '../../model/types'
 import { realFigureOf } from '../../realfigures/figureList'
 import { RealFigureControls } from './RealFigureControls'
+import { RealToggle } from './RealToggle'
 import { currentScene, findElement, isLine, isZone, useDrillStore } from '../../store/drillStore'
 import { hasBallHeight } from '../../lines/ballHeight'
 import { BallHeightPicker } from '../BallHeightPicker'
@@ -63,6 +64,7 @@ export function MultiControls() {
   const realItems = items.filter((i) => realFigureOf(i))
   const symbolItems = items.filter((i) => !realFigureOf(i))
   const players = symbolItems.filter((i) => i.type === 'player')
+  const allPlayers = items.filter((i) => i.type === 'player')
   const symbols = symbolItems.filter((i) => SYMBOL_TYPES.includes(i.type))
   const figures = items.filter((i) => i.type === 'figure')
   const people = items.filter((i) => i.type === 'player' || i.type === 'figure')
@@ -115,6 +117,7 @@ export function MultiControls() {
       )}
       {typeLines.length > 0 && <LineTypeSelect lines={typeLines} />}
       {numberedLines.length > 0 && <StepLookPopover lines={numberedLines} />}
+      {allPlayers.length > 0 && <RealToggle players={allPlayers} />}
       {realItems.length > 0 && <RealFigureControls items={realItems} />}
       {items.some(showsKit) && <KitControls items={items.filter(showsKit)} />}
       {players.some((i) => i.shape === 'badge') && <BadgeControls items={players.filter((i) => i.shape === 'badge')} />}

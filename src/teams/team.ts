@@ -330,7 +330,7 @@ export const NAME_STYLES: { value: NameStyle; label: string }[] = [
 ]
 
 /** How squad players look on the pitch: a circle with direction arrow, or a shape without arrow. */
-export type SquadLook = 'arrow' | 'circle' | 'triangle' | 'shirt' | 'badge'
+export type SquadLook = 'arrow' | 'circle' | 'triangle' | 'shirt' | 'badge' | 'real'
 
 export const SQUAD_LOOKS: { value: SquadLook; label: string }[] = [
   { value: 'arrow', label: 'Spieler: Kreis mit Pfeil' },
@@ -338,6 +338,7 @@ export const SQUAD_LOOKS: { value: SquadLook; label: string }[] = [
   { value: 'triangle', label: 'Spieler: Dreieck ohne Pfeil' },
   { value: 'shirt', label: 'Spieler: Trikot' },
   { value: 'badge', label: 'Spieler: Positions-Icon' },
+  { value: 'real', label: 'Spieler: Realistische Figur' },
 ]
 
 /** First letters of first name and surname(s): "Max Müller" -> "MM". */

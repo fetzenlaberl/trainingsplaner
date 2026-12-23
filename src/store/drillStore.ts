@@ -240,6 +240,8 @@ export interface DrillState extends DrillContent {
   /** Realistic figures: shadow on or off in all scenes */
   setRealShadow: (ids: string[], on: boolean) => void
   /** Realistic figures: ball of the pose shown or not (current scene) */
+  /** Normal players become realistic figures (on) or normal players again, in all scenes */
+  setPlayersReal: (ids: string[], on: boolean) => void
   setRealBall: (ids: string[], on: boolean) => void
   /** Realistic figures: turn to the next of the eight sides (current scene) */
   turnRealFigures: (ids: string[], step: 1 | -1) => void

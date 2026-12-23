@@ -1,5 +1,7 @@
+import { goalkeeperIds } from '../design/design'
+import { clampItemSize, REAL_START_SIZE } from '../items/palette'
 import type { Item } from '../model/types'
-import { realFigureOf, samePose, turnedRotation, type RealFigureStyle } from '../realfigures/figureList'
+import { realFigureOf, samePose, startFigure, turnedRotation, type RealFigureStyle } from '../realfigures/figureList'
 import { editAllScenes, editScene, recorded, type SetDrill } from './drillHelpers'
 import type { DrillState } from './drillStore'
 
@@ -15,7 +17,24 @@ function withFlag(real: RealFigureStyle, flag: 'ball' | 'noShadow', on: boolean)
   return on ? { ...rest, [flag]: true } : rest
 }
 
-export function realFigureActions(set: SetDrill): Pick<DrillState, 'setRealPose' | 'setRealPerson' | 'setRealShadow' | 'setRealBall' | 'turnRealFigures'> {
+/** A player in the usual size (150 %) becomes a figure in the usual size (160 %). */
+const REAL_SCALE = REAL_START_SIZE / 1.5
+
+/** Labels and position codes of a goalkeeper */
+const KEEPER_CODE = /^(tw|tm|gk)$/i
+
+/**
+ * A normal player becomes a realistic figure, or the other way round. Only `real` and the size
+ * change: number, name, colors and the former shape stay, so the way back shows the old look.
+ */
+function converted(item: Item, on: boolean, keeper: boolean): Item {
+  if (item.type !== 'player' || (realFigureOf(item) !== undefined) === on) return item
+  if (on) return { ...item, size: clampItemSize(item.size * REAL_SCALE), real: { id: startFigure(keeper).id } }
+  const { real: _old, ...rest } = item
+  return { ...rest, size: clampItemSize(item.size / REAL_SCALE) }
+}
+
+export function realFigureActions(set: SetDrill): Pick<DrillState, 'setRealPose' | 'setRealPerson' | 'setRealShadow' | 'setRealBall' | 'setPlayersReal' | 'turnRealFigures'> {
   return {
     setRealPose: (ids, id) =>
       set((s) => ({
@@ -35,6 +54,19 @@ export function realFigureActions(set: SetDrill): Pick<DrillState, 'setRealPose'
         ...recorded(s),
         scenes: editAllScenes(s, (scene) => ({ items: change(scene.items, ids, (item) => ({ real: withFlag(item.real!, 'noShadow', !on) })) })),
       })),
+    setPlayersReal: (ids, on) =>
+      set((s) => {
+        const keepers = goalkeeperIds(s)
+        for (const { items } of s.scenes)
+          for (const i of items) {
+            if (i.p3?.gk !== undefined) keepers[i.p3.gk ? 'add' : 'delete'](i.id)
+            else if (KEEPER_CODE.test(i.label) || KEEPER_CODE.test(i.position ?? '')) keepers.add(i.id)
+          }
+        return {
+          ...recorded(s),
+          scenes: editAllScenes(s, (scene) => ({ items: scene.items.map((i) => (ids.includes(i.id) ? converted(i, on, keepers.has(i.id)) : i)) })),
+        }
+      }),
     setRealBall: (ids, on) =>
       set((s) => ({
         ...recorded(s),

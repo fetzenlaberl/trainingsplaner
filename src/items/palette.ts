@@ -202,7 +202,7 @@ const REAL_TRAINER_COLOR = '#1f4fa8'
 /** A new realistic figure looks to the front right of the screen, like its preview picture. */
 export const REAL_START_ROTATION = 45
 /** Like the drawn figures (referee, player figure) */
-const REAL_START_SIZE = 1.6
+export const REAL_START_SIZE = 1.6
 
 /** Start colors of realistic players per person, and of the goalkeeper */
 const REAL_PLAYER_COLORS: Record<string, string> = { Spieler: TEAM_COLORS.red, 'Spieler 2': TEAM_COLORS.blue, Spielerin: TEAM_COLORS.red, Torwart: TEAM_COLORS.keeper }

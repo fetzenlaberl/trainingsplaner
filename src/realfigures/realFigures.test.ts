@@ -220,3 +220,30 @@ describe('realistic players and goalkeepers', () => {
     expect(goalkeeperIds({ scenes: [scene(player('K_tw_bereit'))] })).toEqual(new Set(['p1']))
   })
 })
+
+describe('turning normal players into realistic figures', () => {
+  const normal = (id: string, extra: Partial<Item> = {}): Item => {
+    const { real: _none, ...rest } = coach({ id, type: 'player', size: 1.5, color: '#2563eb', label: '9', name: 'Mia', ...extra })
+    return rest
+  }
+  const items = () => useDrillStore.getState().scenes.map((s) => s.items)
+
+  it('changes all scenes in one undo step and back to the old look', () => {
+    const before = [[normal('a', { shape: 'triangle', rim: '#111827', kit: { shorts: '#111827' } }), normal('b')], [normal('a', { shape: 'triangle', x: 30 }), normal('b')]]
+    useDrillStore.setState({ scenes: before.map((i) => scene(...i)), sceneIndex: 1 })
+    useDrillStore.getState().setPlayersReal(['a'], true)
+    expect(items().map((s) => s.map((i) => i.real?.id))).toEqual([['P_stehen', undefined], ['P_stehen', undefined]])
+    expect(items()[1][0]).toMatchObject({ x: 30, color: '#2563eb', label: '9', name: 'Mia', size: 1.6 })
+    useDrillStore.getState().setPlayersReal(['a'], false)
+    expect(items()).toEqual(before)
+    useDrillStore.getState().undo()
+    expect(items()[0][0].real).toEqual({ id: 'P_stehen' })
+  })
+
+  it('finds goalkeepers by label, position, setting or color; leaves other objects alone', () => {
+    const list = [normal('tm', { label: 'TM' }), normal('pos', { shape: 'badge', label: '', position: 'TW' }), normal('set', { p3: { gk: true } }), normal('yellow', { color: '#facc15' }), normal('field'), coach()]
+    useDrillStore.setState({ scenes: [scene(...list)], sceneIndex: 0 })
+    useDrillStore.getState().setPlayersReal(list.map((i) => i.id), true)
+    expect(items()[0].map((i) => i.real?.id)).toEqual(['K_tw_bereit', 'K_tw_bereit', 'K_tw_bereit', 'K_tw_bereit', 'P_stehen', 'A_zeigen'])
+  })
+})

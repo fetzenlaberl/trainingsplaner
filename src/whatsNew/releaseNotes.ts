@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-23f',
+    title: 'Realistische Figuren aus dem Kader',
+    items: [
+      '👥 Im Kader gibt es das Aussehen „Realistische Figur“: Die ganze Aufstellung steht mit Nummer und Name auf dem Feld, im Tor die Torwart-Figur.',
+      '🏃 Vorhandene Übungen umwandeln: Spieler auswählen und „Realistisch“ antippen – mit „Normaler Spieler“ geht es wieder zurück.',
+    ],
+  },
+  {
     id: '2026-12-23e',
     title: 'Realistische Figuren für Übungen',
     items: [

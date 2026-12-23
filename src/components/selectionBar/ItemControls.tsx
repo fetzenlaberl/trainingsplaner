@@ -19,6 +19,7 @@ import {
 import type { Item } from '../../model/types'
 import { realFigureOf } from '../../realfigures/figureList'
 import { RealFigureControls } from './RealFigureControls'
+import { RealToggle } from './RealToggle'
 import { useDrillStore } from '../../store/drillStore'
 import { useToolStore } from '../../store/toolStore'
 import { LabelInput } from '../controls'
@@ -116,6 +117,7 @@ export function ItemControls({ item, part }: { item: Item; part: Part }) {
 
       {part === 'more' && canTypeIn(item.type) && <TypeInButton ids={[item.id]} on={item.typeIn === true} />}
       {part === 'more' && canBeMono(item.type) && <MonoButton ids={[item.id]} on={item.mono === true} />}
+      {part === 'more' && item.type === 'player' && <RealToggle players={[item]} />}
       {part === 'more' && !real && item.type === 'player' && <ShapePicker value={item.shape} onChange={(shape) => setItemShape(item.id, shape)} />}
 
       {part === 'more' && !real && SYMBOL_TYPES.includes(item.type) && (

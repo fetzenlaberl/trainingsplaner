@@ -204,6 +204,12 @@ export function samePose(figure: RealFigure, person: string): RealFigure {
   return own.find((f) => poseOf(f.id) === poseOf(figure.id)) ?? own[0] ?? figure
 }
 
+/** Figure a normal player becomes: standing, or the goalkeeper ready for the ball. */
+export function startFigure(keeper: boolean, person?: string): RealFigure {
+  const standing = BY_ID.get(keeper ? 'K_tw_bereit' : 'P_stehen')!
+  return keeper || !person ? standing : samePose(standing, person)
+}
+
 /** The persons of a group, in the order of the list. */
 export function personsOf(group: FigureGroup): string[] {
   return [...new Set(REAL_FIGURES.filter((f) => f.group === group).map((f) => f.person))]

@@ -106,7 +106,8 @@ export function ItemShape({ type, color, label, rotation, shape, facing = true, 
   const upright = -useContext(ViewRotationContext)
   const onWhite = isLightPitch(pitchColor)
   if (real && realFigureOf({ type, real })) {
-    const tag = [label, name].filter(Boolean).join(' ')
+    // A former position icon keeps showing its code.
+    const tag = [label || (shape === 'badge' ? position : ''), name].filter(Boolean).join(' ')
     return (
       <Group>
         {glow > 0 && (
