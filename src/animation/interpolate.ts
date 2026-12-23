@@ -3,12 +3,12 @@ import { linePath } from '../lines/arc'
 import { pointAtDistance, polylineLength } from '../lines/geometry'
 import type { Item, Line, Scene, Zone } from '../model/types'
 import { zoneCorners } from '../items/zones'
-import { pacedTimes, pacedWindow } from './pace'
-import { autoPoses, type Way } from './autoPose'
+import { autoPoses, sceneWays } from './autoPose'
+import { finalKeeperPoses, keeperPoses, keeperStates, type KeeperPose } from './keeperPose'
 import { findPathLine } from './pathLine'
 import { ballHeightAt, hasBallHeight } from '../lines/ballHeight'
 import { typeInProgress } from './typeIn'
-import { faceWeight, headingBetween, lineWindows, shouldFace, turnShare, windowProgress, type MotionOptions } from './stepTiming'
+import { faceWeight, headingBetween, shouldFace, turnShare, windowProgress, type MotionOptions } from './stepTiming'
 
 /** An item as shown in an animation frame; opacity < 1 while fading in or out. */
 export interface FrameItem extends Item {
@@ -101,27 +101,19 @@ function facing(item: Item, target: Item, path: Line | undefined, p: number, at:
   return heading === null ? own : lerpAngle(own, heading, weight)
 }
 
+/** Balls that are part of a goalkeeper's picture. */
+const heldBalls = (poses: Map<string, KeeperPose> | null) => new Set([...(poses?.values() ?? [])].map((p) => p.holds))
+
 /** Item states between two scenes at progress t (0..1). */
-export function interpolateScenes(from: Scene, to: Scene, t: number, options: MotionOptions = {}): FrameItem[] {
-  const targets = new Map(to.items.map((item) => [item.id, item]))
-  const paced = pacedTimes(from, to, options.steps === true)
-  const windows = options.steps && !from.pace ? lineWindows(from.lines) : null
+export function interpolateScenes(from: Scene, to: Scene, t: number, options: MotionOptions = {}, keepers: ReturnType<typeof keeperStates>[number] = new Map()): FrameItem[] {
   const seconds = from.durationMs / 1000
-  const ways = new Map<string, Way & { window: [number, number] | undefined }>()
-  for (const item of from.items) {
-    const target = targets.get(item.id)
-    if (!target) continue
-    const path = findPathLine(from.lines, item, target)
-    // With "Schritte nacheinander" an item on a numbered line moves only in the time of its step.
-    // With a pace everybody needs the time of his own way.
-    const window = paced ? pacedWindow(paced, item.id, from.durationMs) : path ? windows?.get(path.id) : undefined
-    const [start, end] = window ?? [0, 1]
-    ways.set(item.id, { from: item, to: target, path, window, start: start * seconds, end: end * seconds })
-  }
-  const poses = options.pose ? autoPoses([...ways.values()], t * seconds) : null
+  const all = sceneWays(from, to, options.steps === true)
+  const ways = new Map(all.map((way) => [way.from.id, way]))
+  const poses = options.pose ? new Map<string, KeeperPose>([...autoPoses(all, t * seconds), ...keeperPoses(all, t * seconds, keepers)]) : null
+  const held = heldBalls(poses)
   const result: FrameItem[] = from.items.map((item) => {
     const way = ways.get(item.id)
-    if (!way) return { ...item, opacity: 1 - t, glow: glowOf(item) }
+    if (!way) return { ...item, opacity: held.has(item.id) ? 0 : 1 - t, glow: glowOf(item) }
     const { to: target, path, window } = way
     const p = window ? windowProgress(t, window) : t
     const pose = poses?.get(item.id)
@@ -134,11 +126,11 @@ export function interpolateScenes(from: Scene, to: Scene, t: number, options: Mo
       ...item,
       ...position,
       ...(lift > 0 ? { lift } : {}),
-      rotation: options.face && pose?.heading !== undefined ? pose.heading : facing(item, target, path, p, position, options.face === true, share),
+      rotation: pose?.heading !== undefined && (options.face || pose.turn) ? pose.heading : facing(item, target, path, p, position, options.face === true, share),
       ...(pose ? { real: pose.real } : {}),
       size: item.size + (target.size - item.size) * t,
       glow: glowOf(item) + (glowOf(target) - glowOf(item)) * t,
-      opacity: 1,
+      opacity: held.has(item.id) ? 0 : 1,
       // A typed-in text that changes shows the new text and types it.
       ...(item.typeIn && target.label !== item.label ? { label: target.label, typed: typeInProgress(t) } : {}),
     }
@@ -194,12 +186,22 @@ export function interpolateZones(from: Zone[], to: Zone[], t: number): FrameZone
   return result
 }
 
+function lastScene(scene: Scene, keepers: ReturnType<typeof keeperStates>[number] | undefined): FrameItem[] {
+  const poses = keepers?.size ? finalKeeperPoses(scene.items, keepers) : null
+  const held = heldBalls(poses)
+  return scene.items.map((i) => {
+    const pose = poses?.get(i.id)
+    return { ...i, ...(pose ? { real: pose.real, ...(pose.turn ? { rotation: pose.heading } : {}) } : {}), opacity: held.has(i.id) ? 0 : 1, glow: glowOf(i) }
+  })
+}
+
 /** Everything needed to draw the animation at `time` (ms). */
 export function frameAt(scenes: Scene[], time: number, options: MotionOptions = {}): Frame {
   const { index, progress } = locateTime(scenes, time)
   const from = scenes[index]
   const to = scenes[index + 1]
-  const items = to ? interpolateScenes(from, to, progress, options) : from.items.map((i) => ({ ...i, opacity: 1, glow: glowOf(i) }))
+  const keepers = options.pose ? keeperStates(scenes, options.steps === true)[index] : undefined
+  const items = to ? interpolateScenes(from, to, progress, options, keepers) : lastScene(from, keepers)
   return {
     items: index === 0 ? typeFirstScene(items, from, progress) : items,
     lines: from.lines,

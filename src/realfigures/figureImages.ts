@@ -249,7 +249,7 @@ export function animationFigureSpecs(scenes: Scene[], orientation: Orientation, 
   const specs = new Map<string, FigureSpec>()
   const add = (items: Item[]) => flatFigureSpecs(items, orientation).forEach((s) => specs.set(s.key, s))
   scenes.forEach((s) => add(s.items))
-  if (motion.face || motion.pose) for (let t = 0; t < totalDuration(scenes); t += LOOK_AHEAD_MS) add(frameAt(scenes, t, motion).items)
+  if (motion.face || motion.pose) for (let t = 0; t < totalDuration(scenes) + LOOK_AHEAD_MS; t += LOOK_AHEAD_MS) add(frameAt(scenes, t, motion).items)
   return [...specs.values()]
 }
 

@@ -420,18 +420,18 @@ function FitDurationsButton({ onBefore }: { onBefore: () => void }) {
   )
 }
 
-/** "🤸 Haltung automatisch": only for drills with realistic players. */
+/** "🤸 Haltung automatisch": only for drills with realistic players or goalkeepers. */
 function AutoPoseButton() {
   const on = useDrillStore((s) => s.autoPose)
   const setOn = useDrillStore((s) => s.setAutoPose)
-  const shown = useDrillStore((s) => s.scenes.some((scene) => scene.items.some((i) => realFigureOf(i)?.group === 'player')))
+  const shown = useDrillStore((s) => s.scenes.some((scene) => scene.items.some((i) => ['player', 'keeper'].includes(realFigureOf(i)?.group ?? ''))))
   if (!shown) return null
   return (
     <button
       type="button"
       aria-pressed={on}
       aria-label="Haltung der realistischen Spieler automatisch"
-      title="Beim Abspielen laufen, sprinten, dribbeln, passen und schießen die realistischen Spieler von selbst – alle, die auf „Stehen“ gestellt sind. Eine andere gewählte Haltung bleibt. Gilt für die ganze Übung, auch im Video."
+      title="Beim Abspielen laufen, sprinten, dribbeln, passen und schießen die realistischen Spieler von selbst – alle, die auf „Stehen“ gestellt sind. Der Torwart hält Schüsse (Schuss-Pfeil), wenn er auf „Bereit“ steht. Eine andere gewählte Haltung bleibt. Gilt für die ganze Übung, auch im Video."
       onClick={() => setOn(!on)}
       className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
     >

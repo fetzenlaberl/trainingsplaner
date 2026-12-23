@@ -4,36 +4,60 @@
 
 import { distance, polylineLength } from '../lines/geometry'
 import { linePath } from '../lines/arc'
-import type { Item, Line } from '../model/types'
+import type { Item, Line, Scene } from '../model/types'
 import { realPoseOf, withRealPose } from '../realfigures/figureList'
 import { ballOwner } from './ballOwner'
-import { headingBetween } from './stepTiming'
+import { pacedTimes, pacedWindow } from './pace'
+import { findPathLine } from './pathLine'
+import { headingBetween, lineWindows } from './stepTiming'
 
 /** Way of an item in a transition; times in seconds from its start */
 export interface Way {
   from: Item
   to: Item
   path: Line | undefined
+  /** Part of the transition in which it moves; missing = the whole */
+  window: [number, number] | undefined
   start: number
   end: number
+}
+
+/** Ways of all items that are in both scenes. */
+export function sceneWays(from: Scene, to: Scene, steps: boolean): Way[] {
+  const targets = new Map(to.items.map((item) => [item.id, item]))
+  const paced = pacedTimes(from, to, steps)
+  const windows = steps && !from.pace ? lineWindows(from.lines) : null
+  const seconds = from.durationMs / 1000
+  return from.items.flatMap((item) => {
+    const target = targets.get(item.id)
+    if (!target) return []
+    const path = findPathLine(from.lines, item, target)
+    // With "Schritte nacheinander" an item on a numbered line moves only in the time of its step.
+    // With a pace everybody needs the time of his own way.
+    const window = paced ? pacedWindow(paced, item.id, from.durationMs) : path ? windows?.get(path.id) : undefined
+    const [start, end] = window ?? [0, 1]
+    return [{ from: item, to: target, path, window, start: start * seconds, end: end * seconds }]
+  })
 }
 
 export interface AutoPose {
   real: NonNullable<Item['real']>
   /** Looks towards the ball's way while passing and receiving */
   heading?: number
+  /** Turns even without "Blickrichtung" (a dive must go to the right side) */
+  turn?: true
 }
 
 /** From this speed (m/s) on the sprint is shown. */
 const SPRINT_FROM = 6
 /** Shorter ways are only a step aside (meters). */
-const MIN_WAY = 1
+export const MIN_WAY = 1
 /** How long the kick is shown, and the receiving before and after the ball arrives (seconds) */
 const KICK = 0.45
 const RECEIVE_BEFORE = 0.25
 const RECEIVE_AFTER = 0.3
 
-const metersOf = ({ from, to, path }: Way) => (path ? polylineLength(linePath(path)) : distance(from, to))
+export const metersOf = ({ from, to, path }: Way) => (path ? polylineLength(linePath(path)) : distance(from, to))
 
 /** Poses of all standing realistic players at `time` (seconds since the transition started). */
 export function autoPoses(ways: Way[], time: number): Map<string, AutoPose> {

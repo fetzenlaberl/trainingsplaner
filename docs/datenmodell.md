@@ -43,7 +43,7 @@ Aus der CLAUDE.md ausgelagert, damit sie kurz bleibt. Bei Änderungen am Datenmo
 - Teilen als Link (`src/share/`, ohne Server): „Datei → 🔗 Als Link teilen …“ und 🔗 in der Handy-Übungsansicht. Die Übung steckt mit fflate gepackt hinter `#uebung=1.<base64url>` (Link-Version 1; kompaktes JSON, Zahlen auf 1 cm gerundet; der Teil nach `#` geht nie an den Server). Ohne importierte Bilder, Wappen-Bilder und Hintergrundbild; Spielernamen standardmäßig weggelassen (Häkchen). Fenster mit QR-Code (`qrcode-generator` rechnet nur das Muster, gezeichnet als eigenes SVG mit ganzen Pixeln je Modul; bis 2.953 Zeichen, sonst Hinweis), „Teilen …“ (Web Share) bzw. „Link kopieren“. Beim Start und bei `hashchange` fragt `SharedDrillGate.tsx` „Übung übernehmen?“ (Öffnen / In Bibliothek speichern / Abbrechen) und entfernt die Übung danach aus der Adresse; kaputte Links bekommen eine Meldung. Alle Fango-Vorlagen passen in einen QR-Code (ca. 1.000–2.200 Zeichen).
 
 ## Version 84: Haltung automatisch (`autoPose`)
-- An der Übung `autoPose: true` = realistische Spieler mit der Haltung „Stehen“ zeigen beim Abspielen, was sie tun. Fehlt = Haltung bleibt wie gewählt. Neue Übungen haben es an. In den Szenen wird nichts geändert; berechnet je Bild in `src/animation/autoPose.ts`.
+- An der Übung `autoPose: true` = realistische Spieler mit der Haltung „Stehen“ zeigen beim Abspielen, was sie tun. Fehlt = Haltung bleibt wie gewählt. Neue Übungen haben es an. In den Szenen wird nichts geändert; berechnet je Bild in `src/animation/autoPose.ts` und für den Torwart („Bereit“) in `keeperPose.ts`.
 - Ältere Programmversionen öffnen Dateien ab Version 84 nicht. Die Sicherung bleibt bei Version 52.
 
 ## Version 83: Echtes Tempo (`scene.pace`)

@@ -14,6 +14,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     title: 'Alte Übungen umstellen, Torwart reagiert',
     items: [
       '🏃 „Bewegung umstellen“ in der Bibliothek: „Echtes Tempo“ und „Haltung automatisch“ in vielen Übungen auf einmal einschalten, mit Rückgängig.',
+      '🧤 Der realistische Torwart auf „Bereit“ reagiert mit „Haltung automatisch“ auf Schüsse: Hechtsprung, flacher oder hoher Ball, danach Ball sicher und Abwurf.',
     ],
   },
   {
