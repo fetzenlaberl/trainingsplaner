@@ -65,7 +65,8 @@ export async function applyDesignToEntry(entry: LibraryEntry, design: Design | n
 export function openEntryInEditor(entry: LibraryEntry): void {
   usePlaybackStore.getState().stop()
   useDrillStore.getState().loadDrill(entry.drill)
-  useLibraryLink.getState().setLink(entry.id, serializeDrill(withDrillDurations(entry.drill)))
+  // As the editor writes it: the same content in another order would count as a change.
+  useLibraryLink.getState().setLink(entry.id, serializeDrill(currentDrill(useDrillStore.getState())))
 }
 
 /** Detaches the editor from the library (new drill or a drill opened from a file). */

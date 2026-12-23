@@ -19,18 +19,23 @@ interface Props {
   /** Chosen drills in the order they were tapped */
   picked: LibraryEntry[]
   onStart: () => void
+  /** Opens "Bewegung umstellen" */
+  onUpgrade: () => void
   onAllVisible: () => void
   onNone: () => void
   onDone: () => void
 }
 
 /** "☐ Übersicht drucken": choose drills in the library and print them 4 or 6 per A4 page. */
-export function OverviewBar({ picking, picked, onStart, onAllVisible, onNone, onDone }: Props) {
+export function OverviewBar({ picking, picked, onStart, onUpgrade, onAllVisible, onNone, onDone }: Props) {
   const [size, setSize] = useState<OverviewSize>(loadSize)
   const [busy, setBusy] = useState(false)
   if (!picking) {
     return (
-      <div className="mb-3 flex justify-end">
+      <div className="mb-3 flex flex-wrap justify-end gap-2">
+        <button type="button" className={`${buttonClass} text-xs`} onClick={onUpgrade} title="„Echtes Tempo“ und „Haltung automatisch“ in vielen Übungen auf einmal einschalten">
+          🏃 Bewegung umstellen …
+        </button>
         <button type="button" className={`${buttonClass} text-xs`} onClick={onStart} title="Mehrere Übungen auswählen und 4 oder 6 pro A4-Seite drucken">
           ☐ Übersicht drucken …
         </button>

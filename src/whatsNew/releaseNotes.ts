@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24c',
+    title: 'Alte Übungen umstellen, Torwart reagiert',
+    items: [
+      '🏃 „Bewegung umstellen“ in der Bibliothek: „Echtes Tempo“ und „Haltung automatisch“ in vielen Übungen auf einmal einschalten, mit Rückgängig.',
+    ],
+  },
+  {
     id: '2026-12-24b',
     title: 'Realistische Spieler bewegen sich passend',
     items: ['🤸 „Haltung automatisch“ in der Zeitleiste: Realistische Spieler laufen, sprinten, dribbeln, passen und schießen beim Abspielen von selbst. In vorhandenen Übungen einmal einschalten.'],

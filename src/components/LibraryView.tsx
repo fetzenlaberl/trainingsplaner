@@ -42,6 +42,7 @@ import {
 import { applyDesignToEntry, isEditorDirty, openEntryInEditor, unlinkEditor } from '../library/libraryActions'
 import type { Design } from '../design/design'
 import { DesignDialog } from './DesignDialog'
+import { MotionUpgradeDialog } from './MotionUpgradeDialog'
 import { deleteEntry, listEntries, putEntry } from '../library/libraryDb'
 import { useLibraryLink } from '../library/libraryStore'
 import { AGE_GROUPS, drillInfoLine, PLAYER_RANGES, type AgeGroup, type PlayerRange } from '../model/drillInfo'
@@ -113,6 +114,8 @@ export function LibraryView() {
   const [now] = useState(() => Date.now())
   /** "Übersicht drucken": choosing drills instead of opening them */
   const [picking, setPicking] = useState(false)
+  /** Window "Bewegung umstellen" */
+  const [upgrading, setUpgrading] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
   const togglePicked = (id: string) => setPicked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
 
@@ -531,6 +534,7 @@ export function LibraryView() {
             picking={picking}
             picked={picked.map((id) => entries.find((e) => e.id === id)).filter((e): e is LibraryEntry => e !== undefined)}
             onStart={() => setPicking(true)}
+            onUpgrade={() => setUpgrading(true)}
             onAllVisible={() => setPicked((ids) => [...ids, ...visible.map((e) => e.id).filter((id) => !ids.includes(id))])}
             onNone={() => setPicked([])}
             onDone={() => {
@@ -719,6 +723,7 @@ export function LibraryView() {
       </div>
       </>
       )}
+      {upgrading && entries && <MotionUpgradeDialog all={entries} visible={visible} onChanged={reload} onClose={() => setUpgrading(false)} />}
       {designFor && (
         <DesignDialog
           mode="apply"
