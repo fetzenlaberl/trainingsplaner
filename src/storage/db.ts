@@ -117,6 +117,11 @@ export function getOne<T>(storeName: StoreName, id: string): Promise<T | undefin
   return withStore<T>(storeName, 'readonly', (store) => store.get(id))
 }
 
+/** A change must count as later than the version it replaces, even within the same millisecond or after a clock step back. */
+function laterThan(now: number, old: ChangeMark | undefined): number {
+  return old ? Math.max(now, old.at + 1) : now
+}
+
 export async function putAll(storeName: StoreName, values: unknown[]): Promise<void> {
   const at = Date.now()
   const marks: ChangeMark[] = isSynced(storeName)
@@ -124,7 +129,7 @@ export async function putAll(storeName: StoreName, values: unknown[]): Promise<v
         values.map(async (v) => {
           const recordId = String((v as { id: unknown }).id)
           const old = await withStore<ChangeMark>(CHANGES, 'readonly', (s) => s.get(markKey(storeName, recordId)))
-          return { id: markKey(storeName, recordId), store: storeName, recordId, at, ...(old?.base !== undefined ? { base: old.base } : {}) }
+          return { id: markKey(storeName, recordId), store: storeName, recordId, at: laterThan(at, old), ...(old?.base !== undefined ? { base: old.base } : {}) }
         }),
       )
     : []
@@ -135,7 +140,8 @@ export async function putAll(storeName: StoreName, values: unknown[]): Promise<v
 }
 
 export async function removeOne(storeName: StoreName, id: string): Promise<void> {
-  const marks: ChangeMark[] = isSynced(storeName) ? [{ id: markKey(storeName, id), store: storeName, recordId: id, at: Date.now(), deleted: true }] : []
+  const old = isSynced(storeName) ? await withStore<ChangeMark>(CHANGES, 'readonly', (s) => s.get(markKey(storeName, id))) : undefined
+  const marks: ChangeMark[] = isSynced(storeName) ? [{ id: markKey(storeName, id), store: storeName, recordId: id, at: laterThan(Date.now(), old), deleted: true }] : []
   await writeWithMarks(storeName, (store) => store.delete(id), marks)
   if (isSynced(storeName)) for (const l of listeners) l(storeName)
 }

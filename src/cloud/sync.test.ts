@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { applySynced, getAll, getChangeMarks, putAll, removeOne, resetDbConnection, type SyncedStore } from '../storage/db'
 import { syncAll, syncStore, type SyncRemote } from './sync'
 
@@ -91,6 +91,23 @@ describe('sync with Drive', () => {
     const result = await syncStore('sessions', drive.remote)
     expect(await ids('sessions')).toEqual(['s2'])
     expect(result.removed).toBe(1)
+  })
+
+  it('counts a deletion as later than the record even if the clock stands still', async () => {
+    const drive = fakeDrive()
+    await putAll('sessions', [{ id: 's1', updatedAt: 1 }])
+    await syncStore('sessions', drive.remote)
+    await otherDevice()
+    await syncStore('sessions', drive.remote)
+    // same millisecond as the received copy (or a clock set back): the deletion must still win
+    vi.spyOn(Date, 'now').mockReturnValue(1)
+    try {
+      await removeOne('sessions', 's1')
+    } finally {
+      vi.restoreAllMocks()
+    }
+    await syncStore('sessions', drive.remote)
+    expect(await drive.remote.read('sessions')).toContain('"deleted":true')
   })
 
   it('syncs squad, match reports and attendance too', async () => {
