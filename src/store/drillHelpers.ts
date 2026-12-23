@@ -1,4 +1,4 @@
-import { withPacedDurations } from '../animation/pace'
+import { withDrillDurations, withPacedDurations } from '../animation/pace'
 import { fromView, toView, type Orientation } from '../field/orientation'
 import { DEFAULT_CAMERA, isDefaultCamera, normalizeCamera } from '../perspective/camera'
 import type { PitchStyle } from '../field/pitchStyle'
@@ -238,7 +238,8 @@ export function copyOf(original: Element, items: Item[]): Element {
   }
 }
 
-export function stateFromDrill(drill: Drill) {
+export function stateFromDrill(loaded: Drill) {
+  const drill = withDrillDurations(loaded)
   return {
     title: drill.title,
     description: drill.description,

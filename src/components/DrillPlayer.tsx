@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Layer, Stage } from 'react-konva'
+import { withDrillDurations } from '../animation/pace'
 import { frameAt, totalDuration } from '../animation/interpolate'
 import { getViewport } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
@@ -11,7 +12,8 @@ import { FieldView } from './FieldView'
  * A drill's field, fitted into its box (top view, read-only). Tap to play the animation once
  * more; it starts by itself when the drill changes.
  */
-export function DrillPlayer({ drill }: { drill: Drill }) {
+export function DrillPlayer({ drill: given }: { drill: Drill }) {
+  const drill = useMemo(() => withDrillDurations(given), [given])
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [time, setTime] = useState(0)

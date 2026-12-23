@@ -6,7 +6,7 @@
 import { linePath } from '../lines/arc'
 import { distance, polylineLength } from '../lines/geometry'
 import { FIGURE_3D_TYPES } from '../model/p3'
-import type { Item, Line, Pace, Scene } from '../model/types'
+import type { Drill, Item, Line, Pace, Scene } from '../model/types'
 import { ballOwner } from './ballOwner'
 import { findPathLine } from './pathLine'
 import { MOVERS } from './scenes'
@@ -142,4 +142,10 @@ export function withPacedDurations(scenes: Scene[], steps: boolean): Scene[] {
     return { ...scene, durationMs }
   })
   return changed ? next : scenes
+}
+
+/** A drill with these lengths, e.g. a template or an older file that was never edited since; the same object if they fit. */
+export function withDrillDurations(drill: Drill): Drill {
+  const scenes = withPacedDurations(drill.scenes, drill.stepTiming === true)
+  return scenes === drill.scenes ? drill : { ...drill, scenes }
 }

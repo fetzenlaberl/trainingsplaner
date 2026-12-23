@@ -1,3 +1,4 @@
+import { withDrillDurations } from '../animation/pace'
 import { applyDesign, setPlayerNames, type Design } from '../design/design'
 import { renderSceneToCanvas } from '../export/renderDrill'
 import { serializeDrill } from '../model/serialize'
@@ -39,7 +40,8 @@ export async function saveEditorToLibrary(): Promise<LibraryEntry> {
 }
 
 /** Saves a drill as a new library entry without touching the editor (e.g. a drill from a shared link). */
-export async function saveDrillToLibrary(drill: Drill): Promise<LibraryEntry> {
+export async function saveDrillToLibrary(given: Drill): Promise<LibraryEntry> {
+  const drill = withDrillDurations(given)
   const entry = createEntry(drill, await createThumbnail(drill), Date.now())
   await putEntry(entry)
   return entry
@@ -63,7 +65,7 @@ export async function applyDesignToEntry(entry: LibraryEntry, design: Design | n
 export function openEntryInEditor(entry: LibraryEntry): void {
   usePlaybackStore.getState().stop()
   useDrillStore.getState().loadDrill(entry.drill)
-  useLibraryLink.getState().setLink(entry.id, serializeDrill(entry.drill))
+  useLibraryLink.getState().setLink(entry.id, serializeDrill(withDrillDurations(entry.drill)))
 }
 
 /** Detaches the editor from the library (new drill or a drill opened from a file). */

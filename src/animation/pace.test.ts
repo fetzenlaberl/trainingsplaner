@@ -96,6 +96,13 @@ describe('"Echtes Tempo"', () => {
     expect(store().scenes[0].durationMs).toBe(2600)
   })
 
+  it('gives a template its real length as soon as it is opened', () => {
+    const template = { ...emptyDrill(), scenes: [scene([item('a', 0)], 'run'), scene([item('a', 30)], 'run')] }
+    useDrillStore.getState().loadDrill(template)
+    expect(useDrillStore.getState().scenes[0].durationMs).toBe(6000)
+    expect(template.scenes[0].durationMs).toBe(1000)
+  })
+
   it('is saved and loaded; other values fall away', () => {
     const file = (pace: unknown) => parseDrill(serializeDrill({ ...emptyDrill(), scenes: [{ ...scene([]), pace: pace as Pace }] })).scenes[0].pace
     expect(file('sprint')).toBe('sprint')

@@ -10,6 +10,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24a',
+    title: 'Vorlagen im richtigen Tempo',
+    items: ['🛠 Fertige Vorlagen mit mehreren Szenen laufen jetzt sofort im echten Tempo (vorher bis zur ersten Änderung zu schnell).'],
+  },
+  {
     id: '2026-12-23g',
     title: 'Realistische Bewegung',
     items: [

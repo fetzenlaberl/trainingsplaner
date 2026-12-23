@@ -44,7 +44,7 @@ Aus der CLAUDE.md ausgelagert, damit sie kurz bleibt. Bei Änderungen am Datenmo
 
 ## Version 83: Echtes Tempo (`scene.pace`)
 - Je Szene freiwillig `pace`: `jog` (3 m/s), `run` (5 m/s) oder `sprint` (7,5 m/s) = Tempo der Spieler auf dem Weg zur nächsten Szene (`src/animation/pace.ts`). Fehlt = feste Dauer wie bisher (alle Bewegungen dauern gleich lang); unbekannte Werte fallen weg. Neue Übungen beginnen mit `run`, „+ Szene“ und „Szenen aus Schritten“ übernehmen das Tempo.
-- `durationMs` wird bei Szenen mit Tempo bei jeder Änderung neu berechnet (`withPace` im `set` des Übungs-Stores): der längste Weg, auf 0,1 s aufgerundet, 0,5–60 s. Bewegt sich niemand, bleibt die eingestellte Dauer.
+- `durationMs` wird bei Szenen mit Tempo bei jeder Änderung neu berechnet (`withPace` im `set` des Übungs-Stores): der längste Weg, auf 0,1 s aufgerundet, 0,5–60 s. Bewegt sich niemand, bleibt die eingestellte Dauer. Auch beim Öffnen (`withDrillDurations`), weil Vorlagen noch keine berechnete Dauer haben.
 - Ältere Programmversionen öffnen Dateien ab Version 83 nicht. Die Sicherung bleibt bei Version 52.
 
 ## Version 82: Realistische Figuren (`real`)
