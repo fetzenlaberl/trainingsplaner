@@ -242,7 +242,7 @@ export function FileBar() {
       />
       <button
         type="button"
-        className={dirty ? buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600') : buttonClass}
+        className={dirty ? `${buttonClass} bg-emerald-700 hover:bg-emerald-600` : buttonClass}
         title={dirty ? 'Ungespeicherte Änderungen – in der Übungsbibliothek speichern (Strg+S)' : inLibrary ? 'In der Bibliothek gespeichert' : 'In der Übungsbibliothek speichern (Strg+S)'}
         disabled={saving}
         onClick={handleSaveToLibrary}

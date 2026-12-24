@@ -316,7 +316,7 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
           aria-pressed={notesOpen}
           aria-label="Ablauf und Coaching"
           title="Beschreibung, Ablauf, Coaching-Punkte und Variationen"
-          className={notesOpen ? buttonClass.replace('bg-slate-800', 'bg-emerald-700') : buttonClass}
+          className={notesOpen ? `${buttonClass} bg-emerald-700` : buttonClass}
           onClick={() => {
             setFieldPanel(false)
             setNotesOpen(!notesOpen)
@@ -329,7 +329,7 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
           aria-pressed={fieldPanel}
           aria-label="Feld"
           title="Feld: Feldart, Farbe, Linien, Raster und Notizen"
-          className={fieldPanel ? buttonClass.replace('bg-slate-800', 'bg-emerald-700') : buttonClass}
+          className={fieldPanel ? `${buttonClass} bg-emerald-700` : buttonClass}
           onClick={() => {
             setNotesOpen(false)
             setFieldPanel(!fieldPanel)
@@ -370,7 +370,7 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
         >
           ▶
         </button>
-        {figuresButton(`${figuresOpen ? buttonClass.replace('bg-slate-800', 'bg-emerald-700') : buttonClass} ml-auto`)}
+        {figuresButton(`${figuresOpen ? `${buttonClass} bg-emerald-700` : buttonClass} ml-auto`)}
         <button
           type="button"
           className={`${buttonClass} min-w-24 justify-center whitespace-nowrap bg-emerald-700 hover:bg-emerald-600`}

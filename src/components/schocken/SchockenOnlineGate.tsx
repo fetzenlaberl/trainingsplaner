@@ -280,7 +280,7 @@ function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }
                 </p>
               )}
               {waited > 0 && (
-                <p role="status" className="rounded-lg bg-amber-500 px-3 py-2 text-center font-bold text-slate-950">
+                <p role="status" className="rounded-lg bg-amber-500 px-3 py-2 text-center font-bold text-black">
                   ⏰ Alle warten auf dich!
                 </p>
               )}
@@ -291,7 +291,7 @@ function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }
                   <b className="text-white">{name(turn.playerId)}</b> würfelt gerade{round.order.indexOf(joined.player) > round.index ? ' – du kommst noch dran.' : '.'}
                 </p>
               ) : myLift ? (
-                <button type="button" className="min-h-14 rounded-xl bg-amber-500 px-4 text-lg font-bold text-slate-950 disabled:opacity-40" disabled={busy || stopped} onClick={() => void lift()}>
+                <button type="button" className="min-h-14 rounded-xl bg-amber-500 px-4 text-lg font-bold text-black disabled:opacity-40" disabled={busy || stopped} onClick={() => void lift()}>
                   Becher hoch – aufdecken
                 </button>
               ) : lifting ? (

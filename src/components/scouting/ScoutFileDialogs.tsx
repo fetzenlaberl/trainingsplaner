@@ -7,7 +7,7 @@ import type { ScoutPlayer } from '../../scouting/scout'
 import { DEFAULT_FILE_OPTIONS, FOCUS_FILE_EXTENSION, incomingPlayers, scoutsToFile, takeIncoming, type FocusFileOptions, type Incoming } from '../../scouting/scoutFile'
 import { buttonClass } from '../ui'
 
-export const PRIMARY = buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')
+export const PRIMARY = `${buttonClass} bg-emerald-700 hover:bg-emerald-600`
 
 export function Shell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)

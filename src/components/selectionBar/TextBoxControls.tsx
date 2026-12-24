@@ -56,7 +56,7 @@ export function TextBoxFrame({ item }: { item: Item }) {
         <button
           type="button"
           aria-pressed={none}
-          className={none ? buttonClass.replace('bg-slate-800', 'bg-emerald-700') : buttonClass}
+          className={none ? `${buttonClass} bg-emerald-700` : buttonClass}
           onClick={() => change({ borderWeight: none ? undefined : 'none' })}
         >
           Kein Rand
@@ -78,7 +78,7 @@ export function TextBoxControls({ item }: { item: Item }) {
   const box = item.box
   const change = (c: Partial<TextBoxStyle>) => setTextBoxStyle(item.id, c)
   const toggle = (active: boolean) =>
-    active ? buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600') : buttonClass
+    active ? `${buttonClass} bg-emerald-700 hover:bg-emerald-600` : buttonClass
   return (
     <>
       <label className="flex items-center gap-1 text-sm text-slate-400">

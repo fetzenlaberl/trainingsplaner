@@ -11,7 +11,7 @@ import { buttonClass, inputClass, toggleButtonClass } from '../ui'
 import { Shell } from './TipDialogs'
 import { PlaceTag } from './TipParts'
 
-const PRIMARY = buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')
+const PRIMARY = `${buttonClass} bg-emerald-700 hover:bg-emerald-600`
 const COMPS_KEY = 'trainingsplaner.tipFixtureComps'
 /** Leagues hidden in the amateur window (new leagues are shown) */
 const HIDDEN_AMATEUR_KEY = 'trainingsplaner.tipAmateurHidden'

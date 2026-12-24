@@ -11,7 +11,7 @@ export function ShareReady({ file, title, onClose }: { file: File; title: string
       PDF ist fertig.
       <button
         type="button"
-        className={`${buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')} text-white`}
+        className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600 text-white`}
         onClick={() => {
           onClose()
           void shareFile(file, title).catch((err) => {

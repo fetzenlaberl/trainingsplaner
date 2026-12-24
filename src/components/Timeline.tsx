@@ -127,7 +127,7 @@ export function Timeline() {
             }
             setPerspectiveOn(!perspectiveOn)
           }}
-          className={`${perspectiveShown ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass} ${figuresOpen ? 'opacity-60' : ''}`}
+          className={`${perspectiveShown ? `${buttonClass} bg-emerald-600 text-white hover:bg-emerald-500` : buttonClass} ${figuresOpen ? 'opacity-60' : ''}`}
         >
           3D-Ansicht
         </button>
@@ -139,7 +139,7 @@ export function Timeline() {
             useDrillStore.getState().select(null)
             useFigures3dStore.getState().setOpen(!figuresOpen)
           }}
-          className={figuresOpen ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+          className={figuresOpen ? `${buttonClass} bg-emerald-600 text-white hover:bg-emerald-500` : buttonClass}
         >
           3D-Figuren
         </button>
@@ -391,7 +391,7 @@ function GhostButton() {
       aria-label="Vorherige Szenen blass zeigen"
       title="Ausgangspositionen und Laufwege der vorherigen Szenen blass zeigen (je weiter zurück, desto blasser; auch im PNG/PDF, nicht im Video)"
       onClick={toggle}
-      className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+      className={on ? `${buttonClass} bg-emerald-600 text-white hover:bg-emerald-500` : buttonClass}
     >
       👻<span className="hidden lg:inline">Vorherige Szenen</span>
     </button>
@@ -433,7 +433,7 @@ function AutoPoseButton() {
       aria-label="Haltung der realistischen Spieler automatisch"
       title="Beim Abspielen laufen, sprinten, dribbeln, passen und schießen die realistischen Spieler von selbst – alle, die auf „Stehen“ gestellt sind. Der Torwart hält Schüsse (Schuss-Pfeil), wenn er auf „Bereit“ steht. Eine andere gewählte Haltung bleibt. Gilt für die ganze Übung, auch im Video."
       onClick={() => setOn(!on)}
-      className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+      className={on ? `${buttonClass} bg-emerald-600 text-white hover:bg-emerald-500` : buttonClass}
     >
       🤸<span className="hidden lg:inline">Haltung automatisch</span>
     </button>
@@ -451,7 +451,7 @@ function FaceRunButton() {
       aria-label="Spieler schauen in Laufrichtung"
       title="Beim Abspielen drehen sich laufende Spieler in ihre Laufrichtung und am Ende wieder in ihre eingestellte Richtung. Gilt für die ganze Übung, auch im Video."
       onClick={() => setOn(!on)}
-      className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+      className={on ? `${buttonClass} bg-emerald-600 text-white hover:bg-emerald-500` : buttonClass}
     >
       ↗<span className="hidden lg:inline">Blickrichtung</span>
     </button>
@@ -495,7 +495,7 @@ function StepTimingButton() {
       aria-label="Schritte nacheinander abspielen"
       title="Beim Abspielen laufen nummerierte Pfeile der Reihe nach: erst alle mit ①, dann ②, … Pfeile ohne Nummer laufen über die ganze Szene. Gilt für die ganze Übung, auch im Video."
       onClick={() => setOn(!on)}
-      className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+      className={on ? `${buttonClass} bg-emerald-600 text-white hover:bg-emerald-500` : buttonClass}
     >
       ①②<span className="hidden lg:inline">Schritte nacheinander</span>
     </button>
@@ -513,7 +513,7 @@ function FollowButton() {
       aria-label="In den folgenden Szenen mitziehen"
       title="Verschiebst du einen Spieler, wandert er in den folgenden Szenen mit, solange er dort noch an der alten Stelle stand. Mit gedrückter Alt-Taste nur in dieser Szene."
       onClick={toggle}
-      className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+      className={on ? `${buttonClass} bg-emerald-600 text-white hover:bg-emerald-500` : buttonClass}
     >
       🔗<span className="hidden lg:inline">Mitziehen</span>
     </button>

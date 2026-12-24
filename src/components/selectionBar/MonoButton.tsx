@@ -8,7 +8,7 @@ export function MonoButton({ ids, on }: { ids: string[]; on: boolean }) {
     <button
       type="button"
       aria-pressed={on}
-      className={on ? `${buttonClass.replace('bg-slate-800 ', '').replace('text-slate-200 ', '').replace('hover:bg-slate-700 ', '')} bg-emerald-600 text-white hover:bg-emerald-500` : buttonClass}
+      className={on ? `${buttonClass} bg-emerald-600 text-white hover:bg-emerald-500` : buttonClass}
       title={on ? 'Schwarz-Weiß: antippen bringt die Farben zurück' : 'In Graustufen zeigen (Farben bleiben gespeichert) – auch in PNG, PDF und Video'}
       onClick={() => setItemsMono(ids, !on)}
     >

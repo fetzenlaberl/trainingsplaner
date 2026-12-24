@@ -104,7 +104,7 @@ export function HomeResultsDialog({
           }}
         />
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={`${buttonClass} !bg-emerald-700 hover:!bg-emerald-600`} disabled={!text.trim()} onClick={() => analyse(text)}>
+          <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} disabled={!text.trim()} onClick={() => analyse(text)}>
             Erkennen
           </button>
           <button type="button" className={buttonClass} disabled={busy} onClick={() => fileInput.current?.click()}>
@@ -187,7 +187,7 @@ export function HomeResultsDialog({
           <button type="button" className={buttonClass} onClick={onClose}>
             Abbrechen
           </button>
-          <button type="button" className={`${buttonClass} !bg-emerald-700 hover:!bg-emerald-600`} disabled={chosen.length === 0} onClick={() => onApply(applyResults(program, chosen, clock()))}>
+          <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} disabled={chosen.length === 0} onClick={() => onApply(applyResults(program, chosen, clock()))}>
             {chosen.length} eintragen
           </button>
         </div>

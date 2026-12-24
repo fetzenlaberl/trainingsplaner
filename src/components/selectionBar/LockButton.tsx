@@ -8,7 +8,7 @@ export function LockButton({ ids, locked }: { ids: string[]; locked: boolean }) 
     <button
       type="button"
       aria-pressed={locked}
-      className={`${buttonClass} ${locked ? 'bg-amber-600 text-white hover:bg-amber-500' : ''}`}
+      className={`${buttonClass} ${locked ? 'bg-amber-700 text-white hover:bg-amber-600' : ''}`}
       title={
         locked
           ? 'Fixiert: lässt sich nicht verschieben. Antippen zum Lösen.'

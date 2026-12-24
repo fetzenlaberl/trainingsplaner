@@ -70,7 +70,7 @@ export function Popover({ label, title, children, align = 'left', closeOnPick = 
     <div ref={ref} className="relative">
       <button
         type="button"
-        className={open ? buttonClass.replace('bg-slate-800', 'bg-slate-600') : buttonClass}
+        className={open ? `${buttonClass} bg-slate-600` : buttonClass}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={title}

@@ -148,7 +148,7 @@ export function WaitingFor({ name, away, action, busy, onAct }: { name: string; 
     <section role="status" className="flex flex-col gap-2 rounded-lg border-2 border-amber-500 bg-amber-950/50 p-3">
       <b className="text-base text-amber-100">{away ? `📵 Das Handy von ${name} ist gerade nicht verbunden.` : `⏰ ${name} reagiert schon länger nicht.`}</b>
       <p className="text-sm text-slate-300">Kurz warten oder hier übernehmen – von selbst wird für niemanden gewürfelt.</p>
-      <button type="button" className={`${buttonClass} self-start bg-amber-500! px-5 py-3 text-base text-slate-950! hover:bg-amber-400!`} disabled={busy} onClick={onAct}>
+      <button type="button" className={`${buttonClass} self-start bg-amber-500 px-5 py-3 text-base hover:bg-amber-400`} disabled={busy} onClick={onAct}>
         Für {name} {action}
       </button>
     </section>
@@ -160,7 +160,7 @@ export function StopBar({ paused, who, canResume, busy = false, onStop, onResume
   const [sure, setSure] = useState(false)
   if (!paused)
     return (
-      <button type="button" className={`${buttonClass} min-h-11 self-end bg-red-700! px-5 text-base hover:bg-red-600!`} disabled={busy} onClick={onStop}>
+      <button type="button" className={`${buttonClass} min-h-11 self-end bg-red-700 px-5 text-base hover:bg-red-600`} disabled={busy} onClick={onStop}>
         ✋ Stop
       </button>
     )
@@ -172,7 +172,7 @@ export function StopBar({ paused, who, canResume, busy = false, onStop, onResume
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            className={`${buttonClass} bg-emerald-700! px-5 py-3 text-base hover:bg-emerald-600!`}
+            className={`${buttonClass} bg-emerald-700 px-5 py-3 text-base hover:bg-emerald-600`}
             disabled={busy}
             onClick={() => {
               setSure(false)

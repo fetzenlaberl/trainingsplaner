@@ -112,7 +112,7 @@ export function QuickMenu() {
             type="button"
             aria-pressed={item.highlight}
             onClick={() => setItemHighlight(item.id, !item.highlight)}
-            className={`${buttonClass} ${item.highlight ? 'bg-yellow-500 text-slate-900 hover:bg-yellow-400' : ''}`}
+            className={`${buttonClass} ${item.highlight ? 'bg-yellow-500 hover:bg-yellow-400' : ''}`}
           >
             ✦ Hervorheben
           </button>

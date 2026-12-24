@@ -235,7 +235,7 @@ export function DesignDialog({ drill, mode, onChoose, onClose }: DesignDialogPro
           )}
           <button
             type="button"
-            className={buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')}
+            className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`}
             disabled={!selected}
             onClick={() => selected && onChoose(selected, names)}
           >

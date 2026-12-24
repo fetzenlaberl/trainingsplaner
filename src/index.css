@@ -43,6 +43,29 @@ summary,
   }
 }
 
+/*
+ * Grey base of all toolbar buttons (`buttonClass` in src/components/ui.ts). It sits in the
+ * components layer, below Tailwind's utilities: a colour like `bg-emerald-700` on the button
+ * always wins. Colored buttons get readable text in every look.
+ */
+@layer components {
+  .app-button {
+    background-color: var(--color-slate-800);
+    color: var(--color-slate-200);
+  }
+  @media (hover: hover) {
+    .app-button:not(:disabled):hover {
+      background-color: var(--color-slate-700);
+    }
+  }
+  .app-button:is([class*=' bg-emerald-'], [class*=' bg-red-'], [class*=' bg-sky-'], [class*=' bg-violet-'], [class*=' bg-amber-6'], [class*=' bg-amber-7'], [class*=' bg-amber-8']) {
+    color: #fff;
+  }
+  .app-button:is([class*=' bg-amber-5'], [class*=' bg-yellow-5']) {
+    color: #0f172a;
+  }
+}
+
 body {
   margin: 0;
   background: var(--color-slate-900);
@@ -93,6 +116,13 @@ body {
  */
 :root[data-ui='light'] :is(.text-white, .hover\:text-white:hover):is(:not([class*='bg-']), [class*='bg-slate-']) {
   color: var(--color-slate-100);
+}
+/* Pale green and violet text on grey buttons is unreadable in the light look. */
+:root[data-ui='light'] .app-button:not([class*=' bg-']):is(.text-emerald-200, .text-emerald-300) {
+  color: var(--color-emerald-700);
+}
+:root[data-ui='light'] .app-button:not([class*=' bg-']).text-violet-200 {
+  color: var(--color-violet-700);
 }
 
 /*

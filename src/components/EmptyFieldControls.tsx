@@ -415,7 +415,7 @@ export function AreaInputs() {
         type="button"
         aria-pressed={fieldLocked}
         disabled={!hasDrawnField}
-        className={`${buttonClass} ${fieldLocked ? 'bg-amber-600 text-white hover:bg-amber-500' : ''}`}
+        className={`${buttonClass} ${fieldLocked ? 'bg-amber-700 text-white hover:bg-amber-600' : ''}`}
         onClick={() => setFieldLocked(!fieldLocked)}
         title={
           fieldLocked
@@ -436,7 +436,7 @@ export function AreaInputs() {
       </button>
       <button
         type="button"
-        className={showNotes ? buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600') : buttonClass}
+        className={showNotes ? `${buttonClass} bg-emerald-700 hover:bg-emerald-600` : buttonClass}
         aria-pressed={showNotes}
         onClick={() => useDrillStore.getState().setPitchLines({ showNotes: !showNotes })}
         title="Notizen unter dem Feld zeigen oder ausblenden (kommen beim Export als PNG und PDF mit)"

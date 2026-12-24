@@ -82,7 +82,7 @@ export function SeriesImportDialog({ file, entries, onClose, onImported }: Props
           <button type="button" className={buttonClass} disabled={saving} onClick={onClose}>
             Abbrechen
           </button>
-          <button type="button" className={`${buttonClass} !bg-emerald-700 hover:!bg-emerald-600`} disabled={saving} onClick={() => void confirm()}>
+          <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} disabled={saving} onClick={() => void confirm()}>
             {saving ? 'Wird gespeichert …' : 'Übernehmen'}
           </button>
         </div>

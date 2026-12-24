@@ -51,7 +51,7 @@ export function SplitDescription() {
       <div className="flex gap-2">
         <button
           type="button"
-          className={`${buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')} text-xs text-white`}
+          className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600 text-xs text-white`}
           onClick={() => {
             replaceSections(preview.sections, preview.description)
             setPreview(null)
@@ -59,7 +59,7 @@ export function SplitDescription() {
         >
           Übernehmen
         </button>
-        <button type="button" className={`${buttonClass.replace('bg-slate-800', 'bg-slate-700').replace('hover:bg-slate-700', 'hover:bg-slate-600')} text-xs`} onClick={() => setPreview(null)}>
+        <button type="button" className={`${buttonClass} bg-slate-700 hover:bg-slate-600 text-xs`} onClick={() => setPreview(null)}>
           Abbrechen
         </button>
       </div>

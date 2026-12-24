@@ -68,7 +68,7 @@ export function HighlightButton({ on, onChange }: { on: boolean; onChange: (on: 
       aria-pressed={on}
       title="Leuchtenden Rahmen um den Spieler anzeigen"
       onClick={() => onChange(!on)}
-      className={`${buttonClass} ${on ? 'bg-yellow-500 text-slate-900 hover:bg-yellow-400' : ''}`}
+      className={`${buttonClass} ${on ? 'bg-yellow-500 hover:bg-yellow-400' : ''}`}
     >
       ✦ Hervorheben
     </button>

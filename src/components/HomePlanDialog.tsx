@@ -91,7 +91,7 @@ export function HomePlanDialog({ rows, program, onClose, onTake }: { rows: PlanR
             Abbrechen
           </button>
           {fresh.length > 0 && (
-            <button type="button" className={`${buttonClass} !bg-emerald-700 hover:!bg-emerald-600`} disabled={picked.length === 0} onClick={() => onTake(picked)}>
+            <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} disabled={picked.length === 0} onClick={() => onTake(picked)}>
               {picked.length} übernehmen
             </button>
           )}

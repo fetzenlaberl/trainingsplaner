@@ -21,7 +21,7 @@ export function PaceButton() {
       aria-label="Echtes Tempo"
       title="Alle Spieler laufen mit glaubwürdigem Tempo: Wer den kürzeren Weg hat, ist früher da und wartet. Die Dauer jeder Szene ergibt sich aus dem längsten Weg. Aus = feste Dauer je Szene. Gilt für die ganze Übung, auch im Video."
       onClick={() => setPace(on ? undefined : DEFAULT_PACE, true)}
-      className={on ? buttonClass.replace('bg-slate-800', 'bg-emerald-600 text-white').replace('hover:bg-slate-700', 'hover:bg-emerald-500') : buttonClass}
+      className={on ? `${buttonClass} bg-emerald-600 text-white hover:bg-emerald-500` : buttonClass}
     >
       🏃<span className="hidden lg:inline">Echtes Tempo</span>
     </button>

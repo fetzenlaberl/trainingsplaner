@@ -264,7 +264,7 @@ function SessionUnitsDialog({ program, onClose, onTake }: { program: HomeProgram
           </button>
           <button
             type="button"
-            className={`${buttonClass} !bg-emerald-700 hover:!bg-emerald-600`}
+            className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`}
             disabled={chosen.size === 0}
             onClick={() => onTake((sessions ?? []).filter((s) => chosen.has(s.id)))}
           >

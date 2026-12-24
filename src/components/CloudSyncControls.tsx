@@ -28,7 +28,7 @@ export function CloudStatusButton() {
       aria-label={`Google Drive: ${text}`}
       disabled={state.status === 'syncing'}
       onClick={() => void syncNow()}
-      className={alert ? buttonClass.replace('bg-slate-800', 'bg-amber-700') : buttonClass}
+      className={alert ? `${buttonClass} bg-amber-700` : buttonClass}
     >
       {ICONS[state.status]}
     </button>

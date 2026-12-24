@@ -547,7 +547,7 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
         {!isTemplate && (
           <button
             type="button"
-            className={`${buttonClass} !bg-emerald-700 hover:!bg-emerald-600`}
+            className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`}
             disabled={session.blocks.length === 0}
             title={session.blocks.length ? 'Vollbild für den Platz: Block für Block mit Uhr und Signal' : 'Zuerst Blöcke anlegen'}
             onClick={() => setLiveOpen(true)}

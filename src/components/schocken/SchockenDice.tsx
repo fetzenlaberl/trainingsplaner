@@ -170,7 +170,7 @@ export function SchockenDice({ evening: e, rules, onChange }: { evening: Evening
       )}
 
       {lifting && (
-        <button type="button" className={`${buttonClass} self-start bg-amber-500! px-5 py-3 text-base text-slate-950! hover:bg-amber-400!`} disabled={paused} onClick={() => change(uncoverNext)}>
+        <button type="button" className={`${buttonClass} self-start bg-amber-500 px-5 py-3 text-base hover:bg-amber-400`} disabled={paused} onClick={() => change(uncoverNext)}>
           {playerName(e, lifting.playerId)}: Becher hoch – aufdecken
         </button>
       )}

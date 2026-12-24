@@ -5,7 +5,7 @@ import { currentDrill, useDrillStore } from '../store/drillStore'
 import { QrCode } from './QrCode'
 import { prepareForSharing, QR_MAX_LENGTH, shareUrl } from './shareLink'
 
-const PRIMARY = buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')
+const PRIMARY = `${buttonClass} bg-emerald-700 hover:bg-emerald-600`
 
 /** The app's own address (without an old shared drill in it). */
 function appAddress(): string {

@@ -7,7 +7,7 @@ import { listScouts, putScouts } from '../../scouting/scoutDb'
 import { scoutForOpponent, tagLine, takeOpponent } from '../../scouting/scoutFromMatch'
 import { buttonClass, inputClass } from '../ui'
 
-const PRIMARY = buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')
+const PRIMARY = `${buttonClass} bg-emerald-700 hover:bg-emerald-600`
 
 /** "🔭 In den Fokus": an opponent player of a tagged match becomes a player in focus with a report. */
 export function OpponentToFocus({ match, teamName, opponent, onClose, onDone }: { match: Match; teamName: string; opponent: OpponentPlayer; onClose: () => void; onDone: (text: string) => void }) {

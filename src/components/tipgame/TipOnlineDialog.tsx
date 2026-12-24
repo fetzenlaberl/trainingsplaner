@@ -10,7 +10,7 @@ import { TipExpertLinks } from './TipExpertLinks'
 import { inviteMessage, statusText } from './onlineText'
 import type { OnlineStatus } from './useTipOnlineSync'
 
-const PRIMARY = buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')
+const PRIMARY = `${buttonClass} bg-emerald-700 hover:bg-emerald-600`
 
 const appAddress = () => window.location.href.replace(/#.*$/, '')
 

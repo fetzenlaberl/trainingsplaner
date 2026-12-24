@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24f',
+    title: 'Wichtige Knöpfe in Farbe',
+    items: [
+      '🟢 Knöpfe wie „Würfeln“, „Quiz starten“ oder „+ Neuer Eintrag“ sind jetzt wirklich grün – bisher waren viele davon grau.',
+      '🌗 In „Hell“, „Mittel“ und „Dunkel“ ist die Schrift auf farbigen Knöpfen gut lesbar.',
+    ],
+  },
+  {
     id: '2026-12-24e',
     title: 'Online-Schocken: der Tisch bleibt nicht hängen',
     items: [

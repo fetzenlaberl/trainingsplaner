@@ -61,7 +61,7 @@ const JOKER_COUNTS: { value: '0' | '1' | '2'; label: string }[] = [
   { value: '2', label: '2' },
 ]
 
-const primaryClass = buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')
+const primaryClass = `${buttonClass} bg-emerald-700 hover:bg-emerald-600`
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

@@ -10,7 +10,7 @@ import { usePlaybackStore } from '../store/playbackStore'
 import { useViewStore } from '../store/viewStore'
 import { decodeDrillHash, hasDrillHash } from './shareLink'
 
-const PRIMARY = buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')
+const PRIMARY = `${buttonClass} bg-emerald-700 hover:bg-emerald-600`
 
 const DISCARD_QUESTION =
   'Die Übung im Editor hat Änderungen, die nicht in der Bibliothek gespeichert sind. Trotzdem die geteilte Übung öffnen?'

@@ -413,7 +413,7 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
                 <span>
                   <b className="text-white">{name(lifting.playerId)}</b> deckt auf …
                 </span>
-                <button type="button" className={`${buttonClass} bg-amber-500! py-3 text-slate-950! hover:bg-amber-400!`} disabled={busy || stopped} onClick={() => void lift()}>
+                <button type="button" className={`${buttonClass} bg-amber-500 py-3 hover:bg-amber-400`} disabled={busy || stopped} onClick={() => void lift()}>
                   Für {name(lifting.playerId)} aufdecken
                 </button>
               </div>

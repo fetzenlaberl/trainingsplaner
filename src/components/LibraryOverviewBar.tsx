@@ -91,7 +91,7 @@ export function OverviewBar({ picking, picked, onStart, onUpgrade, onAllVisible,
       </div>
       <button
         type="button"
-        className={`${buttonClass.replace('bg-slate-800', 'bg-emerald-700').replace('hover:bg-slate-700', 'hover:bg-emerald-600')} text-white`}
+        className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600 text-white`}
         disabled={picked.length === 0 || busy}
         onClick={() => void print()}
       >
