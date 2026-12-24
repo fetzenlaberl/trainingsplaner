@@ -1,10 +1,11 @@
 // "Abspielen" without scenes: a drill with one scene and numbered lines (①②③) plays step by step.
+// Without any numbers all arrows run at the same time, as "+ Szene" would move them.
 // The scenes for it are only made for showing (as "Szenen aus Schritten" would make them); the
 // drill itself stays as drawn. Drills with several scenes play as they are.
 
 import type { Scene } from '../model/types'
 import { withPacedDurations } from './pace'
-import { movingSteps, MOVERS, scenesFromSteps } from './scenes'
+import { movingSteps, MOVERS, nextSceneFrom, scenesFromSteps } from './scenes'
 
 export interface StillStep {
   step: number
@@ -17,30 +18,39 @@ export interface StepPlay {
   scenes: Scene[] | null
   /** Steps in which nothing moves: left out while playing */
   still: StillStep[]
+  /** No numbers: all arrows run at the same time */
+  together?: true
 }
 
 const NONE: StepPlay = { scenes: null, still: [] }
 const MIN_MOVE = 0.05
 
+/** Something is at another place afterwards. */
+function moves(from: Scene, to: Scene): boolean {
+  const before = new Map(from.items.map((item) => [item.id, item]))
+  return to.items.some((item) => {
+    const old = before.get(item.id)
+    return !!old && Math.hypot(item.x - old.x, item.y - old.y) > MIN_MOVE
+  })
+}
+
 function make(scene: Scene, steps: boolean): StepPlay {
   const numbers = movingSteps(scene)
-  const made = scenesFromSteps(scene)
-  if (made.length === 0) return NONE
   // Caption, camera and the camera of the 3D figures stay the same all the way through.
   const same = {
     ...(scene.caption !== undefined ? { caption: scene.caption } : {}),
     ...(scene.camera ? { camera: scene.camera } : {}),
     ...(scene.p3 ? { p3: scene.p3 } : {}),
   }
+  if (numbers.length === 0) {
+    const next = nextSceneFrom(scene)
+    return moves(scene, next) ? { scenes: withPacedDurations([scene, { ...next, ...same }], steps), still: [], together: true } : NONE
+  }
+  const made = scenesFromSteps(scene)
   const still: StillStep[] = []
   const scenes: Scene[] = []
   numbers.forEach((step, i) => {
-    const before = new Map(made[i].items.map((item) => [item.id, item]))
-    const moves = made[i + 1].items.some((item) => {
-      const old = before.get(item.id)
-      return !!old && Math.hypot(item.x - old.x, item.y - old.y) > MIN_MOVE
-    })
-    if (moves) {
+    if (moves(made[i], made[i + 1])) {
       scenes.push({ ...made[i], ...same })
       return
     }
@@ -55,7 +65,7 @@ function make(scene: Scene, steps: boolean): StepPlay {
 /** The result belongs to the scene object: it is asked for with every frame. */
 const memory = new WeakMap<Scene, Partial<Record<'on' | 'off', StepPlay>>>()
 
-/** Playing the numbered steps of a drill with a single scene; nothing for all other drills. */
+/** Playing the arrows of a drill with a single scene; nothing for all other drills. */
 export function stepPlay(scenes: Scene[], steps: boolean): StepPlay {
   if (scenes.length !== 1) return NONE
   const known = memory.get(scenes[0]) ?? {}

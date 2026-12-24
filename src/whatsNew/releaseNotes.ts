@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24o',
+    title: 'Auch Pfeile ohne Nummern abspielen',
+    items: [
+      '▶ Hat eine Übung nur eine Szene und Pfeile ohne Nummern, laufen beim Abspielen alle gleichzeitig. Für eine Reihenfolge gibst du ihnen Schritt-Nummern ①②③.',
+      '🏃 Die Laufübungen in den Vorlagen (Pendelläufe, Box-to-Box, W-Sprints, Runden, Intervallläufe) haben jetzt Schritte und spielen vollständig ab.',
+    ],
+  },
+  {
     id: '2026-12-24n',
     title: 'Vorlagen spielen vollständig ab',
     items: [

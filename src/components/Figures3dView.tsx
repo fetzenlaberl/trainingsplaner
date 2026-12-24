@@ -383,7 +383,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
       </button>
       <button
         type="button"
-        title={figureExport.canVideo ? 'Die ganze Übung als Video (MP4) speichern' : 'Video braucht zwei Szenen oder Schritte ①②③'}
+        title={figureExport.canVideo ? 'Die ganze Übung als Video (MP4) speichern' : 'Video braucht zwei Szenen oder Pfeile an Spielern und Ball'}
         aria-label="Video speichern"
         disabled={!ready || figureExport.busy || !figureExport.canVideo}
         className={`${smallButton(false)} disabled:opacity-40`}

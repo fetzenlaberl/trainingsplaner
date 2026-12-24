@@ -397,12 +397,13 @@ export function intervalRuns(name: string): Drill {
     ['', -2, 24],
     ['', -2, 21],
   ])
-  run(b, [[1, 5.5], [29, 5.5]], 'solid', BLUE)
-  run(b, [[1, 15.5], [59, 15.5]], 'solid', YELLOW)
-  run(b, [[1, 20], [89, 20]], 'solid', RED)
-  run(b, [[89, 23], [1, 23]], 'dashed', GREY)
-  text(b, '30 m', [15, 9], 0.5)
-  text(b, '60 m', [45, 13], 0.5)
+  // out together, then everybody jogs back
+  for (const [y, length, color] of [[4, 29, BLUE], [14, 59, YELLOW], [20.6, 89, RED]] as const) {
+    run(b, [[-0.4, y], [length, y]], 'solid', color, 1)
+    run(b, [[length, y], [length - 2, y + 3.4], [1, y + 3.4]], 'dashed', GREY, 2)
+  }
+  text(b, '30 m', [22, 1.5], 0.5)
+  text(b, '60 m', [45, 11.5], 0.5)
   text(b, '90 m', [75, 18], 0.5)
   note(b, '70–85 % · zurück traben = Pause', [45, -2])
   return areaDrill(name, area, b, {

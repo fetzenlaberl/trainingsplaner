@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { EXTRA_TEMPLATES, extraTemplateDrill } from '../model/extraTemplates'
 import { FANGO_TEMPLATES, fangoTemplateDrill } from '../model/fangoTemplates'
 import type { Item, ItemType, Line, Scene } from '../model/types'
+import { buildMotion } from '../stage3d/motion'
 import { frameAt, totalDuration } from './interpolate'
 import { MOVERS, movingSteps, scenesFromSteps } from './scenes'
 import { playScenes, stepPlay, stillText } from './playScenes'
@@ -64,17 +65,53 @@ describe('playing the steps of a single scene', () => {
     expect(stillText([])).toBeNull()
   })
 
+  it('runs all arrows at the same time when none has a number', () => {
+    const drawn = [scene([line('1', 'pass', null, [11, 10], [29, 10]), line('2', 'run', null, [10, 10], [20, 40])], { caption: 'Hallo' })]
+    const before = JSON.stringify(drawn)
+    const play = stepPlay(drawn, true)
+    expect(play).toMatchObject({ together: true, still: [] })
+    expect(play.scenes).toHaveLength(2)
+    expect(play.scenes![0].lines).toHaveLength(2)
+    expect(play.scenes![1].caption).toBe('Hallo')
+    expect(play.scenes![1].items).toMatchObject([{ x: 20, y: 40 }, { x: 30, y: 10 }, { x: 29, y: 10 }])
+    expect(JSON.stringify(drawn)).toBe(before)
+    // one number is enough for the order to count
+    expect(stepPlay([scene([line('1', 'pass', 1, [11, 10], [29, 10])])], true).together).toBeUndefined()
+  })
+
+  it('runs to the turn and back in the running drills, flat and with 3D figures', () => {
+    for (const [key, turns] of [['shuttle', [5.5, 11, 16.5, 34.5]], ['wSprints', [52.5, 52.5, 52.5]]] as const) {
+      const played = playScenes(extraTemplateDrill(key).scenes, true)
+      expect(played).toHaveLength(turns.length + 1)
+      const id = played[0].items.find((i) => i.type === 'player')!.id
+      const motion = buildMotion(played, [], 1.86, { steps: true })
+      let start = 0
+      turns.forEach((x, k) => {
+        let flat = 0
+        let figure = 0
+        for (let t = start; t <= start + played[k].durationMs; t += 50) {
+          flat = Math.max(flat, frameAt(played, t).items.find((i) => i.id === id)!.x)
+          figure = Math.max(figure, motion.fig(id, t / 1000).x)
+        }
+        // the runner stands up to 2 m behind the start of the arrow; half of that is left at the turn
+        expect(Math.abs(flat - x)).toBeLessThan(1)
+        expect(Math.abs(figure - x)).toBeLessThan(1)
+        start += played[k].durationMs
+      })
+    }
+  })
+
   it('changes nothing for other drills', () => {
     const two = [scene(chain()), scene([])]
     expect(playScenes(two, true)).toBe(two)
-    const plain = [scene([line('1', 'pass', null, [11, 10], [29, 10])])]
-    expect(playScenes(plain, true)).toBe(plain)
+    const still = [scene([line('1', 'pass', null, [60, 60], [29, 10]), line('2', 'line', null, [11, 10], [29, 10])])]
+    expect(playScenes(still, true)).toBe(still)
     const nobody = [scene([line('1', 'pass', 1, [60, 60], [70, 60])])]
     expect(playScenes(nobody, true)).toBe(nobody)
     expect(stepPlay(nobody, true).still).toHaveLength(1)
   })
 
-  it('plays every template with numbered steps without changing it', () => {
+  it('plays every template with arrows at players or balls without changing it', () => {
     const drills = [...EXTRA_TEMPLATES.map((t) => extraTemplateDrill(t.key)), ...FANGO_TEMPLATES.map((t) => fangoTemplateDrill(t.key))]
     let played = 0
     for (const drill of drills) {
@@ -87,7 +124,7 @@ describe('playing the steps of a single scene', () => {
       scenes.slice(1).forEach((s, i) => expect(s.items.some((q, k) => Math.hypot(q.x - scenes[i].items[k].x, q.y - scenes[i].items[k].y) > 0.05)).toBe(true))
       expect(JSON.stringify(drill)).toBe(before)
     }
-    expect(played).toBeGreaterThan(30)
+    expect(played).toBeGreaterThan(60)
   })
 
   it('moves something with every single numbered arrow of every template', () => {

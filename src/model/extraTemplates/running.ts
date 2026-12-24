@@ -13,6 +13,7 @@ import {
   run,
   SIDE_L,
   SIDE_R,
+  WHITE,
 } from './helpers'
 
 // Running drills on the big pitch
@@ -22,11 +23,11 @@ export function shuttleRuns(name: string): Drill {
   const lengths = [5.5, 11, 16.5, 34.5]
   lengths.forEach((len, i) => {
     const y = 58 + i * 2.2
-    run(b, [[0, y], [len, y]])
-    run(b, [[len, y + 0.8], [0, y + 0.8]])
-    cone(b, [len + 0.8, y + 0.4])
+    // there and back in one way: the number stands at the turn
+    run(b, [[0, y], [len, y], [len, y + 0.8], [0, y + 0.8]], 'solid', WHITE, i + 1)
+    cone(b, [len + 2.4, y + 0.4])
   })
-  player(b, BLUE, '', [-2, 61])
+  player(b, BLUE, '', [-1.4, 58])
   return pitchDrill(name, 'full', b, {
     area: 'drill',
     category: 'warmup',
@@ -39,12 +40,12 @@ export function shuttleRuns(name: string): Drill {
 
 export function boxToBoxRuns(name: string): Drill {
   const b = builder(FULL)
-  run(b, [[PA_NEAR, SIDE_L], [PA_FAR, SIDE_L]])
-  run(b, [[PA_FAR, SIDE_L], [PA_FAR, SIDE_R]], 'dotted')
-  run(b, [[PA_FAR, SIDE_R], [PA_NEAR, SIDE_R]])
-  run(b, [[PA_NEAR, SIDE_R], [PA_NEAR, SIDE_L]], 'dotted')
+  run(b, [[PA_NEAR, SIDE_L], [PA_FAR, SIDE_L]], 'solid', WHITE, 1)
+  run(b, [[PA_FAR, SIDE_L], [PA_FAR, SIDE_R]], 'dotted', WHITE, 2)
+  run(b, [[PA_FAR, SIDE_R], [PA_NEAR, SIDE_R]], 'solid', WHITE, 3)
+  run(b, [[PA_NEAR, SIDE_R], [PA_NEAR, SIDE_L]], 'dotted', WHITE, 4)
   for (const p of [[PA_NEAR, SIDE_L], [PA_FAR, SIDE_L], [PA_FAR, SIDE_R], [PA_NEAR, SIDE_R]] as Pt[]) cone(b, p)
-  player(b, BLUE, '', [PA_NEAR - 2, SIDE_L])
+  player(b, BLUE, '', [PA_NEAR - 1.8, SIDE_L])
   return pitchDrill(name, 'full', b, {
     area: 'drill',
     category: 'warmup',
@@ -59,12 +60,12 @@ export function boxToBoxSprints(name: string): Drill {
   const b = builder(FULL)
   const y1 = 29
   const y2 = 37
-  run(b, [[0, y1], [PA_NEAR, y1]], 'dashed')
-  run(b, [[PA_NEAR, y1], [PA_FAR, y1]])
-  run(b, [[PA_FAR, y1], [99, y1], [99, y2], [PA_FAR, y2]], 'dashed')
-  run(b, [[PA_FAR, y2], [PA_NEAR, y2]])
+  run(b, [[0, y1], [PA_NEAR, y1]], 'dashed', WHITE, 1)
+  run(b, [[PA_NEAR, y1], [PA_FAR, y1]], 'solid', WHITE, 2)
+  run(b, [[PA_FAR, y1], [99, y1], [99, y2], [PA_FAR, y2]], 'dashed', WHITE, 3)
+  run(b, [[PA_FAR, y2], [PA_NEAR, y2]], 'solid', WHITE, 4)
   for (const p of [[PA_NEAR, y1], [PA_FAR, y1], [PA_FAR, y2], [PA_NEAR, y2]] as Pt[]) cone(b, p)
-  player(b, BLUE, '', [1.5, y1 - 2])
+  player(b, BLUE, '', [-1.4, y1])
   return pitchDrill(name, 'full', b, {
     area: 'drill',
     category: 'warmup',
@@ -83,13 +84,13 @@ export function wSprints(name: string): Drill {
     [HALF, 34],
     [HALF, 53],
   ]
-  for (const [x, y] of targets) {
+  for (const [i, [x, y]] of targets.entries()) {
     const side = y < 34 ? -1 : y > 34 ? 1 : 0
-    run(b, [start, [x, y]])
-    run(b, [[x, y + (side === 0 ? 1 : side * 1.2)], [start[0], start[1] + (side === 0 ? 1 : side * 0.6)]])
-    cone(b, [x + 1, y])
+    // there and back in one way: the number stands at the turn
+    run(b, [start, [x, y], [x, y + (side === 0 ? 1 : side * 1.2)], [start[0], start[1] + (side === 0 ? 1 : side * 0.6)]], 'solid', WHITE, i + 1)
+    cone(b, [x + 2.6, y])
   }
-  player(b, BLUE, '', [start[0] - 2, start[1]])
+  player(b, BLUE, '', [start[0] - 1.8, start[1]])
   return pitchDrill(name, 'full', b, {
     area: 'drill',
     category: 'warmup',

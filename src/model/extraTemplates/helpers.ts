@@ -48,8 +48,8 @@ export function link(b: Builder, a: Pt, c: Pt, color = GREY, pattern: LinePatter
   addLine(b, 'line', pts([a, c]), { pattern, weight: 'extraThin', color })
 }
 
-export function run(b: Builder, list: Pt[], pattern: LinePattern = 'solid', color = WHITE): void {
-  addLine(b, 'run', pts(list), { pattern, weight: 'extraThin', color })
+export function run(b: Builder, list: Pt[], pattern: LinePattern = 'solid', color = WHITE, step: number | null = null): void {
+  addLine(b, 'run', pts(list), { pattern, weight: 'extraThin', color, step })
 }
 
 export function pass(b: Builder, from: Pt, to: Pt, pattern: LinePattern = 'dashed', step: number | null = null): void {

@@ -81,10 +81,12 @@ export function Timeline() {
           disabled={total <= 0}
           title={
             total <= 0
-              ? 'Für die Animation zwei Szenen anlegen oder Pfeile mit Schritt-Nummern ①②③ zeichnen'
-              : byStep.scenes
-                ? 'Die Schritte ①②③ nacheinander abspielen (Leertaste) – die Übung bleibt, wie sie gezeichnet ist'
-                : 'Abspielen (Leertaste)'
+              ? 'Für die Animation zwei Szenen anlegen oder Pfeile an Spielern und Ball zeichnen'
+              : byStep.together
+                ? 'Alle Pfeile gleichzeitig abspielen (Leertaste). Für eine Reihenfolge Schritt-Nummern ①②③ vergeben.'
+                : byStep.scenes
+                  ? 'Die Schritte ①②③ nacheinander abspielen (Leertaste) – die Übung bleibt, wie sie gezeichnet ist'
+                  : 'Abspielen (Leertaste)'
           }
           onClick={togglePlayback}
         >

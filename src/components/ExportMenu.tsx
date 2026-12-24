@@ -91,7 +91,7 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
         section: 'Exportieren',
         label: item.label,
         disabled,
-        hint: item.video && !canAnimate ? 'Braucht zwei Szenen oder Schritte ①②③' : undefined,
+        hint: item.video && !canAnimate ? 'Braucht zwei Szenen oder Pfeile an Spielern und Ball' : undefined,
         onSelect: () => void runExport(item.kind),
       }
     }),
@@ -105,7 +105,7 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
     {
       section: 'Exportieren',
       label: 'Video 3D-Figuren (MP4)',
-      hint: figures.canVideo ? 'Die ganze Übung mit echten Spielerfiguren, 1920 × 1080' : 'Braucht zwei Szenen oder Schritte ①②③',
+      hint: figures.canVideo ? 'Die ganze Übung mit echten Spielerfiguren, 1920 × 1080' : 'Braucht zwei Szenen oder Pfeile an Spielern und Ball',
       disabled: busy || figures.busy || !figures.canVideo,
       onSelect: () => void figures.exportVideo(),
     },
