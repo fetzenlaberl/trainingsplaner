@@ -6,11 +6,23 @@ import type { VideoFormat, VideoProgress } from '../video/exportVideo'
 import type { DropdownItem } from './Dropdown'
 import { TacticSheetDialog } from './TacticSheetDialog'
 import { ShareReady } from './ShareReady'
+import { drillCrop } from '../export/drillCrop'
 import { canShareFiles, shareFile } from '../export/share'
 import { VideoProgressDialog } from './VideoProgressDialog'
 import { useFiguresExport } from './useFiguresExport'
 
-type ExportKind = 'png' | 'pdf' | 'card' | 'cards' | VideoFormat
+type ExportKind = 'png' | 'pngCrop' | 'mp4Crop' | 'pdf' | 'card' | 'cards' | VideoFormat
+
+const CROP_HINTS = {
+  ok: 'Nur der Teil des Felds mit der Übung, dafür größer',
+  '3d': 'Nur in der flachen Ansicht (ohne 3D)',
+  full: 'Die Übung füllt das Feld schon (oder es ist leer)',
+}
+
+/** Whether "Nur Ausschnitt" is possible */
+function cropState(crop: ReturnType<typeof drillCrop>): keyof typeof CROP_HINTS {
+  return typeof crop === 'string' ? crop : 'ok'
+}
 
 const MENU_ITEMS: { kind: ExportKind; label: string; video: boolean }[] = [
   { kind: 'png', label: 'Bild (PNG)', video: false },
@@ -29,6 +41,8 @@ function isAbort(err: unknown): boolean {
  */
 export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs: ReactNode } {
   const canAnimate = useDrillStore((s) => totalDuration(playScenes(s.scenes, s.stepTiming)) > 0)
+  const pictureCrop = useDrillStore((s) => cropState(drillCrop('picture', s)))
+  const videoCrop = useDrillStore((s) => cropState(drillCrop('video', s)))
   const [busy, setBusy] = useState(false)
   const [videoProgress, setVideoProgress] = useState<VideoProgress | null>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -54,9 +68,9 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
   async function runExport(kind: ExportKind) {
     setBusy(true)
     try {
-      if (kind === 'png' || kind === 'pdf') {
+      if (kind === 'png' || kind === 'pngCrop' || kind === 'pdf') {
         const { exportPdf, exportPng } = await import('../export/exportDrill')
-        await (kind === 'png' ? exportPng() : exportPdf())
+        await (kind === 'pdf' ? exportPdf() : exportPng(kind === 'pngCrop'))
       } else if (kind === 'card' || kind === 'cards') {
         const { exportDrillCard } = await import('../export/exportDrill')
         await exportDrillCard(kind === 'card' ? 'a5' : 'a4x2')
@@ -65,7 +79,7 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
         abortRef.current = controller
         setVideoProgress({ phase: 'recording', progress: 0 })
         const { exportVideo } = await import('../video/exportVideo')
-        await exportVideo(kind, setVideoProgress, controller.signal)
+        await exportVideo(kind === 'webm' ? 'webm' : 'mp4', setVideoProgress, controller.signal, kind === 'mp4Crop')
       }
     } catch (err) {
       if (!isAbort(err)) {
@@ -95,6 +109,20 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
         onSelect: () => void runExport(item.kind),
       }
     }),
+    {
+      section: 'Exportieren',
+      label: 'Bild nur Ausschnitt (PNG)',
+      hint: CROP_HINTS[pictureCrop],
+      disabled: busy || pictureCrop !== 'ok',
+      onSelect: () => void runExport('pngCrop'),
+    },
+    {
+      section: 'Exportieren',
+      label: 'Video nur Ausschnitt (MP4)',
+      hint: canAnimate ? CROP_HINTS[videoCrop] : 'Braucht zwei Szenen oder Pfeile an Spielern und Ball',
+      disabled: busy || !canAnimate || videoCrop !== 'ok',
+      onSelect: () => void runExport('mp4Crop'),
+    },
     {
       section: 'Exportieren',
       label: 'Bild 3D-Figuren (PNG)',

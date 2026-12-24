@@ -1,5 +1,6 @@
 import { playScenes } from '../animation/playScenes'
 import { currentFootnote } from '../settings/footnote'
+import { drillCrop } from '../export/drillCrop'
 import { downloadBlob } from '../export/download'
 import { preloadImages } from '../import/imageCache'
 import { fileNameFromTitle } from '../model/serialize'
@@ -20,9 +21,12 @@ export async function exportVideo(
   format: VideoFormat,
   onProgress: (progress: VideoProgress) => void,
   signal: AbortSignal,
+  /** "Nur Ausschnitt": the part of the field with the drill */
+  cropped = false,
 ): Promise<void> {
   // Take a copy of the drill now, so edits during the export do not affect the video.
   const { title, fieldType, pitch, scenes, images, changedAt, hideFootnote, camera, titleCard, stepTiming, faceRun, autoPose } = useDrillStore.getState()
+  const crop = cropped ? drillCrop('video') : 'full'
   await preloadImages(Object.values(images))
   const { speed } = usePlaybackStore.getState()
 
@@ -31,6 +35,7 @@ export async function exportVideo(
     pitch,
     scenes: playScenes(scenes, stepTiming),
     oneScene: scenes.length === 1,
+    crop: typeof crop === 'string' ? undefined : crop,
     images,
     speed,
     camera,
@@ -56,5 +61,5 @@ export async function exportVideo(
     )
     extension = 'mp4'
   }
-  downloadBlob(blob, `${fileNameFromTitle(title)}.${extension}`)
+  downloadBlob(blob, `${fileNameFromTitle(title)}${cropped ? ' Ausschnitt' : ''}.${extension}`)
 }

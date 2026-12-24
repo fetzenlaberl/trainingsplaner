@@ -3,6 +3,8 @@ import { descriptionBlocks, printLines, type DescriptionBlock } from '../model/d
 import { drillInfoLine } from '../model/drillInfo'
 import { fileNameFromTitle } from '../model/serialize'
 import { currentScene, useDrillStore } from '../store/drillStore'
+import { getViewport } from '../field/dimensions'
+import { viewRect } from '../field/orientation'
 import { downloadBlob } from './download'
 import type { PdfLayout } from './layout'
 import { pdfLayout } from './layout'
@@ -13,6 +15,8 @@ import { currentFootnote, stampFootnote } from '../settings/footnote'
 import { stampCaption } from '../animation/caption'
 import { stampTitleCards, titleCardShownIn } from '../animation/titleCard'
 import { renderDrillToCanvas, renderScenePerspective } from './renderDrill'
+import { drillCrop } from './drillCrop'
+import { EXPORT_SCALE } from './layout'
 
 /** The drill as shown in the editor: flat, or in perspective when the 3D view is on. */
 async function renderForExport(background: string | null): Promise<HTMLCanvasElement> {
@@ -53,13 +57,23 @@ function exportNotes(): string {
   return pitch.showNotes ? (pitch.notes ?? '').trim() : ''
 }
 
-export async function exportPng(): Promise<void> {
+/** The part of the field with the drill, enlarged (at most four times). */
+function renderCropped(): Promise<HTMLCanvasElement> {
+  const { fieldType, pitch } = useDrillStore.getState()
+  const crop = drillCrop('picture')
+  if (typeof crop === 'string') return renderForExport(null)
+  const whole = viewRect(getViewport(fieldType, pitch.area, pitch.surround), pitch.orientation)
+  const zoom = Math.min(4, whole.width / crop.width, whole.height / crop.height)
+  return renderDrillToCanvas(EXPORT_SCALE * zoom, crop)
+}
+
+export async function exportPng(cropped = false): Promise<void> {
   // PNG keeps the area around the tilted pitch transparent.
   const notes = exportNotes()
-  const rendered = withFootnote(await renderForExport(null))
+  const rendered = withFootnote(await (cropped ? renderCropped() : renderForExport(null)))
   const canvas = notes ? appendNotes(rendered, notes) : rendered
   const blob = await canvasToBlob(canvas, 'image/png')
-  downloadBlob(blob, `${fileNameFromTitle(useDrillStore.getState().title)}.png`)
+  downloadBlob(blob, `${fileNameFromTitle(useDrillStore.getState().title)}${cropped ? ' Ausschnitt' : ''}.png`)
 }
 
 /** Draws title, field image and (optional) description onto the current PDF page. */

@@ -12,7 +12,7 @@ import { groundItems, UprightItems } from '../components/UprightItems'
 import { StadiumUpright } from '../components/StadiumUpright'
 import { cameraDistance, DISTANCE_FACTOR } from '../perspective/perspective'
 import { makeProjector } from '../perspective/upright'
-import { fieldSize, getViewport, type FieldType } from '../field/dimensions'
+import { fieldSize, getViewport, type FieldType, type Rect } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
 import { drawWarped } from '../perspective/warpCanvas'
 import { hasDepth, type PitchStyle } from '../field/pitchStyle'
@@ -53,6 +53,8 @@ interface RecordOptions {
   titleCard?: { card: TitleCard; title: string } | null
   /** The scenes are the steps of a single scene: title cards count them all as scene 1 */
   oneScene?: boolean
+  /** Only this part of the field (meters in view coordinates; flat view only) */
+  crop?: Rect
   /** Called with 0..1 */
   onProgress: (progress: number) => void
   signal: AbortSignal
@@ -73,6 +75,7 @@ export async function recordAnimation({
   footnote = null,
   titleCard = null,
   oneScene = false,
+  crop,
   onProgress,
   signal,
 }: RecordOptions): Promise<{ blob: Blob; mimeType: string }> {
@@ -85,7 +88,9 @@ export async function recordAnimation({
   const animationMs = totalDuration(scenes)
   const lengthMs = recordingLength(animationMs, speed)
   const viewport = getViewport(fieldType, pitch.area, pitch.surround)
-  const { width, height, pxPerMeter } = videoSize(viewRect(viewport, pitch.orientation))
+  const view = viewRect(viewport, pitch.orientation)
+  const shown = crop ?? view
+  const { width, height, pxPerMeter } = videoSize(shown)
 
   // Recording canvas: the Konva layer is copied into it, independent of the screen's pixel ratio.
   // The size stays the same for the whole video; it fits the largest view of all scene cameras.
@@ -160,8 +165,8 @@ export async function recordAnimation({
               zones={frame.zones}
               viewport={viewport}
               scale={pxPerMeter}
-              offsetX={0}
-              offsetY={0}
+              offsetX={(view.x - shown.x) * pxPerMeter}
+              offsetY={(view.y - shown.y) * pxPerMeter}
               interactive={false}
               images={images}
             />

@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24w',
+    title: 'Bild und Video nur vom Ausschnitt',
+    items: [
+      '🔍 Im Menü „Datei“ gibt es unter „Exportieren“ jetzt „Bild nur Ausschnitt“ und „Video nur Ausschnitt“: Sie zeigen nur den Teil des Felds mit deiner Übung, dafür größer. Gut für Übungen, die auf dem Ganzfeld nur eine Ecke brauchen.',
+    ],
+  },
+  {
     id: '2026-12-24v',
     title: '3D-Figuren: Kamera „Nah“',
     items: [

@@ -8,7 +8,7 @@ import { StadiumUpright } from '../components/StadiumUpright'
 import { cameraDistance, DISTANCE_FACTOR } from '../perspective/perspective'
 import { makeProjector } from '../perspective/upright'
 import { warpCanvas } from '../perspective/warpCanvas'
-import { fieldSize, getViewport, type FieldType } from '../field/dimensions'
+import { fieldSize, getViewport, type FieldType, type Rect } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
 import { hasDepth, type PitchStyle } from '../field/pitchStyle'
 import type { Scene } from '../model/types'
@@ -20,10 +20,10 @@ import { flatFigureSpecs, holdFigures, uprightFigureSpecs } from '../realfigures
 import { EXPORT_SCALE, exportSize } from './layout'
 
 /** Renders the scene shown in the editor (see renderSceneToCanvas), with earlier scenes faded when switched on. */
-export function renderDrillToCanvas(pxPerMeter = EXPORT_SCALE): Promise<HTMLCanvasElement> {
+export function renderDrillToCanvas(pxPerMeter = EXPORT_SCALE, crop?: Rect): Promise<HTMLCanvasElement> {
   const state = useDrillStore.getState()
   const ghosts = useGhostStore.getState().on ? ghostsFor(state.scenes, state.sceneIndex) : undefined
-  return renderSceneToCanvas(state.fieldType, state.pitch, currentScene(state), pxPerMeter, state.images, false, ghosts)
+  return renderSceneToCanvas(state.fieldType, state.pitch, currentScene(state), pxPerMeter, state.images, false, ghosts, crop)
 }
 
 /**
@@ -40,12 +40,16 @@ export async function renderSceneToCanvas(
   groundOnly = false,
   /** Faded earlier scenes ("👻 Vorherige Szenen") */
   ghosts?: Ghosts,
+  /** Only this part of the field (meters in view coordinates) */
+  crop?: Rect,
 ): Promise<HTMLCanvasElement> {
   // Pictures must be loaded before drawing, or they would be missing in the export.
   await preloadImages(Object.values(images))
   const release = await holdFigures(groundOnly ? [] : flatFigureSpecs([...items, ...(ghosts?.items ?? [])], pitch.orientation))
   const viewport = getViewport(fieldType, pitch.area, pitch.surround)
-  const { width, height } = exportSize(viewRect(viewport, pitch.orientation), pxPerMeter)
+  const view = viewRect(viewport, pitch.orientation)
+  const shown = crop ?? view
+  const { width, height } = exportSize(shown, pxPerMeter)
 
   const container = document.createElement('div')
   container.style.position = 'fixed'
@@ -75,8 +79,8 @@ export async function renderSceneToCanvas(
               zones={zones}
               viewport={viewport}
               scale={pxPerMeter}
-              offsetX={0}
-              offsetY={0}
+              offsetX={(view.x - shown.x) * pxPerMeter}
+              offsetY={(view.y - shown.y) * pxPerMeter}
               interactive={false}
               images={images}
               ghosts={ghosts}
