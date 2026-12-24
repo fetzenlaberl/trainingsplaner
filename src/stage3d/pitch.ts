@@ -6,13 +6,6 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { FieldType } from '../field/dimensions'
 import { sharedGpu } from './sharedGpu'
 
-export const TONES: Record<string, [string, string]> = {
-  klassisch: ['#5c8a3c', '#4d7a33'],
-  dunkel: ['#3f7034', '#35622c'],
-  hell: ['#7ba64a', '#6b973f'],
-  kunstrasen: ['#3b7a45', '#39773f'],
-}
-
 interface PitchTextures {
   g: THREE.Texture
   n: THREE.Texture
@@ -95,6 +88,10 @@ export interface GroundUniforms {
   uRect: { value: THREE.Vector4 }
   uStripe: { value: number }
   uAngle: { value: number }
+  /** Stadium turf on (1) or off (0), its pattern (see turf.ts) and cell size */
+  uStad: { value: number }
+  uKind: { value: number }
+  uCell: { value: THREE.Vector2 }
 }
 
 export function groundMaterial(U: GroundUniforms) {
@@ -105,7 +102,9 @@ export function groundMaterial(U: GroundUniforms) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform sampler2D uG,uN;uniform vec3 uA,uB;uniform vec4 uRect;uniform float uStripe,uAngle;${NOISE}\nvec3 gN;`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform sampler2D uG,uN;uniform vec3 uA,uB;uniform vec4 uRect;uniform float uStripe,uAngle,uStad,uKind;uniform vec2 uCell;vec2 gLean;
+float mow(float t,float w){float k=abs(fract(t*.5)-.5)*2.;return smoothstep(.5-w,.5+w,k)*2.-1.;}
+${NOISE}\nvec3 gN;`)
       .replace('#include <color_fragment>', `vec2 p=vW.xz;float d=length(vViewPosition);
  vec2 wob=vec2(gn(p*.35),gn(p*.35+9.))*.12;vec3 a=texture2D(uG,p/1.35+wob).rgb,b=texture2D(uG,mat2(.8,.6,-.6,.8)*p/2.9+.3).rgb;vec3 det=mix(a,b,.42);
  vec3 mean=vec3(.052,.128,.023);det/=mean;det=mix(det,vec3(1.),smoothstep(6.,62.,d)*.72);
@@ -113,16 +112,39 @@ export function groundMaterial(U: GroundUniforms) {
  float q=mix(p.x,p.y,uAngle)/uStripe;float w=fwidth(q)+.012;float tri=abs(fract(q*.5)-.5)*2.;float st=smoothstep(.5-w,.5+w,tri);st=mix(.5,st,mix(.55,1.,inside));
  vec3 vd=normalize(cameraPosition-vW);float dirS=mix(vd.x,vd.z,1.-uAngle);
  vec3 base=mix(uB,uA,st);base*=1.+(st-.5)*.10*dirS;float big=gf(p*.09),mid=gf(p*.55+4.);base*=.86+.30*big;base=mix(base,base*vec3(1.22,1.06,.72),smoothstep(.55,.85,mid)*.32);
- diffuseColor.rgb=base*mix(vec3(dot(det,vec3(.333))),det,.45);
- vec3 n1=texture2D(uN,p/1.35+wob).rgb;gN=vec3(n1.b-.5,0.,n1.g-.5)*2.*(1.-smoothstep(4.,45.,d));diffuseColor.rgb*=mix(mix(.62,1.18,n1.r*1.5),1.,smoothstep(4.,40.,d));`)
+ gLean=vec2(0.);
+ vec3 turf=base*mix(vec3(dot(det,vec3(.333))),det,.45);
+ if(uKind<3.5){
+  vec2 c=(p-uRect.xy)/uCell+(vec2(gn(p*2.3),gn(p*2.3+7.))-.5)*.012;vec2 fw=fwidth(c)+.014;
+  float sx=mow(c.x,fw.x),sz=mow(c.y,fw.y);
+  gLean=uKind<.5?vec2(0.,sx):uKind<1.5?vec2(sz,0.):uKind<2.5?vec2(sz,sx)*.5:vec2(0.);
+  float t=uKind<.5?sx:uKind<1.5?sz:uKind<2.5?(sx+sz)*.5:0.;
+  // mown blades lie away from the viewer (light) or towards him (dark)
+  float see=clamp(dot(gLean,-normalize(vd.xz+1e-4))*length(vd.xz),-1.,1.);
+  vec2 off=max(max(uRect.xy-p,p-uRect.zw),0.);float edge=1.-smoothstep(3.,uStad>.5?9.:40.,max(off.x,off.y))*(uStad>.5?.85:.5);
+  float tone=mix(t,see,uStad>.5?.35:.12)*edge;
+  vec3 b2=mix(uB,uA,.5+.5*tone);
+  if(uStad>.5){
+   vec3 fine=texture2D(uG,p/.62+wob).rgb/mean;vec3 blades=mix(vec3(1.),mix(vec3(dot(fine,vec3(.333))),fine,.25),.62*(1.-smoothstep(5.,40.,d)*.8));
+   turf=b2*(.93+.14*big)*(1.+.05*(gn(p*vec2(1.7,.23))-.5))*blades;
+  }else turf=b2*(.86+.30*big)*mix(vec3(dot(det,vec3(.333))),det,.45);
+ }
+ diffuseColor.rgb=turf;
+ vec3 n1=texture2D(uN,p/1.35+wob).rgb;gN=vec3(n1.b-.5,0.,n1.g-.5)*2.*(1.-smoothstep(4.,45.,d));diffuseColor.rgb*=mix(mix(uStad>.5?.78:.62,uStad>.5?1.12:1.18,n1.r*1.5),1.,smoothstep(4.,40.,d));gN+=vec3(gLean.x,0.,gLean.y)*(uStad>.5?.10:.0);`)
       .replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(gN*.75,0.)).xyz);')
   }
   return m
 }
 
 /** Painted lines: thin geometry just above the turf, the blades show through. */
+/**
+ * Paint lies only millimetres above the turf. From far away the depth buffer cannot tell the two apart (the paint gets
+ * holes), so it is drawn a few depth steps nearer; `renderOrder` sorts the paint itself.
+ */
+export const PAINT_DEPTH = { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -16 } as const
+
 export function lineMaterial(color: string, op: number) {
-  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, envMapIntensity: 0.6 })
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.95, transparent: true, opacity: op, depthWrite: false, ...PAINT_DEPTH, envMapIntensity: 0.6 })
   m.onBeforeCompile = (s) => {
     s.uniforms.uN = { value: tex().n }
     s.vertexShader = s.vertexShader
@@ -646,7 +668,7 @@ export function zone(z: ZoneLike, ox: number, oy: number) {
     for (let i = 0; i < p.count; i++) p.setXYZ(i, 0, 1, 0)
     const m = new THREE.MeshStandardMaterial({
       color: new THREE.Color(z.fillColor || z.color).multiplyScalar(0.95).addScalar(0.035), transparent: true,
-      opacity: Math.min(0.85, z.fillOpacity), depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, envMapIntensity: 0.5,
+      opacity: Math.min(0.85, z.fillOpacity), depthWrite: false, roughness: 1, ...PAINT_DEPTH, envMapIntensity: 0.5,
     })
     const q = new THREE.Mesh(g, m)
     q.receiveShadow = true
@@ -690,8 +712,12 @@ export function turfText(txt: string, maxW: number, h: number) {
   c.width = w
   c.height = 200
   g.font = F
-  g.fillStyle = '#fff'
   g.textBaseline = 'middle'
+  g.lineJoin = 'round'
+  g.lineWidth = 16
+  g.strokeStyle = 'rgba(10,24,12,0.75)'
+  g.strokeText(txt, 10, 108)
+  g.fillStyle = '#fff'
   g.fillText(txt, 10, 108)
   const t = new THREE.CanvasTexture(c)
   t.colorSpace = THREE.SRGBColorSpace
@@ -701,7 +727,7 @@ export function turfText(txt: string, maxW: number, h: number) {
   H *= 1.25
   const p = new THREE.PlaneGeometry(Wd, H)
   p.rotateX(-Math.PI / 2)
-  const m = new THREE.Mesh(p, new THREE.MeshStandardMaterial({ map: t, transparent: true, opacity: 0.62, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }))
+  const m = new THREE.Mesh(p, new THREE.MeshStandardMaterial({ map: t, transparent: true, opacity: 0.95, depthWrite: false, roughness: 1, ...PAINT_DEPTH }))
   m.position.y = 0.01
   m.renderOrder = 2
   m.userData = { txt: 1, tw: Wd, th: H }

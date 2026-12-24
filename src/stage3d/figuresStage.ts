@@ -16,6 +16,8 @@ import * as F from './pitch'
 import * as P from './players'
 import { sharedGpu, viewClosed, viewOpened } from './sharedGpu'
 import { figureLookOf } from '../model/p3'
+import { fieldMarks } from './fieldMarks'
+import { resolveTurf, type TurfChoice, type TurfPattern } from './turf'
 
 /** 'regie': glides between the cameras remembered in the scenes (`scene.p3.cam`). */
 export type CameraView = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'regie' | 'frei'
@@ -26,6 +28,11 @@ export interface StageOptions {
   size: number
   /** Shirt numbers from the label */
   nums: boolean
+  turf?: TurfChoice
+  pattern?: TurfPattern
+  /** Grid, pressing marks, funnel … of the pitch and their labels */
+  marks?: boolean
+  markLabels?: boolean
 }
 export type Stage3dDrill = Pick<Drill, 'fieldType' | 'pitch' | 'scenes'> & { stepTiming: boolean }
 
@@ -99,8 +106,6 @@ export function hasWebGl2() {
 }
 
 const HIDDEN = new Set(['text', 'textbox', 'image', 'crest', 'goalFront', 'minigoalFront', 'whistle', 'footprints'])
-const TONE_OF = (color: string | undefined) =>
-  !color ? 'klassisch' : /dark|fir|forest/i.test(color) ? 'dunkel' : /light|mint/i.test(color) ? 'hell' : /emerald|artificial|turf/i.test(color) ? 'kunstrasen' : 'klassisch'
 
 const sm = (a: number, b: number, x: number) => {
   x = Math.min(1, Math.max(0, (x - a) / (b - a)))
@@ -163,7 +168,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 40, 24), skyM)
   scene.add(sky)
   const pm = new THREE.PMREMGenerator(R)
-  const gU: F.GroundUniforms = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uRect: { value: new THREE.Vector4() }, uStripe: { value: 5 }, uAngle: { value: 0 } }
+  const gU: F.GroundUniforms = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uRect: { value: new THREE.Vector4() }, uStripe: { value: 5 }, uAngle: { value: 0 }, uStad: { value: 0 }, uKind: { value: 0 }, uCell: { value: new THREE.Vector2(5, 5) } }
   const gg = new THREE.CircleGeometry(420, 64)
   gg.rotateX(-Math.PI / 2)
   const ground = new THREE.Mesh(gg, F.groundMaterial(gU))
@@ -177,6 +182,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   let envG: THREE.Group | null = null
   let zoneG: THREE.Group | null = null
   let zoneScene = -1
+  let marksG: THREE.Group | null = null
   let goalsL: GoalInfo[] = []
   let TL: Motion | null = null
   let view: CameraView = 'seite'
@@ -241,11 +247,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
     scene.add(world)
     field = fieldLayout(drill.fieldType, drill.pitch)
     const { L, W } = field
-    const tn = F.TONES[TONE_OF(drill.pitch?.color)]
-    gU.uA.value.set(tn[0]); gU.uB.value.set(tn[1])
-    gU.uRect.value.set(X(0), Z(0), X(L), Z(W))
-    gU.uStripe.value = L > 60 ? 5.25 : L > 24 ? L / Math.round(L / 4) : 2
-    gU.uAngle.value = 0
+    buildTurf()
     const fl = F.fieldLines(drill.fieldType, L, W)
     if (fl) {
       const m = new THREE.Mesh(fl, F.lineMaterial('#fbfdf8', 0.97))
@@ -254,6 +256,8 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       m.renderOrder = 1
       world.add(m)
     }
+    marksG = null
+    buildMarks()
     goalsL = []
     for (const g of field.goals) {
       goalsL.push(g)
@@ -267,6 +271,31 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
     envG = F.surroundings(L, W)
     scene.add(envG)
     envLight()
+  }
+
+  /** Color and mowing pattern of the ground (only shader values, nothing is built). */
+  function buildTurf() {
+    if (!drill) return
+    const { L, W } = field
+    const turf = resolveTurf(drill.pitch, { length: L, width: W }, opt.turf ?? 'drill', opt.pattern ?? 'drill')
+    gU.uA.value.set(turf.light); gU.uB.value.set(turf.dark)
+    gU.uStad.value = turf.stadium ? 1 : 0
+    gU.uKind.value = turf.kind
+    gU.uCell.value.set(...turf.cell)
+    gU.uRect.value.set(X(0), Z(0), X(L), Z(W))
+    gU.uStripe.value = L > 60 ? 5.25 : L > 24 ? L / Math.round(L / 4) : 2
+    gU.uAngle.value = 0
+  }
+
+  /** Grid, pressing marks and their labels; replaces only these, the rest of the world stays. */
+  function buildMarks() {
+    if (!drill || !world) return
+    if (marksG) { world.remove(marksG); disposeTree(marksG) }
+    marksG = null
+    if (!drill.pitch || opt.marks === false) return
+    marksG = fieldMarks(drill.fieldType, drill.pitch, { length: field.L, width: field.W }, opt.markLabels !== false)
+    marksG.position.set(-field.ox, 0, -field.oy)
+    world.add(marksG)
   }
 
   function zonesFor(k: number) {
@@ -466,6 +495,10 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
         const r = ((p[0] - s0.a.x) * dx + (p[1] - s0.a.y) * dz) / l / (0.11 * bs)
         b.quaternion.setFromAxisAngle(ax, r)
       }
+    }
+    if (marksG) {
+      const az = Math.round(Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z) / (Math.PI / 2)) * (Math.PI / 2)
+      for (const c of marksG.children) if (c.userData.mark) c.rotation.y = az
     }
     if (zoneG) {
       // texts on the turf turn towards the camera in quarter steps
@@ -670,13 +703,21 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   viewOpened()
   return {
     setDrill(next) {
-      if (disposed || next === drill) return
-      const key = JSON.stringify([next.fieldType, next.pitch?.area, next.pitch?.color])
+      if (disposed) return
+      // called for every frame while playing: nothing to do when the drill is still the same
+      const old = drill
+      if (old && next.scenes === old.scenes && next.pitch === old.pitch && next.fieldType === old.fieldType && next.stepTiming === old.stepTiming) return
+      const key = JSON.stringify([next.fieldType, next.pitch?.area])
       const fieldChanged = key !== fieldKey
       drill = next
       fieldKey = key
       if (fieldChanged || !world) buildWorld()
       else {
+        // turf and marks change without a new field: the camera stays, trees and goals too
+        if (next.pitch !== old?.pitch) {
+          buildTurf()
+          buildMarks()
+        }
         goalsL = [...field.goals]
         for (const i of next.scenes[0]?.items ?? []) if (i.type === 'goal' || i.type === 'minigoal') goalsL.push(goalOfItem(i))
         zoneScene = -1
@@ -713,6 +754,8 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       const old = opt
       opt = { ...next }
       if (old.light !== opt.light) light()
+      if (old.turf !== opt.turf || old.pattern !== opt.pattern) buildTurf()
+      if (old.marks !== opt.marks || old.markLabels !== opt.markLabels) buildMarks()
       if (old.nums !== opt.nums && drill) sync()
       if (old.size !== opt.size) rebuild()
       schedule()

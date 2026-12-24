@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import type { TurfChoice, TurfPattern } from '../stage3d/turf'
 
 // "3D-Figuren": whether the 3D figure view is open (not part of the drill) and its settings,
 // kept per device (localStorage). The view itself lives in src/stage3d/.
@@ -13,6 +14,12 @@ export interface Figures3dSettings {
   size: number
   /** Shirt numbers from the player's label */
   nums: boolean
+  /** Turf and mowing pattern: as in the drill or an own choice */
+  turf: TurfChoice
+  pattern: TurfPattern
+  /** Grid, pressing marks and retreat lines of the pitch, and their names */
+  marks: boolean
+  markLabels: boolean
 }
 
 export const FIGURE_SIZES = [
@@ -27,8 +34,22 @@ export const FIGURE_LIGHTS: { value: FigureLight; label: string }[] = [
   { value: 'flutlicht', label: 'Flutlicht' },
 ]
 
+export const FIGURE_TURFS: { value: TurfChoice; label: string }[] = [
+  { value: 'drill', label: 'Rasen: wie Übung' },
+  { value: 'classic', label: 'Naturrasen' },
+  { value: 'stadium', label: 'Stadionrasen' },
+]
+
+export const FIGURE_PATTERNS: { value: TurfPattern; label: string }[] = [
+  { value: 'drill', label: 'Muster: wie Übung' },
+  { value: 'across', label: 'Streifen quer' },
+  { value: 'along', label: 'Streifen längs' },
+  { value: 'check', label: 'Großes Karo' },
+  { value: 'none', label: 'Ohne Muster' },
+]
+
 const STORAGE_KEY = 'trainingsplaner.figures3d'
-export const DEFAULT_FIGURES3D: Figures3dSettings = { light: 'tag', size: 1.35, nums: true }
+export const DEFAULT_FIGURES3D: Figures3dSettings = { light: 'tag', size: 1.35, nums: true, turf: 'drill', pattern: 'drill', marks: true, markLabels: true }
 
 /** Reads the saved settings; anything unknown keeps its default. */
 export function parseFigures3dSettings(raw: string | null): Figures3dSettings {
@@ -39,6 +60,10 @@ export function parseFigures3dSettings(raw: string | null): Figures3dSettings {
       light: FIGURE_LIGHTS.some((l) => l.value === v.light) ? v.light : DEFAULT_FIGURES3D.light,
       size: FIGURE_SIZES.some((s) => s.value === v.size) ? v.size : DEFAULT_FIGURES3D.size,
       nums: typeof v.nums === 'boolean' ? v.nums : DEFAULT_FIGURES3D.nums,
+      turf: FIGURE_TURFS.some((t) => t.value === v.turf) ? v.turf : DEFAULT_FIGURES3D.turf,
+      pattern: FIGURE_PATTERNS.some((p) => p.value === v.pattern) ? v.pattern : DEFAULT_FIGURES3D.pattern,
+      marks: typeof v.marks === 'boolean' ? v.marks : DEFAULT_FIGURES3D.marks,
+      markLabels: typeof v.markLabels === 'boolean' ? v.markLabels : DEFAULT_FIGURES3D.markLabels,
     }
   } catch {
     return { ...DEFAULT_FIGURES3D }

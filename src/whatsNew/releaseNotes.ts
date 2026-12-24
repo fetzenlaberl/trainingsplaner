@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24h',
+    title: 'Stadionrasen und Zonen in „3D-Figuren“',
+    items: [
+      '🏟 Unter „Feld ▾“ (Handy: ⚙) wählst du Naturrasen oder Stadionrasen und das Muster: Streifen quer, längs, großes Karo oder ohne.',
+      '🟦 Raster, Pressing-Zonen, Trichter, Halbräume und 22-m-Linien liegen jetzt auch auf dem 3D-Rasen, mit Namen. Beides lässt sich ausschalten.',
+      '📷 Bild und Video übernehmen diese Einstellungen.',
+    ],
+  },
+  {
     id: '2026-12-24g',
     title: '„Hell“ ist gut lesbar',
     items: [

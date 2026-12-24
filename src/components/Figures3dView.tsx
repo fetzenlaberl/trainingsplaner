@@ -3,8 +3,9 @@ import { sceneStartTime, totalDuration } from '../animation/interpolate'
 import { useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
 import { captionAt } from '../animation/caption'
-import { FIGURE_LIGHTS, FIGURE_SIZES, setLiveFiguresView, useFigures3dStore, type FigureCamera } from '../store/figures3dStore'
+import { FIGURE_LIGHTS, FIGURE_PATTERNS, FIGURE_SIZES, FIGURE_TURFS, setLiveFiguresView, useFigures3dStore, type FigureCamera } from '../store/figures3dStore'
 import type { Stage3d } from '../stage3d/figuresStage'
+import { Popover } from './Popover'
 import { toggleButtonClass } from './ui'
 import { useFiguresExport } from './useFiguresExport'
 
@@ -257,6 +258,67 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
       Nummern
     </button>
   )
+  const turfSelect = (
+    <select
+      aria-label="Rasen"
+      title="Rasen in dieser Ansicht"
+      className="min-h-9 rounded-md border border-slate-600 bg-slate-800 px-2 text-sm text-white"
+      value={settings.turf}
+      onChange={(e) => setSettings({ turf: e.target.value as typeof settings.turf })}
+    >
+      {FIGURE_TURFS.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  )
+  const patternSelect = (
+    <select
+      aria-label="Muster"
+      title="Mähmuster in dieser Ansicht"
+      className="min-h-9 rounded-md border border-slate-600 bg-slate-800 px-2 text-sm text-white"
+      value={settings.pattern}
+      onChange={(e) => setSettings({ pattern: e.target.value as typeof settings.pattern })}
+    >
+      {FIGURE_PATTERNS.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  )
+  const marksButton = (
+    <button
+      type="button"
+      aria-pressed={settings.marks}
+      title="Raster, Pressing-Zonen und Linien aus dem Feld-Fenster zeigen"
+      className={smallButton(settings.marks)}
+      onClick={() => setSettings({ marks: !settings.marks })}
+    >
+      Zonen
+    </button>
+  )
+  const markLabelsButton = (
+    <button
+      type="button"
+      aria-pressed={settings.markLabels}
+      title="Namen und Nummern der Zonen zeigen"
+      disabled={!settings.marks}
+      className={`${smallButton(settings.markLabels)} disabled:opacity-40`}
+      onClick={() => setSettings({ markLabels: !settings.markLabels })}
+    >
+      Namen
+    </button>
+  )
+  const fieldControls = (
+    <>
+      {turfSelect}
+      {patternSelect}
+      {marksButton}
+      {markLabelsButton}
+    </>
+  )
   const exportButtons = (
     <>
       <button
@@ -312,7 +374,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
               type="button"
               aria-expanded={settingsOpen}
               aria-label="Einstellungen der 3D-Figuren"
-              title="Licht, Größe, Nummern"
+              title="Licht, Größe, Nummern, Rasen, Zonen"
               className={smallButton(settingsOpen)}
               onClick={() => setSettingsOpen(!settingsOpen)}
             >
@@ -326,6 +388,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
               {lightSelect}
               {sizeSelect}
               {numbersButton}
+              {fieldControls}
             </div>
           )}
         </div>
@@ -334,10 +397,20 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
           <div className="pointer-events-auto flex flex-wrap gap-1 rounded-lg bg-slate-950/70 p-1" role="group" aria-label="Kamera">
             {cameraButtons}
           </div>
-          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg bg-slate-950/70 p-1">
+          <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg bg-slate-950/70 p-1 [&>div>button]:min-h-9">
             {lightSelect}
             {sizeSelect}
             {numbersButton}
+            <Popover label="Feld" title="Feld: Rasen, Muster, Zonen und Namen" width="w-56">
+              <div className="flex flex-col gap-1.5">
+                {turfSelect}
+                {patternSelect}
+                <div className="flex gap-1.5">
+                  {marksButton}
+                  {markLabelsButton}
+                </div>
+              </div>
+            </Popover>
           </div>
           <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg bg-slate-950/70 p-1">
             {camButton}
