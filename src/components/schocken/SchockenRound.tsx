@@ -19,7 +19,7 @@ import {
   type SchockThrow,
   type CashEntry,
 } from '../../schocken/evening'
-import { roundFits, roundStarted, type DiceRules } from '../../schocken/dice'
+import { holdRound, roundFits, roundStarted, type DiceRules } from '../../schocken/dice'
 import { QUICK_ROLLS, rollKey, throwValue } from '../../schocken/rules'
 import { buttonClass, inputClass, toggleButtonClass } from '../ui'
 import { SchockenDice } from './SchockenDice'
@@ -71,6 +71,20 @@ const quickName = (key: string) => {
   return v.kind === 'general' ? key.split('').join('') : v.name.replace('Straße ', '')
 }
 
+/** Undo at the table: a finished round comes back with "Stop"; the online table stays as it is now. */
+function undoRound(x: Evening): Evening {
+  const back = { ...undo(x) }
+  if (!x.online) {
+    delete back.online
+    return holdRound(back)
+  }
+  delete back.diceRound
+  const booked = back.online?.booked
+  // the round still at the server is open again: it waits for the host instead of being booked by itself
+  const hold = x.online.booked !== booked ? x.online.booked : x.online.hold
+  return { ...back, online: { ...x.online, booked, hold } }
+}
+
 export function SchockenRound({ evening: e, earlier = [], diceRules, onChange }: { evening: Evening; earlier?: CashEntry[]; diceRules: DiceRules; onChange: (change: (e: Evening) => Evening) => boolean }) {
   const [bestPick, setBestPick] = useState('')
   const [worstPick, setWorstPick] = useState('')
@@ -101,7 +115,9 @@ export function SchockenRound({ evening: e, earlier = [], diceRules, onChange }:
   const lastLoser = e.phase === 'final' ? e.gameLoser : e.losers[e.losers.length - 1]
   const gameDone = e.phase === 'final' || (e.half === 2 && !needsFinal(e))
   /** A round is being thrown in the app: the table must not change and nothing may be undone */
-  const throwing = !!e.diceMode && roundFits(e, e.diceRound) && roundStarted(e.diceRound)
+  const throwing = !!e.diceMode && !e.online && roundFits(e, e.diceRound) && roundStarted(e.diceRound)
+  /** "Stop" allows to take the last booked round back, also while the next one is running */
+  const locked = throwing && !e.diceRound?.paused
 
   function reset() {
     setRoll('')
@@ -169,7 +185,7 @@ export function SchockenRound({ evening: e, earlier = [], diceRules, onChange }:
             )}
           </div>
         </div>
-        <button type="button" className={buttonClass} disabled={!e.history.length || throwing} title={throwing ? 'Während gewürfelt wird, geht kein Rückgängig.' : undefined} onClick={() => onChange(undo)}>
+        <button type="button" className={buttonClass} disabled={!e.history.length || locked} title={locked ? 'Während gewürfelt wird: erst „✋ Stop“ drücken.' : undefined} onClick={() => onChange(undoRound)}>
           ↶ Rückgängig
         </button>
       </section>

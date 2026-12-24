@@ -52,7 +52,7 @@ export function SchockenView() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      {tab === 'game' && e && <KeepAwake />}
+      {e && (tab === 'game' || e.online) && <KeepAwake />}
       <div className="flex shrink-0 flex-col gap-2 border-b border-slate-700 bg-slate-900 px-3 pt-2">
         <div className="flex flex-wrap items-center gap-2">
           <Dice roll="111" size={16} />
@@ -98,9 +98,10 @@ export function SchockenView() {
               {error}
             </p>
           )}
-          {tab === 'game' &&
+          {/* an online table keeps running (booking, next round) while the host looks at another tab */}
+          {(tab === 'game' || e?.online) &&
             (e ? (
-              <div className={comfort.big ? 'schock-big' : undefined}>
+              <div className={tab !== 'game' ? 'hidden' : comfort.big ? 'schock-big' : undefined}>
                 <SchockenRound evening={e} earlier={data.entries} diceRules={data.diceRules ?? DEFAULT_DICE_RULES} onChange={updateEvening} />
               </div>
             ) : (

@@ -4,7 +4,7 @@
 // it is; the host's app books the revealed round with evening.ts and publishes the new state.
 // Everything here is plain data handling; the network is onlineApi.ts.
 
-import { diceRulesFrom, startRound, type DiceRound, type DiceRules, type DiceTurn } from './dice'
+import { diceRulesFrom, earlierFrom, isCovered, nextToUncover, startRound, type DiceRound, type DiceRules, type DiceTurn } from './dice'
 import { activeIds, type CashEntry, type Evening } from './evening'
 import { publicStats, publicStatsFrom, type PublicStat } from './eveningStats'
 
@@ -17,6 +17,10 @@ export interface SchockOnline {
   code: string
   /** Secret host key (only on this device) */
   key: string
+  /** Number of the last round booked from the server (so it is never booked twice) */
+  booked?: number
+  /** Number of a round taken back with "Rückgängig": it is not booked by itself again */
+  hold?: number
 }
 
 /** "k7m 2qx" → "K7M2QX" (null when it cannot be a code) */
@@ -39,7 +43,9 @@ export function codeFromHash(hash: string): string | null {
 export function schockOnlineFrom(v: unknown): SchockOnline | undefined {
   if (!v || typeof v !== 'object') return undefined
   const o = v as Record<string, unknown>
-  return typeof o.id === 'string' && typeof o.code === 'string' && CODE_RE.test(o.code) && typeof o.key === 'string' && o.key ? { id: o.id, code: o.code, key: o.key } : undefined
+  return typeof o.id === 'string' && typeof o.code === 'string' && CODE_RE.test(o.code) && typeof o.key === 'string' && o.key
+    ? { id: o.id, code: o.code, key: o.key, ...(typeof o.booked === 'number' ? { booked: o.booked } : {}), ...(typeof o.hold === 'number' ? { hold: o.hold } : {}) }
+    : undefined
 }
 
 // ---------------------------------------------------------------- what everybody sees
@@ -183,6 +189,8 @@ export function onlineRoundFrom(v: unknown): OnlineRound | null {
       done: t.done === true,
       ...(t.mustRoll === true ? { mustRoll: true } : {}),
       ...(t.hidden === true ? { hidden: true } : {}),
+      ...(earlierFrom(t.earlier) ? { earlier: earlierFrom(t.earlier) } : {}),
+      ...(t.shown === true ? { shown: true } : {}),
     }
   })
   return {
@@ -197,6 +205,12 @@ export function onlineRoundFrom(v: unknown): OnlineRound | null {
   }
 }
 
+/** The throw shows as a cup on this device (the own one is always visible). */
+export const coveredFor = (r: OnlineRound, t: OnlineTurn, me?: string) => !!t.hidden || (isCovered(r, t) && t.playerId !== me)
+
+/** Whose turn it is to uncover now, null while throwing or once everything is open. */
+export const uncovering = (r: OnlineRound): OnlineTurn | null => nextToUncover(r)
+
 /** Bauchstich can be announced now: starter's turn, nothing thrown yet. */
 export const canCallBelly = (r: OnlineRound) => !r.belly && r.index === 0 && !!r.turns[0] && r.turns[0].throws === 0 && !r.turns[0].done
 
@@ -210,6 +224,19 @@ export interface TableState {
   round: OnlineRound | null
   /** the own player id (members only) */
   me?: string
+  /** "Stop" is on: pressed by this player id, null = the host */
+  pause: { by: string | null } | null
+  /** A covered throw the host just made for a player: shown once, only to that player */
+  peek?: { playerId: string; dice: number[] }
+}
+
+const pauseFrom = (v: unknown) => (v && typeof v === 'object' ? { by: typeof (v as { by?: unknown }).by === 'string' ? (v as { by: string }).by : null } : null)
+
+function peekFrom(v: unknown): { peek?: { playerId: string; dice: number[] } } {
+  if (!v || typeof v !== 'object') return {}
+  const p = v as { playerId?: unknown; dice?: unknown }
+  const dice = dieList(p.dice)
+  return typeof p.playerId === 'string' && dice.every((d) => d > 0) ? { peek: { playerId: p.playerId, dice } } : {}
 }
 
 /** The answer of schock_state/schock_act/schock_start_round; null for "nothing new" ({same: true}). */
@@ -225,13 +252,26 @@ export function tableStateFrom(v: unknown): TableState | null {
     members: Array.isArray(o.members) ? o.members.filter((m): m is string => typeof m === 'string') : [],
     round: onlineRoundFrom(o.round),
     ...(typeof o.me === 'string' ? { me: o.me } : {}),
+    pause: pauseFrom(o.pause),
+    ...peekFrom(o.peek),
   }
 }
 
+export interface RoundRequest {
+  order: string[]
+  limit: number
+  belly: boolean
+  rules: DiceRules
+  /** the players uncover their last throw themselves */
+  uncover: true
+  /** number of the round this one follows (the server refuses a second start) */
+  after?: number
+}
+
 /** What the host sends to start the next round (the server starts the turns empty). */
-export function roundRequest(e: Evening, rules: DiceRules): { order: string[]; limit: number; belly: boolean; rules: DiceRules } {
+export function roundRequest(e: Evening, rules: DiceRules, after?: number): RoundRequest {
   const r = startRound(e, rules)
-  return { order: r.order, limit: r.limit, belly: r.belly, rules: r.rules }
+  return { order: r.order, limit: r.limit, belly: r.belly, rules: r.rules, uncover: true, ...(after === undefined ? {} : { after }) }
 }
 
 /** Dice that may be put aside now (same rule as canKeep in dice.ts, for a round from the server). */

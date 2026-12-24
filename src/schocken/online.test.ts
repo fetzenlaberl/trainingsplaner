@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyData, schockDataFrom } from './bank'
 import { bookDiceRound, DEFAULT_DICE_RULES, diceRoundFrom } from './dice'
 import { createEvening } from './evening'
-import { canKeepOnline, cleanCode, codeFromHash, joinLink, onlineRoundFrom, publicTable, publicTableFrom, roundRequest, sixesOnline, tableStateFrom, withJoined, type JoinedTable } from './online'
+import { canKeepOnline, cleanCode, codeFromHash, coveredFor, joinLink, onlineRoundFrom, publicTable, publicTableFrom, roundRequest, sixesOnline, tableStateFrom, uncovering, withJoined, type JoinedTable } from './online'
 import { OnlineError, rpc } from './onlineApi'
 
 let n = 0
@@ -57,6 +57,25 @@ describe('online Schocken', () => {
     expect(canKeepOnline({ ...r, rules: { ...r.rules, keep: 'ones' } }, 0)).toBe(false)
     // a covered round cannot be booked: the full loader refuses it
     expect(diceRoundFrom(serverRound(e), new Set(e.players.map((p) => p.id)))).toBeUndefined()
+  })
+
+  it('shows the earlier throws of a covered turn, who uncovers and who pressed Stop', () => {
+    const e = start()
+    const raw = serverRound(e)
+    const earlier = [{ dice: [1, 4, 6], kept: [true, false, false] }]
+    const r = onlineRoundFrom({ ...raw, turns: [{ ...raw.turns[0], earlier: [...earlier, { dice: [9, 0, 0] }] }, ...raw.turns.slice(1)] })!
+    expect(r.turns[0].earlier).toEqual(earlier)
+    expect(coveredFor(r, r.turns[0], e.players[0].id)).toBe(true)
+    // the own covered throw comes with dice and stays readable
+    const own = onlineRoundFrom(serverRound(e, false))!
+    expect([coveredFor(own, own.turns[0], own.turns[0].playerId), coveredFor(own, own.turns[0], 'x'), uncovering(own)]).toEqual([false, true, null])
+    const all = { ...own, index: 3, turns: own.turns.map((t) => ({ ...t, throws: 2, done: true })) }
+    expect(uncovering(all)?.playerId).toBe(own.order[0])
+    expect(uncovering({ ...all, turns: all.turns.map((t) => ({ ...t, shown: true })) })).toBeNull()
+    expect(tableStateFrom({ version: 1, round: null })!.pause).toBeNull()
+    expect(tableStateFrom({ version: 1, round: null, pause: { by: null } })!.pause).toEqual({ by: null })
+    expect(tableStateFrom({ version: 1, round: null, pause: { by: 'p1' }, peek: { playerId: 'p2', dice: [1, 2, 3] } })).toMatchObject({ pause: { by: 'p1' }, peek: { playerId: 'p2', dice: [1, 2, 3] } })
+    expect(roundRequest(e, DEFAULT_DICE_RULES, 4)).toMatchObject({ uncover: true, after: 4 })
   })
 
   it('reads the state answer and ignores "nothing new"', () => {

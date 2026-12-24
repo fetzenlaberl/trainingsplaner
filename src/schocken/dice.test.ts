@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyData, schockDataFrom } from './bank'
-import { bookDiceRound, canKeep, cryptoDie, currentTurn, DEFAULT_DICE_RULES, diceRoundFrom, finishTurn, previewDiceRound, revealRound, roll, roundComplete, roundFits, roundThrows, sixesToTurn, startRound, turnSixes, type DiceRound } from './dice'
+import { bookAndContinue, bookDiceRound, canKeep, cryptoDie, currentTurn, DEFAULT_DICE_RULES, diceRoundFrom, finishTurn, holdRound, isCovered, nextToUncover, previewDiceRound, roll, roundComplete, roundFits, roundThrows, sixesToTurn, startRound, turnSixes, uncoverNext, type DiceRound } from './dice'
 import { createEvening, setBelly, toggleEntrant, undo, type Evening } from './evening'
 import { SchockError } from './rules'
 
@@ -105,13 +105,61 @@ describe('throwing in the app', () => {
     r = finishTurn(roll(r, [], seq(6, 5, 2)))
     r = finishTurn(roll(r, [], seq(4, 5, 6)))
     expect(() => previewDiceRound(e, r, 2)).not.toThrow()
-    e = { ...e, diceRound: revealRound(r) }
+    e = { ...e, diceRound: r }
     expect(previewDiceRound(e, r, 2)).toBe('Ben bekommt 6 Scheiben aus der Mitte.')
     const booked = bookDiceRound(e, 2, id)
     expect([booked.middle, booked.players.map((p) => p.discs), booked.diceRound]).toEqual([7, [0, 6, 0], undefined])
     expect(booked.starterId).toBe(pid(e, 'Ben'))
     const back = undo(booked)
     expect(back.diceRound && roundComplete(back.diceRound)).toBe(true)
+  })
+
+  it('leaves open throws visible and covers only the last possible one until it is uncovered', () => {
+    const e = start()
+    let r = startRound(e, DEFAULT_DICE_RULES)
+    r = roll(r, [], seq(1, 4, 6))
+    r = roll(r, [true, false, false], seq(5, 2))
+    r = roll(r, [true, true, false], seq(3))
+    expect(r.turns[0]).toMatchObject({ dice: [1, 5, 3], earlier: [{ dice: [1, 4, 6], kept: [true, false, false] }, { dice: [1, 5, 2], kept: [true, true, false] }] })
+    expect(isCovered(r, r.turns[0])).toBe(true)
+    r = finishTurn(roll(r, [], seq(6, 5, 2)))
+    expect(isCovered(r, r.turns[1])).toBe(false)
+    expect(nextToUncover(r)).toBeNull()
+    for (let i = 0; i < 3; i++) r = roll(r, [], seq(2, 2, 4))
+    expect([r.revealed, nextToUncover(r)?.playerId]).toEqual([false, pid(e, 'Anna')])
+    r = uncoverNext(r)
+    expect([r.revealed, nextToUncover(r)?.playerId]).toEqual([false, pid(e, 'Cem')])
+    // stored in between: the same player still has to uncover
+    expect(diceRoundFrom(JSON.parse(JSON.stringify(r)), new Set(r.order))).toEqual(r)
+    r = uncoverNext(r)
+    expect(r.revealed).toBe(true)
+  })
+
+  it('opens at once when nobody has a covered throw', () => {
+    const e = start()
+    let r = startRound(e, DEFAULT_DICE_RULES)
+    for (let i = 0; i < 3; i++) r = finishTurn(roll(r, [], seq(6, 4, i + 1)))
+    expect(r.revealed).toBe(true)
+    let open = startRound(e, { ...DEFAULT_DICE_RULES, hidden: false })
+    for (let i = 0; i < 9; i++) open = roll(open, [], seq(6, 4, 1))
+    expect(open.revealed).toBe(true)
+  })
+
+  it('books and starts the next round, waits at the end of a half, and Stop blocks everything', () => {
+    const e = start()
+    let r = startRound(e, DEFAULT_DICE_RULES)
+    for (const d of [2, 3, 1]) r = finishTurn(roll(r, [], seq(6, 5, d)))
+    const stopped = { ...e, diceRound: { ...r, paused: true } }
+    expect(bookAndContinue(stopped, DEFAULT_DICE_RULES, 2, id)).toBe(stopped)
+    const next = bookAndContinue({ ...e, diceRound: r }, DEFAULT_DICE_RULES, 2, id)
+    expect([next.roundCount, next.diceRound?.order[0], next.diceRound?.index]).toEqual([1, next.starterId, 0])
+    expect(() => roll({ ...next.diceRound!, paused: true }, [])).toThrow(SchockError)
+    // taken back: the finished round waits instead of being booked again
+    expect(holdRound(undo(next)).diceRound).toMatchObject({ paused: true, revealed: true })
+    let out = startRound(e, DEFAULT_DICE_RULES)
+    for (const d of [[1, 1, 1], [6, 5, 2], [6, 5, 3]]) out = finishTurn(roll(out, [], seq(...d)))
+    const half = bookAndContinue({ ...e, diceRound: out }, DEFAULT_DICE_RULES, 2, id)
+    expect([half.ended, half.diceRound]).toEqual([true, undefined])
   })
 
   it('decides equal throws by the order round the table', () => {

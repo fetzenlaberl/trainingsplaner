@@ -210,7 +210,7 @@ function DiceRulesSection({ rules, onChange }: { rules: DiceRules; onChange: (r:
         </select>
       </label>
       {check('turnSixes', 'Sechser tauschen (zwei → ein Einser, drei → zwei Einser)')}
-      {check('hidden', 'Verdeckt würfeln: aufgedeckt wird erst, wenn alle fertig sind')}
+      {check('hidden', 'Letzten Wurf verdecken: den 3. Wurf (beim Bauchstich den einzigen) sehen die anderen erst beim Aufdecken')}
       <p className="text-xs text-slate-500">Die App würfelt mit Zufallszahlen des Browsers. Ein Wurf wird sofort gespeichert, Neuladen würfelt also nicht neu.</p>
     </section>
   )

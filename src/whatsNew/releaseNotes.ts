@@ -10,6 +10,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24d',
+    title: 'Stadionrasen-Felder, Schocken läuft von selbst',
+    items: [
+      '🏟 Neue Vorlagen „Stadionrasen“: jeder Stadion-Rasen als leeres ganzes Feld und als Halbfeld.',
+      '🎲 Schocken: Den 1. und 2. Wurf sehen alle, nur der letzte Wurf bleibt unter dem Becher, bis jeder der Reihe nach selbst aufdeckt.',
+      '▶ Nach dem letzten Aufdecken steht das Ergebnis 6 Sekunden da, dann geht es von selbst weiter. „✋ Stop“ hält das Spiel jederzeit an.',
+      '🌐 Für den Online-Tisch muss der Gastgeber einmal die Datei supabase/schocken.sql in Supabase neu ausführen.',
+    ],
+  },
+  {
     id: '2026-12-24c',
     title: 'Alte Übungen umstellen, Torwart reagiert',
     items: [

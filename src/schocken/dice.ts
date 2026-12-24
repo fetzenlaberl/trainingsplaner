@@ -18,7 +18,7 @@ export interface DiceRules {
   keep: KeepRule
   /** Two sixes from one throw may become a one, three sixes two ones */
   turnSixes: boolean
-  /** Finished throws stay covered until everybody is done */
+  /** The last possible throw of a turn stays covered until its player uncovers it */
   hidden: boolean
 }
 
@@ -28,6 +28,12 @@ export const DEFAULT_DICE_RULES: DiceRules = {
   keep: 'any',
   turnSixes: true,
   hidden: true,
+}
+
+/** An open throw before the current one, with the dice put aside for the next throw. */
+export interface EarlierThrow {
+  dice: number[]
+  kept: boolean[]
 }
 
 export interface DiceTurn {
@@ -42,6 +48,10 @@ export interface DiceTurn {
   done: boolean
   /** Sixes were turned: the turn must throw again before it can end */
   mustRoll?: boolean
+  /** The throws before the current one (everybody may see them) */
+  earlier?: EarlierThrow[]
+  /** The covered last throw was uncovered by its player */
+  shown?: boolean
 }
 
 export interface DiceRound {
@@ -55,6 +65,8 @@ export interface DiceRound {
   index: number
   revealed: boolean
   rules: DiceRules
+  /** "Stop" was pressed: nobody throws and nothing is booked until "Weiter" */
+  paused?: boolean
 }
 
 /** One die 1–6 from the browser's crypto random numbers (no modulo bias). */
@@ -127,10 +139,25 @@ function replaceTurn(r: DiceRound, t: DiceTurn): DiceRound {
   return { ...r, turns: r.turns.map((x, i) => (i === r.index ? t : x)) }
 }
 
+/** Open to everybody once all have thrown and no throw lies under a cup any more. */
+const openIfDone = (r: DiceRound): DiceRound => (roundComplete(r) && !nextToUncover(r) ? { ...r, revealed: true } : r)
+
 function endTurn(r: DiceRound, t: DiceTurn): DiceRound {
   const done = replaceTurn(r, { ...t, done: true, mustRoll: undefined })
   // everybody has all their throws: the starter no longer limits the others
-  return { ...done, index: r.index + 1 }
+  return openIfDone({ ...done, index: r.index + 1 })
+}
+
+/** The throw lies under the cup: last possible throw, not uncovered yet. Who stops earlier leaves an open throw. */
+export const isCovered = (r: Pick<DiceRound, 'rules' | 'revealed' | 'limit'>, t: DiceTurn) => r.rules.hidden && !r.revealed && t.done && t.throws >= r.limit && !t.shown
+
+/** Whose turn it is to uncover (order of throwing) once everybody has thrown; null = nothing to uncover. */
+export function nextToUncover<T extends DiceTurn>(r: Pick<DiceRound, 'rules' | 'revealed' | 'limit'> & { turns: T[] }): T | null {
+  return r.turns.every((t) => t.done) ? (r.turns.find((t) => isCovered(r, t)) ?? null) : null
+}
+
+function notPaused(r: DiceRound) {
+  if (r.paused) throw new SchockError('Gerade ist Stop – erst „Weiter“ drücken.')
 }
 
 /**
@@ -139,6 +166,7 @@ function endTurn(r: DiceRound, t: DiceTurn): DiceRound {
  * The turn ends by itself when the limit is reached.
  */
 export function roll(r: DiceRound, keep: boolean[], die: () => number = cryptoDie): DiceRound {
+  notPaused(r)
   const t = currentTurn(r)
   if (!t || t.done) throw new SchockError('Diese Runde ist fertig gewürfelt.')
   if (t.throws >= r.limit) throw new SchockError('Keine Würfe mehr – „Fertig“ drücken.')
@@ -156,6 +184,7 @@ export function roll(r: DiceRound, keep: boolean[], die: () => number = cryptoDi
     throws: t.throws + 1,
     served: !kept.some(Boolean),
     mustRoll: undefined,
+    ...(t.throws > 0 ? { earlier: [...(t.earlier ?? []), { dice: t.dice, kept }] } : {}),
   }
   return next.throws >= r.limit ? endTurn(r, next) : replaceTurn(r, next)
 }
@@ -170,6 +199,7 @@ export function sixesToTurn(r: DiceRound): number {
 
 /** Two sixes → one one (aside), three sixes → two ones; the other six must be thrown again. */
 export function turnSixes(r: DiceRound): DiceRound {
+  notPaused(r)
   const ones = sixesToTurn(r)
   if (!ones) throw new SchockError('Tauschen geht nur mit zwei oder drei Sechsern aus dem letzten Wurf.')
   const t = currentTurn(r)!
@@ -188,6 +218,7 @@ export function turnSixes(r: DiceRound): DiceRound {
 
 /** Stops throwing; the starter's number of throws becomes the limit for the others. */
 export function finishTurn(r: DiceRound): DiceRound {
+  notPaused(r)
   const t = currentTurn(r)
   if (!t || t.done) throw new SchockError('Diese Runde ist fertig gewürfelt.')
   if (!t.throws) throw new SchockError('Erst einmal würfeln.')
@@ -195,9 +226,12 @@ export function finishTurn(r: DiceRound): DiceRound {
   return endTurn(r, t)
 }
 
-export const revealRound = (r: DiceRound): DiceRound => {
+/** The next player lifts the cup; after the last one the round is revealed. */
+export function uncoverNext(r: DiceRound): DiceRound {
+  notPaused(r)
   if (!roundComplete(r)) throw new SchockError('Es haben noch nicht alle gewürfelt.')
-  return { ...r, revealed: true }
+  const next = nextToUncover(r)
+  return openIfDone({ ...r, turns: r.turns.map((t) => (t === next ? { ...t, shown: true } : t)) })
 }
 
 /** The throw of a turn as text, highest die first ("641"). */
@@ -247,6 +281,28 @@ export function bookDiceRound(e: Evening, now: number, newId: (p: string) => str
   return rest
 }
 
+/** Books the finished round and starts the next one at once, unless a half or the game is over. */
+export function bookAndContinue(e: Evening, rules: DiceRules, now: number, newId: (p: string) => string): Evening {
+  if (e.diceRound?.paused) return e
+  const booked = bookDiceRound(e, now, newId)
+  return booked.ended ? booked : { ...booked, diceRound: startRound(booked, rules) }
+}
+
+/** After "Rückgängig" a finished round is back: it waits with "Stop" instead of being booked again by itself. */
+export const holdRound = (e: Evening): Evening => (e.diceRound && roundComplete(e.diceRound) ? { ...e, diceRound: { ...e.diceRound, paused: true } } : e)
+
+const threeDice = (v: unknown): v is number[] => Array.isArray(v) && v.length === 3 && v.every((d) => Number.isInteger(d) && d >= 1 && d <= 6)
+
+/** Reads the open throws before the current one (broken ones are left out). */
+export function earlierFrom(v: unknown): EarlierThrow[] | undefined {
+  if (!Array.isArray(v)) return undefined
+  const list = v
+    .filter((x): x is { dice: number[]; kept?: unknown } => !!x && typeof x === 'object' && threeDice((x as { dice?: unknown }).dice))
+    .slice(0, 2)
+    .map((x) => ({ dice: [...x.dice], kept: [0, 1, 2].map((i) => Array.isArray(x.kept) && x.kept[i] === true) }))
+  return list.length ? list : undefined
+}
+
 /** Loads a stored round; anything broken drops the round (it is started again). */
 export function diceRoundFrom(v: unknown, ids: Set<string>): DiceRound | undefined {
   if (!v || typeof v !== 'object') return undefined
@@ -271,11 +327,13 @@ export function diceRoundFrom(v: unknown, ids: Set<string>): DiceRound | undefin
       served: t.served === true,
       done: t.done === true && throws > 0,
       ...(t.mustRoll === true ? { mustRoll: true } : {}),
+      ...(earlierFrom(t.earlier) ? { earlier: earlierFrom(t.earlier) } : {}),
+      ...(t.shown === true ? { shown: true } : {}),
     })
   }
   const index = turns.findIndex((t) => !t.done)
   if (index >= 0 && turns.slice(index).some((t) => t.done)) return undefined
-  return {
+  return openIfDone({
     order,
     limit,
     belly: r.belly === true,
@@ -283,5 +341,6 @@ export function diceRoundFrom(v: unknown, ids: Set<string>): DiceRound | undefin
     index: index < 0 ? turns.length : index,
     revealed: r.revealed === true && index < 0,
     rules,
-  }
+    ...(r.paused === true ? { paused: true } : {}),
+  })
 }

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createId } from '../../teams/match'
 import { QrCode } from '../../share/QrCode'
-import { bookDiceRound, diceRoundFrom, previewDiceRound, type DiceRules } from '../../schocken/dice'
+import { bookDiceRound, diceRoundFrom, previewDiceRound, roundFits, type DiceRules } from '../../schocken/dice'
 import { playerName, setBelly, throwOrder, type CashEntry, type Evening } from '../../schocken/evening'
-import { joinLink, publicTable, roundRequest, type OnlineRound } from '../../schocken/online'
-import { actionError, onlineConfig, OnlineError, rpc } from '../../schocken/onlineApi'
+import { joinLink, publicTable, roundRequest, tableStateFrom, uncovering, type OnlineRound } from '../../schocken/online'
+import { actionError, onlineConfig, OnlineError, PAUSE_UPDATE, rpc } from '../../schocken/onlineApi'
 import { inviteMessage, publicStats, reminderMessage } from '../../schocken/eveningStats'
 import { MessageDialog } from '../MessageDialog'
 import { buttonClass, inputClass } from '../ui'
 import { EveningStats, OnlineTurnPanel, OnlineTurnRows } from './SchockenOnlineParts'
+import { AutoContinue, PeekButton, StopBar } from './SchockenFlow'
 import { useSchockTable, type OnlineAction } from './useSchockTable'
 
 type Change = (change: (e: Evening) => Evening) => boolean
@@ -97,12 +98,18 @@ const markAdopted = (table: string, round: number) => {
 
 const sameOrder = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i])
 
-/** The host's view of the online table: code and link, the round live, booking with the usual rules. */
+/**
+ * The host's view of the online table: code and link, the round live. Once everything is uncovered this
+ * device books the round with the usual rules and starts the next one by itself.
+ */
 export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: Evening; rules: DiceRules; onChange: Change }) {
   const online = e.online!
   const load = useCallback((since: number | null) => rpc('schock_state', { p_table: online.id, p_key: online.key, p_since: since }), [online.id, online.key])
   const { state, error, accept, setError } = useSchockTable(load)
   const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  // covered throw made here for a player: only that player may look
+  const [peek, setPeek] = useState<{ roundNo: number; playerId: string; dice: number[] } | null>(null)
   const [forOther, setForOther] = useState('')
   const [showCode, setShowCode] = useState(true)
   const [notice, setNotice] = useState('')
@@ -124,15 +131,32 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
     }
   }
 
-  const startRemote = (x: Evening) => call('schock_start_round', { p_round: x.ended ? null : roundRequest(x, rules) })
+  const startRemote = (x: Evening) => call('schock_start_round', { p_round: x.ended ? null : roundRequest(x, rules, roundNo) })
 
   // Bauchstich at the table and on this device stay in step: announced on the starter's phone, the
   // evening takes it over; changed here before anybody threw, the round at the server starts again.
   const round0 = state?.round ?? null
   const roundNo = state?.roundNo ?? 0
   const handled = useRef('')
+
+  // The round at the server is booked: start the next one (or clear it at the end of a half),
+  // again and again until the server has it.
+  const booked = !!round0 && online.booked === roundNo
+  useEffect(() => {
+    if (!booked) return
+    let timer = 0
+    const send = () => {
+      rpc('schock_start_round', { p_table: online.id, p_key: online.key, p_round: e.ended ? null : roundRequest(e, rules, roundNo) }).then(accept, (err: unknown) => {
+        if (err instanceof OnlineError && err.code !== 'stale') setError(err)
+        timer = window.setTimeout(send, 4000)
+      })
+    }
+    timer = window.setTimeout(send, 0)
+    return () => window.clearTimeout(timer)
+  }, [booked, roundNo, e, rules, online.id, online.key, accept, setError])
+
   const tableId = online.id
-  const orderFits = !!round0 && !e.ended && sameOrder(round0.order, throwOrder(e))
+  const orderFits = !!round0 && !booked && !e.ended && sameOrder(round0.order, throwOrder(e))
   const bellyKey = orderFits && round0 && round0.belly !== e.belly ? `${roundNo}-${round0.belly}-${e.belly}` : ''
   const adopt = !!round0?.called && !!round0?.belly && !e.belly
   const untouched = !!round0 && round0.turns.every((t) => t.throws === 0)
@@ -167,12 +191,15 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
   }
 
   const round: OnlineRound | null = state?.round ?? null
-  const fits = !!round && !e.ended && round.belly === e.belly && sameOrder(round.order, throwOrder(e))
+  const fits = !!round && !booked && !e.ended && round.belly === e.belly && sameOrder(round.order, throwOrder(e))
   const members = state?.members ?? []
   const missing = e.players.map((p) => p.id).filter((id) => !members.includes(id))
   const name = (id: string) => playerName(e, id)
   const turn = fits && round ? round.turns[round.index] : undefined
   const complete = !!round && round.index >= round.turns.length
+  const lifting = fits && round ? uncovering(round) : null
+  const stopped = !!state?.pause
+  const peekTurn = peek && peek.roundNo === roundNo ? round?.turns.find((t) => t.playerId === peek.playerId && t.hidden) : undefined
 
   // the finished round with all dice (only once revealed) for booking
   let sentence = ''
@@ -187,23 +214,51 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
     }
   }
 
-  function book() {
-    if (!full) return
-    const box: { next?: Evening } = {}
-    if (
-      onChange((x) => {
-        box.next = bookDiceRound({ ...x, diceRound: full }, Date.now(), createId)
-        return box.next
-      }) &&
-      box.next
-    )
-      void startRemote(box.next)
+  /** Books the revealed round, but only if the server still has it and nobody pressed Stop meanwhile. */
+  async function book(): Promise<boolean> {
+    let raw: unknown
+    try {
+      raw = await load(null)
+    } catch (err) {
+      if (err instanceof OnlineError) setError(err)
+      return false
+    }
+    accept(raw)
+    const s = tableStateFrom(raw)
+    if (!s || s.pause || s.roundNo !== roundNo || !s.round?.revealed) return false
+    const r = diceRoundFrom(s.round, new Set(e.players.map((p) => p.id)))
+    if (!r) return false
+    return onChange((x) => {
+      if (!x.online || x.online.booked === s.roundNo || !roundFits(x, r)) return x
+      return { ...bookDiceRound({ ...x, diceRound: r }, Date.now(), createId), online: { ...x.online, booked: s.roundNo, hold: undefined } }
+    })
+  }
+
+  async function pause(on: boolean) {
+    setBusy(true)
+    setProblem('')
+    try {
+      accept(await rpc('schock_pause', { p_table: online.id, p_key: online.key, p_on: on }))
+    } catch (err) {
+      setProblem(err instanceof OnlineError && err.code !== 'net' ? err.message : PAUSE_UPDATE)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function lift() {
+    setProblem('')
+    const answer = await act('uncover', [])
+    if (answer !== true) setProblem(answer)
   }
 
   async function act(action: OnlineAction, keep: boolean[]): Promise<true | string> {
     setBusy(true)
     try {
-      accept(await rpc('schock_act', { p_table: online.id, p_key: online.key, p_action: action, p_round: state?.roundNo ?? 0, p_keep: keep }))
+      const raw = await rpc('schock_act', { p_table: online.id, p_key: online.key, p_action: action, p_round: roundNo, p_keep: keep })
+      accept(raw)
+      const s = tableStateFrom(raw)
+      if (s?.peek) setPeek({ roundNo: s.roundNo, ...s.peek })
       return true
     } catch (err) {
       const x = actionError(err, action)
@@ -277,8 +332,27 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
         </div>
       </section>
 
+      {state && (!e.ended || stopped) && (
+        <StopBar
+          paused={stopped}
+          who={state.pause?.by ? name(state.pause.by) : undefined}
+          canResume
+          busy={busy}
+          onStop={() => void pause(true)}
+          onResume={() => void pause(false)}
+          onRestart={fits ? () => void startRemote(e) : undefined}
+        />
+      )}
+      {problem && (
+        <p role="alert" className="rounded bg-red-950/60 px-2 py-1 text-sm text-red-200">
+          {problem}
+        </p>
+      )}
+
       {e.ended ? null : !state ? (
         <p className="text-sm text-slate-400">{error ? '' : 'Verbinde …'}</p>
+      ) : booked ? (
+        <p className="text-sm text-slate-300">Die nächste Runde startet …</p>
       ) : !fits ? (
         <div className="flex flex-col items-start gap-2">
           <p className="text-sm text-slate-300">
@@ -294,6 +368,7 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
         round && (
           <>
             <OnlineTurnRows round={round} name={name} members={members} />
+            {peek && peekTurn && <PeekButton key={`${peek.roundNo}-${peek.playerId}`} name={name(peek.playerId)} dice={peek.dice} />}
             {turn && !complete && (
               <>
                 {members.includes(turn.playerId) && forOther !== `${state.roundNo}-${round.index}` ? (
@@ -311,21 +386,41 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
                     round={round}
                     who={name(turn.playerId)}
                     busy={busy}
+                    stopped={stopped}
                     onAct={act}
                   />
                 )}
               </>
             )}
-            {complete && full && (
-              <div className="flex flex-col gap-2 rounded bg-slate-800 p-2 sm:flex-row sm:items-center">
-                <p className={`flex-1 text-sm ${bookable ? 'text-slate-100' : 'text-amber-200'}`} aria-live="polite">
-                  {sentence}
-                </p>
-                <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} disabled={!bookable || busy} onClick={book}>
-                  Runde buchen
+            {lifting && (
+              <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
+                <span>
+                  <b className="text-white">{name(lifting.playerId)}</b> deckt auf …
+                </span>
+                <button type="button" className={`${buttonClass} bg-amber-500! py-3 text-slate-950! hover:bg-amber-400!`} disabled={busy || stopped} onClick={() => void lift()}>
+                  Für {name(lifting.playerId)} aufdecken
                 </button>
               </div>
             )}
+            {complete &&
+              full &&
+              (bookable && !stopped && online.hold === roundNo ? (
+                <div className="flex flex-col gap-2 rounded bg-slate-800 p-2">
+                  <p className="text-sm text-slate-100">{sentence} (zurückgenommen)</p>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} disabled={busy} onClick={() => void book()}>
+                      Doch so buchen
+                    </button>
+                    <button type="button" className={buttonClass} disabled={busy} onClick={() => void startRemote(e)}>
+                      🎲 Runde neu würfeln
+                    </button>
+                  </div>
+                </div>
+              ) : bookable && !stopped ? (
+                <AutoContinue key={roundNo} sentence={sentence} onGo={book} />
+              ) : (
+                <p className={`rounded bg-slate-800 p-2 text-sm ${bookable ? 'text-slate-100' : 'text-amber-200'}`}>{sentence}</p>
+              ))}
           </>
         )
       )}

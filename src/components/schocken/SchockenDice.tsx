@@ -1,47 +1,43 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createId } from '../../teams/match'
 import {
-  bookDiceRound,
+  bookAndContinue,
   canKeep,
   currentTurn,
   finishTurn,
+  isCovered,
+  nextToUncover,
   previewDiceRound,
-  revealRound,
   roll,
   roundComplete,
   roundFits,
   roundStarted,
   sixesToTurn,
   startRound,
-  turnRoll,
   turnSixes,
+  uncoverNext,
   type DiceRound,
   type DiceRules,
-  type DiceTurn,
 } from '../../schocken/dice'
 import { playerName, type Evening } from '../../schocken/evening'
-import { throwValue } from '../../schocken/rules'
 import { buttonClass } from '../ui'
-import { Dice, Die } from './SchockenParts'
+import { AutoContinue, PeekButton, StopBar, TurnRow } from './SchockenFlow'
+import { Die } from './SchockenParts'
 
-/** A covered cup instead of the dice (hidden until everybody is done). */
-export function Cup({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-label="verdeckt" className="shrink-0">
-      <path d="M5 4h14l-2 16H7z" fill="#7c2d12" stroke="#fdba74" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M6 8h12" stroke="#fdba74" strokeWidth="1" />
-    </svg>
-  )
-}
-
-const throwsText = (n: number) => `${n} Wurf${n === 1 ? '' : 'e'}`
-
-/** Throwing on the device: it goes round the table, each player throws, then the round is booked as usual. */
+/**
+ * Throwing on the device: it goes round the table, each player throws, the covered
+ * last throws are uncovered one after the other, then the round is booked and the next one starts. */
 export function SchockenDice({ evening: e, rules, onChange }: { evening: Evening; rules: DiceRules; onChange: (change: (e: Evening) => Evening) => boolean }) {
   // dice the player tapped since the last throw (a tap toggles: puts aside or takes a die back)
   const [pick, setPick] = useState<boolean[]>([false, false, false])
   const [shake, setShake] = useState(0)
   const round = roundFits(e, e.diceRound) ? e.diceRound : null
+
+  // Bauchstich or another player was added before the first throw: start the round again by itself
+  const outdated = !round && !!e.diceRound && !roundStarted(e.diceRound) && !e.ended
+  useEffect(() => {
+    if (outdated) onChange((x) => ({ ...x, diceRound: startRound(x, rules) }))
+  }, [outdated, rules, onChange])
 
   if (!round)
     return (
@@ -59,7 +55,11 @@ export function SchockenDice({ evening: e, rules, onChange }: { evening: Evening
   const r: DiceRound = round
   const turn = currentTurn(r)
   const done = roundComplete(r)
-  const covered = r.rules.hidden && !r.revealed
+  const paused = !!r.paused
+  const lifting = nextToUncover(r)
+  // the throw just made and covered: only for its player, until the next one throws
+  const last = r.turns[r.index - 1]
+  const peek = last && isCovered(r, last) && (!turn || turn.throws === 0) ? last : null
 
   const change = (f: (r: DiceRound) => DiceRound) => onChange((x) => (x.diceRound ? { ...x, diceRound: f(x.diceRound) } : x))
 
@@ -85,7 +85,7 @@ export function SchockenDice({ evening: e, rules, onChange }: { evening: Evening
 
   let sentence = ''
   let ok = false
-  if (done && !covered) {
+  if (r.revealed) {
     try {
       sentence = previewDiceRound(e, r, e.updatedAt)
       ok = true
@@ -94,24 +94,23 @@ export function SchockenDice({ evening: e, rules, onChange }: { evening: Evening
     }
   }
 
-  const row = (t: DiceTurn, i: number) => {
-    const now = i === r.index && !done
-    const showDice = t.throws > 0 && (!covered || !t.done)
-    const v = t.done && !covered ? throwValue(turnRoll(t)) : null
-    return (
-      <li key={t.playerId} className={`flex items-center gap-2 rounded px-2 py-1 ${now ? 'bg-emerald-900/60 ring-1 ring-emerald-500' : 'bg-slate-800'}`}>
-        <span className="w-5 text-xs text-slate-500">{i + 1}.</span>
-        <b className="min-w-0 flex-1 truncate text-slate-100">{playerName(e, t.playerId)}</b>
-        <span className="text-xs text-slate-400">{t.done ? throwsText(t.throws) : now ? 'würfelt' : 'wartet'}</span>
-        {t.done && covered ? <Cup /> : showDice && t.done ? <Dice roll={turnRoll(t)} size={18} /> : null}
-        {v && <span className="w-28 truncate text-right text-xs text-amber-200">{v.name}</span>}
-      </li>
-    )
-  }
-
   return (
     <div className="flex flex-col gap-3">
-      <ol className="flex flex-col gap-1">{r.turns.map(row)}</ol>
+      <ol className="flex flex-col gap-1">
+        {r.turns.map((t, i) => (
+          <TurnRow key={t.playerId} n={i + 1} name={playerName(e, t.playerId)} turn={t} covered={isCovered(r, t)} now={(i === r.index && !done) || t === lifting} status={t === lifting ? 'deckt auf' : undefined} />
+        ))}
+      </ol>
+
+      <StopBar
+        paused={paused}
+        canResume
+        onStop={() => change((x) => ({ ...x, paused: true }))}
+        onResume={() => change((x) => ({ ...x, paused: undefined }))}
+        onRestart={() => onChange((x) => ({ ...x, diceRound: { ...startRound(x, rules), paused: true } }))}
+      />
+
+      {peek && <PeekButton key={`${e.roundCount}-${peek.playerId}`} name={playerName(e, peek.playerId)} dice={peek.dice} />}
 
       {turn && !done && (
         <section className="flex flex-col items-center gap-3 rounded-lg border border-emerald-700 bg-slate-950 p-4">
@@ -132,7 +131,7 @@ export function SchockenDice({ evening: e, rules, onChange }: { evening: Evening
                 <button
                   key={i}
                   type="button"
-                  disabled={!can}
+                  disabled={!can || paused}
                   aria-pressed={aside}
                   aria-label={d ? `Würfel ${d}${aside && kept ? ', liegt' : chosen ? ', wird beiseitegelegt' : back ? ', wird mitgewürfelt' : ''}` : 'noch nicht geworfen'}
                   onClick={() => setPick(pick.map((p, j) => (j === i ? !p : p)))}
@@ -151,16 +150,16 @@ export function SchockenDice({ evening: e, rules, onChange }: { evening: Evening
             </p>
           )}
           <div className="flex flex-wrap justify-center gap-2">
-            <button type="button" className={`${buttonClass} bg-emerald-700 px-6 py-3 text-lg hover:bg-emerald-600`} onClick={throwDice}>
+            <button type="button" className={`${buttonClass} bg-emerald-700 px-6 py-3 text-lg hover:bg-emerald-600`} disabled={paused} onClick={throwDice}>
               🎲 Würfeln
             </button>
             {sixesToTurn(r) > 0 && (
-              <button type="button" className={`${buttonClass} py-3`} onClick={() => change(turnSixes)}>
+              <button type="button" className={`${buttonClass} py-3`} disabled={paused} onClick={() => change(turnSixes)}>
                 ⇄ {sixesToTurn(r) === 2 ? 'Drei Sechser → zwei Einser' : 'Zwei Sechser → ein Einser'}
               </button>
             )}
             {turn.throws > 0 && !turn.mustRoll && (
-              <button type="button" className={`${buttonClass} py-3`} onClick={stop}>
+              <button type="button" className={`${buttonClass} py-3`} disabled={paused} onClick={stop}>
                 ✓ Fertig
               </button>
             )}
@@ -170,22 +169,18 @@ export function SchockenDice({ evening: e, rules, onChange }: { evening: Evening
         </section>
       )}
 
-      {done && covered && (
-        <button type="button" className={`${buttonClass} self-start bg-amber-600 px-5 py-3 text-base text-slate-950 hover:bg-amber-500`} onClick={() => change(revealRound)}>
-          Alle fertig – aufdecken
+      {lifting && (
+        <button type="button" className={`${buttonClass} self-start bg-amber-500! px-5 py-3 text-base text-slate-950! hover:bg-amber-400!`} disabled={paused} onClick={() => change(uncoverNext)}>
+          {playerName(e, lifting.playerId)}: Becher hoch – aufdecken
         </button>
       )}
 
-      {done && !covered && (
-        <div className="flex flex-col gap-2 rounded bg-slate-800 p-2 sm:flex-row sm:items-center">
-          <p className={`flex-1 text-sm ${ok ? 'text-slate-100' : 'text-amber-200'}`} aria-live="polite">
-            {sentence}
-          </p>
-          <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} disabled={!ok} onClick={() => onChange((x) => bookDiceRound(x, Date.now(), createId))}>
-            Runde buchen
-          </button>
-        </div>
-      )}
+      {r.revealed &&
+        (ok && !paused ? (
+          <AutoContinue key={e.roundCount} sentence={sentence} onGo={() => onChange((x) => bookAndContinue(x, rules, Date.now(), createId))} />
+        ) : (
+          <p className={`rounded bg-slate-800 p-2 text-sm ${ok ? 'text-slate-100' : 'text-amber-200'}`}>{sentence}</p>
+        ))}
 
       {!roundStarted(r) && <p className="text-xs text-slate-500">Aufgedeckt wird in dieser Reihenfolge; bei gleichem Wurf gewinnt, wer weiter vorne steht.</p>}
     </div>

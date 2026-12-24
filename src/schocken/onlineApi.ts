@@ -28,6 +28,9 @@ const MESSAGES: Record<string, string> = {
   first: 'Erst einmal würfeln.',
   'must-roll': 'Nach dem Tauschen noch einmal würfeln.',
   belly: 'Bauchstich geht nur vor dem ersten Wurf des Starters.',
+  paused: 'Gerade ist Stop – erst „Weiter“ drücken.',
+  'pause-owner': 'Weiter drücken kann nur, wer gestoppt hat, oder der Gastgeber.',
+  uncover: 'Gerade gibt es nichts aufzudecken.',
 }
 
 /** Calls one database function of supabase/schocken.sql. */
@@ -39,6 +42,9 @@ export function actionError(err: unknown, action: string): unknown {
     ? new OnlineError('update', 'Der Online-Tisch kennt den Bauchstich noch nicht – der Gastgeber muss supabase/schocken.sql in Supabase noch einmal ausführen.')
     : err
 }
+
+/** The same for "Stop": an old server has no function for it. */
+export const PAUSE_UPDATE = 'Stop hat nicht geklappt. Entweder fehlt die Verbindung, oder der Gastgeber muss supabase/schocken.sql in Supabase noch einmal ausführen.'
 
 /** Polling: fast while the page is visible, slow in the background. */
 export const pollDelay = () => (typeof document !== 'undefined' && document.visibilityState === 'hidden' ? 15000 : 2000)

@@ -21,6 +21,16 @@ export function Die({ value, size = 20 }: { value: number; size?: number }) {
   )
 }
 
+/** A covered cup instead of the dice. */
+export function Cup({ size = 22 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" role="img" aria-label="verdeckt" className="shrink-0">
+      <path d="M5 4h14l-2 16H7z" fill="#7c2d12" stroke="#fdba74" strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M6 8h12" stroke="#fdba74" strokeWidth="1" />
+    </svg>
+  )
+}
+
 /** Three dice of a throw such as "116" (shown highest first). */
 export function Dice({ roll, size = 18 }: { roll: string; size?: number }) {
   const digits = roll.replace(/[^1-6]/g, '').slice(0, 3).split('').map(Number)

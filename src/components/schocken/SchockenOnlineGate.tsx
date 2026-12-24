@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
-import { cleanCode, codeFromHash, loadJoined, saveJoined, withJoined, type JoinedTable } from '../../schocken/online'
-import { actionError, onlineConfig, OnlineError, rpc } from '../../schocken/onlineApi'
+import { cleanCode, codeFromHash, loadJoined, saveJoined, uncovering, withJoined, type JoinedTable } from '../../schocken/online'
+import { actionError, onlineConfig, OnlineError, PAUSE_UPDATE, rpc } from '../../schocken/onlineApi'
 import { unlockSound } from '../../hooks/beep'
 import { useWakeLock } from '../../hooks/useWakeLock'
 import { useLoseSignal, useSchockComfort } from './useSchockComfort'
 import { inputClass } from '../ui'
+import { StopBar } from './SchockenFlow'
 import { OnlineTableSummary, OnlineTurnPanel, OnlineTurnRows } from './SchockenOnlineParts'
 import { SCHOCK_OPEN_EVENT, useSchockTable, type OnlineAction } from './useSchockTable'
 
@@ -168,17 +169,21 @@ function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }
   const load = useCallback((since: number | null) => rpc('schock_state', { p_table: joined.table, p_token: joined.token, p_since: since }), [joined.table, joined.token])
   const { state, error, accept } = useSchockTable(load)
   const [busy, setBusy] = useState(false)
+  const [pauseError, setPauseError] = useState('')
   const round = state?.round ?? null
   const table = state?.table ?? null
   const turn = round ? round.turns[round.index] : undefined
   const myTurn = !!turn && turn.playerId === joined.player
+  const lifting = round ? uncovering(round) : null
+  const stopped = !!state?.pause
   const name = (id: string) => table?.players.find((p) => p.id === id)?.name ?? '?'
   const [comfort, setComfort] = useSchockComfort()
   useWakeLock()
   useLoseSignal(!!table?.ended, table ? `${joined.table}-${table.game}-${table.phase}-${table.half}` : '', comfort.sound)
 
-  // buzz once when it becomes the own turn
-  const turnKey = myTurn && state ? `${state.roundNo}-${round?.index}` : ''
+  // buzz once when it becomes the own turn (to throw or to uncover)
+  const myLift = lifting?.playerId === joined.player
+  const turnKey = state && (myTurn || myLift) ? `${state.roundNo}-${round?.index}` : ''
   useEffect(() => {
     if (turnKey) navigator.vibrate?.([60, 60, 60])
   }, [turnKey])
@@ -194,6 +199,24 @@ function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }
     } finally {
       setBusy(false)
     }
+  }
+
+  async function pause(on: boolean) {
+    setBusy(true)
+    setPauseError('')
+    try {
+      accept(await rpc('schock_pause', { p_table: joined.table, p_token: joined.token, p_on: on }))
+    } catch (err) {
+      setPauseError(err instanceof OnlineError && err.code !== 'net' ? err.message : PAUSE_UPDATE)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function lift() {
+    setPauseError('')
+    const answer = await act('uncover', [])
+    if (answer !== true) setPauseError(answer)
   }
 
   function leave() {
@@ -233,14 +256,35 @@ function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }
           {round && !table?.ended ? (
             <>
               <OnlineTurnRows round={round} name={name} members={state.members} me={joined.player} />
+              <StopBar
+                paused={stopped}
+                who={state.pause ? (state.pause.by ? name(state.pause.by) : 'der Gastgeber') : undefined}
+                canResume={state.pause?.by === joined.player}
+                busy={busy}
+                onStop={() => void pause(true)}
+                onResume={() => void pause(false)}
+              />
+              {pauseError && (
+                <p role="alert" className="rounded-lg bg-red-900/50 px-3 py-2 text-sm text-red-200">
+                  {pauseError}
+                </p>
+              )}
               {myTurn ? (
-                <OnlineTurnPanel key={`${state.roundNo}-${round.index}`} round={round} who="Du bist dran!" busy={busy} onAct={act} />
+                <OnlineTurnPanel key={`${state.roundNo}-${round.index}`} round={round} who="Du bist dran!" busy={busy} stopped={stopped} onAct={act} />
               ) : turn ? (
                 <p className="text-sm text-slate-300">
                   <b className="text-white">{name(turn.playerId)}</b> würfelt gerade{round.order.indexOf(joined.player) > round.index ? ' – du kommst noch dran.' : '.'}
                 </p>
+              ) : myLift ? (
+                <button type="button" className="min-h-14 rounded-xl bg-amber-500 px-4 text-lg font-bold text-slate-950 disabled:opacity-40" disabled={busy || stopped} onClick={() => void lift()}>
+                  Becher hoch – aufdecken
+                </button>
+              ) : lifting ? (
+                <p className="text-sm text-amber-200">
+                  <b className="text-white">{name(lifting.playerId)}</b> deckt auf …
+                </p>
               ) : (
-                <p className="text-sm text-amber-200">{round.revealed ? 'Aufgedeckt – der Gastgeber bucht die Runde.' : 'Alle fertig.'}</p>
+                <p className="text-sm text-amber-200">Alles aufgedeckt – gleich geht es von selbst weiter.</p>
               )}
             </>
           ) : (

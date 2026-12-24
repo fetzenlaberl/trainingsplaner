@@ -56,6 +56,9 @@ create table if not exists public.schock_sessions (
   foreign key (table_id, player_id) references public.schock_members on delete cascade
 );
 
+-- "Stop" at the table: {"by": player id, null = the host}; null = the game goes on
+alter table public.schock_tables add column if not exists pause jsonb;
+
 alter table public.schock_tables enable row level security;
 alter table public.schock_members enable row level security;
 alter table public.schock_sessions enable row level security;
@@ -101,9 +104,17 @@ language sql stable security definer set search_path = '' as $$
   select s.player_id from public.schock_sessions s where s.table_id = p_table and s.token_hash = public.schock_hash(coalesce(p_token, ''))
 $$;
 
+-- The last possible throw of a finished turn lies under the cup until
+-- its player uncovers it. Whoever stops earlier leaves an open throw.
+create or replace function public.schock_covered(p_turn jsonb, p_limit int) returns boolean
+language sql immutable set search_path = '' as $$
+  select coalesce((p_turn ->> 'done')::boolean, false) and (p_turn ->> 'throws')::int >= p_limit and not coalesce((p_turn ->> 'shown')::boolean, false)
+$$;
+
 -- The table as one device sees it. While the round is not revealed
--- and the rules say "hidden", finished throws of other players come
--- without dice ("hidden": true) - only the number of throws shows.
+-- and the rules say "hidden", covered throws of other players come
+-- without dice ("hidden": true); their earlier throws ("earlier")
+-- stay visible.
 create or replace function public.schock_view(p_table uuid, p_viewer text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -111,13 +122,14 @@ language sql stable security definer set search_path = '' as $$
     'code', t.code,
     'roundNo', t.round_no,
     'data', t.data,
+    'pause', t.pause,
     'members', coalesce((select jsonb_agg(m.player_id) from public.schock_members m where m.table_id = t.id), '[]'),
     'round', case
       when t.round is null then null
       when coalesce((t.round ->> 'revealed')::boolean, false) or not coalesce((t.round -> 'rules' ->> 'hidden')::boolean, true) then t.round
       else jsonb_set(t.round, '{turns}', (
         select coalesce(jsonb_agg(case
-          when coalesce((x.turn ->> 'done')::boolean, false) and x.turn ->> 'playerId' is distinct from p_viewer
+          when public.schock_covered(x.turn, (t.round ->> 'limit')::int) and x.turn ->> 'playerId' is distinct from p_viewer
             then x.turn || '{"dice": [0, 0, 0], "kept": [false, false, false], "served": false, "hidden": true}'
           else x.turn end order by x.n), '[]')
         from jsonb_array_elements(t.round -> 'turns') with ordinality as x(turn, n)))
@@ -167,7 +179,10 @@ $$;
 
 -- Starts the next round (or clears it with p_round null). The host's
 -- app sends the order, the limit, Bauchstich and the dice rules; the
--- turns always start empty here.
+-- turns always start empty here. "uncover": the players uncover their
+-- last throw themselves (older apps leave it out, then the server
+-- reveals by itself). "after": number of the round this one follows,
+-- so that two devices of the host cannot start it twice.
 create or replace function public.schock_start_round(p_table uuid, p_key text, p_round jsonb) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -182,6 +197,10 @@ begin
     if jsonb_typeof(p_round -> 'order') <> 'array' or jsonb_typeof(p_round -> 'rules') <> 'object' then
       return jsonb_build_object('error', 'data');
     end if;
+    if jsonb_typeof(p_round -> 'after') = 'number'
+      and (p_round ->> 'after')::numeric is distinct from (select t.round_no from public.schock_tables t where t.id = p_table for update) then
+      return jsonb_build_object('error', 'stale');
+    end if;
     v_n := jsonb_array_length(p_round -> 'order');
     v_limit := case when jsonb_typeof(p_round -> 'limit') = 'number' then (p_round ->> 'limit')::numeric::int end;
     if v_n < 2 or v_n > 20 or v_limit is null or v_limit not between 1 and 3
@@ -194,6 +213,7 @@ begin
       'belly', coalesce((p_round ->> 'belly')::boolean, false),
       'index', 0,
       'revealed', false,
+      'uncover', coalesce((p_round ->> 'uncover')::boolean, false),
       'rules', jsonb_build_object(
         'maxThrows', least(3, greatest(1, coalesce((p_round -> 'rules' ->> 'maxThrows')::numeric::int, 3))),
         'starterSetsLimit', coalesce((p_round -> 'rules' ->> 'starterSetsLimit')::boolean, true),
@@ -296,12 +316,45 @@ begin
 end
 $$;
 
+-- "Stop" and "Weiter". Everybody at the table may stop at any time;
+-- the game goes on when the same player or the host says so.
+create or replace function public.schock_pause(p_table uuid, p_on boolean, p_token text default null, p_key text default null) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_t public.schock_tables;
+  v_player text;
+begin
+  select * into v_t from public.schock_tables where id = p_table for update;
+  if v_t.id is null then
+    return jsonb_build_object('error', 'gone');
+  end if;
+  if not public.schock_is_owner(p_table, p_key) then
+    v_player := public.schock_player(p_table, p_token);
+    if v_player is null then
+      return jsonb_build_object('error', 'token');
+    end if;
+  end if;
+  if p_on and v_t.pause is null then
+    update public.schock_tables set pause = jsonb_build_object('by', v_player), version = version + 1, updated_at = now() where id = p_table;
+  elsif not coalesce(p_on, false) and v_t.pause is not null then
+    if v_player is not null and v_player is distinct from v_t.pause ->> 'by' then
+      return jsonb_build_object('error', 'pause-owner');
+    end if;
+    update public.schock_tables set pause = null, version = version + 1, updated_at = now() where id = p_table;
+  end if;
+  return public.schock_view(p_table, v_player) || case when v_player is null then '{}'::jsonb else jsonb_build_object('me', v_player) end;
+end
+$$;
+
 -- One step of the player whose turn it is: "roll" (p_keep = three
 -- booleans: dice to put aside before this throw), "sixes" (turn
 -- two/three sixes into ones) or "finish". The host (key) may act for
 -- the player whose turn it is, e.g. for somebody without a phone.
 -- p_round guards against a double tap reaching an already newer
--- round. When the last player is done, the round is revealed.
+-- round. When everybody has thrown, the players uncover their covered
+-- throws one after the other ("uncover"); after the last one the
+-- round is revealed. The host gets the dice of a covered throw made
+-- for somebody else back once ("peek"), to show it to that player.
 create or replace function public.schock_act(p_table uuid, p_action text, p_round int, p_token text default null, p_key text default null, p_keep jsonb default null) returns jsonb
 language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -321,6 +374,8 @@ declare
   v_sixes int;
   v_must boolean;
   v_end boolean := false;
+  v_earlier jsonb;
+  v_peek jsonb;
   i int;
 begin
   select * into v_t from public.schock_tables where id = p_table for update;
@@ -337,8 +392,29 @@ begin
   if v_r is null or p_round is distinct from v_t.round_no then
     return jsonb_build_object('error', 'stale');
   end if;
+  if v_t.pause is not null then
+    return jsonb_build_object('error', 'paused');
+  end if;
   v_idx := (v_r ->> 'index')::int;
   v_n := jsonb_array_length(v_r -> 'turns');
+  if p_action = 'uncover' then
+    if v_idx < v_n or coalesce((v_r ->> 'revealed')::boolean, false) then
+      return jsonb_build_object('error', 'uncover');
+    end if;
+    select (n - 1)::int, turn into i, v_turn from jsonb_array_elements(v_r -> 'turns') with ordinality as x(turn, n)
+      where public.schock_covered(turn, (v_r ->> 'limit')::int) order by n limit 1;
+    if v_player is not null and v_player is distinct from v_turn ->> 'playerId' then
+      return jsonb_build_object('error', 'turn');
+    end if;
+    if v_turn is not null then
+      v_r := jsonb_set(v_r, array['turns', i::text], v_turn || '{"shown": true}');
+    end if;
+    if not exists (select 1 from jsonb_array_elements(v_r -> 'turns') x where public.schock_covered(x, (v_r ->> 'limit')::int)) then
+      v_r := jsonb_set(v_r, '{revealed}', 'true');
+    end if;
+    update public.schock_tables set round = v_r, version = version + 1, updated_at = now() where id = p_table;
+    return public.schock_view(p_table, v_player) || case when v_player is null then '{}'::jsonb else jsonb_build_object('me', v_player) end;
+  end if;
   if v_idx >= v_n then
     return jsonb_build_object('error', 'done');
   end if;
@@ -373,13 +449,18 @@ begin
     if v_new[1] and v_new[2] and v_new[3] then
       return jsonb_build_object('error', 'all-kept');
     end if;
+    -- the throw before stays readable for everybody, with the dice put aside
+    v_earlier := coalesce(v_turn -> 'earlier', '[]'::jsonb);
+    if v_throws > 0 then
+      v_earlier := v_earlier || jsonb_build_array(jsonb_build_object('dice', to_jsonb(v_dice), 'kept', to_jsonb(v_new)));
+    end if;
     for i in 1..3 loop
       if not v_new[i] then
         v_dice[i] := public.schock_die();
       end if;
     end loop;
     v_throws := v_throws + 1;
-    v_turn := v_turn || jsonb_build_object('dice', to_jsonb(v_dice), 'kept', to_jsonb(v_new), 'throws', v_throws, 'served', not (v_new[1] or v_new[2] or v_new[3]));
+    v_turn := v_turn || jsonb_build_object('dice', to_jsonb(v_dice), 'kept', to_jsonb(v_new), 'throws', v_throws, 'served', not (v_new[1] or v_new[2] or v_new[3]), 'earlier', v_earlier);
     v_turn := v_turn - 'mustRoll';
     v_end := v_throws >= v_limit;
   elsif p_action = 'sixes' then
@@ -421,23 +502,29 @@ begin
   if v_end then
     v_turn := (v_turn - 'mustRoll') || '{"done": true}';
     v_r := jsonb_set(v_r, '{index}', to_jsonb(v_idx + 1));
-    if v_idx + 1 >= v_n then
-      v_r := jsonb_set(v_r, '{revealed}', 'true');
-    end if;
   end if;
   v_r := jsonb_set(v_r, array['turns', v_idx::text], v_turn);
+  if v_end and coalesce((v_rules ->> 'hidden')::boolean, true) and public.schock_covered(v_turn, v_limit) and v_player is null then
+    v_peek := jsonb_build_object('peek', jsonb_build_object('playerId', v_turn -> 'playerId', 'dice', v_turn -> 'dice'));
+  end if;
+  -- everybody has thrown and nothing lies under a cup: open at once
+  if v_end and v_idx + 1 >= v_n and (
+    not coalesce((v_r ->> 'uncover')::boolean, false) or not coalesce((v_rules ->> 'hidden')::boolean, true)
+    or not exists (select 1 from jsonb_array_elements(v_r -> 'turns') x where public.schock_covered(x, v_limit))) then
+    v_r := jsonb_set(v_r, '{revealed}', 'true');
+  end if;
   update public.schock_tables set round = v_r, version = version + 1, updated_at = now() where id = p_table;
-  return public.schock_view(p_table, v_player) || case when v_player is null then '{}'::jsonb else jsonb_build_object('me', v_player) end;
+  return public.schock_view(p_table, v_player) || case when v_player is null then coalesce(v_peek, '{}'::jsonb) else jsonb_build_object('me', v_player) end;
 end
 $$;
 
 -- ------------------------------------------------------------------
 -- who may call what
 
-revoke execute on function public.schock_hash(text), public.schock_secret(), public.schock_die(), public.schock_is_owner(uuid, text), public.schock_player(uuid, text), public.schock_view(uuid, text),
+revoke execute on function public.schock_hash(text), public.schock_secret(), public.schock_die(), public.schock_is_owner(uuid, text), public.schock_player(uuid, text), public.schock_view(uuid, text), public.schock_covered(jsonb, int),
   public.schock_publish(jsonb, uuid, text), public.schock_start_round(uuid, text, jsonb), public.schock_unpublish(uuid, text),
-  public.schock_join(text, text, text), public.schock_state(uuid, text, text, int), public.schock_act(uuid, text, int, text, text, jsonb)
+  public.schock_join(text, text, text), public.schock_state(uuid, text, text, int), public.schock_act(uuid, text, int, text, text, jsonb), public.schock_pause(uuid, boolean, text, text)
   from public, anon, authenticated;
 grant execute on function public.schock_publish(jsonb, uuid, text), public.schock_start_round(uuid, text, jsonb), public.schock_unpublish(uuid, text),
-  public.schock_join(text, text, text), public.schock_state(uuid, text, text, int), public.schock_act(uuid, text, int, text, text, jsonb)
+  public.schock_join(text, text, text), public.schock_state(uuid, text, text, int), public.schock_act(uuid, text, int, text, text, jsonb), public.schock_pause(uuid, boolean, text, text)
   to anon, authenticated;

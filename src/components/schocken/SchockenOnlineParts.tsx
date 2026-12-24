@@ -1,45 +1,42 @@
 import { useState } from 'react'
-import { canCallBelly, canKeepOnline, sixesOnline, type OnlineRound, type OnlineTurn, type PublicTable } from '../../schocken/online'
+import { canCallBelly, canKeepOnline, coveredFor, sixesOnline, uncovering, type OnlineRound, type PublicTable } from '../../schocken/online'
 import { euro, throwValue } from '../../schocken/rules'
 import { throwOfEvening, type PublicStat } from '../../schocken/eveningStats'
-import { turnRoll } from '../../schocken/dice'
 import { buttonClass } from '../ui'
-import { Cup } from './SchockenDice'
-import { Dice, Die, Discs } from './SchockenParts'
+import { TurnRow } from './SchockenFlow'
+import { Die, Discs } from './SchockenParts'
 import type { OnlineAction } from './useSchockTable'
 
-const throwsText = (n: number) => `${n} Wurf${n === 1 ? '' : 'e'}`
-
-/** Players of the round in throwing order, covered throws as a cup. */
+/** Players of the round in throwing order, with all open throws; a covered last throw is a cup. */
 export function OnlineTurnRows({ round: r, name, members, me }: { round: OnlineRound; name: (id: string) => string; members: string[]; me?: string }) {
   const done = r.index >= r.turns.length
-  const row = (t: OnlineTurn, i: number) => {
-    const now = i === r.index && !done
-    const covered = t.done && (t.hidden || (r.rules.hidden && !r.revealed && t.playerId !== me))
-    const value = t.done && !covered && t.throws > 0 ? throwValue(turnRoll(t)) : null
-    return (
-      <li key={t.playerId} className={`flex items-center gap-2 rounded px-2 py-1 ${now ? 'bg-emerald-900/60 ring-1 ring-emerald-500' : 'bg-slate-800'}`}>
-        <span className="w-5 text-xs text-slate-500">{i + 1}.</span>
-        <b className="min-w-0 flex-1 truncate text-slate-100">
-          {name(t.playerId)}
-          {t.playerId === me ? ' (du)' : ''}
-          {members.includes(t.playerId) && (
-            <span className="ml-1 text-xs font-normal" title="am eigenen Handy" aria-label="am eigenen Handy">
-              📱
-            </span>
-          )}
-        </b>
-        <span className="text-xs text-slate-400">{t.done ? throwsText(t.throws) : now ? (t.throws ? `würfelt (${t.throws})` : 'ist dran') : 'wartet'}</span>
-        {covered ? <Cup /> : t.throws > 0 && (t.done || now) ? <Dice roll={turnRoll(t)} size={18} /> : null}
-        {value && <span className="w-28 truncate text-right text-xs text-amber-200">{value.name}</span>}
-      </li>
-    )
-  }
-  return <ol className="flex flex-col gap-1">{r.turns.map(row)}</ol>
+  const lifting = uncovering(r)
+  return (
+    <ol className="flex flex-col gap-1">
+      {r.turns.map((t, i) => (
+        <TurnRow
+          key={t.playerId}
+          n={i + 1}
+          name={`${name(t.playerId)}${t.playerId === me ? ' (du)' : ''}`}
+          extra={
+            members.includes(t.playerId) ? (
+              <span className="ml-1 text-xs font-normal" role="img" title="am eigenen Handy" aria-label="am eigenen Handy">
+                📱
+              </span>
+            ) : undefined
+          }
+          turn={t}
+          covered={coveredFor(r, t, me)}
+          now={(i === r.index && !done) || t === lifting}
+          status={t === lifting ? 'deckt auf' : undefined}
+        />
+      ))}
+    </ol>
+  )
 }
 
 /** The dice of the player whose turn it is, with the buttons (for the own turn or the host's "für … würfeln"). */
-export function OnlineTurnPanel({ round: r, who, busy, onAct }: { round: OnlineRound; who: string; busy: boolean; onAct: (action: OnlineAction, keep: boolean[]) => Promise<true | string> }) {
+export function OnlineTurnPanel({ round: r, who, busy: working, stopped, onAct }: { round: OnlineRound; who: string; busy: boolean; stopped: boolean; onAct: (action: OnlineAction, keep: boolean[]) => Promise<true | string> }) {
   const [pick, setPick] = useState<boolean[]>([false, false, false])
   // the answer of the last action stays until the next tap (polling must not wipe it)
   const [problem, setProblem] = useState('')
@@ -47,6 +44,7 @@ export function OnlineTurnPanel({ round: r, who, busy, onAct }: { round: OnlineR
   const turn = r.turns[r.index]
   if (!turn) return null
   const sixes = sixesOnline(r)
+  const busy = working || stopped
 
   async function act(action: OnlineAction) {
     setProblem('')
@@ -107,7 +105,7 @@ export function OnlineTurnPanel({ round: r, who, busy, onAct }: { round: OnlineR
       {r.belly && r.index === 0 && turn.throws === 0 && <p className="text-center text-sm text-amber-200">Bauchstich: jeder genau ein Wurf, alles zählt als „aus der Hand“.</p>}
       <div className="flex flex-wrap justify-center gap-2">
         <button type="button" disabled={busy || turn.throws >= r.limit} className={`${buttonClass} bg-emerald-700 px-6 py-3 text-lg hover:bg-emerald-600`} onClick={() => void act('roll')}>
-          {busy ? '🎲 …' : '🎲 Würfeln'}
+          {working ? '🎲 …' : '🎲 Würfeln'}
         </button>
         {sixes > 0 && (
           <button type="button" disabled={busy} className={`${buttonClass} py-3`} onClick={() => void act('sixes')}>
