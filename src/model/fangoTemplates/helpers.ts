@@ -34,17 +34,17 @@ export function note(b: Builder, label: string, [x, y]: Pt): void {
   addItem(b, 'textbox', x, y, { label, color: WHITE, size: b.k, box: b.k >= 1 ? { width: 'wide' } : { width: 'wide', font: 'small' } })
 }
 
-export function shot(b: Builder, from: Pt, to: Pt): void {
-  addLine(b, 'shot', pts([from, to]), { color: WHITE })
+export function shot(b: Builder, from: Pt, to: Pt, step: number | null = null): void {
+  addLine(b, 'shot', pts([from, to]), { color: WHITE, step })
 }
 
-export function dribble(b: Builder, list: Pt[]): void {
-  addLine(b, 'dribble', pts(list), { color: WHITE })
+export function dribble(b: Builder, list: Pt[], step: number | null = null): void {
+  addLine(b, 'dribble', pts(list), { color: WHITE, step })
 }
 
 /** Curved ball flight (e.g. a cross or a free kick) through a middle point. */
-export function flight(b: Builder, list: Pt[], color = YELLOW): void {
-  addLine(b, 'pass', pts(list), { color, pattern: 'dashed', smooth: true })
+export function flight(b: Builder, list: Pt[], color = YELLOW, step: number | null = null): void {
+  addLine(b, 'pass', pts(list), { color, pattern: 'dashed', smooth: true, step })
 }
 
 export function marker(b: Builder, label: string, [x, y]: Pt, color = RED): void {

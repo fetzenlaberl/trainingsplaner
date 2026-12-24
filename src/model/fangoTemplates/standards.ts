@@ -51,7 +51,7 @@ export function kickOff(name: string): Drill {
   keeper(b, [101, 34], GREEN)
   addBall(b, HALF, MID_Y)
   pass(b, [52.5, 34], [43, 34], 'solid', 1)
-  flight(b, [[42, 34], [62, 16], [76, 7]])
+  flight(b, [[42, 34], [62, 16], [76, 7]], YELLOW, 2)
   run(b, [[51, 5], [74, 6]], 'dashed')
   run(b, [[52, 35], [72, 29]], 'dashed')
   run(b, [[51, 63], [70, 52]], 'dashed')
@@ -282,7 +282,7 @@ export function freeKickTwo(name: string): Drill {
   keeper(b, [1.5, 33], GREEN)
   addBall(b, ...ball)
   pass(b, ball, [24.5, 44], 'solid', 1)
-  shot(b, [24.5, 44.5], [0.5, 37.5])
+  shot(b, [24.5, 44.5], [0.5, 37.5], 2)
   note(b, 'Kommando „Zwei“', [32, 44])
   return half(name, b, {
     area: 'tactic',
@@ -344,8 +344,8 @@ export function throwIn(name: string): Drill {
   ], 180)
   pass(b, [32, 0.5], [31, 5], 'solid', 1)
   pass(b, [31, 6], [32.5, 1.5], 'solid', 2)
-  flight(b, [[32.5, 1], [24, 2], [17, 5]])
-  run(b, [[27, 12], [18, 5]], 'dashed')
+  flight(b, [[32.5, 1], [24, 2], [17, 5]], YELLOW, 3)
+  run(b, [[27, 12], [18, 5]], 'dashed', WHITE, 3)
   run(b, [[36, 15], [26, 12]], 'dashed')
   note(b, 'A kommt kurz, B startet in den Rücken', [42, 10])
   return half(name, b, {

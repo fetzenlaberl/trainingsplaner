@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24t',
+    title: 'Hinweis auch für einzelne Pfeile',
+    items: [
+      '💡 Haben mehrere Pfeile dieselbe Schritt-Nummer und nur einer davon bewegt nichts, meldet die Zeitleiste jetzt auch diesen. Antippen zeigt ihn im Feld.',
+      '⚽ In acht Vorlagen läuft jetzt auch der Schluss mit ab, z. B. der Schuss beim Freistoß „Zwei“, die Flanken der Systemübungen und der Abschluss beim Konter.',
+    ],
+  },
+  {
     id: '2026-12-24s',
     title: 'Pfeile finden, die nichts bewegen',
     items: [

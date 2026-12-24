@@ -6,7 +6,7 @@ import type { Item, ItemType, Line, Scene } from '../model/types'
 import { buildMotion } from '../stage3d/motion'
 import { frameAt, totalDuration } from './interpolate'
 import { MOVERS, movingSteps, scenesFromSteps } from './scenes'
-import { idleText, joinedOrder, playScenes, stepPlay, stillText } from './playScenes'
+import { idleText, joinedOrder, playNote, playScenes, stepPlay, stillText } from './playScenes'
 
 const item = (id: string, type: ItemType, x: number, y: number): Item => ({ id, type, x, y, rotation: 0, size: 1, shape: 'circle', color: '#dc2626', label: '', name: '', highlight: false })
 const line = (id: string, type: Line['type'], step: number | null, from: [number, number], to: [number, number]): Line => ({
@@ -65,6 +65,20 @@ describe('playing the steps of a single scene', () => {
     expect(stillText(play.still)).toBe('Schritte 2 und 4: kein Ball oder Spieler am Anfang der Linie')
     expect(stillText(play.still.slice(0, 1))).toBe('Schritt 2: kein Ball am Anfang der Linie')
     expect(stillText([])).toBeNull()
+  })
+
+  it('names single arrows that stand still while others of the same step move', () => {
+    // step 1: the pass goes, the run has nobody; step 2: the ball arrived, two passes want it
+    const lines = [line('1', 'pass', 1, [11, 10], [29, 10]), line('n', 'run', 1, [70, 50], [80, 50]), line('2', 'pass', 2, [29, 10], [40, 30]), line('m', 'pass', 2, [29, 10], [50, 10]), line('o', 'run', null, [90, 60], [95, 60])]
+    const single = [scene(lines)]
+    const play = stepPlay(single, true)
+    expect(play.still).toEqual([])
+    expect([...play.idle].sort()).toEqual(['m', 'n', 'o'])
+    expect(playNote(single, play)).toBe('3 Pfeile bewegen nichts')
+    const both = [scene([...lines.slice(0, 2), line('x', 'pass', 2, [60, 60], [70, 60])])]
+    expect(playNote(both, stepPlay(both, true))).toBe('Schritt 2: kein Ball am Anfang der Linie · 1 weiterer Pfeil bewegt nichts')
+    const fine = [scene(chain())]
+    expect(playNote(fine, stepPlay(fine, true))).toBeNull()
   })
 
   it('runs all arrows at the same time when none has a number', () => {

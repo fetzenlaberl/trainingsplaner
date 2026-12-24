@@ -19,7 +19,8 @@ import {
 } from '../extraTemplates'
 import { addBall, addGoal, addItem, builder, type Builder } from '../fieldTemplates'
 import type { Drill } from '../types'
-import { areaDrill, coach, full, GRASS, keeper, note, numbered, shot, withScenes } from './helpers'
+import {
+  dribble, areaDrill, coach, full, GRASS, keeper, note, numbered, shot, withScenes } from './helpers'
 
 // Game forms and transition games (split from the training forms)
 
@@ -238,9 +239,9 @@ export function counterAttack(name: string): Drill {
   ])
   addBall(b, 31.5, 7.2)
   pass(b, [31.5, 7.2], [43, 7], 'solid', 1)
-  run(b, [[44, 8], [44, 15]], 'solid', WHITE)
-  run(b, [[35.5, 12.5], [43, 15]], 'dashed', WHITE)
-  shot(b, [44.5, 15], [54, 11])
+  dribble(b, [[44, 8], [44, 15]], 2)
+  run(b, [[35.5, 12.5], [43, 15]], 'dashed', WHITE, 2)
+  shot(b, [44.5, 15], [54, 11], 3)
   note(b, 'Ballgewinn → sofort Konter!', [27, -2.5])
   return areaDrill(name, area, b, {
     area: 'drill',

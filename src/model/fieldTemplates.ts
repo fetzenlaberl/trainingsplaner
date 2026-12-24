@@ -58,7 +58,7 @@ export function addLine(
   b: Builder,
   type: LineType,
   points: Point[],
-  options: { color?: string; pattern?: LinePattern; weight?: LineWeight; step?: number | null; smooth?: boolean } = {},
+  options: { color?: string; pattern?: LinePattern; weight?: LineWeight; step?: number | null; smooth?: boolean; head?: Line['head'] } = {},
 ): void {
   b.lines.push({
     id: `line-tpl-${b.lines.length + 1}`,
@@ -69,6 +69,7 @@ export function addLine(
     pattern: options.pattern ?? 'solid',
     weight: options.weight ?? 'extraThin',
     step: options.step ?? null,
+    ...(options.head ? { head: options.head } : {}),
   })
 }
 
@@ -154,14 +155,14 @@ function addSizeLabelParts(b: Builder, area: FieldArea, side: 'bottom' | 'left',
     const y = area.width + offset
     const mid = area.length / 2
     addItem(b, 'text', mid, y, { label: text, size: textSize, rotation: textRotation, textFlat: true })
-    addLine(b, 'pass', [{ x: mid - gap, y }, { x: 0.3, y }], { weight: 'extraThin' })
-    addLine(b, 'pass', [{ x: mid + gap, y }, { x: area.length - 0.3, y }], { weight: 'extraThin' })
+    addLine(b, 'line', [{ x: mid - gap, y }, { x: 0.3, y }], { weight: 'extraThin', head: 'arrow' })
+    addLine(b, 'line', [{ x: mid + gap, y }, { x: area.length - 0.3, y }], { weight: 'extraThin', head: 'arrow' })
   } else {
     const x = -offset
     const mid = area.width / 2
     addItem(b, 'text', x, mid, { label: text, size: textSize, rotation: textRotation, textFlat: true })
-    addLine(b, 'pass', [{ x, y: mid - gap }, { x, y: 0.3 }], { weight: 'extraThin' })
-    addLine(b, 'pass', [{ x, y: mid + gap }, { x, y: area.width - 0.3 }], { weight: 'extraThin' })
+    addLine(b, 'line', [{ x, y: mid - gap }, { x, y: 0.3 }], { weight: 'extraThin', head: 'arrow' })
+    addLine(b, 'line', [{ x, y: mid + gap }, { x, y: area.width - 0.3 }], { weight: 'extraThin', head: 'arrow' })
   }
 }
 

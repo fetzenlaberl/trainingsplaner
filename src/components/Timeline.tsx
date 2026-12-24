@@ -9,7 +9,7 @@ import { Popover } from './Popover'
 import { realFigureOf } from '../realfigures/figureList'
 import { cleanCaption, MAX_CAPTION_LENGTH } from '../animation/caption'
 import { movingSteps } from '../animation/scenes'
-import { idleText, joinedOrder, stepPlay, stillText } from '../animation/playScenes'
+import { joinedOrder, playNote, stepPlay } from '../animation/playScenes'
 import { currentScene, useDrillStore, type DrillContent } from '../store/drillStore'
 import { useToolStore } from '../store/toolStore'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
@@ -62,7 +62,7 @@ export function Timeline() {
   // One scene with numbered lines plays step by step, without changing the drill.
   const stepTiming = useDrillStore((s) => s.stepTiming)
   const byStep = stepPlay(scenes, stepTiming)
-  const still = stillText(byStep.still) ?? idleText(byStep.idle.length)
+  const still = playNote(scenes, byStep)
   const total = totalDuration(byStep.scenes ?? scenes)
   const animating = time !== null
   const shownIndex = animating ? locateTime(scenes, time).index : sceneIndex
@@ -128,7 +128,7 @@ export function Timeline() {
               useToolStore.getState().setTool('select')
               useDrillStore.getState().selectMany(byStep.idle)
             }}
-            title={(perspectiveOn || figuresOpen ? '' : 'Antippen zeigt sie im Feld. ') + (byStep.order ? 'Diese Pfeile stehen beim Abspielen still. Den Pfeil dort beginnen lassen, wo Ball oder Spieler steht (höchstens 2 m daneben). Von zwei Wegen desselben Spielers läuft nur einer.' : 'In diesen Schritten bewegt sich nichts, sie werden beim Abspielen übersprungen. Den Pfeil dort beginnen lassen, wo Ball oder Spieler gerade steht (Spieler höchstens 2 m, Ball höchstens 4 m daneben).')}
+            title={(perspectiveOn || figuresOpen ? '' : 'Antippen zeigt sie im Feld. ') + (byStep.still.length === 0 ? 'Diese Pfeile stehen beim Abspielen still. Den Pfeil dort beginnen lassen, wo Ball oder Spieler steht (höchstens 2 m daneben). Von zwei Wegen desselben Spielers läuft nur einer.' : 'In diesen Schritten bewegt sich nichts, sie werden beim Abspielen übersprungen. Den Pfeil dort beginnen lassen, wo Ball oder Spieler gerade steht (Spieler höchstens 2 m, Ball höchstens 4 m daneben).')}
           >
             {still}
           </button>

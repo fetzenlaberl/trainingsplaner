@@ -8,7 +8,7 @@ import { distance } from '../lines/geometry'
 import { clampStep } from '../lines/steps'
 import type { Line, Scene } from '../model/types'
 import { withPacedDurations } from './pace'
-import { ATTACH_DISTANCE, movingSteps, MOVERS, nextSceneFrom, scenesFromSteps } from './scenes'
+import { ATTACH_DISTANCE, CHAIN_DISTANCE, movingSteps, MOVERS, nextSceneFrom, scenesFromSteps } from './scenes'
 
 export interface StillStep {
   step: number
@@ -23,7 +23,7 @@ export interface StepPlay {
   still: StillStep[]
   /** No numbers: all arrows run at the same time, or one after the other where they join */
   order?: 'together' | 'joined'
-  /** Ids of the arrows meant by the note in the time line: of the steps left out, or without numbers all that move nothing */
+  /** Ids of all arrows that move nothing (of the steps left out and single ones): the note in the time line means these */
   idle: string[]
 }
 
@@ -117,6 +117,20 @@ export function joinedOrder(scene: Scene): Map<string, number> {
   return order
 }
 
+/** Arrows of one step that move nothing; `shown` is the scene of this step. */
+function idleInStep(shown: Scene, lines: Line[]): string[] {
+  const own: Line[] = []
+  const idle: string[] = []
+  let after = shown
+  for (const line of lines) {
+    own.push(line)
+    const next = nextSceneFrom({ ...shown, lines: own }, CHAIN_DISTANCE)
+    if (!moves(after, next)) idle.push(line.id)
+    after = next
+  }
+  return idle
+}
+
 function make(scene: Scene, steps: boolean): StepPlay {
   const numbers = movingSteps(scene)
   // Caption, camera and the camera of the 3D figures stay the same all the way through.
@@ -133,7 +147,10 @@ function make(scene: Scene, steps: boolean): StepPlay {
   const made = scenesFromSteps(scene)
   const still: StillStep[] = []
   const scenes: Scene[] = []
+  const idle: string[] = []
   numbers.forEach((step, i) => {
+    // Arrows without a number run together with the first step.
+    idle.push(...idleInStep(made[i], made[i].lines.filter((l) => MOVERS[l.type].length > 0 && (l.step === step || (i === 0 && l.step === null)))))
     if (moves(made[i], made[i + 1])) {
       scenes.push({ ...made[i], ...same })
       return
@@ -141,8 +158,6 @@ function make(scene: Scene, steps: boolean): StepPlay {
     const types = new Set(scene.lines.filter((l) => l.step === step).flatMap((l) => (l.type === 'dribble' ? (['player'] as const) : MOVERS[l.type])))
     still.push({ step, missing: types.has('ball') && types.has('player') ? 'both' : types.has('ball') ? 'ball' : 'player' })
   })
-  const left = new Set(still.map((s) => s.step))
-  const idle = scene.lines.filter((l) => l.step !== null && left.has(l.step) && MOVERS[l.type].length > 0).map((l) => l.id)
   if (scenes.length === 0) return { scenes: null, still, idle }
   scenes.push({ ...made[made.length - 1], ...same })
   return { scenes: withPacedDurations(scenes, steps), still, idle }
@@ -169,8 +184,9 @@ export function playScenes(scenes: Scene[], steps: boolean): Scene[] {
 const MISSING = { ball: 'kein Ball', player: 'kein Spieler', both: 'kein Ball oder Spieler' }
 
 /** "2 Pfeile bewegen nichts" for arrows without numbers. */
-export function idleText(count: number): string | null {
-  return count === 0 ? null : count === 1 ? '1 Pfeil bewegt nichts' : `${count} Pfeile bewegen nichts`
+export function idleText(count: number, further = false): string | null {
+  if (count === 0) return null
+  return count === 1 ? `1 ${further ? 'weiterer ' : ''}Pfeil bewegt nichts` : `${count} ${further ? 'weitere ' : ''}Pfeile bewegen nichts`
 }
 
 /** "Schritt 3: kein Ball am Anfang der Linie"; several steps are put together. */
@@ -181,4 +197,12 @@ export function stillText(still: StillStep[]): string | null {
   const numbers = still.map((s) => s.step)
   const list = numbers.length === 1 ? `Schritt ${numbers[0]}` : `Schritte ${numbers.slice(0, -1).join(', ')} und ${numbers[numbers.length - 1]}`
   return `${list}: ${missing} am Anfang der Linie`
+}
+
+/** The note in the time line: steps left out first, then single arrows of other steps. */
+export function playNote(scenes: Scene[], play: StepPlay): string | null {
+  const left = new Set(play.still.map((s) => s.step))
+  const single = (scenes[0]?.lines ?? []).filter((l) => play.idle.includes(l.id) && !(l.step !== null && left.has(l.step))).length
+  const texts = [stillText(play.still), idleText(single, play.still.length > 0)].filter((t) => t !== null)
+  return texts.length ? texts.join(' · ') : null
 }

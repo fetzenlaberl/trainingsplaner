@@ -53,11 +53,11 @@ export function systemAction1(name: string): Drill {
   ])
   addBall(b, 47, 34)
   pass(b, [48, 34], [38.5, 8], 'solid', 1)
-  dribble(b, [[38, 7], [16, 6]])
-  flight(b, [[15, 6], [9, 20], [6, 30]])
-  run(b, [[28, 34], [7, 29]], 'dashed')
-  run(b, [[36, 61], [8, 41]], 'dashed')
-  run(b, [[38, 30], [14, 34]], 'dashed')
+  dribble(b, [[38, 7], [16, 6]], 2)
+  flight(b, [[15, 6], [9, 20], [6, 30]], YELLOW, 3)
+  run(b, [[28, 34], [7, 29]], 'dashed', WHITE, 3)
+  run(b, [[36, 61], [8, 41]], 'dashed', WHITE, 3)
+  run(b, [[38, 30], [14, 34]], 'dashed', WHITE, 3)
   return systemDrill(
     name,
     b,
@@ -80,9 +80,9 @@ export function systemAction2(name: string): Drill {
   pass(b, [48, 34], [27, 34], 'solid', 1)
   pass(b, [26, 34], [34, 29], 'solid', 2)
   pass(b, [35, 29], [12, 47], 'solid', 3)
-  run(b, [[34, 60], [12, 48]], 'dashed')
-  shot(b, [11, 47], [0.5, 37])
-  run(b, [[36, 7], [10, 24]], 'dashed')
+  run(b, [[34, 60], [12, 48]], 'dashed', WHITE, 3)
+  shot(b, [11, 47], [0.5, 37], 4)
+  run(b, [[36, 7], [10, 24]], 'dashed', WHITE, 4)
   return systemDrill(
     name,
     b,
@@ -130,11 +130,11 @@ export function systemAction4(name: string): Drill {
   addBall(b, 47, 34)
   pass(b, [48, 34], [35, 9], 'solid', 1)
   pass(b, [34, 8], [34, 29], 'solid', 2)
-  flight(b, [[34, 30], [36, 46], [28, 60]])
-  run(b, [[32, 60], [27, 61]], 'dashed')
-  flight(b, [[27, 61], [14, 52], [7, 36]])
-  run(b, [[26, 38], [7, 35]], 'dashed')
-  run(b, [[34, 8], [10, 26]], 'dashed')
+  flight(b, [[34, 30], [36, 46], [28, 60]], YELLOW, 3)
+  run(b, [[32, 60], [27, 61]], 'dashed', WHITE, 3)
+  flight(b, [[27, 61], [14, 52], [7, 36]], YELLOW, 4)
+  run(b, [[26, 38], [7, 35]], 'dashed', WHITE, 4)
+  run(b, [[34, 8], [10, 26]], 'dashed', WHITE, 4)
   note(b, 'Sprint zur Startposition', [44, 56])
   return systemDrill(
     name,

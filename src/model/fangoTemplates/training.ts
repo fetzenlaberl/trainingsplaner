@@ -431,7 +431,7 @@ export function passCircuit3(name: string): Drill {
     pass(b, a, c, 'solid', 1)
     pass(b, c, d, 'solid', 2)
     pass(b, d, a, 'solid', 3)
-    run(b, [[a[0] + 1, a[1] - 1], [c[0] - 0.5, c[1] + 1.5]], 'dashed')
+    run(b, [[a[0] + 1, a[1]], [c[0] - 0.5, c[1] + 1.5]], 'dashed')
   }
   group(0, YELLOW)
   group(15, RED)
