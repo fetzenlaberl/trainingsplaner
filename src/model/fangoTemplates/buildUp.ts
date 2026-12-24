@@ -103,12 +103,12 @@ export function systemAction3(name: string): Drill {
   ])
   addBall(b, 47, 34)
   pass(b, [48, 34], [33, 57], 'solid', 1)
-  dribble(b, [[32, 58], [26, 50]])
-  run(b, [[42, 65], [14, 63]], 'dashed')
-  pass(b, [26, 50], [14, 62], 'solid', 2)
-  flight(b, [[13, 62], [9, 50], [7, 38]])
-  run(b, [[26, 34], [7, 37]], 'dashed')
-  run(b, [[34, 9], [9, 28]], 'dashed')
+  numbered(b, 'dribble', [[32, 58], [26, 50]], 2)
+  numbered(b, 'run', [[42, 65], [14, 63]], 2)
+  pass(b, [26, 50], [14, 62], 'solid', 3)
+  addLine(b, 'pass', pts([[13, 62], [9, 50], [7, 38]]), { color: YELLOW, pattern: 'dashed', smooth: true, step: 4 })
+  numbered(b, 'run', [[26, 34], [7, 37]], 4)
+  numbered(b, 'run', [[34, 9], [9, 28]], 4)
   return systemDrill(
     name,
     b,
@@ -246,8 +246,9 @@ export function buildUpVsMidPress(name: string): Drill {
   coach(b, [60, 14])
   coach(b, [60, 54])
   addBall(b, 3, 36)
-  pass(b, [12, 50], [29.5, 59.5], 'solid', 1)
-  pass(b, [30, 60], [59, 54], 'solid', 2)
+  pass(b, [3.4, 36.6], [11.2, 48.8], 'solid', 1)
+  pass(b, [12, 50], [29.5, 59.5], 'solid', 2)
+  pass(b, [30, 60], [59, 54], 'solid', 3)
   note(b, 'Flachpass zum Trainer: 3 Punkte · Dribbling über die Mittellinie: 1 Punkt', [70, 34])
   note(b, 'Pressingbegrenzung', [16.6, 60])
   return full(name, b, {
@@ -328,26 +329,28 @@ export function yCircuit(name: string): Drill {
     ['ST', 10.3, 18.7],
   ])
   addBall(b, 23.4, 27.3)
+  // for the variant with the RF
+  addBall(b, 28.6, 19.3)
   numbered(b, 'pass', [[23.4, 26.9], [29.7, 22.3]], 1, WHITE)
-  numbered(b, 'run', [[22.8, 26.9], [25.6, 20.9]], null)
+  numbered(b, 'run', [[22.4, 27.9], [25.6, 20.9]], 2)
   numbered(b, 'pass', [[29.6, 21.6], [27.1, 21.7]], 2, WHITE)
   numbered(b, 'pass', [[27.3, 20.3], [28.6, 12.3]], 3, WHITE)
   numbered(b, 'pass', [[27.8, 19.7], [33.5, 16.3]], 3, WHITE)
-  addLine(b, 'run', pts([[32, 21.8], [33.5, 20.3], [34.2, 16.8]]), { color: WHITE, pattern: 'dashed', smooth: true })
-  dribble(b, [[34.5, 15.8], [34.8, 10.1]])
-  shot(b, [34.9, 9.8], [37.8, 4.3])
+  addLine(b, 'run', pts([[32, 21.8], [33.5, 20.3], [34.2, 16.8]]), { color: WHITE, pattern: 'dashed', smooth: true, step: 3 })
+  numbered(b, 'dribble', [[34.5, 15.8], [34.8, 10.1]], 4)
+  numbered(b, 'shot', [[34.9, 9.8], [37.8, 4.3]], 5)
   numbered(b, 'pass', [[27.5, 13.6], [25.9, 21]], 4, WHITE)
   numbered(b, 'pass', [[25.3, 20.9], [24.2, 17.5]], 5, WHITE)
   numbered(b, 'pass', [[23.7, 15.5], [26.5, 12.5]], 6, WHITE)
   numbered(b, 'pass', [[26.1, 10.8], [16.1, 9.9]], 7, WHITE)
   numbered(b, 'pass', [[15.8, 10.4], [20.9, 14.9]], 8, WHITE)
   numbered(b, 'pass', [[20.9, 15.8], [11.6, 18.7]], 9, WHITE)
-  numbered(b, 'run', [[13.6, 10.1], [10.9, 16.8]], null)
+  numbered(b, 'run', [[13.6, 10.1], [10.9, 16.8]], 10)
   numbered(b, 'dribble', [[9.8, 20.3], [11.7, 25.9]], 10)
   numbered(b, 'pass', [[12.7, 26.9], [19.3, 29.1]], 11, WHITE)
-  numbered(b, 'run', [[12, 26.9], [13.6, 30.7]], null)
-  numbered(b, 'pass', [[19, 29.7], [14.2, 30.9]], null, WHITE)
-  shot(b, [13.6, 31], [9.6, 35.4])
+  numbered(b, 'run', [[12, 26.9], [13.6, 30.7]], 11)
+  numbered(b, 'pass', [[19, 29.7], [14.2, 30.9]], 12, WHITE)
+  numbered(b, 'shot', [[13.6, 31], [9.6, 35.4]], 13)
   note(b, 'Linienbrecher vom ZIV auf den ST (3) – Variante: auf den RF', [40.5, 25.3])
   // Players a bit smaller than usual, as in the drawing (many stations close together).
   for (const item of b.items) if (item.type === 'player') item.size = 1.1
@@ -360,7 +363,7 @@ export function yCircuit(name: string): Drill {
     description:
       'Kreisel aus der Y-Passform mit zwei Toren: Der Innenverteidiger (ZIV) spielt den Rechtsaußen (RF) an (1) und startet in den Halbraum, RF legt ab (2). ZIV spielt den „Linienbrecher“ auf den Stürmer (ST, 3) – Variante: in den Lauf des RF, der andribbelt und aufs obere Tor abschließt.\n' +
       'Der Stürmer lässt klatschen (4), über den Sechser (5, 6) zurück zum Stürmer, weiter auf den Zehner (7), wieder zum Sechser (8) und links raus (9). Der Zehner rückt auf die linke Position nach.\n' +
-      'Links wird angedribbelt (10) und zurück zur Startgruppe gespielt (11); nach dem Rückpass Abschluss aufs untere Tor. Jeder läuft seinem Pass nach auf die nächste Station. Coaching: offene Stellung, Passschärfe, Timing zwischen Andribbeln und Linienbrecher.',
+      'Links wird angedribbelt (10) und zurück zur Startgruppe gespielt (11); nach dem Rückpass (12) Abschluss aufs untere Tor (13). Jeder läuft seinem Pass nach auf die nächste Station. Coaching: offene Stellung, Passschärfe, Timing zwischen Andribbeln und Linienbrecher.',
   })
 }
 
@@ -400,6 +403,8 @@ export function yPassMini12(name: string): Drill {
   yBase(b)
   player(b, GREEN, '', [49, 31])
   yTops(b)
+  // for the variant on the left
+  addBall(b, 47.8, 28.8)
   numbered(b, 'pass', [[28.8, 30.4], [48, 30.8]], 1)
   numbered(b, 'pass', [[48.4, 31.8], [40.6, 32.8]], 2)
   run(b, [[28.6, 31], [39.4, 32.8]], 'dashed')
@@ -426,6 +431,8 @@ export function yPassMini3(name: string): Drill {
   yBase(b)
   player(b, GREEN, '10', [56.5, 31.5])
   yTops(b)
+  // for the left side
+  addBall(b, 40.4, 31.4)
   player(b, GREEN, '', [45, 9.6])
   player(b, GREY, '', [44.7, 50])
   numbered(b, 'pass', [[28.8, 30.6], [55.4, 31.3]], 1)
@@ -479,6 +486,8 @@ export function yPassGoal6(name: string): Drill {
   keeper(b, [12.4, 29.5])
   player(b, GREEN, '10', [54, 26.5])
   yTops(b)
+  // for the variant with the striker
+  addBall(b, 43.2, 12.2)
   team(b, GREEN, [
     ['', 45, 9.6],
     ['', 44.7, 49.6],
@@ -533,9 +542,9 @@ export function systemOutMidOut(name: string): Drill {
     { type: 'pass', list: [[11.2, 27.4], [15.2, 20.8]], step: 1 },
     { type: 'pass', list: [[15.2, 19.4], [13.4, 12.8]], step: 2 },
     { type: 'pass', list: [[13.8, 12.4], [20.8, 17.4]], step: 3 },
-    { type: 'pass', list: [[20.6, 18.6], [13.6, 13.4]], step: 4 },
+    { type: 'pass', list: [[20.6, 18.6], [17.2, 19.8]], step: 4 },
     { type: 'run', list: [[13.4, 11.2], [25.2, 7.6]], step: 5 },
-    { type: 'pass', list: [[22, 17.2], [25.8, 8.2]], step: 6 },
+    { type: 'pass', list: [[16.8, 19], [25.4, 8.4]], step: 6 },
     { type: 'pass', list: [[26.4, 8.2], [24.6, 30.8]], step: 7 },
     { type: 'pass', list: [[23.2, 31.4], [11.4, 28.6]], step: 8 },
   ]
@@ -550,7 +559,7 @@ export function systemOutMidOut(name: string): Drill {
     pitch: GRASS,
     description:
       'Systemübung Kombination Außen – Mitte – Außen: Zwei Gruppen (Weiß und Blau) spielen dasselbe Muster gleichzeitig und gegengleich.\n' +
-      '1 Start auf die Mitte, 2 nach außen, 3 in die Mitte, 4 klatschen lassen, 5 der Außen startet nach vorne, 6 Steilpass in den Lauf, 7 Verlagerung auf die vordere Station der anderen Gruppe, 8 von dort zurück an den Start.\n' +
+      '1 Start auf die Mitte, 2 nach außen, 3 in die Mitte, 4 klatschen lassen auf den ersten Mitspieler, 5 der Außen startet nach vorne, 6 Steilpass in den Lauf, 7 Verlagerung auf die vordere Station der anderen Gruppe, 8 von dort zurück an den Start.\n' +
       'Jeder läuft seinem Pass nach. Coaching: Körperstellung offen, Pass in den richtigen Fuß, Timing des Laufs vor Pass 6.',
   })
 }

@@ -3,6 +3,7 @@ import { EXTRA_TEMPLATES, extraTemplateDrill } from '../model/extraTemplates'
 import { FANGO_TEMPLATES, fangoTemplateDrill } from '../model/fangoTemplates'
 import type { Item, ItemType, Line, Scene } from '../model/types'
 import { frameAt, totalDuration } from './interpolate'
+import { MOVERS, movingSteps, scenesFromSteps } from './scenes'
 import { playScenes, stepPlay, stillText } from './playScenes'
 
 const item = (id: string, type: ItemType, x: number, y: number): Item => ({ id, type, x, y, rotation: 0, size: 1, shape: 'circle', color: '#dc2626', label: '', name: '', highlight: false })
@@ -87,5 +88,25 @@ describe('playing the steps of a single scene', () => {
       expect(JSON.stringify(drill)).toBe(before)
     }
     expect(played).toBeGreaterThan(30)
+  })
+
+  it('moves something with every single numbered arrow of every template', () => {
+    const drills = [...EXTRA_TEMPLATES.map((t) => [t.name, extraTemplateDrill(t.key)] as const), ...FANGO_TEMPLATES.map((t) => [t.name, fangoTemplateDrill(t.key)] as const)]
+    const gaps: string[] = []
+    for (const [name, drill] of drills) {
+      if (drill.scenes.length > 1) continue
+      const made = scenesFromSteps(drill.scenes[0])
+      movingSteps(drill.scenes[0]).forEach((step, i) => {
+        for (const l of made[i].lines) {
+          if (l.step !== step) continue
+          const end = l.points[l.points.length - 1]
+          for (const type of MOVERS[l.type]) {
+            const arrives = made[i + 1].items.some((q, k) => q.type === type && Math.hypot(q.x - end.x, q.y - end.y) < 0.01 && Math.hypot(q.x - made[i].items[k].x, q.y - made[i].items[k].y) > 0.05)
+            if (!arrives) gaps.push(`${name}: step ${step} ${l.type} without ${type}`)
+          }
+        }
+      })
+    }
+    expect(gaps).toEqual([])
   })
 })

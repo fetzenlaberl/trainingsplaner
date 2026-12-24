@@ -53,9 +53,9 @@ export function rotationRondo(name: string): Drill {
     ['8', 8.8, 6.5],
     ['10', 6.8, 11.2],
   ], 180)
-  addBall(b, 5.6, 3.4)
-  pass(b, [3.9, 11.7], [4.9, 2.6], 'solid', 1)
-  pass(b, [-1.5, 7.1], [3.9, 11.7], 'solid', 2)
+  addBall(b, -0.6, 7.8)
+  pass(b, [-1.5, 7.1], [3.9, 11.7], 'solid', 1)
+  pass(b, [3.9, 11.7], [4.9, 2.6], 'solid', 2)
   return areaDrill(name, area, b, {
     area: 'drill',
     category: 'passing',

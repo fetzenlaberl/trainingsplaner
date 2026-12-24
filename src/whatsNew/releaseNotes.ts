@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24n',
+    title: 'Vorlagen spielen vollständig ab',
+    items: [
+      '⚽ In zwölf Vorlagen fehlten Bälle oder Schritt-Nummern, zum Beispiel bei den Y-Passformen, der Hexagon-Passform und dem 6-fach-Abschluss. Jetzt läuft dort jeder nummerierte Pfeil. Gespeicherte Übungen bleiben, wie sie sind.',
+    ],
+  },
+  {
     id: '2026-12-24m',
     title: 'Übungen mit ①②③ sofort abspielen',
     items: [

@@ -95,7 +95,7 @@ describe('field templates', () => {
       }
     }
     expect(fangoTemplateDrill('rondo7out3in').scenes[0].items.filter((i) => i.type === 'player')).toHaveLength(19)
-    expect(fangoTemplateDrill('yCircuit').scenes[0].lines.filter((l) => l.step !== null).map((l) => l.step)).toEqual([1, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+    expect(fangoTemplateDrill('yCircuit').scenes[0].lines.filter((l) => l.step !== null).map((l) => l.step)).toEqual([1, 2, 2, 3, 3, 3, 4, 5, 4, 5, 6, 7, 8, 9, 10, 10, 11, 11, 12, 13])
     expect(fangoTemplateDrill('yCircuit').scenes[0].items.filter((i) => i.type === 'goal')).toHaveLength(2)
     const transition = fangoTemplateDrill('transition7v7')
     expect(transition.scenes).toHaveLength(3)

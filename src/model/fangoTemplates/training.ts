@@ -28,7 +28,7 @@ import type { Drill, Zone } from '../types'
 import {
   areaDrill,
   coach,
-  dribble,
+  numbered,
   flight,
   full,
   GRASS,
@@ -228,10 +228,11 @@ export function hexagon(name: string): Drill {
   for (const [i, [x, y]] of corners.entries()) player(b, i % 2 ? RED : YELLOW, '', [x + (x - 15) * 0.15, y + (y - 15) * 0.15])
   player(b, BLUE, '', [15, 15])
   addBall(b, 28, 15)
+  // From cone to cone: into the middle and out to the next one, the way in a little beside the way out.
+  const beside = ([x, y]: Pt, i: number, side: number): Pt => [x - Math.sin((Math.PI / 3) * i) * side, y + Math.cos((Math.PI / 3) * i) * side]
   for (let i = 0; i < 3; i++) {
-    const from = corners[i * 2]
-    pass(b, from, [15, 15], 'solid', i * 2 + 1)
-    pass(b, [15, 15], corners[i * 2 + 1], 'solid', i * 2 + 2)
+    pass(b, beside(corners[i], i, i ? 0.9 : 0), beside([15, 15], i, i ? 0.9 : 0), 'solid', i * 2 + 1)
+    pass(b, beside([15, 15], i + 1, -0.9), beside(corners[i + 1], i + 1, -0.9), 'solid', i * 2 + 2)
   }
   return areaDrill(name, area, b, {
     area: 'drill',
@@ -832,20 +833,20 @@ export function passDummies(name: string): Drill {
     ['', 34.5, 11],
   ], 270)
   team(b, WHITE, [
-    ['', 4.5, 16.5],
+    ['', 4.4, 15],
     ['', 1.5, 18.5],
     ['', 1.5, 15],
     ['', 1.2, 11],
   ], 90)
   addBall(b, 5.4, 13.6)
-  dribble(b, [[5.6, 13.6], [16, 13.6]])
-  pass(b, [16.4, 14], [32, 14], 'solid', 1)
-  dribble(b, [[32.8, 12], [23, 12]])
-  pass(b, [22.6, 12], [4.8, 12], 'solid', 2)
-  run(b, [[23, 11.5], [12.4, 0.6], [8.4, 5.6]], 'dashed', RED)
-  run(b, [[16.4, 14.5], [24.8, 23.2], [28, 18]], 'dashed', RED)
-  run(b, [[8.4, 6], [0.5, 9], [1.5, 12.5]], 'dashed', GREY)
-  run(b, [[28.4, 18.5], [40.5, 18.6], [40.8, 15]], 'dashed', GREY)
+  numbered(b, 'dribble', [[5.6, 13.6], [16, 13.6]], 1)
+  pass(b, [16.4, 14], [32, 14], 'solid', 2)
+  numbered(b, 'dribble', [[32.8, 12], [23, 12]], 3)
+  pass(b, [22.6, 12], [4.8, 12], 'solid', 4)
+  numbered(b, 'run', [[23, 11.5], [12.4, 0.6], [8.4, 5.6]], 5, RED)
+  numbered(b, 'run', [[16.4, 14.5], [24.8, 23.2], [28, 18]], 3, RED)
+  numbered(b, 'run', [[8.4, 6], [0.5, 9], [1.5, 12.5]], 6, GREY)
+  numbered(b, 'run', [[28.4, 18.5], [40.5, 18.6], [40.8, 15]], 4, GREY)
   colored(b, 'pass', [33.8, 14.4], [30.8, 18], BLUE)
   colored(b, 'pass', [30.8, 18], [31, 13.4], BLUE)
   note(b, 'Sprint – Richtungswechsel MAX', [9, 1.5])

@@ -53,15 +53,17 @@ export function sixfoldFinish(name: string): Drill {
     ['', 20.6, 1.4],
   ])
   player(b, RED, '', [14.6, 14.6])
-  run(b, [[20.6, 3], [19.8, 12]], 'dashed', RED)
+  numbered(b, 'run', [[20.6, 2.6], [19.8, 12]], 8, RED)
   numbered(b, 'pass', [[2.4, 11.4], [13.8, 14.4]], 1)
-  numbered(b, 'dribble', [[15, 15.6], [11.6, 18.2]], null)
-  numbered(b, 'shot', [[11, 18.2], [3.4, 17]], 2)
-  numbered(b, 'pass', [[33.8, 12.8], [27.6, 16.4]], 3)
-  numbered(b, 'dribble', [[26.8, 16.8], [16.6, 22]], null)
-  numbered(b, 'shot', [[15.8, 22.2], [3.4, 21.6]], 4)
-  numbered(b, 'pass', [[33.8, 27.8], [25.8, 26.2]], 5)
-  numbered(b, 'shot', [[25.8, 25.4], [32.6, 21.6]], 6)
+  numbered(b, 'dribble', [[15, 15.6], [11.6, 18.2]], 2)
+  numbered(b, 'shot', [[11, 18.2], [3.4, 17]], 3)
+  numbered(b, 'run', [[12.2, 18.8], [26.8, 17.4]], 3, RED)
+  numbered(b, 'pass', [[33.8, 12.8], [27.6, 16.4]], 4)
+  numbered(b, 'dribble', [[26.8, 16.8], [16.6, 22]], 5)
+  numbered(b, 'shot', [[15.8, 22.2], [3.4, 21.6]], 6)
+  numbered(b, 'run', [[17, 22.6], [25, 26.4]], 6, RED)
+  numbered(b, 'pass', [[33.8, 27.8], [25.8, 26.2]], 7)
+  numbered(b, 'shot', [[25.8, 25.4], [32.6, 21.6]], 8)
   return areaDrill(name, area, b, {
     area: 'drill',
     category: 'shooting',

@@ -92,10 +92,11 @@ export function finishingPerspective(name: string): Drill {
   }
   coach(b, [24, 21.5])
   ballNet(b, [26, 22.2])
-  pass(b, [24, 21], [30, 12], 'solid', 1)
-  run(b, [[6, 10.5], [14, 10.5]], 'dashed')
-  dribble(b, [[30, 12], [24, 11], [18.5, 10]], 2)
-  shot(b, [18.5, 10], [0.6, 8.4], 3)
+  addBall(b, 24.7, 20.6)
+  pass(b, [24.6, 20.2], [32.6, 10.8], 'solid', 1)
+  addLine(b, 'run', pts([[6, 10.5], [14, 12]]), { pattern: 'dashed', weight: 'extraThin', color: WHITE, step: 2 })
+  dribble(b, [[32.4, 10.4], [24, 11], [18.5, 10]], 2)
+  shot(b, [18.5, 10], [0.6, 7.4], 3)
   finish(b, area, 0.55)
   return inPerspective(
     areaDrill(name, area, b, {
