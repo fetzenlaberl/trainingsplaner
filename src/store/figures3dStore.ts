@@ -5,8 +5,11 @@ import type { TurfChoice, TurfPattern } from '../stage3d/turf'
 // kept per device (localStorage). The view itself lives in src/stage3d/.
 
 export type FigureLight = 'tag' | 'abend' | 'flutlicht'
-/** 'regie': glides between the cameras remembered in the scenes (`scene.p3.cam`). */
-export type FigureCamera = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'regie' | 'frei'
+/**
+ * 'regie': glides between the cameras remembered in the scenes (`scene.p3.cam`);
+ * 'uebung': the camera of the normal 3D view (`drill.camera`, `scene.camera`).
+ */
+export type FigureCamera = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'regie' | 'uebung' | 'frei'
 
 export interface Figures3dSettings {
   light: FigureLight
@@ -118,7 +121,7 @@ export const useFigures3dStore = create<Figures3dState>((set, get) => ({
 /** What the open 3D figure view can tell a picture or video export (set by Figures3dView). */
 export interface LiveFiguresView {
   /** Camera place and look-at point (world meters) */
-  pose: () => { position: [number, number, number]; target: [number, number, number] } | null
+  pose: () => { position: [number, number, number]; target: [number, number, number]; lens?: number } | null
   /** Width / height of the view on screen */
   aspect: () => number
 }

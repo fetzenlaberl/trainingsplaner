@@ -10,6 +10,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Drill } from '../model/types'
 import { ASSET_URLS, fetchModel } from './assets'
+import { drillPose, drillViewAt } from './drillCamera'
 import { fieldLayout, type FieldLayout } from './field'
 import { buildMotion, goalOfItem, isFig, isGk, type GoalInfo, type Motion, type MotionItem } from './motion'
 import * as F from './pitch'
@@ -22,8 +23,11 @@ import { marksRange } from '../field/pitchMarks'
 import { createSigns, type SignSource } from './signs'
 import { resolveTurf, type TurfChoice, type TurfPattern } from './turf'
 
-/** 'regie': glides between the cameras remembered in the scenes (`scene.p3.cam`). */
-export type CameraView = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'regie' | 'frei'
+/**
+ * 'regie': glides between the cameras remembered in the scenes (`scene.p3.cam`);
+ * 'uebung': the camera of the normal 3D view (`drill.camera`, `scene.camera`).
+ */
+export type CameraView = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'regie' | 'uebung' | 'frei'
 export type LightName = keyof typeof F.LIGHTS
 export interface StageOptions {
   light: LightName
@@ -39,7 +43,7 @@ export interface StageOptions {
   /** Texts, text boxes, crests and pictures */
   texts?: boolean
 }
-export type Stage3dDrill = Pick<Drill, 'fieldType' | 'pitch' | 'scenes'> & { stepTiming: boolean }
+export type Stage3dDrill = Pick<Drill, 'fieldType' | 'pitch' | 'scenes' | 'camera'> & { stepTiming: boolean }
 
 export interface Stage3d {
   setDrill(drill: Stage3dDrill): void
@@ -66,6 +70,8 @@ export interface Stage3d {
 export interface CameraPose {
   position: [number, number, number]
   target: [number, number, number]
+  /** Opening of the lens relative to the usual one (missing = 1; the view "Wie Übung" has its own) */
+  lens?: number
 }
 
 /**
@@ -114,6 +120,9 @@ export function hasWebGl2() {
   }
 }
 
+/** Furthest place of a camera moved by hand (meters). */
+const MAX_DISTANCE = 170
+
 const HIDDEN = new Set(['text', 'textbox', 'image', 'crest', 'goalFront', 'minigoalFront', 'whistle', 'footprints'])
 
 const sm = (a: number, b: number, x: number) => {
@@ -160,7 +169,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   ctl.dampingFactor = 0.09
   ctl.maxPolarAngle = Math.PI * 0.492
   ctl.minDistance = 2.2
-  ctl.maxDistance = 170
+  ctl.maxDistance = MAX_DISTANCE
   ctl.screenSpacePanning = false
   ctl.zoomToCursor = true
   const sun = new THREE.DirectionalLight('#fff', 3)
@@ -201,7 +210,10 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   let time = 0
   let frameId = 0
   let disposed = false
-  let tween: { a: { p: THREE.Vector3; t: THREE.Vector3 }; b: { p: THREE.Vector3; t: THREE.Vector3 }; s: number } | null = null
+  type Stand = { p: THREE.Vector3; t: THREE.Vector3; lens: number }
+  let tween: { a: Stand; b: Stand; s: number } | null = null
+  /** Opening of the lens relative to the usual one */
+  let lens = 1
   const figs = new Map<string, P.Figure>()
   const objs = new Map<string, THREE.Group>()
   const ballsM = new Map<string, THREE.Mesh>()
@@ -588,6 +600,15 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
 
   /* ---------- cameras ---------- */
   const portrait = () => cam.aspect < 0.85
+  /** Tangent of half the usual opening angle: wider in narrow pictures */
+  const usualTan = () => Math.tan(((cam.aspect < 0.8 ? 46 : cam.aspect < 1.2 ? 40 : 34) * Math.PI) / 360)
+  function setLens(next: number) {
+    lens = next
+    const fov = (Math.atan(usualTan() * lens) * 360) / Math.PI
+    if (Math.abs(cam.fov - fov) < 1e-6) return
+    cam.fov = fov
+    cam.updateProjectionMatrix()
+  }
   function viewPose(n: CameraView): [number[], number[], number] | null {
     const { L, W } = field
     const D = Math.max(L, W * 1.35) * (field.halfOnly ? 0.62 : 1), tall = portrait(), f = tall ? 1.55 : 1
@@ -601,22 +622,29 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       q = [tall ? -L * 0.02 : 0, 0, 0]
     } else if (n === 'tief') { p = [0, 1.9, W / 2 + D * 0.24 * f + 4]; q = [0, 1.1, 0] }
     else if (n === 'oben') {
-      const t = 2 * Math.tan((cam.fov * Math.PI) / 360)
+      const t = 2 * usualTan()
       const hw = field.halfOnly ? L / 2 : L
       p = tall ? [-0.01, (Math.max(hw, W / cam.aspect) / t) * 1.12, 0] : [0, (Math.max(hw / cam.aspect, W) / t) * 1.12, 0.01]
     } else return null
     return [p, q, n === 'tief' ? 1.25 : 0.98]
   }
-  /** Moves the camera along its line of sight until the whole field is in the picture. */
-  function fit(p: number[], q: number[], m: number): [number[], number[]] {
-    const c = cam.clone(), P0 = new THREE.Vector3(p[0], p[1], p[2]), Q = new THREE.Vector3(q[0], q[1], q[2]), d = P0.clone().sub(Q)
+  /** The corners of the field and its goals: must be in the picture. */
+  function fieldPoints(): [number, number, number][] {
     const { L, W } = field
-    const hw = field.halfOnly ? L / 4 : L / 2, pts: number[][] = []
+    const hw = field.halfOnly ? L / 4 : L / 2, pts: [number, number, number][] = []
     for (const x of [-hw, hw]) for (const z of [-W / 2, W / 2]) pts.push([x, 0, z])
     for (const g of goalsL) {
       const gx = X(g.x) - g.dir[0] * g.depth
       if (Math.abs(gx) <= hw + 3) pts.push([gx, 2, Z(g.y)])
     }
+    return pts
+  }
+  /** Moves the camera along its line of sight until the whole field is in the picture. */
+  function fit(p: number[], q: number[], m: number): [number[], number[]] {
+    const c = cam.clone(), P0 = new THREE.Vector3(p[0], p[1], p[2]), Q = new THREE.Vector3(q[0], q[1], q[2]), d = P0.clone().sub(Q)
+    c.fov = (Math.atan(usualTan()) * 360) / Math.PI
+    c.updateProjectionMatrix()
+    const pts = fieldPoints()
     const ok = (k: number) => {
       c.position.copy(Q).addScaledVector(d, k)
       c.lookAt(Q)
@@ -630,16 +658,18 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
     for (let i = 0; i < 22; i++) { const k = (lo + hi) / 2; if (ok(k)) hi = k; else lo = k }
     return [Q.clone().addScaledVector(d, hi).toArray(), q]
   }
-  function fly(p: number[], q: number[], anim: boolean) {
-    const b = { p: new THREE.Vector3(p[0], p[1], p[2]), t: new THREE.Vector3(q[0], q[1], q[2]) }
+  function fly(p: number[], q: number[], anim: boolean, toLens = 1) {
+    const b = { p: new THREE.Vector3(p[0], p[1], p[2]), t: new THREE.Vector3(q[0], q[1], q[2]), lens: toLens }
     if (!anim || reduce) {
       tween = null
+      setLens(b.lens)
       cam.position.copy(b.p)
       ctl.target.copy(b.t)
+      ctl.maxDistance = Math.max(MAX_DISTANCE, b.p.distanceTo(b.t))
       ctl.update()
       return
     }
-    tween = { a: { p: cam.position.clone(), t: ctl.target.clone() }, b, s: performance.now() }
+    tween = { a: { p: cam.position.clone(), t: ctl.target.clone(), lens }, b, s: performance.now() }
   }
   function goTo(n: CameraView, anim: boolean) {
     const pose = viewPose(n)
@@ -683,6 +713,25 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
     return true
   }
 
+  /** "Wie Übung": the camera of the normal 3D view at time t */
+  function drillStand(t: number): Stand | null {
+    if (!drill) return null
+    const pose = drillPose(drillViewAt(drill, t * 1000, cam.aspect), drill.pitch?.orientation === 'portrait', cam.aspect, fieldPoints())
+    return { p: new THREE.Vector3(...pose.position), t: new THREE.Vector3(...pose.target), lens: pose.tan / usualTan() }
+  }
+  function drillCam(t: number) {
+    if (view !== 'uebung' || tween) return false
+    const s = drillStand(t)
+    if (!s) return false
+    setLens(s.lens)
+    cam.position.copy(s.p)
+    ctl.target.copy(s.t)
+    // moved by hand from here: the camera may stay as far away as it is
+    ctl.maxDistance = Math.max(MAX_DISTANCE, s.p.distanceTo(s.t))
+    cam.lookAt(ctl.target)
+    return true
+  }
+
   /* ---------- drawing on demand ---------- */
   function frame() {
     frameId = 0
@@ -692,10 +741,12 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       const u = Math.min(1, (performance.now() - tween.s) / 650), k = u * u * (3 - 2 * u)
       cam.position.lerpVectors(tween.a.p, tween.b.p, k)
       ctl.target.lerpVectors(tween.a.t, tween.b.t, k)
+      setLens(tween.a.lens + (tween.b.lens - tween.a.lens) * k)
+      ctl.maxDistance = Math.max(MAX_DISTANCE, cam.position.distanceTo(ctl.target))
       if (u >= 1) tween = null
       again = true
     }
-    if (!ballCam(time) && !regieCam(time)) {
+    if (!ballCam(time) && !regieCam(time) && !drillCam(time)) {
       if (ctl.update()) again = true
     }
     draw(time)
@@ -749,7 +800,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       if (disposed) return
       // called for every frame while playing: nothing to do when the drill is still the same
       const old = drill
-      if (old && next.scenes === old.scenes && next.pitch === old.pitch && next.fieldType === old.fieldType && next.stepTiming === old.stepTiming) return
+      if (old && next.scenes === old.scenes && next.pitch === old.pitch && next.fieldType === old.fieldType && next.camera === old.camera && next.stepTiming === old.stepTiming) return
       const key = JSON.stringify([next.fieldType, next.pitch?.area])
       const fieldChanged = key !== fieldKey
       drill = next
@@ -781,16 +832,22 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       if (disposed) return
       view = n
       // the ball camera starts from the side view (and stays there when the drill has no ball)
-      if (n !== 'frei' && n !== 'regie') goTo(n === 'ball' ? 'seite' : n, animate)
+      if (n === 'uebung') {
+        const s = drillStand(time)
+        if (s) fly(s.p.toArray(), s.t.toArray(), animate, s.lens)
+      } else if (n === 'regie') {
+        tween = null
+        setLens(1)
+      } else if (n !== 'frei') goTo(n === 'ball' ? 'seite' : n, animate)
       schedule()
     },
     cameraPose() {
-      return { position: cam.position.toArray() as CameraPose['position'], target: ctl.target.toArray() as CameraPose['target'] }
+      return { position: cam.position.toArray() as CameraPose['position'], target: ctl.target.toArray() as CameraPose['target'], lens }
     },
     setCameraPose(pose) {
       if (disposed) return
       view = 'frei'
-      fly(pose.position, pose.target, false)
+      fly(pose.position, pose.target, false, pose.lens)
       schedule()
     },
     setOptions(next) {
@@ -808,8 +865,8 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       if (disposed || !width || !height) return
       R.setSize(width, height, false)
       cam.aspect = width / height
-      cam.fov = cam.aspect < 0.8 ? 46 : cam.aspect < 1.2 ? 40 : 34
       cam.updateProjectionMatrix()
+      setLens(lens)
       if (view !== 'frei' && view !== 'ball') goTo(view, false)
       schedule()
     },

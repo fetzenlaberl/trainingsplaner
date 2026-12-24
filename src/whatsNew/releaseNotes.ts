@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24l',
+    title: 'Kamera der Übung in „3D-Figuren“',
+    items: [
+      '🎥 Neue Kamera „Wie Übung“: „3D-Figuren“ übernimmt Neigung, Drehung und Abstand der normalen 3D-Ansicht und startet gleich damit.',
+      '🎬 Haben Szenen eigene Kameras, gleitet der Blick beim Abspielen mit, auch in „Bild“ und „Video“. Selbst gemerkte Kameras („Regie“) haben Vorrang.',
+    ],
+  },
+  {
     id: '2026-12-24k',
     title: '„3D-Figuren“ laufen ab wie in 2D',
     items: [

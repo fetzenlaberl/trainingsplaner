@@ -3,6 +3,7 @@ import { sceneStartTime, totalDuration } from '../animation/interpolate'
 import { useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
 import { captionAt } from '../animation/caption'
+import { hasDrillCamera } from '../stage3d/drillCamera'
 import { FIGURE_LIGHTS, FIGURE_PATTERNS, FIGURE_SIZES, FIGURE_TURFS, setLiveFiguresView, useFigures3dStore, type FigureCamera } from '../store/figures3dStore'
 import type { Stage3d } from '../stage3d/figuresStage'
 import { drawSign } from '../export/signPicture'
@@ -17,6 +18,7 @@ import { useFiguresExport } from './useFiguresExport'
 // The time comes from the playback store; the drill is only read.
 
 const CAMERAS: { value: FigureCamera; label: string; title: string }[] = [
+  { value: 'uebung', label: 'Wie Übung', title: 'Der Blickwinkel der normalen 3D-Ansicht (Neigung, Drehung, Abstand), auch je Szene' },
   { value: 'seite', label: 'Seite', title: 'Von der Seitenlinie' },
   { value: 'ende', label: 'Hinten', title: 'Hinter dem Tor, längs über das Feld' },
   { value: 'tief', label: 'Tief', title: 'Auf Augenhöhe der Spieler' },
@@ -74,7 +76,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
     const show = () => {
       if (!stage) return
       const d = useDrillStore.getState()
-      stage.setDrill({ fieldType: d.fieldType, pitch: d.pitch, scenes: d.scenes, stepTiming: d.stepTiming })
+      stage.setDrill({ fieldType: d.fieldType, pitch: d.pitch, scenes: d.scenes, camera: d.camera, stepTiming: d.stepTiming })
       const { time } = usePlaybackStore.getState()
       stage.renderAt(time ?? sceneStartTime(d.scenes, d.sceneIndex))
     }
@@ -125,14 +127,21 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
         const rect = wrap.getBoundingClientRect()
         stage.resize(rect.width, rect.height)
         show()
-        // start: the drill's own start view, else "Regie" when scenes have cameras, else the last camera
+        // start: the drill's own start view, else "Regie" when scenes have cameras,
+        // else the camera of the normal 3D view when the drill uses it, else the last camera
         const d0 = useDrillStore.getState()
         const withCams = d0.scenes.some((sc) => sc.p3?.cam)
         if (d0.view3d) {
           stage.setCameraPose({ position: d0.view3d.p, target: d0.view3d.t })
           store.setCamera('frei')
         } else {
-          const start: FigureCamera = withCams ? 'regie' : store.camera === 'frei' || store.camera === 'regie' ? 'seite' : store.camera
+          const start: FigureCamera = withCams
+            ? 'regie'
+            : hasDrillCamera(d0.scenes, d0.camera)
+              ? 'uebung'
+              : store.camera === 'frei' || store.camera === 'regie' || store.camera === 'uebung'
+                ? 'seite'
+                : store.camera
           stage.setView(start, false)
           store.setCamera(start)
         }
@@ -140,7 +149,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
         observer.observe(wrap)
         let wasPlaying = usePlaybackStore.getState().playing
         const unsubDrill = useDrillStore.subscribe((s, prev) => {
-          if (s.scenes !== prev.scenes || s.stepTiming !== prev.stepTiming || s.fieldType !== prev.fieldType || s.pitch !== prev.pitch || s.sceneIndex !== prev.sceneIndex) show()
+          if (s.scenes !== prev.scenes || s.stepTiming !== prev.stepTiming || s.camera !== prev.camera || s.fieldType !== prev.fieldType || s.pitch !== prev.pitch || s.sceneIndex !== prev.sceneIndex) show()
         })
         const unsubPlay = usePlaybackStore.subscribe((s, prev) => {
           if (s.time === prev.time && s.playing === prev.playing) return
@@ -182,15 +191,16 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
     stageRef.current?.setView(value)
   }
   const hasSceneCams = useDrillStore((s) => s.scenes.some((sc) => sc.p3?.cam))
+  const hasDrillCam = useDrillStore((s) => hasDrillCamera(s.scenes, s.camera))
   const sceneIndex = useDrillStore((s) => s.sceneIndex)
   const sceneCam = useDrillStore((s) => s.scenes[s.sceneIndex]?.p3?.cam)
-  // no remembered cameras left: "Regie" has nothing to show
+  // no remembered cameras left: "Regie" has nothing to show ("Wie Übung" without 3D view neither)
   useEffect(() => {
-    if (ready && !hasSceneCams && camera === 'regie') {
+    if (ready && ((!hasSceneCams && camera === 'regie') || (!hasDrillCam && camera === 'uebung'))) {
       setCamera('seite')
       stageRef.current?.setView('seite')
     }
-  }, [ready, hasSceneCams, camera, setCamera])
+  }, [ready, hasSceneCams, hasDrillCam, camera, setCamera])
   /** Remembers the camera as it is now for the selected scene (or removes it); one undo step. */
   const toggleSceneCam = () => {
     const stage = stageRef.current
@@ -200,8 +210,11 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
       return
     }
     const pose = stage.cameraPose()
+    // a remembered camera has the usual lens: closer or further away instead, the field stays as big
+    const { lens = 1 } = pose
+    const place = pose.position.map((v, i) => pose.target[i] + (v - pose.target[i]) * lens)
     const round = (v: number[]) => v.map((n) => Math.round(n * 100) / 100) as [number, number, number]
-    useDrillStore.getState().setSceneCamera3d({ p: round(pose.position), t: round(pose.target) })
+    useDrillStore.getState().setSceneCamera3d({ p: round(place), t: round(pose.target) })
     chooseCamera('regie')
   }
   const camButton = (
@@ -378,7 +391,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
       </button>
     </>
   )
-  const cameraButtons = CAMERAS.filter((c) => c.value !== 'regie' || hasSceneCams).map((c) => (
+  const cameraButtons = CAMERAS.filter((c) => (c.value !== 'regie' || hasSceneCams) && (c.value !== 'uebung' || hasDrillCam)).map((c) => (
     <button
       key={c.value}
       type="button"
