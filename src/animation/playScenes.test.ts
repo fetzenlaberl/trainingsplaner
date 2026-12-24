@@ -212,6 +212,21 @@ describe('playing the steps of a single scene', () => {
     expect(played).toBeGreaterThan(60)
   })
 
+  it('lets nobody run into another one in any template', () => {
+    const hits: string[] = []
+    for (const [name, drill] of [...EXTRA_TEMPLATES.map((t) => [t.name, extraTemplateDrill(t.key)] as const), ...FANGO_TEMPLATES.map((t) => [t.name, fangoTemplateDrill(t.key)] as const)]) {
+      const scenes = playScenes(drill.scenes, true)
+      if (scenes === drill.scenes) continue
+      const gap = (items: Item[], a: string, b: string) => {
+        const [p, q] = [a, b].map((id) => items.find((i) => i.id === id)!)
+        return Math.hypot(p.x - q.x, p.y - q.y)
+      }
+      const ids = drill.scenes[0].items.filter((i) => FIGURE_3D_TYPES.has(i.type)).map((i) => i.id)
+      for (const s of scenes) ids.forEach((a, k) => ids.slice(k + 1).forEach((b) => gap(s.items, a, b) < 0.8 && gap(drill.scenes[0].items, a, b) > 0.8 && hits.push(`${name}: ${a} ${b}`)))
+    }
+    expect(hits).toEqual([])
+  })
+
   it('moves something with every single numbered arrow of every template', () => {
     const drills = [...EXTRA_TEMPLATES.map((t) => [t.name, extraTemplateDrill(t.key)] as const), ...FANGO_TEMPLATES.map((t) => [t.name, fangoTemplateDrill(t.key)] as const)]
     const gaps: string[] = []

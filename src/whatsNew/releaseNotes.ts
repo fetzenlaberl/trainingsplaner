@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24u',
+    title: 'Drei Vorlagen aufgeräumt',
+    items: [
+      '⚽ Im „Konter nach Ballgewinn“, in der „Einwurf-Variante“ und in der Spielform 7 gegen 7 mit Aufrücken laufen sich die Spieler beim Abspielen nicht mehr gegenseitig um.',
+    ],
+  },
+  {
     id: '2026-12-24t',
     title: 'Hinweis auch für einzelne Pfeile',
     items: [

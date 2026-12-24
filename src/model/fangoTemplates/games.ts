@@ -190,8 +190,8 @@ export function sevenVsSevenStepUp(name: string): Drill {
     ['', 24, 34],
   ], 180)
   addBall(b, 20, 23.5)
-  run(b, [[10, 12], [26, 12]], 'dashed', RED)
-  run(b, [[10, 32], [26, 32]], 'dashed', RED)
+  run(b, [[10, 12], [28, 16]], 'dashed', RED)
+  run(b, [[10, 32], [28, 28]], 'dashed', RED)
   return areaDrill(name, area, b, {
     area: 'drill',
     category: 'game',
@@ -240,7 +240,7 @@ export function counterAttack(name: string): Drill {
   addBall(b, 31.5, 7.2)
   pass(b, [31.5, 7.2], [43, 7], 'solid', 1)
   dribble(b, [[44, 8], [44, 15]], 2)
-  run(b, [[35.5, 12.5], [43, 15]], 'dashed', WHITE, 2)
+  run(b, [[35.5, 12.5], [45, 22]], 'dashed', WHITE, 2)
   shot(b, [44.5, 15], [54, 11], 3)
   note(b, 'Ballgewinn → sofort Konter!', [27, -2.5])
   return areaDrill(name, area, b, {

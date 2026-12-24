@@ -346,7 +346,7 @@ export function throwIn(name: string): Drill {
   pass(b, [31, 6], [32.5, 1.5], 'solid', 2)
   flight(b, [[32.5, 1], [24, 2], [17, 5]], YELLOW, 3)
   run(b, [[27, 12], [18, 5]], 'dashed', WHITE, 3)
-  run(b, [[36, 15], [26, 12]], 'dashed')
+  run(b, [[36, 15], [26, 12]], 'dashed', WHITE, 3)
   note(b, 'A kommt kurz, B startet in den Rücken', [42, 10])
   return half(name, b, {
     area: 'tactic',
