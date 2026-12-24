@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { totalDuration } from '../animation/interpolate'
+import { playScenes } from '../animation/playScenes'
 import { useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
 
@@ -13,7 +14,8 @@ export function usePlaybackLoop() {
     let last = performance.now()
     const step = (now: number) => {
       const { time, speed, seek, play } = usePlaybackStore.getState()
-      const total = totalDuration(useDrillStore.getState().scenes)
+      const { scenes, stepTiming } = useDrillStore.getState()
+      const total = totalDuration(playScenes(scenes, stepTiming))
       const next = (time ?? 0) + (now - last) * speed
       last = now
       if (next >= total) {

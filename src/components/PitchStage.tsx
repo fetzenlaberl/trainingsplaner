@@ -23,6 +23,7 @@ import { MIN_HIT_RADIUS_PX } from './FieldItems'
 import { useGhostStore } from '../store/ghostStore'
 import { currentScene, selectZones, useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
+import { playScenes } from '../animation/playScenes'
 import { cameraAt, sceneCamera } from '../perspective/camera'
 import { hasBallHeight } from '../lines/ballHeight'
 import { CAPTION_BACKGROUND, CAPTION_FONT, captionAt, sceneNumberAt, captionBand, captionFontSize, type CaptionBand } from '../animation/caption'
@@ -287,8 +288,10 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const stepTiming = useDrillStore((s) => s.stepTiming)
   const faceRun = useDrillStore((s) => s.faceRun)
   const autoPose = useDrillStore((s) => s.autoPose)
-  usePreloadFigures(scenes, pitch.orientation, { steps: stepTiming, face: faceRun, pose: autoPose }, perspective === null)
-  const frame = animating ? frameAt(scenes, time, { steps: stepTiming, face: faceRun, pose: autoPose }) : null
+  // A drill with one scene and numbered lines plays its steps; the drill itself stays as drawn.
+  const played = playScenes(scenes, stepTiming)
+  usePreloadFigures(played, pitch.orientation, { steps: stepTiming, face: faceRun, pose: autoPose }, perspective === null)
+  const frame = animating ? frameAt(played, time, { steps: stepTiming, face: faceRun, pose: autoPose }) : null
   const items = frame ? frame.items : scenes[sceneIndex].items
   const lines = frame ? frame.lines : scenes[sceneIndex].lines
   const zones = frame ? frame.zones : scenes[sceneIndex].zones

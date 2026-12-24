@@ -1,3 +1,4 @@
+import { playScenes } from '../animation/playScenes'
 import { currentFootnote } from '../settings/footnote'
 import { downloadBlob } from '../export/download'
 import { preloadImages } from '../import/imageCache'
@@ -28,7 +29,8 @@ export async function exportVideo(
   const recording = await recordAnimation({
     fieldType,
     pitch,
-    scenes,
+    scenes: playScenes(scenes, stepTiming),
+    oneScene: scenes.length === 1,
     images,
     speed,
     camera,

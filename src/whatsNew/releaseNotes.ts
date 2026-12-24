@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24m',
+    title: 'Übungen mit ①②③ sofort abspielen',
+    items: [
+      '▶ Eine Übung mit nur einer Szene und nummerierten Pfeilen lässt sich jetzt direkt abspielen, auch am Handy, in 3D und als Video. Die Zeichnung bleibt dabei unverändert.',
+      '💡 Bewegt sich in einem Schritt nichts, wird er übersprungen, und die Zeitleiste zeigt, was am Anfang der Linie fehlt.',
+    ],
+  },
+  {
     id: '2026-12-24l',
     title: 'Kamera der Übung in „3D-Figuren“',
     items: [

@@ -3,6 +3,7 @@ import { sceneStartTime, totalDuration } from '../animation/interpolate'
 import { useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
 import { captionAt } from '../animation/caption'
+import { playScenes } from '../animation/playScenes'
 import { hasDrillCamera } from '../stage3d/drillCamera'
 import { FIGURE_LIGHTS, FIGURE_PATTERNS, FIGURE_SIZES, FIGURE_TURFS, setLiveFiguresView, useFigures3dStore, type FigureCamera } from '../store/figures3dStore'
 import type { Stage3d } from '../stage3d/figuresStage'
@@ -55,7 +56,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
   const caption = useDrillStore((s) => captionAt(s.scenes, s.sceneIndex, null))
   const playTime = usePlaybackStore((s) => s.time)
   const scenes = useDrillStore((s) => s.scenes)
-  const shownCaption = playTime === null ? caption : captionAt(scenes, 0, Math.min(playTime, totalDuration(scenes)))
+  const shownCaption = playTime === null ? caption : captionAt(scenes, 0, playTime)
   const figureExport = useFiguresExport()
 
   useEffect(() => {
@@ -76,7 +77,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
     const show = () => {
       if (!stage) return
       const d = useDrillStore.getState()
-      stage.setDrill({ fieldType: d.fieldType, pitch: d.pitch, scenes: d.scenes, camera: d.camera, stepTiming: d.stepTiming })
+      stage.setDrill({ fieldType: d.fieldType, pitch: d.pitch, scenes: playScenes(d.scenes, d.stepTiming), camera: d.camera, stepTiming: d.stepTiming })
       const { time } = usePlaybackStore.getState()
       stage.renderAt(time ?? sceneStartTime(d.scenes, d.sceneIndex))
     }
@@ -154,7 +155,8 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
         const unsubPlay = usePlaybackStore.subscribe((s, prev) => {
           if (s.time === prev.time && s.playing === prev.playing) return
           show()
-          const total = totalDuration(useDrillStore.getState().scenes)
+          const d = useDrillStore.getState()
+          const total = totalDuration(playScenes(d.scenes, d.stepTiming))
           if (wasPlaying && !s.playing && s.time === total) playOutro()
           wasPlaying = s.playing
         })
@@ -381,7 +383,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
       </button>
       <button
         type="button"
-        title={figureExport.canVideo ? 'Die ganze Übung als Video (MP4) speichern' : 'Video braucht mindestens zwei Szenen'}
+        title={figureExport.canVideo ? 'Die ganze Übung als Video (MP4) speichern' : 'Video braucht zwei Szenen oder Schritte ①②③'}
         aria-label="Video speichern"
         disabled={!ready || figureExport.busy || !figureExport.canVideo}
         className={`${smallButton(false)} disabled:opacity-40`}

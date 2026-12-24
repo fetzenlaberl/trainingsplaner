@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { sceneStartTime, totalDuration } from '../animation/interpolate'
+import { playScenes } from '../animation/playScenes'
 import { drawSign } from '../export/signPicture'
 import { useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
@@ -19,7 +20,7 @@ function exportInput(): FigureExportInput {
   const d = useDrillStore.getState()
   const f = useFigures3dStore.getState()
   return {
-    drill: { title: d.title, fieldType: d.fieldType, pitch: d.pitch, scenes: d.scenes, camera: d.camera, stepTiming: d.stepTiming },
+    drill: { title: d.title, fieldType: d.fieldType, pitch: d.pitch, scenes: playScenes(d.scenes, d.stepTiming), camera: d.camera, stepTiming: d.stepTiming },
     settings: f.settings,
     camera: f.camera,
     pose: liveFiguresView()?.pose() ?? null,
@@ -45,7 +46,7 @@ export function useFiguresExport(): {
   exportVideo: () => Promise<void>
   dialog: ReactNode
 } {
-  const canVideo = useDrillStore((s) => totalDuration(s.scenes) > 0)
+  const canVideo = useDrillStore((s) => totalDuration(playScenes(s.scenes, s.stepTiming)) > 0)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<VideoProgress | null>(null)
   const abortRef = useRef<AbortController | null>(null)

@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest'
+import { EXTRA_TEMPLATES, extraTemplateDrill } from '../model/extraTemplates'
+import { FANGO_TEMPLATES, fangoTemplateDrill } from '../model/fangoTemplates'
+import type { Item, ItemType, Line, Scene } from '../model/types'
+import { frameAt, totalDuration } from './interpolate'
+import { playScenes, stepPlay, stillText } from './playScenes'
+
+const item = (id: string, type: ItemType, x: number, y: number): Item => ({ id, type, x, y, rotation: 0, size: 1, shape: 'circle', color: '#dc2626', label: '', name: '', highlight: false })
+const line = (id: string, type: Line['type'], step: number | null, from: [number, number], to: [number, number]): Line => ({
+  id, type, step, points: [{ x: from[0], y: from[1] }, { x: to[0], y: to[1] }], smooth: false, color: '#fff', pattern: 'solid', weight: 'medium',
+})
+const scene = (lines: Line[], extra: Partial<Scene> = {}): Scene => ({
+  durationMs: 2000, items: [item('a', 'player', 10, 10), item('b', 'player', 30, 10), item('ball', 'ball', 11, 10)], lines, zones: [], ...extra,
+})
+const chain = () => [line('1', 'pass', 1, [11, 10], [29, 10]), line('2', 'pass', 2, [29, 10], [40, 30]), line('3', 'run', 3, [10, 10], [20, 40])]
+
+describe('playing the steps of a single scene', () => {
+  it('runs the steps in order and leaves the drill as it is', () => {
+    const drawn = [scene(chain())]
+    const before = JSON.stringify(drawn)
+    const played = playScenes(drawn, false)
+    expect(played).toHaveLength(4)
+    expect(totalDuration(played)).toBe(6000)
+    const ball = (t: number) => frameAt(played, t).items.find((i) => i.id === 'ball')!
+    expect(ball(2000)).toMatchObject({ x: 29, y: 10 })
+    expect(ball(4000)).toMatchObject({ x: 40, y: 30 })
+    expect(frameAt(played, 4000).items.find((i) => i.id === 'a')).toMatchObject({ x: 10, y: 10 })
+    expect(frameAt(played, 6000).items.find((i) => i.id === 'a')).toMatchObject({ x: 20, y: 40 })
+    expect(JSON.stringify(drawn)).toBe(before)
+    // the same scene gives the same list (asked for with every frame)
+    expect(playScenes(drawn, false)).toBe(played)
+  })
+
+  it('keeps caption and camera all the way and uses the pace', () => {
+    const camera = { on: true, tilt: 50, turn: 20 }
+    const played = playScenes([scene(chain(), { caption: 'Hallo', camera, pace: 'run' })], true)
+    expect(played.every((s) => s.caption === 'Hallo' && s.camera === camera)).toBe(true)
+    // 31.6 m at 5 m/s
+    expect(played[2].durationMs).toBeGreaterThan(6000)
+  })
+
+  it('goes on with a pass that starts a little beside the ball', () => {
+    const played = playScenes([scene([line('1', 'pass', 1, [11, 10], [29, 10]), line('2', 'pass', 2, [31.5, 11], [40, 30]), line('3', 'shot', 3, [46, 30], [60, 30])])], true)
+    expect(played).toHaveLength(3)
+    expect(played[1].lines[0].points[0]).toEqual({ x: 29, y: 10 })
+    expect(played[2].items.find((i) => i.id === 'ball')).toMatchObject({ x: 40, y: 30 })
+  })
+
+  it('takes the ball along when a dribble starts a little beside it', () => {
+    const played = playScenes([scene([line('1', 'pass', 1, [11, 10], [27, 11]), line('2', 'dribble', 2, [30, 10], [50, 10]), line('3', 'shot', 3, [51, 10], [70, 10])])], true)
+    expect(played).toHaveLength(4)
+    expect(played[2].items.find((i) => i.id === 'ball')).toMatchObject({ x: 50, y: 10 })
+    expect(played[2].items.find((i) => i.id === 'b')).toMatchObject({ x: 50, y: 10 })
+  })
+
+  it('leaves out steps in which nothing moves and names them', () => {
+    const lines = [...chain().slice(0, 1), line('x', 'pass', 2, [60, 60], [70, 60]), line('y', 'run', 3, [10, 10], [20, 40]), line('z', 'dribble', 4, [80, 5], [90, 5])]
+    const play = stepPlay([scene(lines)], false)
+    expect(play.scenes).toHaveLength(3)
+    expect(play.still).toEqual([{ step: 2, missing: 'ball' }, { step: 4, missing: 'player' }])
+    expect(stillText(play.still)).toBe('Schritte 2 und 4: kein Ball oder Spieler am Anfang der Linie')
+    expect(stillText(play.still.slice(0, 1))).toBe('Schritt 2: kein Ball am Anfang der Linie')
+    expect(stillText([])).toBeNull()
+  })
+
+  it('changes nothing for other drills', () => {
+    const two = [scene(chain()), scene([])]
+    expect(playScenes(two, true)).toBe(two)
+    const plain = [scene([line('1', 'pass', null, [11, 10], [29, 10])])]
+    expect(playScenes(plain, true)).toBe(plain)
+    const nobody = [scene([line('1', 'pass', 1, [60, 60], [70, 60])])]
+    expect(playScenes(nobody, true)).toBe(nobody)
+    expect(stepPlay(nobody, true).still).toHaveLength(1)
+  })
+
+  it('plays every template with numbered steps without changing it', () => {
+    const drills = [...EXTRA_TEMPLATES.map((t) => extraTemplateDrill(t.key)), ...FANGO_TEMPLATES.map((t) => fangoTemplateDrill(t.key))]
+    let played = 0
+    for (const drill of drills) {
+      const before = JSON.stringify(drill)
+      const scenes = playScenes(drill.scenes, drill.stepTiming === true)
+      if (scenes === drill.scenes) continue
+      played++
+      expect(totalDuration(scenes)).toBeGreaterThan(0)
+      // every step moves something
+      scenes.slice(1).forEach((s, i) => expect(s.items.some((q, k) => Math.hypot(q.x - scenes[i].items[k].x, q.y - scenes[i].items[k].y) > 0.05)).toBe(true))
+      expect(JSON.stringify(drill)).toBe(before)
+    }
+    expect(played).toBeGreaterThan(30)
+  })
+})

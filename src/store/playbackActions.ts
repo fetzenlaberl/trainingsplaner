@@ -1,4 +1,5 @@
 import { sceneStartTime, totalDuration } from '../animation/interpolate'
+import { playScenes } from '../animation/playScenes'
 import { useDrillStore } from './drillStore'
 import { usePlaybackStore } from './playbackStore'
 
@@ -10,7 +11,7 @@ export function togglePlayback() {
     playback.pause()
     return
   }
-  const total = totalDuration(drill.scenes)
+  const total = totalDuration(playScenes(drill.scenes, drill.stepTiming))
   if (total <= 0) return
   let start = playback.time ?? sceneStartTime(drill.scenes, drill.sceneIndex)
   if (start >= total) start = 0

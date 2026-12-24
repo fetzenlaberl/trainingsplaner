@@ -133,7 +133,7 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
       <div className="flex min-h-0 flex-1 flex-col landscape:flex-row">
         <div className="relative min-h-0 flex-1 bg-slate-900">
           {entry ? (
-            <DrillPlayer drill={entry.drill} />
+            <DrillPlayer key={entry.id} drill={entry.drill} />
           ) : (
             <div className="flex h-full items-center justify-center p-6 text-center text-2xl text-slate-400">{block.board ? '🖊 Seite aus dem Zeichenbrett' : block.title || 'Freier Block'}</div>
           )}

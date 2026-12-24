@@ -51,6 +51,8 @@ interface RecordOptions {
   footnote?: FootnoteStamp | null
   /** Title card in the top left corner with the drill's title (the scene caption becomes its subtitle) */
   titleCard?: { card: TitleCard; title: string } | null
+  /** The scenes are the steps of a single scene: title cards count them all as scene 1 */
+  oneScene?: boolean
   /** Called with 0..1 */
   onProgress: (progress: number) => void
   signal: AbortSignal
@@ -70,6 +72,7 @@ export async function recordAnimation({
   motion = {},
   footnote = null,
   titleCard = null,
+  oneScene = false,
   onProgress,
   signal,
 }: RecordOptions): Promise<{ blob: Blob; mimeType: string }> {
@@ -200,7 +203,7 @@ export async function recordAnimation({
     }
     // The caption changes with the scenes; the footnote sits above its band.
     const caption = captionAt(scenes, 0, time)
-    const sceneNumber = sceneNumberAt(scenes, 0, time)
+    const sceneNumber = oneScene ? 1 : sceneNumberAt(scenes, 0, time)
     // With a title card the caption is its subtitle instead of the band at the bottom.
     if (titleCard) stampTitleCards(ctx, output.width, output.height, titleCard.card, titleCard.title, caption, sceneNumber)
     const band = caption && !titleCardShownIn(titleCard?.card, sceneNumber) ? stampCaption(ctx, output.width, output.height, caption) : 0

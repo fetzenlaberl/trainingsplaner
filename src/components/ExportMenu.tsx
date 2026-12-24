@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { totalDuration } from '../animation/interpolate'
+import { playScenes } from '../animation/playScenes'
 import { useDrillStore } from '../store/drillStore'
 import type { VideoFormat, VideoProgress } from '../video/exportVideo'
 import type { DropdownItem } from './Dropdown'
@@ -27,7 +28,7 @@ function isAbort(err: unknown): boolean {
  * (progress of a video, tactic sheet); render `dialogs` next to the menu.
  */
 export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs: ReactNode } {
-  const canAnimate = useDrillStore((s) => totalDuration(s.scenes) > 0)
+  const canAnimate = useDrillStore((s) => totalDuration(playScenes(s.scenes, s.stepTiming)) > 0)
   const [busy, setBusy] = useState(false)
   const [videoProgress, setVideoProgress] = useState<VideoProgress | null>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -90,7 +91,7 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
         section: 'Exportieren',
         label: item.label,
         disabled,
-        hint: item.video && !canAnimate ? 'Braucht mindestens zwei Szenen' : undefined,
+        hint: item.video && !canAnimate ? 'Braucht zwei Szenen oder Schritte ①②③' : undefined,
         onSelect: () => void runExport(item.kind),
       }
     }),
@@ -104,7 +105,7 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
     {
       section: 'Exportieren',
       label: 'Video 3D-Figuren (MP4)',
-      hint: figures.canVideo ? 'Die ganze Übung mit echten Spielerfiguren, 1920 × 1080' : 'Braucht mindestens zwei Szenen',
+      hint: figures.canVideo ? 'Die ganze Übung mit echten Spielerfiguren, 1920 × 1080' : 'Braucht zwei Szenen oder Schritte ①②③',
       disabled: busy || figures.busy || !figures.canVideo,
       onSelect: () => void figures.exportVideo(),
     },

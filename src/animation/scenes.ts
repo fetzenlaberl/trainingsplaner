@@ -1,5 +1,5 @@
 import { distance } from '../lines/geometry'
-import type { Item, ItemType, LineType, Point, Scene } from '../model/types'
+import type { Item, ItemType, Line, LineType, Point, Scene } from '../model/types'
 
 /** An item counts as standing at a line's start (or end) within this distance (meters). */
 export const ATTACH_DISTANCE = 2
@@ -17,9 +17,9 @@ export const MOVERS: Record<LineType, ItemType[]> = {
   freeArrow: [],
 }
 
-function nearestItem(items: Item[], type: ItemType, point: Point, exclude: Set<string>) {
+function nearestItem(items: Item[], type: ItemType, point: Point, exclude: Set<string>, reach = ATTACH_DISTANCE) {
   let best: Item | undefined
-  let bestDistance = ATTACH_DISTANCE
+  let bestDistance = reach
   for (const item of items) {
     if (item.type !== type || exclude.has(item.id)) continue
     const d = distance(item, point)
@@ -44,11 +44,11 @@ function withoutSceneP3(item: Item): Item {
   return Object.keys(rest).length ? { ...plain, p3: rest } : plain
 }
 
-export function nextSceneFrom(scene: Scene): Scene {
+export function nextSceneFrom(scene: Scene, dribbleReach = ATTACH_DISTANCE): Scene {
   const targets = new Map<string, Point>()
   for (const line of scene.lines) {
     for (const type of MOVERS[line.type]) {
-      const item = nearestItem(scene.items, type, line.points[0], new Set(targets.keys()))
+      const item = nearestItem(scene.items, type, line.points[0], new Set(targets.keys()), line.type === 'dribble' && line.step !== null && type === 'ball' ? dribbleReach : ATTACH_DISTANCE)
       if (item) targets.set(item.id, line.points[line.points.length - 1])
     }
   }
@@ -63,6 +63,22 @@ export function nextSceneFrom(scene: Scene): Scene {
     lines: scene.lines.filter((line) => line.locked === true),
     zones: scene.zones,
   }
+}
+
+/** In a chain of numbered passes and dribbles the ball may lie this far from the start of the next arrow (meters). */
+export const CHAIN_DISTANCE = 4
+
+/**
+ * Passes and shots that start a little away from the ball (usual where players receive it beside
+ * their symbol) begin at the ball instead, so that the chain does not break.
+ */
+function fromTheBall(line: Line, items: Item[]): Line {
+  if (line.type !== 'pass' && line.type !== 'shot') return line
+  const [start, ...rest] = line.points
+  const balls = items.filter((i) => i.type === 'ball').sort((a, b) => distance(a, start) - distance(b, start))
+  const d = balls.length ? distance(balls[0], start) : Infinity
+  if (d <= ATTACH_DISTANCE || d > CHAIN_DISTANCE) return line
+  return { ...line, points: [{ x: balls[0].x, y: balls[0].y }, ...rest] }
 }
 
 /** Step numbers of lines that move something (pass, shot, run, dribble), in order. */
@@ -83,11 +99,12 @@ export function scenesFromSteps(scene: Scene): Scene[] {
   const result: Scene[] = []
   let current: Scene = scene
   steps.forEach((step, i) => {
-    const own = scene.lines.filter((l) => l.locked !== true && (l.step === step || (i === 0 && l.step === null)))
+    const own = scene.lines.filter((l) => l.locked !== true && (l.step === step || (i === 0 && l.step === null))).map((l) => (l.step === null ? l : fromTheBall(l, current.items)))
     // Keep the first scene's caption and camera; later scenes only take the content.
     const shown: Scene = i === 0 ? { ...scene, lines: [...fixed, ...own] } : { durationMs: scene.durationMs, ...(scene.pace ? { pace: scene.pace } : {}), items: current.items, lines: [...fixed, ...own], zones: scene.zones }
     result.push(shown)
-    current = nextSceneFrom(shown)
+    // the ball for a dribble may lie a little beside the player, too
+    current = nextSceneFrom(shown, CHAIN_DISTANCE)
   })
   result.push(current)
   return result

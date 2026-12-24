@@ -15,6 +15,7 @@ import { buttonClass } from '../components/ui'
 import { useFullscreen } from '../hooks/useFullscreen'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
 import { locateTime, totalDuration } from '../animation/interpolate'
+import { playScenes } from '../animation/playScenes'
 import { currentDrill, useDrillStore } from '../store/drillStore'
 import { serializeDrill } from '../model/serialize'
 import { saveToLibraryWithFeedback } from '../library/libraryActions'
@@ -170,7 +171,10 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
   const stop = usePlaybackStore((s) => s.stop)
   usePlaybackLoop()
 
-  const total = totalDuration(scenes)
+  // One scene with numbered lines plays step by step, without changing the drill.
+  const played = playScenes(scenes, useDrillStore((s) => s.stepTiming))
+  const total = totalDuration(played)
+  const stopButton = played !== scenes && time !== null
   const shownIndex = time !== null ? locateTime(scenes, time).index : sceneIndex
   const goToScene = (index: number) => {
     stop()
@@ -261,6 +265,16 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
         >
           {playing ? '❚❚' : '▶'}
         </button>
+        {stopButton && (
+          <button
+            type="button"
+            aria-label="Stopp"
+            onClick={stop}
+            className="absolute right-3 bottom-[calc(max(0.75rem,env(safe-area-inset-bottom))+3.5rem)] z-20 h-12 w-12 rounded-full bg-slate-900/80 text-lg text-white shadow-lg"
+          >
+            ■
+          </button>
+        )}
         {showTip && (
           <div
             role="status"
@@ -349,27 +363,35 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
         {notesOpen && !fieldPanel && <DrillDescriptionView onClose={() => setNotesOpen(false)} />}
       </div>
       <div className="flex items-center gap-2 border-t border-slate-700 bg-slate-900 px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <button
-          type="button"
-          className={buttonClass}
-          aria-label="Vorherige Szene"
-          disabled={shownIndex <= 0}
-          onClick={() => goToScene(shownIndex - 1)}
-        >
-          ◀
-        </button>
-        <span className="min-w-16 text-center text-sm text-slate-300 tabular-nums">
-          Szene {shownIndex + 1}/{scenes.length}
-        </span>
-        <button
-          type="button"
-          className={buttonClass}
-          aria-label="Nächste Szene"
-          disabled={shownIndex >= scenes.length - 1}
-          onClick={() => goToScene(shownIndex + 1)}
-        >
-          ▶
-        </button>
+        {stopButton ? (
+          <button type="button" className={buttonClass} aria-label="Stopp" title="Zurück zur Zeichnung mit allen Pfeilen" onClick={stop}>
+            ■ Stopp
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={buttonClass}
+              aria-label="Vorherige Szene"
+              disabled={shownIndex <= 0}
+              onClick={() => goToScene(shownIndex - 1)}
+            >
+              ◀
+            </button>
+            <span className="min-w-16 text-center text-sm text-slate-300 tabular-nums">
+              Szene {shownIndex + 1}/{scenes.length}
+            </span>
+            <button
+              type="button"
+              className={buttonClass}
+              aria-label="Nächste Szene"
+              disabled={shownIndex >= scenes.length - 1}
+              onClick={() => goToScene(shownIndex + 1)}
+            >
+              ▶
+            </button>
+          </>
+        )}
         {figuresButton(`${figuresOpen ? `${buttonClass} bg-emerald-700` : buttonClass} ml-auto`)}
         <button
           type="button"

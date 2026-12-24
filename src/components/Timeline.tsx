@@ -9,6 +9,7 @@ import { Popover } from './Popover'
 import { realFigureOf } from '../realfigures/figureList'
 import { cleanCaption, MAX_CAPTION_LENGTH } from '../animation/caption'
 import { movingSteps } from '../animation/scenes'
+import { stepPlay, stillText } from '../animation/playScenes'
 import { currentScene, useDrillStore, type DrillContent } from '../store/drillStore'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
 import { togglePlayback } from '../store/playbackActions'
@@ -57,7 +58,11 @@ export function Timeline() {
   const setTurn = (value: number) => setCamera({ turn: value })
   usePlaybackLoop()
 
-  const total = totalDuration(scenes)
+  // One scene with numbered lines plays step by step, without changing the drill.
+  const stepTiming = useDrillStore((s) => s.stepTiming)
+  const byStep = stepPlay(scenes, stepTiming)
+  const still = stillText(byStep.still)
+  const total = totalDuration(byStep.scenes ?? scenes)
   const animating = time !== null
   const shownIndex = animating ? locateTime(scenes, time).index : sceneIndex
   const sliderValue = time ?? sceneStartTime(scenes, sceneIndex)
@@ -74,7 +79,13 @@ export function Timeline() {
           type="button"
           className={`${buttonClass} min-w-24 justify-center`}
           disabled={total <= 0}
-          title={total <= 0 ? 'Für die Animation mindestens zwei Szenen anlegen' : 'Abspielen (Leertaste)'}
+          title={
+            total <= 0
+              ? 'Für die Animation zwei Szenen anlegen oder Pfeile mit Schritt-Nummern ①②③ zeichnen'
+              : byStep.scenes
+                ? 'Die Schritte ①②③ nacheinander abspielen (Leertaste) – die Übung bleibt, wie sie gezeichnet ist'
+                : 'Abspielen (Leertaste)'
+          }
           onClick={togglePlayback}
         >
           {playing ? '❚❚ Pause' : '▶ Abspielen'}
@@ -101,6 +112,15 @@ export function Timeline() {
         <span className="w-24 text-right text-sm text-slate-400 tabular-nums">
           {formatSeconds(sliderValue)} / {formatSeconds(total)}
         </span>
+        {still && (
+          <span
+            role="note"
+            className="rounded-md bg-amber-900/60 px-2 py-1 text-xs text-amber-100"
+            title="In diesen Schritten bewegt sich nichts, sie werden beim Abspielen übersprungen. Den Pfeil dort beginnen lassen, wo Ball oder Spieler gerade steht (Spieler höchstens 2 m, Ball höchstens 4 m daneben)."
+          >
+            {still}
+          </span>
+        )}
         <select
           aria-label="Tempo"
           title="Tempo der Animation"
