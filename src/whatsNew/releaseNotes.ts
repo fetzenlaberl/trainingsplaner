@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24v',
+    title: '3D-Figuren: Kamera „Nah“',
+    items: [
+      '🎥 Mit „Nah“ zeigt die Kamera in „3D-Figuren“ nur den Bereich, in dem sich etwas bewegt. So sind die Spieler auch auf dem Ganzfeld gut zu sehen, auch in Bild und Video.',
+    ],
+  },
+  {
     id: '2026-12-24u',
     title: 'Drei Vorlagen aufgeräumt',
     items: [

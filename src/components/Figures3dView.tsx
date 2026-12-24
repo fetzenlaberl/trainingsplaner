@@ -21,6 +21,7 @@ import { useFiguresExport } from './useFiguresExport'
 const CAMERAS: { value: FigureCamera; label: string; title: string }[] = [
   { value: 'uebung', label: 'Wie Übung', title: 'Der Blickwinkel der normalen 3D-Ansicht (Neigung, Drehung, Abstand), auch je Szene' },
   { value: 'seite', label: 'Seite', title: 'Von der Seitenlinie' },
+  { value: 'nah', label: 'Nah', title: 'Von der Seite, nur der Bereich, in dem sich etwas bewegt – auch für Bild und Video' },
   { value: 'ende', label: 'Hinten', title: 'Hinter dem Tor, längs über das Feld' },
   { value: 'tief', label: 'Tief', title: 'Auf Augenhöhe der Spieler' },
   { value: 'oben', label: 'Oben', title: 'Senkrecht von oben' },

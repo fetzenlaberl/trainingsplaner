@@ -7,9 +7,10 @@ import type { TurfChoice, TurfPattern } from '../stage3d/turf'
 export type FigureLight = 'tag' | 'abend' | 'flutlicht'
 /**
  * 'regie': glides between the cameras remembered in the scenes (`scene.p3.cam`);
- * 'uebung': the camera of the normal 3D view (`drill.camera`, `scene.camera`).
+ * 'uebung': the camera of the normal 3D view (`drill.camera`, `scene.camera`);
+ * 'nah': only the area where something moves.
  */
-export type FigureCamera = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'regie' | 'uebung' | 'frei'
+export type FigureCamera = 'seite' | 'nah' | 'ende' | 'tief' | 'oben' | 'ball' | 'regie' | 'uebung' | 'frei'
 
 export interface Figures3dSettings {
   light: FigureLight

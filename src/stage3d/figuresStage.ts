@@ -17,6 +17,7 @@ import * as F from './pitch'
 import * as P from './players'
 import { sharedGpu, viewClosed, viewOpened } from './sharedGpu'
 import { figureLookOf } from '../model/p3'
+import { actionArea } from './actionArea'
 import { fieldMarks } from './fieldMarks'
 import { labelVisibility, placeLabels, type LabelBox, type LabelPlace } from './labelPlace'
 import { marksRange } from '../field/pitchMarks'
@@ -25,9 +26,10 @@ import { resolveTurf, type TurfChoice, type TurfPattern } from './turf'
 
 /**
  * 'regie': glides between the cameras remembered in the scenes (`scene.p3.cam`);
- * 'uebung': the camera of the normal 3D view (`drill.camera`, `scene.camera`).
+ * 'uebung': the camera of the normal 3D view (`drill.camera`, `scene.camera`);
+ * 'nah': from the side line, only the area where something moves (`actionArea`).
  */
-export type CameraView = 'seite' | 'ende' | 'tief' | 'oben' | 'ball' | 'regie' | 'uebung' | 'frei'
+export type CameraView = 'seite' | 'nah' | 'ende' | 'tief' | 'oben' | 'ball' | 'regie' | 'uebung' | 'frei'
 export type LightName = keyof typeof F.LIGHTS
 export interface StageOptions {
   light: LightName
@@ -613,7 +615,13 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
     const { L, W } = field
     const D = Math.max(L, W * 1.35) * (field.halfOnly ? 0.62 : 1), tall = portrait(), f = tall ? 1.55 : 1
     let p: number[] = [0, 0, 0], q = [0, 0, 0]
-    if (n === 'seite') p = [0, D * 0.42 * f + 2, D * 0.78 * f + 4]
+    if (n === 'nah') {
+      const a = drill && actionArea(drill.scenes)
+      if (!a) return viewPose('seite')
+      const d = Math.max(a.x2 - a.x1, (a.y2 - a.y1) * 1.35)
+      q = [X((a.x1 + a.x2) / 2), 0, Z((a.y1 + a.y2) / 2)]
+      p = [q[0], d * 0.42 + 2, q[2] + d * 0.78 + 4]
+    } else if (n === 'seite') p = [0, D * 0.42 * f + 2, D * 0.78 * f + 4]
     else if (n === 'ende') {
       // from behind the (left) goal along the field; on the right half from behind the right goal
       const k = Math.max(W * 1.5, L * 0.72) * (tall ? 1.12 : 1)
@@ -639,12 +647,17 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
     }
     return pts
   }
-  /** Moves the camera along its line of sight until the whole field is in the picture. */
-  function fit(p: number[], q: number[], m: number): [number[], number[]] {
+  /** The corners of the area where something moves, up to the heads of the players. */
+  function actionPoints(): [number, number, number][] {
+    const a = drill && actionArea(drill.scenes)
+    if (!a) return fieldPoints()
+    return [a.x1, a.x2].flatMap((x) => [a.y1, a.y2].flatMap((y) => [0, 2].map((h): [number, number, number] => [X(x), h, Z(y)])))
+  }
+  /** Moves the camera along its line of sight until all these points are in the picture. */
+  function fit(p: number[], q: number[], m: number, pts = fieldPoints()): [number[], number[]] {
     const c = cam.clone(), P0 = new THREE.Vector3(p[0], p[1], p[2]), Q = new THREE.Vector3(q[0], q[1], q[2]), d = P0.clone().sub(Q)
     c.fov = (Math.atan(usualTan()) * 360) / Math.PI
     c.updateProjectionMatrix()
-    const pts = fieldPoints()
     const ok = (k: number) => {
       c.position.copy(Q).addScaledVector(d, k)
       c.lookAt(Q)
@@ -674,7 +687,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   function goTo(n: CameraView, anim: boolean) {
     const pose = viewPose(n)
     if (!pose) return
-    const [p, q] = fit(pose[0], pose[1], pose[2])
+    const [p, q] = fit(pose[0], pose[1], pose[2], n === 'nah' ? actionPoints() : fieldPoints())
     fly(p, q, anim)
   }
   function ballCam(t: number) {
@@ -820,6 +833,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       if (next.scenes !== old?.scenes) signs.setScenes(next.scenes)
       rebuild()
       if (fieldChanged && view !== 'ball' && view !== 'frei') goTo(view, false)
+      else if (view === 'nah' && next.scenes !== old?.scenes) goTo(view, false)
       schedule()
     },
     renderAt(timeMs) {
