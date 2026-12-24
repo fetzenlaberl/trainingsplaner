@@ -59,6 +59,10 @@ create table if not exists public.schock_sessions (
 -- "Stop" at the table: {"by": player id, null = the host}; null = the game goes on
 alter table public.schock_tables add column if not exists pause jsonb;
 
+-- when the host's app / the phone of a player last asked for the table
+alter table public.schock_tables add column if not exists host_seen_at timestamptz;
+alter table public.schock_members add column if not exists seen_at timestamptz;
+
 alter table public.schock_tables enable row level security;
 alter table public.schock_members enable row level security;
 alter table public.schock_sessions enable row level security;
@@ -111,6 +115,17 @@ language sql immutable set search_path = '' as $$
   select coalesce((p_turn ->> 'done')::boolean, false) and (p_turn ->> 'throws')::int >= p_limit and not coalesce((p_turn ->> 'shown')::boolean, false)
 $$;
 
+-- Who is there: seconds since the host's app and each phone last
+-- asked for the table, {"host": 2, "players": {"p1": 3}} (null = not
+-- yet). Not part of the version: it comes with every answer.
+create or replace function public.schock_seen(p_table uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object(
+    'host', extract(epoch from now() - t.host_seen_at)::int,
+    'players', coalesce((select jsonb_object_agg(m.player_id, extract(epoch from now() - m.seen_at)::int) from public.schock_members m where m.table_id = t.id), '{}'))
+  from public.schock_tables t where t.id = p_table
+$$;
+
 -- The table as one device sees it. While the round is not revealed
 -- and the rules say "hidden", covered throws of other players come
 -- without dice ("hidden": true); their earlier throws ("earlier")
@@ -123,6 +138,7 @@ language sql stable security definer set search_path = '' as $$
     'roundNo', t.round_no,
     'data', t.data,
     'pause', t.pause,
+    'seen', public.schock_seen(t.id),
     'members', coalesce((select jsonb_agg(m.player_id) from public.schock_members m where m.table_id = t.id), '[]'),
     'round', case
       when t.round is null then null
@@ -280,9 +296,9 @@ begin
         where table_id = v_table.id and player_id = v_player;
       return jsonb_build_object('error', 'pin', 'left', greatest(0, 4 - v_member.failed));
     end if;
-    update public.schock_members set failed = 0, locked_until = null where table_id = v_table.id and player_id = v_player;
+    update public.schock_members set failed = 0, locked_until = null, seen_at = now() where table_id = v_table.id and player_id = v_player;
   else
-    insert into public.schock_members (table_id, player_id, name, pin_hash) values (v_table.id, v_player, v_name, extensions.crypt(p_pin, extensions.gen_salt('bf')));
+    insert into public.schock_members (table_id, player_id, name, pin_hash, seen_at) values (v_table.id, v_player, v_name, extensions.crypt(p_pin, extensions.gen_salt('bf')), now());
     update public.schock_tables set version = version + 1 where id = v_table.id;
   end if;
   insert into public.schock_sessions (token_hash, table_id, player_id) values (public.schock_hash(v_token), v_table.id, v_player);
@@ -292,9 +308,10 @@ $$;
 
 -- The table for a member (token) or the host (key). With p_since =
 -- the version the device already has, the answer is only {"version":
--- ..., "same": true}.
+-- ..., "same": true, "seen": ...}. Asking also notes that the device
+-- is there (written at most every 5 seconds).
 create or replace function public.schock_state(p_table uuid, p_token text default null, p_key text default null, p_since int default null) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_player text;
   v_version int;
@@ -308,9 +325,14 @@ begin
     if v_player is null then
       return jsonb_build_object('error', 'token');
     end if;
+    update public.schock_members set seen_at = now()
+      where table_id = p_table and player_id = v_player and (seen_at is null or seen_at < now() - interval '5 seconds');
+  else
+    update public.schock_tables set host_seen_at = now()
+      where id = p_table and (host_seen_at is null or host_seen_at < now() - interval '5 seconds');
   end if;
   if p_since is not null and p_since = v_version then
-    return jsonb_build_object('version', v_version, 'same', true);
+    return jsonb_build_object('version', v_version, 'same', true, 'seen', public.schock_seen(p_table));
   end if;
   return public.schock_view(p_table, v_player) || case when v_player is null then '{}'::jsonb else jsonb_build_object('me', v_player) end;
 end
@@ -521,7 +543,7 @@ $$;
 -- ------------------------------------------------------------------
 -- who may call what
 
-revoke execute on function public.schock_hash(text), public.schock_secret(), public.schock_die(), public.schock_is_owner(uuid, text), public.schock_player(uuid, text), public.schock_view(uuid, text), public.schock_covered(jsonb, int),
+revoke execute on function public.schock_hash(text), public.schock_secret(), public.schock_die(), public.schock_is_owner(uuid, text), public.schock_player(uuid, text), public.schock_view(uuid, text), public.schock_covered(jsonb, int), public.schock_seen(uuid),
   public.schock_publish(jsonb, uuid, text), public.schock_start_round(uuid, text, jsonb), public.schock_unpublish(uuid, text),
   public.schock_join(text, text, text), public.schock_state(uuid, text, text, int), public.schock_act(uuid, text, int, text, text, jsonb), public.schock_pause(uuid, boolean, text, text)
   from public, anon, authenticated;

@@ -7,8 +7,18 @@ import { TurnRow } from './SchockenFlow'
 import { Die, Discs } from './SchockenParts'
 import type { OnlineAction } from './useSchockTable'
 
+/** Phone at the table: 📱 connected, 📵 not at the moment. */
+function PhoneSign({ away }: { away: boolean }) {
+  const text = away ? 'Handy gerade nicht verbunden' : 'am eigenen Handy'
+  return (
+    <span className="ml-1 text-xs font-normal" role="img" title={text} aria-label={text}>
+      {away ? '📵' : '📱'}
+    </span>
+  )
+}
+
 /** Players of the round in throwing order, with all open throws; a covered last throw is a cup. */
-export function OnlineTurnRows({ round: r, name, members, me }: { round: OnlineRound; name: (id: string) => string; members: string[]; me?: string }) {
+export function OnlineTurnRows({ round: r, name, members, away, me }: { round: OnlineRound; name: (id: string) => string; members: string[]; away?: string[]; me?: string }) {
   const done = r.index >= r.turns.length
   const lifting = uncovering(r)
   return (
@@ -18,13 +28,7 @@ export function OnlineTurnRows({ round: r, name, members, me }: { round: OnlineR
           key={t.playerId}
           n={i + 1}
           name={`${name(t.playerId)}${t.playerId === me ? ' (du)' : ''}`}
-          extra={
-            members.includes(t.playerId) ? (
-              <span className="ml-1 text-xs font-normal" role="img" title="am eigenen Handy" aria-label="am eigenen Handy">
-                📱
-              </span>
-            ) : undefined
-          }
+          extra={members.includes(t.playerId) ? <PhoneSign away={t.playerId !== me && !!away?.includes(t.playerId)} /> : undefined}
           turn={t}
           covered={coveredFor(r, t, me)}
           now={(i === r.index && !done) || t === lifting}
@@ -129,7 +133,7 @@ export function OnlineTurnPanel({ round: r, who, busy: working, stopped, onAct }
 }
 
 /** Discs, middle, section and the latest log lines as everybody at the table sees them. */
-export function OnlineTableSummary({ table: t, me }: { table: PublicTable; me?: string }) {
+export function OnlineTableSummary({ table: t, me, members, away }: { table: PublicTable; me?: string; members: string[]; away?: string[] }) {
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-900 p-3">
       <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
@@ -146,6 +150,8 @@ export function OnlineTableSummary({ table: t, me }: { table: PublicTable; me?: 
             <span className="min-w-0 flex-1 truncate">
               {p.name}
               {p.id === me ? ' (du)' : ''}
+              {members.includes(p.id) && <PhoneSign away={p.id !== me && !!away?.includes(p.id)} />}
+              {p.id !== me && away?.includes(p.id) && <span className="ml-1 text-xs text-amber-200">nicht verbunden</span>}
             </span>
             <Discs count={p.discs} small />
           </li>

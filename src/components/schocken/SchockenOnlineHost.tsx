@@ -9,8 +9,8 @@ import { inviteMessage, publicStats, reminderMessage } from '../../schocken/even
 import { MessageDialog } from '../MessageDialog'
 import { buttonClass, inputClass } from '../ui'
 import { EveningStats, OnlineTurnPanel, OnlineTurnRows } from './SchockenOnlineParts'
-import { AutoContinue, PeekButton, StopBar } from './SchockenFlow'
-import { useSchockTable, type OnlineAction } from './useSchockTable'
+import { AutoContinue, PeekButton, StopBar, WaitingFor } from './SchockenFlow'
+import { useSchockTable, useWaiting, type OnlineAction } from './useSchockTable'
 
 type Change = (change: (e: Evening) => Evening) => boolean
 
@@ -105,7 +105,7 @@ const sameOrder = (a: string[], b: string[]) => a.length === b.length && a.every
 export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: Evening; rules: DiceRules; onChange: Change }) {
   const online = e.online!
   const load = useCallback((since: number | null) => rpc('schock_state', { p_table: online.id, p_key: online.key, p_since: since }), [online.id, online.key])
-  const { state, error, accept, setError } = useSchockTable(load)
+  const { state, error, accept, setError, presence } = useSchockTable(load)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   // covered throw made here for a player: only that player may look
@@ -199,6 +199,12 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
   const complete = !!round && round.index >= round.turns.length
   const lifting = fits && round ? uncovering(round) : null
   const stopped = !!state?.pause
+  // the player everybody waits for, on the own phone: not connected or no reaction for a while
+  const actor = turn ?? lifting
+  const awaited = actor && members.includes(actor.playerId) && !stopped ? actor : null
+  const slow = useWaiting(awaited && round ? `${roundNo}-${round.index}-${awaited.playerId}-${awaited.throws}` : '', 45000) > 0
+  const away = (presence?.away ?? []).filter((id) => e.players.some((p) => p.id === id && !p.away))
+  const gone = !!awaited && away.includes(awaited.playerId)
   const peekTurn = peek && peek.roundNo === roundNo ? round?.turns.find((t) => t.playerId === peek.playerId && t.hidden) : undefined
 
   // the finished round with all dice (only once revealed) for booking
@@ -314,6 +320,11 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
             </button>
           </div>
         )}
+        {away.length > 0 && (
+          <p className="text-sm text-amber-200">
+            📵 Gerade nicht verbunden: <b>{away.map(name).join(', ')}</b>
+          </p>
+        )}
         {error && (
           <p role="alert" className="rounded bg-red-950/60 px-2 py-1 text-sm text-red-200">
             {error.message}
@@ -367,19 +378,23 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
       ) : (
         round && (
           <>
-            <OnlineTurnRows round={round} name={name} members={members} />
+            <OnlineTurnRows round={round} name={name} members={members} away={away} />
             {peek && peekTurn && <PeekButton key={`${peek.roundNo}-${peek.playerId}`} name={name(peek.playerId)} dice={peek.dice} />}
             {turn && !complete && (
               <>
                 {members.includes(turn.playerId) && forOther !== `${state.roundNo}-${round.index}` ? (
-                  <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
-                    <span>
-                      <b className="text-white">{name(turn.playerId)}</b> würfelt am eigenen Handy …
-                    </span>
-                    <button type="button" className={buttonClass} onClick={() => setForOther(`${state.roundNo}-${round.index}`)}>
-                      Für {name(turn.playerId)} würfeln
-                    </button>
-                  </div>
+                  gone || slow ? (
+                    <WaitingFor key={turn.playerId} name={name(turn.playerId)} away={gone} action="würfeln" busy={busy} onAct={() => setForOther(`${state.roundNo}-${round.index}`)} />
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
+                      <span>
+                        <b className="text-white">{name(turn.playerId)}</b> würfelt am eigenen Handy …
+                      </span>
+                      <button type="button" className={buttonClass} onClick={() => setForOther(`${state.roundNo}-${round.index}`)}>
+                        Für {name(turn.playerId)} würfeln
+                      </button>
+                    </div>
+                  )
                 ) : (
                   <OnlineTurnPanel
                     key={`${state.roundNo}-${round.index}`}
@@ -392,7 +407,8 @@ export function SchockenOnlineHost({ evening: e, rules, onChange }: { evening: E
                 )}
               </>
             )}
-            {lifting && (
+            {lifting && (gone || slow) && <WaitingFor key={lifting.playerId} name={name(lifting.playerId)} away={gone} action="aufdecken" busy={busy} onAct={() => void lift()} />}
+            {lifting && !gone && !slow && (
               <div className="flex flex-wrap items-center gap-2 text-sm text-slate-300">
                 <span>
                   <b className="text-white">{name(lifting.playerId)}</b> deckt auf …

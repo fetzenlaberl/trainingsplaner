@@ -139,6 +139,22 @@ export function AutoContinue({ sentence, onGo }: { sentence: string; onGo: () =>
   )
 }
 
+/** For the host: the player everybody waits for does not react or the phone is not connected. */
+export function WaitingFor({ name, away, action, busy, onAct }: { name: string; away: boolean; action: string; busy: boolean; onAct: () => void }) {
+  useEffect(() => {
+    navigator.vibrate?.(200)
+  }, [])
+  return (
+    <section role="status" className="flex flex-col gap-2 rounded-lg border-2 border-amber-500 bg-amber-950/50 p-3">
+      <b className="text-base text-amber-100">{away ? `📵 Das Handy von ${name} ist gerade nicht verbunden.` : `⏰ ${name} reagiert schon länger nicht.`}</b>
+      <p className="text-sm text-slate-300">Kurz warten oder hier übernehmen – von selbst wird für niemanden gewürfelt.</p>
+      <button type="button" className={`${buttonClass} self-start bg-amber-500! px-5 py-3 text-base text-slate-950! hover:bg-amber-400!`} disabled={busy} onClick={onAct}>
+        Für {name} {action}
+      </button>
+    </section>
+  )
+}
+
 /** "✋ Stop" for everybody; while stopped the banner says who it was and who may go on. */
 export function StopBar({ paused, who, canResume, busy = false, onStop, onResume, onRestart }: { paused: boolean; who?: string; canResume: boolean; busy?: boolean; onStop: () => void; onResume: () => void; onRestart?: () => void }) {
   const [sure, setSure] = useState(false)

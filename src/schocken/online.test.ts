@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { emptyData, schockDataFrom } from './bank'
 import { bookDiceRound, DEFAULT_DICE_RULES, diceRoundFrom } from './dice'
 import { createEvening } from './evening'
-import { canKeepOnline, cleanCode, codeFromHash, coveredFor, joinLink, onlineRoundFrom, publicTable, publicTableFrom, roundRequest, sixesOnline, tableStateFrom, uncovering, withJoined, type JoinedTable } from './online'
+import { canKeepOnline, cleanCode, codeFromHash, coveredFor, joinLink, onlineRoundFrom, presenceFrom, publicTable, publicTableFrom, roundRequest, sixesOnline, tableStateFrom, uncovering, withJoined, type JoinedTable } from './online'
 import { OnlineError, rpc } from './onlineApi'
 
 let n = 0
@@ -85,6 +85,13 @@ describe('online Schocken', () => {
     expect(s.members).toEqual([e.players[1].id])
     expect(s.round?.index).toBe(1)
     expect(s.me).toBe(e.players[1].id)
+  })
+
+  it('knows who is connected, also from "nothing new" and with an old server', () => {
+    expect(presenceFrom({ version: 4, same: true })).toBeNull()
+    expect(presenceFrom({ version: 4, same: true, seen: { host: 2, players: { b: 24, c: 25, a: null } } })).toEqual({ host: true, away: ['a', 'c'] })
+    expect(presenceFrom({ version: 4, seen: { host: 60, players: {} } })).toEqual({ host: false, away: [] })
+    expect(presenceFrom({ version: 4, seen: { host: null } })).toEqual({ host: false, away: [] })
   })
 
   it('books a revealed round from the server with the usual rules', () => {

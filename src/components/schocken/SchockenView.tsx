@@ -52,8 +52,7 @@ export function SchockenView() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      {e && (tab === 'game' || e.online) && <KeepAwake />}
-      <div className="flex shrink-0 flex-col gap-2 border-b border-slate-700 bg-slate-900 px-3 pt-2">
+            <div className="flex shrink-0 flex-col gap-2 border-b border-slate-700 bg-slate-900 px-3 pt-2">
         <div className="flex flex-wrap items-center gap-2">
           <Dice roll="111" size={16} />
           <b className="text-white">Schocken</b>
@@ -98,6 +97,7 @@ export function SchockenView() {
               {error}
             </p>
           )}
+          {e && (tab === 'game' || e.online) && <KeepAwake online={!!e.online} />}
           {/* an online table keeps running (booking, next round) while the host looks at another tab */}
           {(tab === 'game' || e?.online) &&
             (e ? (
@@ -136,8 +136,13 @@ export function SchockenView() {
   )
 }
 
-/** Keeps the screen on while an evening is shown on the "Spiel" tab. */
-function KeepAwake() {
-  useWakeLock()
-  return null
+/** Keeps the screen on during an evening; the host of an online table is told when the device refuses. */
+function KeepAwake({ online }: { online: boolean }) {
+  const awake = useWakeLock()
+  if (!online || awake !== false) return null
+  return (
+    <p role="status" className="rounded border border-amber-700 bg-amber-950/50 p-2 text-sm text-amber-200">
+      🔆 Dieses Gerät lässt den Bildschirm nicht von selbst an. Bitte die automatische Sperre für heute ausschalten (und den Energiesparmodus, falls er an ist) – geht der Bildschirm aus, wartet der Online-Tisch.
+    </p>
+  )
 }

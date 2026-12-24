@@ -257,6 +257,32 @@ export function tableStateFrom(v: unknown): TableState | null {
   }
 }
 
+/** Who is there right now (null = the server does not tell: schocken.sql not run again yet). */
+export interface Presence {
+  /** the host's device has the table open */
+  host: boolean
+  /** players with a phone at the table that is not connected at the moment */
+  away: string[]
+}
+
+/** A device that has not asked for this long is away (in the background it asks every 15 s). */
+const AWAY_SECONDS = 25
+
+/** Reads "seen" of any answer with the table, also of "nothing new". */
+export function presenceFrom(v: unknown): Presence | null {
+  const seen = v && typeof v === 'object' ? (v as { seen?: unknown }).seen : null
+  if (!seen || typeof seen !== 'object') return null
+  const { host, players } = seen as { host?: unknown; players?: unknown }
+  const here = (s: unknown) => typeof s === 'number' && s < AWAY_SECONDS
+  return {
+    host: here(host),
+    away: Object.entries(players && typeof players === 'object' ? players : {})
+      .filter(([, s]) => !here(s))
+      .map(([id]) => id)
+      .sort(),
+  }
+}
+
 export interface RoundRequest {
   order: string[]
   limit: number

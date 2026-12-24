@@ -10,6 +10,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24e',
+    title: 'Online-Schocken: der Tisch bleibt nicht hängen',
+    items: [
+      '📵 Am Online-Tisch siehst du, wessen Handy gerade nicht verbunden ist – auch, wenn das Gerät des Gastgebers fehlt.',
+      '⏰ Wer länger nicht reagiert, wird erinnert. Danach kann der Gastgeber mit einem Tipp für ihn würfeln oder aufdecken.',
+      '🔆 Kann das Gerät des Gastgebers den Bildschirm nicht von selbst anlassen, steht das jetzt da.',
+      '🌐 Dafür muss der Gastgeber die Datei supabase/schocken.sql in Supabase noch einmal ausführen.',
+    ],
+  },
+  {
     id: '2026-12-24d',
     title: 'Stadionrasen-Felder, Schocken läuft von selbst',
     items: [

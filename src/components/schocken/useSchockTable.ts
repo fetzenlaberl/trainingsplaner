@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { tableStateFrom, type TableState } from '../../schocken/online'
+import { presenceFrom, tableStateFrom, type Presence, type TableState } from '../../schocken/online'
 import { OnlineError, pollDelay } from '../../schocken/onlineApi'
 
 export type OnlineAction = 'roll' | 'sixes' | 'finish' | 'belly' | 'uncover'
@@ -21,8 +21,11 @@ const FATAL = new Set(['gone', 'token', 'owner', 'config'])
 export function useSchockTable(load: (since: number | null) => Promise<unknown>) {
   const [state, setState] = useState<TableState | null>(null)
   const [error, setError] = useState<OnlineError | null>(null)
+  const [presence, setPresence] = useState<Presence | null>(null)
   const version = useRef<number | null>(null)
   const accept = useCallback((raw: unknown) => {
+    const p = presenceFrom(raw)
+    setPresence((old) => (JSON.stringify(old) === JSON.stringify(p) ? old : p))
     const s = tableStateFrom(raw)
     if (s && (version.current === null || s.version >= version.current)) {
       version.current = s.version
@@ -60,6 +63,24 @@ export function useSchockTable(load: (since: number | null) => Promise<unknown>)
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [load, accept])
-  return { state, error, accept, setError }
+  // without a connection of our own nothing is known about the others
+  return { state, error, accept, setError, presence: error ? null : presence }
+}
+
+/**
+ * How many of the `steps` (ms) have passed since `key` last changed; "" = nobody is waited for.
+ */
+export function useWaiting(key: string, ...steps: number[]): number {
+  const [passed, setPassed] = useState(0)
+  const plan = steps.join()
+  useEffect(() => {
+    if (!key) return
+    const timers = plan.split(',').map((ms, i) => window.setTimeout(() => setPassed(i + 1), Number(ms)))
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t))
+      setPassed(0)
+    }
+  }, [key, plan])
+  return key ? passed : 0
 }
 

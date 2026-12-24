@@ -8,7 +8,7 @@ import { useLoseSignal, useSchockComfort } from './useSchockComfort'
 import { inputClass } from '../ui'
 import { StopBar } from './SchockenFlow'
 import { OnlineTableSummary, OnlineTurnPanel, OnlineTurnRows } from './SchockenOnlineParts'
-import { SCHOCK_OPEN_EVENT, useSchockTable, type OnlineAction } from './useSchockTable'
+import { SCHOCK_OPEN_EVENT, useSchockTable, useWaiting, type OnlineAction } from './useSchockTable'
 
 type View = { kind: 'join'; code: string } | { kind: 'table'; joined: JoinedTable }
 
@@ -167,7 +167,7 @@ function JoinForm({ initialCode, onOpen }: { initialCode: string; onOpen: (j: Jo
 /** The table of a member: discs, the round live, and the dice when it is the own turn. */
 function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }) {
   const load = useCallback((since: number | null) => rpc('schock_state', { p_table: joined.table, p_token: joined.token, p_since: since }), [joined.table, joined.token])
-  const { state, error, accept } = useSchockTable(load)
+  const { state, error, accept, presence } = useSchockTable(load)
   const [busy, setBusy] = useState(false)
   const [pauseError, setPauseError] = useState('')
   const round = state?.round ?? null
@@ -187,6 +187,11 @@ function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }
   useEffect(() => {
     if (turnKey) navigator.vibrate?.([60, 60, 60])
   }, [turnKey])
+  // everybody waits for me: buzz again
+  const waited = useWaiting(turnKey && !stopped ? `${turnKey}-${turn?.throws ?? 'lift'}` : '', 20000, 40000)
+  useEffect(() => {
+    if (waited) navigator.vibrate?.([200, 100, 200])
+  }, [waited])
 
   async function act(action: OnlineAction, keep: boolean[]): Promise<true | string> {
     setBusy(true)
@@ -255,7 +260,12 @@ function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }
         <>
           {round && !table?.ended ? (
             <>
-              <OnlineTurnRows round={round} name={name} members={state.members} me={joined.player} />
+              {presence && !presence.host && (
+                <p role="status" className="rounded-lg border border-amber-600 bg-amber-950/50 px-3 py-2 text-sm text-amber-100">
+                  📵 <b>Das Gerät des Gastgebers ist gerade nicht da.</b> Würfeln und Aufdecken geht trotzdem. Die nächste Runde startet, sobald es zurück ist.
+                </p>
+              )}
+              <OnlineTurnRows round={round} name={name} members={state.members} away={presence?.away} me={joined.player} />
               <StopBar
                 paused={stopped}
                 who={state.pause ? (state.pause.by ? name(state.pause.by) : 'der Gastgeber') : undefined}
@@ -267,6 +277,11 @@ function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }
               {pauseError && (
                 <p role="alert" className="rounded-lg bg-red-900/50 px-3 py-2 text-sm text-red-200">
                   {pauseError}
+                </p>
+              )}
+              {waited > 0 && (
+                <p role="status" className="rounded-lg bg-amber-500 px-3 py-2 text-center font-bold text-slate-950">
+                  ⏰ Alle warten auf dich!
                 </p>
               )}
               {myTurn ? (
@@ -284,13 +299,13 @@ function Table({ joined, onLeave }: { joined: JoinedTable; onLeave: () => void }
                   <b className="text-white">{name(lifting.playerId)}</b> deckt auf …
                 </p>
               ) : (
-                <p className="text-sm text-amber-200">Alles aufgedeckt – gleich geht es von selbst weiter.</p>
+                <p className="text-sm text-amber-200">{presence && !presence.host ? 'Alles aufgedeckt.' : 'Alles aufgedeckt – gleich geht es von selbst weiter.'}</p>
               )}
             </>
           ) : (
             <p className="text-sm text-slate-300">{table?.ended ? 'Abschnitt beendet – der Gastgeber startet den nächsten.' : 'Gleich geht’s los – der Gastgeber startet die Runde.'}</p>
           )}
-          {table && <OnlineTableSummary table={table} me={joined.player} />}
+          {table && <OnlineTableSummary table={table} me={joined.player} members={state.members} away={presence?.away} />}
         </>
       )}
       <button type="button" className="min-h-11 self-start rounded-lg bg-slate-800 px-3 text-sm text-slate-300" onClick={leave}>
