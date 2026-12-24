@@ -23,11 +23,11 @@ export interface StepPlay {
   still: StillStep[]
   /** No numbers: all arrows run at the same time, or one after the other where they join */
   order?: 'together' | 'joined'
-  /** No numbers: arrows that move nothing */
-  idle?: number
+  /** Ids of the arrows meant by the note in the time line: of the steps left out, or without numbers all that move nothing */
+  idle: string[]
 }
 
-const NONE: StepPlay = { scenes: null, still: [] }
+const NONE: StepPlay = { scenes: null, still: [], idle: [] }
 const MIN_MOVE = 0.05
 
 /** Ids of everything that is at another place afterwards. */
@@ -54,7 +54,7 @@ function waitsForBall(line: Line, scene: Scene, pending: Line[]): boolean {
  * Arrows without numbers in the order in which they can run: first all that have a player or ball
  * at their start, then those that begin where the first ones ended, and so on. Every arrow runs once.
  */
-function joinedRounds(scene: Scene): { rounds: { from: Scene; own: Line[] }[]; end: Scene; idle: number } {
+function joinedRounds(scene: Scene): { rounds: { from: Scene; own: Line[] }[]; end: Scene; idle: string[] } {
   let pending = scene.lines.filter((l) => MOVERS[l.type].length > 0)
   let current = scene
   const rounds: { from: Scene; own: Line[] }[] = []
@@ -84,11 +84,11 @@ function joinedRounds(scene: Scene): { rounds: { from: Scene; own: Line[] }[]; e
     pending = pending.filter((l) => !round.own.includes(l))
     current = round.after
   }
-  return { rounds, end: current, idle: pending.length }
+  return { rounds, end: current, idle: pending.map((l) => l.id) }
 }
 
 /** The rounds as scenes for playing (and for "Szenen aus Schritten"), with the end positions last. */
-export function joinedScenes(scene: Scene): { scenes: Scene[]; idle: number } {
+export function joinedScenes(scene: Scene): { scenes: Scene[]; idle: string[] } {
   const { rounds, end, idle } = joinedRounds(scene)
   if (rounds.length === 0) return { scenes: [], idle }
   const fixed = scene.lines.filter((l) => l.locked === true)
@@ -141,9 +141,11 @@ function make(scene: Scene, steps: boolean): StepPlay {
     const types = new Set(scene.lines.filter((l) => l.step === step).flatMap((l) => (l.type === 'dribble' ? (['player'] as const) : MOVERS[l.type])))
     still.push({ step, missing: types.has('ball') && types.has('player') ? 'both' : types.has('ball') ? 'ball' : 'player' })
   })
-  if (scenes.length === 0) return { scenes: null, still }
+  const left = new Set(still.map((s) => s.step))
+  const idle = scene.lines.filter((l) => l.step !== null && left.has(l.step) && MOVERS[l.type].length > 0).map((l) => l.id)
+  if (scenes.length === 0) return { scenes: null, still, idle }
   scenes.push({ ...made[made.length - 1], ...same })
-  return { scenes: withPacedDurations(scenes, steps), still }
+  return { scenes: withPacedDurations(scenes, steps), still, idle }
 }
 
 /** The result belongs to the scene object: it is asked for with every frame. */
@@ -167,8 +169,8 @@ export function playScenes(scenes: Scene[], steps: boolean): Scene[] {
 const MISSING = { ball: 'kein Ball', player: 'kein Spieler', both: 'kein Ball oder Spieler' }
 
 /** "2 Pfeile bewegen nichts" for arrows without numbers. */
-export function idleText(idle = 0): string | null {
-  return idle === 0 ? null : idle === 1 ? '1 Pfeil bewegt nichts' : `${idle} Pfeile bewegen nichts`
+export function idleText(count: number): string | null {
+  return count === 0 ? null : count === 1 ? '1 Pfeil bewegt nichts' : `${count} Pfeile bewegen nichts`
 }
 
 /** "Schritt 3: kein Ball am Anfang der Linie"; several steps are put together. */

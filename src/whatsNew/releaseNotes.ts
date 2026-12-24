@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24s',
+    title: 'Pfeile finden, die nichts bewegen',
+    items: [
+      '💡 Steht in der Zeitleiste „2 Pfeile bewegen nichts“ oder „Schritt 3: kein Ball …“, tippe auf den Hinweis: Die gemeinten Pfeile werden im Feld ausgewählt.',
+    ],
+  },
+  {
     id: '2026-12-24r',
     title: 'Nummern mit einem Tipp',
     items: [
