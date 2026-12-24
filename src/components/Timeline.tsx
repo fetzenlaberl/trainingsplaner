@@ -9,7 +9,7 @@ import { Popover } from './Popover'
 import { realFigureOf } from '../realfigures/figureList'
 import { cleanCaption, MAX_CAPTION_LENGTH } from '../animation/caption'
 import { movingSteps } from '../animation/scenes'
-import { stepPlay, stillText } from '../animation/playScenes'
+import { idleText, stepPlay, stillText } from '../animation/playScenes'
 import { currentScene, useDrillStore, type DrillContent } from '../store/drillStore'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
 import { togglePlayback } from '../store/playbackActions'
@@ -61,7 +61,7 @@ export function Timeline() {
   // One scene with numbered lines plays step by step, without changing the drill.
   const stepTiming = useDrillStore((s) => s.stepTiming)
   const byStep = stepPlay(scenes, stepTiming)
-  const still = stillText(byStep.still)
+  const still = stillText(byStep.still) ?? idleText(byStep.idle)
   const total = totalDuration(byStep.scenes ?? scenes)
   const animating = time !== null
   const shownIndex = animating ? locateTime(scenes, time).index : sceneIndex
@@ -82,8 +82,10 @@ export function Timeline() {
           title={
             total <= 0
               ? 'Für die Animation zwei Szenen anlegen oder Pfeile an Spielern und Ball zeichnen'
-              : byStep.together
-                ? 'Alle Pfeile gleichzeitig abspielen (Leertaste). Für eine Reihenfolge Schritt-Nummern ①②③ vergeben.'
+              : byStep.order
+                ? byStep.order === 'joined'
+                  ? 'Pfeile abspielen (Leertaste): Was aneinander anschließt, läuft nacheinander. Für eine feste Reihenfolge Schritt-Nummern ①②③ vergeben.'
+                  : 'Alle Pfeile gleichzeitig abspielen (Leertaste). Für eine Reihenfolge Schritt-Nummern ①②③ vergeben.'
                 : byStep.scenes
                   ? 'Die Schritte ①②③ nacheinander abspielen (Leertaste) – die Übung bleibt, wie sie gezeichnet ist'
                   : 'Abspielen (Leertaste)'
@@ -118,7 +120,7 @@ export function Timeline() {
           <span
             role="note"
             className="rounded-md bg-amber-900/60 px-2 py-1 text-xs text-amber-100"
-            title="In diesen Schritten bewegt sich nichts, sie werden beim Abspielen übersprungen. Den Pfeil dort beginnen lassen, wo Ball oder Spieler gerade steht (Spieler höchstens 2 m, Ball höchstens 4 m daneben)."
+            title={byStep.idle ? 'Diese Pfeile stehen beim Abspielen still. Den Pfeil dort beginnen lassen, wo Ball oder Spieler steht (höchstens 2 m daneben). Von zwei Wegen desselben Spielers läuft nur einer.' : 'In diesen Schritten bewegt sich nichts, sie werden beim Abspielen übersprungen. Den Pfeil dort beginnen lassen, wo Ball oder Spieler gerade steht (Spieler höchstens 2 m, Ball höchstens 4 m daneben).'}
           >
             {still}
           </span>

@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24q',
+    title: 'Pass-Ketten ohne Nummern',
+    items: [
+      '▶ Auch ohne Schritt-Nummern läuft jetzt nacheinander, was aneinander anschließt: Pass, Weiterspielen, Dribbling, Abschluss. Alles andere startet weiterhin gleichzeitig.',
+      '💡 Bewegt ein Pfeil nichts, steht das in der Zeitleiste. Meist fehlt am Anfang der Linie der Spieler oder der Ball.',
+    ],
+  },
+  {
     id: '2026-12-24p',
     title: 'Laufwege für Trainer und Schiedsrichter',
     items: [

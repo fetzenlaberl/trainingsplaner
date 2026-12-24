@@ -6,7 +6,7 @@ import type { Item, ItemType, Line, Scene } from '../model/types'
 import { buildMotion } from '../stage3d/motion'
 import { frameAt, totalDuration } from './interpolate'
 import { MOVERS, movingSteps, scenesFromSteps } from './scenes'
-import { playScenes, stepPlay, stillText } from './playScenes'
+import { idleText, playScenes, stepPlay, stillText } from './playScenes'
 
 const item = (id: string, type: ItemType, x: number, y: number): Item => ({ id, type, x, y, rotation: 0, size: 1, shape: 'circle', color: '#dc2626', label: '', name: '', highlight: false })
 const line = (id: string, type: Line['type'], step: number | null, from: [number, number], to: [number, number]): Line => ({
@@ -70,14 +70,14 @@ describe('playing the steps of a single scene', () => {
     const drawn = [scene([line('1', 'pass', null, [11, 10], [29, 10]), line('2', 'run', null, [10, 10], [20, 40])], { caption: 'Hallo' })]
     const before = JSON.stringify(drawn)
     const play = stepPlay(drawn, true)
-    expect(play).toMatchObject({ together: true, still: [] })
+    expect(play).toMatchObject({ order: 'together', still: [], idle: 0 })
     expect(play.scenes).toHaveLength(2)
     expect(play.scenes![0].lines).toHaveLength(2)
     expect(play.scenes![1].caption).toBe('Hallo')
     expect(play.scenes![1].items).toMatchObject([{ x: 20, y: 40 }, { x: 30, y: 10 }, { x: 29, y: 10 }])
     expect(JSON.stringify(drawn)).toBe(before)
     // one number is enough for the order to count
-    expect(stepPlay([scene([line('1', 'pass', 1, [11, 10], [29, 10])])], true).together).toBeUndefined()
+    expect(stepPlay([scene([line('1', 'pass', 1, [11, 10], [29, 10])])], true).order).toBeUndefined()
   })
 
   it('runs to the turn and back in the running drills, flat and with 3D figures', () => {
@@ -100,6 +100,46 @@ describe('playing the steps of a single scene', () => {
         start += played[k].durationMs
       })
     }
+  })
+
+  it('runs arrows without numbers one after the other where they join', () => {
+    // drawn in the wrong order on purpose: shot, dribble, second pass, first pass, run
+    const lines = [
+      line('5', 'shot', null, [60, 30], [90, 34]),
+      line('4', 'dribble', null, [40, 30], [60, 30]),
+      line('2', 'pass', null, [30, 10], [40, 30]),
+      line('1', 'pass', null, [11, 10], [29, 10]),
+      line('r', 'run', null, [10, 10], [20, 40]),
+      line('x', 'pass', null, [80, 60], [70, 60]),
+    ]
+    const drawn = [scene(lines, { items: [...scene([]).items, item('c', 'player', 40, 31)] })]
+    const before = JSON.stringify(drawn)
+    const play = stepPlay(drawn, true)
+    expect(play).toMatchObject({ order: 'joined', idle: 1 })
+    expect(play.scenes!.map((s) => s.lines.map((l) => l.id))).toEqual([['1', 'r', 'x'], ['2'], ['4'], ['5'], []])
+    const at = (id: string) => play.scenes!.map((s) => s.items.find((i) => i.id === id)!).map((i) => [i.x, i.y])
+    expect(at('ball')).toEqual([[11, 10], [29, 10], [40, 30], [60, 30], [90, 34]])
+    expect(at('c')).toEqual([[40, 31], [40, 31], [40, 31], [60, 30], [60, 30]])
+    expect(JSON.stringify(drawn)).toBe(before)
+    expect([idleText(0), idleText(1), idleText(2)]).toEqual([null, '1 Pfeil bewegt nichts', '2 Pfeile bewegen nichts'])
+  })
+
+  it('comes to an end with a pass there and back, and with a dribble whose ball never comes', () => {
+    const there = stepPlay([scene([line('1', 'pass', null, [11, 10], [29, 10]), line('2', 'pass', null, [29, 10], [11, 10])])], true)
+    expect(there.scenes).toHaveLength(3)
+    const never = stepPlay([scene([line('1', 'dribble', null, [30, 10], [50, 10]), line('2', 'pass', null, [80, 60], [30, 10])])], true)
+    expect(never).toMatchObject({ order: 'together', idle: 1 })
+    const late = stepPlay([scene([line('0', 'run', null, [10, 10], [10, 40]), line('1', 'dribble', null, [30, 10], [50, 10]), line('2', 'pass', null, [80, 60], [30, 10])])], true)
+    expect(late.scenes!.at(-1)!.items.find((i) => i.id === 'b')).toMatchObject({ x: 50, y: 10 })
+    expect(never.scenes!.at(-1)!.items.find((i) => i.id === 'b')).toMatchObject({ x: 50, y: 10 })
+  })
+
+  it('moves a coach in the 3D figures as well', () => {
+    const drawn = { ...scene([line('1', 'run', null, [10, 10], [30, 10])]), items: [item('c', 'coach', 10, 10)] }
+    const played = playScenes([drawn], true)
+    const motion = buildMotion(played, [], 1.86, { steps: true })
+    expect(motion.fig('c', 0).x).toBeCloseTo(10, 0)
+    expect(motion.fig('c', played[0].durationMs / 1000).x).toBeCloseTo(30, 0)
   })
 
   it('moves every kind of person along a run, a round player first', () => {
