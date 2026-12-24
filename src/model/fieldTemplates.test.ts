@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { getViewport } from '../field/dimensions'
 import { addItem, type Builder, areaForPlayers, customFieldScene, DEFAULT_FIELD_DRAW_OPTIONS, FIELD_VARIANTS, fieldVariantDrill, SIZE_FORMATS, sizeFormatDrill, sizeOverviewDrill, Y_PASS_VARIANTS, yPassDrill } from './fieldTemplates'
+import { PITCH_COLOR_ORDER } from '../field/pitchStyle'
 import { EXTRA_GROUPS, EXTRA_TEMPLATES, extraTemplateDrill } from './extraTemplates'
 import { FANGO_GROUPS, FANGO_TEMPLATES, fangoTemplateDrill } from './fangoTemplates'
 import { parseDrill, serializeDrill } from './serialize'
@@ -275,6 +276,19 @@ describe('field templates', () => {
       if (goal) expect(goal.x, t.name).toBeGreaterThan(drill.pitch.area!.length / 2)
     }
     expect(extraTemplateDrill('pfLong').camera).toEqual({ on: true, tilt: 70, turn: -8, distance: 1.7 })
+  })
+
+  it('offers every stadium turf as an empty whole and half pitch, seen from above', () => {
+    const turfs = EXTRA_TEMPLATES.filter((t) => t.group === 'stadiumTurfs')
+    expect(turfs).toHaveLength(16)
+    const drills = turfs.map((t) => t.build(t.name))
+    expect(new Set(drills.map((d) => `${d.pitch.color}-${d.fieldType}`)).size).toBe(16)
+    const all = PITCH_COLOR_ORDER.filter((c) => c.startsWith('grassPro'))
+    expect(new Set(drills.map((d) => d.pitch.color))).toEqual(new Set(all))
+    for (const d of drills) {
+      expect(d.camera?.on).toBe(false)
+      expect(d.scenes[0].items).toEqual([])
+    }
   })
 
   it('turns a drawing around without turning its texts', () => {

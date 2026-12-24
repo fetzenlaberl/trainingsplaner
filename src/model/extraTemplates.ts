@@ -83,6 +83,7 @@ import {
 } from './extraTemplates/tactics'
 import { compactSquare, finishingPerspective, pressureBeforeBox, preparationPerspective, wingOneVsOne } from './extraTemplates/perspective'
 import { perspectiveEndZones, perspectiveKaroFull, perspectiveKaroGoal, perspectiveKaroStand, perspectiveKaroStripes, perspectiveSideZones, perspectiveFinishingField, perspectiveHalfField, perspectiveLongField, perspectiveRondoSquare, perspectiveSmallSided, perspectiveSquareField, perspectiveStadiumAttack, perspectiveArenaDark, perspectiveArenaGreen, boardRingGreen, perspectiveStadiumFull, perspectiveStadiumHalf, perspectiveTvThird } from './extraTemplates/perspectiveFields'
+import { STADIUM_TURFS, stadiumTurfPitch } from './extraTemplates/stadiumTurfs'
 import {
   funinoField,
   hallHandball,
@@ -107,10 +108,12 @@ export * from './extraTemplates/phases'
 export * from './extraTemplates/youth'
 export * from './extraTemplates/perspective'
 export * from './extraTemplates/perspectiveFields'
+export * from './extraTemplates/stadiumTurfs'
 
-export type ExtraGroup = 'zoning' | 'trainerZones' | 'phases' | 'youth' | 'running' | 'rondos' | 'games' | 'pressing' | 'tactics' | 'perspective' | 'perspectiveFields'
+export type ExtraGroup = 'stadiumTurfs' | 'zoning' | 'trainerZones' | 'phases' | 'youth' | 'running' | 'rondos' | 'games' | 'pressing' | 'tactics' | 'perspective' | 'perspectiveFields'
 
 export const EXTRA_GROUPS: { group: ExtraGroup; title: string }[] = [
+  { group: 'stadiumTurfs', title: 'Stadionrasen (leere Spielfelder)' },
   { group: 'zoning', title: 'Raumaufteilung Großfeld' },
   { group: 'trainerZones', title: 'Raumaufteilung der Trainer (Kreise)' },
   { group: 'phases', title: 'Phase of Play – Spielfelder' },
@@ -133,6 +136,15 @@ export interface ExtraTemplate {
 }
 
 export const EXTRA_TEMPLATES: ExtraTemplate[] = [
+  ...[false, true].flatMap((half) =>
+    STADIUM_TURFS.map((t) => ({
+      key: `turf-${t.color}-${half ? 'half' : 'full'}`,
+      group: 'stadiumTurfs' as const,
+      name: `${half ? 'Halbfeld' : 'Ganzes Feld'}: Stadionrasen ${t.name}`,
+      hint: half ? `${t.look}, Tor oben` : t.look,
+      build: (name: string) => stadiumTurfPitch(name, t.color, half),
+    })),
+  ),
   { key: 'zonesGrid', group: 'zoning', name: 'Zonen 3 × 5 (gestrichelt)', hint: 'Querlinien an Strafräumen und Dritteln', build: zonesGrid },
   { key: 'lanesBoxes', group: 'zoning', name: 'Korridore mit Flügelkästen', hint: '5 Korridore zwischen den Strafräumen', build: lanesWithBoxes },
   { key: 'diagonal', group: 'zoning', name: 'Zonen mit Schräglinien zum Tor', hint: 'Gefährliche Räume vor dem Tor', build: diagonalZones },
