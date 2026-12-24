@@ -9,7 +9,7 @@ import { Popover } from './Popover'
 import { realFigureOf } from '../realfigures/figureList'
 import { cleanCaption, MAX_CAPTION_LENGTH } from '../animation/caption'
 import { movingSteps } from '../animation/scenes'
-import { idleText, stepPlay, stillText } from '../animation/playScenes'
+import { idleText, joinedOrder, stepPlay, stillText } from '../animation/playScenes'
 import { currentScene, useDrillStore, type DrillContent } from '../store/drillStore'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
 import { togglePlayback } from '../store/playbackActions'
@@ -294,6 +294,7 @@ export function Timeline() {
         >
           + Szene
         </button>
+        <NumberArrowsButton />
         <StepScenesButton onBefore={stop} />
         <button
           type="button"
@@ -484,7 +485,7 @@ function FaceRunButton() {
 
 /** "▶ Szenen aus Schritten": the numbered steps of this scene become one scene each. */
 function StepScenesButton({ onBefore }: { onBefore: () => void }) {
-  const steps = useDrillStore((s) => movingSteps(currentScene(s)).length)
+  const steps = useDrillStore((s) => movingSteps(currentScene(s)).length || Math.max(0, ...joinedOrder(currentScene(s)).values()))
   const later = useDrillStore((s) => s.scenes.length - 1 - s.sceneIndex)
   const make = useDrillStore((s) => s.addScenesFromSteps)
   return (
@@ -494,7 +495,7 @@ function StepScenesButton({ onBefore }: { onBefore: () => void }) {
       disabled={steps === 0}
       title={
         steps === 0
-          ? 'Erst Pfeile mit Schritt-Nummern ①②③ zeichnen – dann wird aus jedem Schritt eine eigene Szene'
+          ? 'Erst Pfeile mit Schritt-Nummern ①②③ oder aneinander anschließende Pfeile zeichnen – dann wird aus jedem Schritt eine eigene Szene'
           : `Aus den ${steps} Schritten dieser Szene ${steps + 1} Szenen machen: jede zeigt die Pfeile ihres Schritts, Spieler und Ball stehen schon dort, wo sie nach dem vorigen Schritt ankommen`
       }
       onClick={() => {
@@ -504,6 +505,24 @@ function StepScenesButton({ onBefore }: { onBefore: () => void }) {
       }}
     >
       ▶<span className="hidden lg:inline">Szenen aus Schritten</span>
+    </button>
+  )
+}
+
+/** "① Nummern vergeben": only there while arrows without numbers join each other. */
+function NumberArrowsButton() {
+  const joined = useDrillStore((s) => joinedOrder(currentScene(s)).size > 0)
+  const number = useDrillStore((s) => s.numberJoinedLines)
+  if (!joined) return null
+  return (
+    <button
+      type="button"
+      className={buttonClass}
+      aria-label="Nummern vergeben"
+      title="Den Pfeilen Schritt-Nummern ①②③ geben, in der Reihenfolge, in der sie aneinander anschließen. Danach kannst du sie einzeln ändern."
+      onClick={number}
+    >
+      ①<span className="hidden lg:inline">Nummern vergeben</span>
     </button>
   )
 }

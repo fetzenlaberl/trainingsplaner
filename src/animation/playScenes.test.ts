@@ -6,7 +6,7 @@ import type { Item, ItemType, Line, Scene } from '../model/types'
 import { buildMotion } from '../stage3d/motion'
 import { frameAt, totalDuration } from './interpolate'
 import { MOVERS, movingSteps, scenesFromSteps } from './scenes'
-import { idleText, playScenes, stepPlay, stillText } from './playScenes'
+import { idleText, joinedOrder, playScenes, stepPlay, stillText } from './playScenes'
 
 const item = (id: string, type: ItemType, x: number, y: number): Item => ({ id, type, x, y, rotation: 0, size: 1, shape: 'circle', color: '#dc2626', label: '', name: '', highlight: false })
 const line = (id: string, type: Line['type'], step: number | null, from: [number, number], to: [number, number]): Line => ({
@@ -122,6 +122,21 @@ describe('playing the steps of a single scene', () => {
     expect(at('c')).toEqual([[40, 31], [40, 31], [40, 31], [60, 30], [60, 30]])
     expect(JSON.stringify(drawn)).toBe(before)
     expect([idleText(0), idleText(1), idleText(2)]).toEqual([null, '1 Pfeil bewegt nichts', '2 Pfeile bewegen nichts'])
+  })
+
+  it('gives joining arrows the numbers of their order, and they play the same way with them', () => {
+    const drawn = scene([line('2', 'pass', null, [29, 10], [40, 30]), line('1', 'pass', null, [11, 10], [29, 10]), line('r', 'run', null, [10, 10], [20, 40]), line('x', 'pass', null, [80, 60], [70, 60])])
+    expect([...joinedOrder(drawn)].sort()).toEqual([['1', 1], ['2', 2], ['r', 1]])
+    expect(joinedOrder(scene(chain())).size).toBe(0)
+    expect(joinedOrder(scene([line('1', 'pass', null, [11, 10], [29, 10])])).size).toBe(0)
+    const all = [drawn, ...EXTRA_TEMPLATES.map((t) => extraTemplateDrill(t.key).scenes), ...FANGO_TEMPLATES.map((t) => fangoTemplateDrill(t.key).scenes)].flatMap((s) => (Array.isArray(s) ? (s.length === 1 ? s : []) : [s])).filter((s) => joinedOrder(s).size > 0)
+    expect(all.length).toBeGreaterThan(2)
+    for (const s of all) {
+      const order = joinedOrder(s)
+      const numbered = { ...s, lines: s.lines.map((l) => ({ ...l, step: order.get(l.id) ?? null })) }
+      const places = (played: Scene[]) => played.map((p) => p.items.map((i) => [i.x, i.y]))
+      expect(places(playScenes([numbered], true))).toEqual(places(playScenes([s], true)))
+    }
   })
 
   it('comes to an end with a pass there and back, and with a dribble whose ball never comes', () => {

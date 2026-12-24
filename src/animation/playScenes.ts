@@ -5,6 +5,7 @@
 // drill itself stays as drawn. Drills with several scenes play as they are.
 
 import { distance } from '../lines/geometry'
+import { clampStep } from '../lines/steps'
 import type { Line, Scene } from '../model/types'
 import { withPacedDurations } from './pace'
 import { ATTACH_DISTANCE, movingSteps, MOVERS, nextSceneFrom, scenesFromSteps } from './scenes'
@@ -53,8 +54,7 @@ function waitsForBall(line: Line, scene: Scene, pending: Line[]): boolean {
  * Arrows without numbers in the order in which they can run: first all that have a player or ball
  * at their start, then those that begin where the first ones ended, and so on. Every arrow runs once.
  */
-function joinedScenes(scene: Scene): { scenes: Scene[]; idle: number } {
-  const fixed = scene.lines.filter((l) => l.locked === true)
+function joinedRounds(scene: Scene): { rounds: { from: Scene; own: Line[] }[]; end: Scene; idle: number } {
   let pending = scene.lines.filter((l) => MOVERS[l.type].length > 0)
   let current = scene
   const rounds: { from: Scene; own: Line[] }[] = []
@@ -84,14 +84,37 @@ function joinedScenes(scene: Scene): { scenes: Scene[]; idle: number } {
     pending = pending.filter((l) => !round.own.includes(l))
     current = round.after
   }
-  if (rounds.length === 0) return { scenes: [], idle: pending.length }
+  return { rounds, end: current, idle: pending.length }
+}
+
+/** The rounds as scenes for playing (and for "Szenen aus Schritten"), with the end positions last. */
+export function joinedScenes(scene: Scene): { scenes: Scene[]; idle: number } {
+  const { rounds, end, idle } = joinedRounds(scene)
+  if (rounds.length === 0) return { scenes: [], idle }
+  const fixed = scene.lines.filter((l) => l.locked === true)
   const later = new Set(rounds.slice(1).flatMap((r) => r.own))
   const scenes = rounds.map(({ from, own }, i) => ({
     ...from,
     // the first scene also shows everything that never moves
     lines: i === 0 ? scene.lines.filter((l) => l.locked === true || !later.has(l)) : [...fixed, ...own.filter((l) => l.locked !== true)],
   }))
-  return { scenes: [...scenes, { ...current, lines: fixed }], idle: pending.length }
+  return { scenes: [...scenes, { ...end, lines: fixed }], idle }
+}
+
+const orders = new WeakMap<Scene, Map<string, number>>()
+
+/**
+ * Step number for every arrow (by line id) of a scene without numbers whose arrows join; empty when
+ * there are numbers already, when everything runs at once, or when there are more rounds than numbers.
+ */
+export function joinedOrder(scene: Scene): Map<string, number> {
+  let order = orders.get(scene)
+  if (!order) {
+    const rounds = movingSteps(scene).length === 0 ? joinedRounds(scene).rounds : []
+    order = new Map(rounds.length > 1 && clampStep(rounds.length) === rounds.length ? rounds.flatMap(({ own }, i) => own.map((l) => [l.id, i + 1] as const)) : [])
+    orders.set(scene, order)
+  }
+  return order
 }
 
 function make(scene: Scene, steps: boolean): StepPlay {

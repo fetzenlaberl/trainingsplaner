@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24r',
+    title: 'Nummern mit einem Tipp',
+    items: [
+      '① Schließen Pfeile ohne Nummern aneinander an, vergibt „① Nummern vergeben“ in der Zeitleiste die Schritt-Nummern für dich. Einzelne Nummern kannst du danach ändern.',
+      '▶ „Szenen aus Schritten“ geht jetzt auch ohne Nummern, wenn die Pfeile aneinander anschließen.',
+    ],
+  },
+  {
     id: '2026-12-24q',
     title: 'Pass-Ketten ohne Nummern',
     items: [

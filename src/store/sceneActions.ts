@@ -1,4 +1,5 @@
 import { nextSceneFrom, scenesFromSteps } from '../animation/scenes'
+import { joinedOrder, joinedScenes } from '../animation/playScenes'
 import { suggestedDuration } from '../animation/stepTiming'
 import { findPathLine } from '../animation/interpolate'
 import { MAX_CAPTION_LENGTH } from '../animation/caption'
@@ -9,7 +10,7 @@ import type { DrillState } from './drillStore'
 import { SHOWCASE_CAMERA, showcaseLook } from '../model/showcase'
 
 /** Scenes: choosing, adding, deleting, duration, caption, content and the camera (also per scene). */
-export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'replaceSceneContent' | 'replaceSceneContentShared' | 'selectScene' | 'addScene' | 'addScenesFromSteps' | 'fitSceneDurations' | 'deleteScene' | 'setSceneCaptionLive' | 'setSceneDuration' | 'setPace' | 'setCamera' | 'setSceneOwnCamera' | 'applyShowcase'> {
+export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'replaceSceneContent' | 'replaceSceneContentShared' | 'selectScene' | 'addScene' | 'addScenesFromSteps' | 'numberJoinedLines' | 'fitSceneDurations' | 'deleteScene' | 'setSceneCaptionLive' | 'setSceneDuration' | 'setPace' | 'setCamera' | 'setSceneOwnCamera' | 'applyShowcase'> {
   return {
   replaceSceneContent: ({ items, lines, zones }) =>
     set((s) => ({ ...recorded(s), scenes: editScene(s, () => ({ items, lines, zones })), ...selection([]) })),
@@ -47,11 +48,22 @@ export function sceneActions(set: SetDrill, _get: GetDrill): Pick<DrillState, 'r
     }),
   addScenesFromSteps: () =>
     set((s) => {
-      const made = scenesFromSteps(currentScene(s))
+      const scene = currentScene(s)
+      // Without numbers: the order in which the arrows join. Caption and camera stay with the first scene.
+      const made =
+        joinedOrder(scene).size > 0
+          ? joinedScenes(scene).scenes.map((m, i) => (i === 0 ? m : { durationMs: scene.durationMs, ...(scene.pace ? { pace: scene.pace } : {}), items: m.items, lines: m.lines, zones: m.zones }))
+          : scenesFromSteps(scene)
       if (made.length === 0) return {}
       // The current scene becomes the first of the series; later scenes are replaced.
       const scenes = [...s.scenes.slice(0, s.sceneIndex), ...made]
       return { ...recorded(s), scenes, ...selection([]) }
+    }),
+  numberJoinedLines: () =>
+    set((s) => {
+      const order = joinedOrder(currentScene(s))
+      if (order.size === 0) return {}
+      return { ...recorded(s), scenes: editScene(s, (scene) => ({ lines: scene.lines.map((l) => (order.has(l.id) ? { ...l, step: order.get(l.id)! } : l)) })) }
     }),
   fitSceneDurations: () =>
     set((s) => {
