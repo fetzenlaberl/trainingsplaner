@@ -695,7 +695,9 @@ export function zone(z: ZoneLike, ox: number, oy: number) {
   }
   if (z.label) {
     const q = turfText(z.label, 99, Math.min(Math.max(h, w) * 0.22, 5))
-    Object.assign(q.userData, { w, h })
+    // how far the name may move along and across the field and still lie in its zone
+    const a = ((z.rotation || 0) * Math.PI) / 180
+    Object.assign(q.userData, { w, h, reachX: (Math.abs(Math.cos(a)) * w + Math.abs(Math.sin(a)) * h) / 2, reachY: (Math.abs(Math.sin(a)) * w + Math.abs(Math.cos(a)) * h) / 2 })
     G.add(q)
   }
   G.position.set(z.x - ox, 0, z.y - oy)
@@ -730,7 +732,7 @@ export function turfText(txt: string, maxW: number, h: number) {
   const m = new THREE.Mesh(p, new THREE.MeshStandardMaterial({ map: t, transparent: true, opacity: 0.95, depthWrite: false, roughness: 1, ...PAINT_DEPTH }))
   m.position.y = 0.01
   m.renderOrder = 2
-  m.userData = { txt: 1, tw: Wd, th: H }
+  m.userData = { txt: 1, tw: Wd, th: H, opacity: 0.95 }
   m.receiveShadow = true
   return m
 }

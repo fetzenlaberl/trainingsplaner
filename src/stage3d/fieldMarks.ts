@@ -67,7 +67,7 @@ function lineMesh(parts: THREE.BufferGeometry[], color: string, opacity: number)
 }
 
 /** Label lying on the turf; `turn` faces it to the camera (see figuresStage). */
-function labelMesh(label: GridLabel, size: number) {
+function labelMesh(label: FieldMarkLabel, size: number) {
   const px = 128
   const c = document.createElement('canvas')
   const g = c.getContext('2d')!
@@ -99,12 +99,16 @@ function labelMesh(label: GridLabel, size: number) {
   const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: label.badge ? 1 : 0.8, depthWrite: false, toneMapped: false, ...PAINT_DEPTH }))
   m.position.set(label.x, 0.012, label.y)
   m.renderOrder = 2.5
-  m.userData = { mark: 1 }
+  // the badge fills 7/8 of the picture height
+  m.userData = { mark: 1, w, h: label.badge ? h * 0.875 : h * 0.7, opacity: m.material.opacity, fixed: label.fixed }
   return m
 }
 
+/** `fixed`: stays in place when labels are kept apart (moved by hand, or it names its grid cell). */
+export type FieldMarkLabel = GridLabel & { size: number; fixed: boolean }
+
 /** Names and numbers of the switched on marks and grid: middle of the text in field coordinates. */
-export function fieldMarkLabels(fieldType: FieldType, pitch: PitchStyle, size: { length: number; width: number }): (GridLabel & { size: number })[] {
+export function fieldMarkLabels(fieldType: FieldType, pitch: PitchStyle, size: { length: number; width: number }): FieldMarkLabel[] {
   const marks = pitch.marks && hasMarks(pitch.marks) && marksRange(fieldType) ? marksLayout(pitch.marks, fieldType).labels : []
   const fit = fitGridToField(pitch.grid, size)
   // zones of an upright pitch are counted in the upright view, so the 3D view counts the same way
@@ -112,11 +116,15 @@ export function fieldMarkLabels(fieldType: FieldType, pitch: PitchStyle, size: {
   const grid = pitchGridLabels(pitch, upright, size).map((raw) => {
     const l = fitGridLabel(raw, fit, raw.cell ? CORNER_LABEL_SIZE : MARK_LABEL_SIZE)
     const h = l.size ?? (l.cell ? CORNER_LABEL_SIZE : MARK_LABEL_SIZE)
-    if (!l.cell) return { ...l, size: h }
+    if (!l.cell) return { ...l, size: h, fixed: true }
     const inset = CORNER_LABEL_PADDING * Math.sqrt(h / CORNER_LABEL_SIZE) + h / 2
-    return { ...l, x: upright ? l.cell.x2 - inset : l.cell.x1 + inset, y: l.cell.y1 + inset, size: h }
+    return { ...l, x: upright ? l.cell.x2 - inset : l.cell.x1 + inset, y: l.cell.y1 + inset, size: h, fixed: true }
   })
-  return [...marks.map((l) => ({ ...l, size: l.size ?? MARK_LABEL_SIZE })), ...grid]
+  const moved = (id?: string) => {
+    const t = id ? pitch.marks?.tweaks?.[id] : undefined
+    return !!(t?.dx || t?.dy)
+  }
+  return [...marks.map((l) => ({ ...l, size: l.size ?? MARK_LABEL_SIZE, fixed: moved(l.id) })), ...grid]
 }
 
 /** Everything the drill has switched on, in field coordinates (x along the length, z across). */

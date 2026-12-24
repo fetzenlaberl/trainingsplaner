@@ -17,6 +17,8 @@ import * as P from './players'
 import { sharedGpu, viewClosed, viewOpened } from './sharedGpu'
 import { figureLookOf } from '../model/p3'
 import { fieldMarks } from './fieldMarks'
+import { labelVisibility, placeLabels, type LabelBox, type LabelPlace } from './labelPlace'
+import { marksRange } from '../field/pitchMarks'
 import { resolveTurf, type TurfChoice, type TurfPattern } from './turf'
 
 /** 'regie': glides between the cameras remembered in the scenes (`scene.p3.cam`). */
@@ -183,6 +185,9 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   let zoneG: THREE.Group | null = null
   let zoneScene = -1
   let marksG: THREE.Group | null = null
+  /** Quarter turn the names were laid out for; null = lay them out again */
+  let labelTurn: number | null = null
+  let labelMeshes: THREE.Mesh[] = []
   let goalsL: GoalInfo[] = []
   let TL: Motion | null = null
   let view: CameraView = 'seite'
@@ -290,6 +295,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   /** Grid, pressing marks and their labels; replaces only these, the rest of the world stays. */
   function buildMarks() {
     if (!drill || !world) return
+    labelTurn = null
     if (marksG) { world.remove(marksG); disposeTree(marksG) }
     marksG = null
     if (!drill.pitch || opt.marks === false) return
@@ -301,6 +307,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   function zonesFor(k: number) {
     if (!drill || !world || k === zoneScene) return
     zoneScene = k
+    labelTurn = null
     if (zoneG) { world.remove(zoneG); disposeTree(zoneG) }
     zoneG = new THREE.Group()
     for (const z of drill.scenes[k]?.zones ?? []) {
@@ -496,19 +503,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
         b.quaternion.setFromAxisAngle(ax, r)
       }
     }
-    if (marksG) {
-      const az = Math.round(Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z) / (Math.PI / 2)) * (Math.PI / 2)
-      for (const c of marksG.children) if (c.userData.mark) c.rotation.y = az
-    }
-    if (zoneG) {
-      // texts on the turf turn towards the camera in quarter steps
-      const az = Math.round(Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z) / (Math.PI / 2)) * (Math.PI / 2)
-      for (const z of zoneG.children) for (const c of z.children) if (c.userData.txt) {
-        c.rotation.y = az - z.rotation.y
-        const side = Math.abs(Math.sin(c.rotation.y)) > 0.5, w = c.userData.w, h = c.userData.h
-        c.scale.setScalar(Math.min(1, ((side ? h : w) * 0.86) / c.userData.tw, ((side ? w : h) * 0.8) / c.userData.th))
-      }
-    }
+    turnLabels()
     for (const [id, o] of objs) {
       const i = items.get(id)
       o.visible = !!i
@@ -524,6 +519,45 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       o.rotation.y = -((i.rotation || 0) * Math.PI) / 180
     }
     shadowFit()
+  }
+
+  /** Names on the turf: turned to the camera in quarter steps, kept apart, faded out in a very flat view. */
+  function turnLabels() {
+    const az = Math.round(Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z) / (Math.PI / 2)) * (Math.PI / 2)
+    if (az !== labelTurn) {
+      labelTurn = az
+      const side = Math.abs(Math.sin(az)) > 0.5
+      const labels: { mesh: THREE.Object3D; box: LabelBox; put: (to: LabelPlace) => void }[] = []
+      const add = (mesh: THREE.Object3D, w: number, h: number, box: Omit<LabelBox, 'w' | 'h'>, put: (to: LabelPlace) => void) =>
+        labels.push({ mesh, box: { ...box, w: side ? h : w, h: side ? w : h }, put })
+      for (const c of marksG?.children ?? []) if (c.userData.mark) {
+        c.rotation.y = az
+        c.userData.at ??= { x: c.position.x, y: c.position.z }
+        add(c, c.userData.w, c.userData.h, { ...c.userData.at, fixed: c.userData.fixed }, (to) => { c.position.x = to.x; c.position.z = to.y })
+      }
+      for (const z of zoneG?.children ?? []) for (const c of z.children) if (c.userData.txt) {
+        const u = c.userData
+        c.rotation.y = az - z.rotation.y
+        const across = Math.abs(Math.sin(c.rotation.y)) > 0.5
+        const k = Math.min(1, ((across ? u.h : u.w) * 0.86) / u.tw, ((across ? u.w : u.h) * 0.8) / u.th)
+        c.scale.setScalar(k)
+        const x = z.position.x + field.ox, y = z.position.z + field.oy
+        add(c, u.tw * k, u.th * k * 0.7, { x, y, reachX: u.reachX, reachY: u.reachY }, (to) => {
+          // the way on the field, turned back into the turned zone
+          const dx = to.x - x, dy = to.y - y, cos = Math.cos(z.rotation.y), sin = Math.sin(z.rotation.y)
+          c.position.set(dx * cos - dy * sin, c.position.y, dx * sin + dy * cos)
+        })
+      }
+      const range = (drill && marksRange(drill.fieldType)) ?? { x0: 0, x1: field.L }
+      placeLabels(labels.map((l) => l.box), { ...range, width: field.W }).forEach((to, i) => labels[i].put(to))
+      labelMeshes = labels.map((l) => l.mesh as THREE.Mesh)
+    }
+    for (const m of labelMeshes) {
+      m.getWorldPosition(v3)
+      const seen = labelVisibility(cam.position.y, cam.position.distanceTo(v3))
+      m.visible = seen > 0.02
+      ;(m.material as THREE.Material).opacity = m.userData.opacity * seen
+    }
   }
 
   function shadowFit() {

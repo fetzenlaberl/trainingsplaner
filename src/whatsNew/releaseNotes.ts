@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24i',
+    title: 'Zonen direkt in „3D-Figuren“ wählen',
+    items: [
+      '🟦 „Zonen wählen“ in „3D-Figuren“ (Tablet/PC) öffnet das Feld-Fenster gleich bei Pressing, Trainer-Zonen und Raster. Die Auswahl liegt sofort auf dem 3D-Rasen.',
+      '🏷 Namen auf dem 3D-Rasen rücken auseinander, wenn sie sich überdecken. Selbst verschobene Namen bleiben, wo sie sind.',
+      '👁 Bei sehr flachem Blick (Kamera „Tief“) blenden sich die Namen aus, die Flächen bleiben.',
+    ],
+  },
+  {
     id: '2026-12-24h',
     title: 'Stadionrasen und Zonen in „3D-Figuren“',
     items: [

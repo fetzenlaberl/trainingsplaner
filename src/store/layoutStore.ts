@@ -36,6 +36,10 @@ interface LayoutState {
   /** The "Feld" panel (field type, look, lines, grid) is open next to the pitch */
   fieldPanel: boolean
   setFieldPanel: (open: boolean) => void
+  /** The panel should unfold and show its zones (pressing, trainer zones, grid); it resets this itself */
+  fieldPanelZones: boolean
+  openFieldZones: () => void
+  fieldZonesShown: () => void
   toggle: (bar: Bar) => void
   /** Folds all bars away, or opens all again if they are all folded. */
   toggleAll: () => void
@@ -46,7 +50,10 @@ export const allCollapsed = (collapsed: Collapsed) => BARS.every((bar) => collap
 export const useLayoutStore = create<LayoutState>((set) => ({
   collapsed: typeof localStorage === 'undefined' ? NONE : load(),
   fieldPanel: false,
-  setFieldPanel: (fieldPanel) => set({ fieldPanel }),
+  setFieldPanel: (fieldPanel) => set({ fieldPanel, fieldPanelZones: false }),
+  fieldPanelZones: false,
+  openFieldZones: () => set({ fieldPanel: true, fieldPanelZones: true }),
+  fieldZonesShown: () => set({ fieldPanelZones: false }),
   toggle: (bar) =>
     set((s) => {
       const collapsed = { ...s.collapsed, [bar]: !s.collapsed[bar] }

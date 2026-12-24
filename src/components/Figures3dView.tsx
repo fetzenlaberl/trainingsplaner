@@ -5,6 +5,8 @@ import { usePlaybackStore } from '../store/playbackStore'
 import { captionAt } from '../animation/caption'
 import { FIGURE_LIGHTS, FIGURE_PATTERNS, FIGURE_SIZES, FIGURE_TURFS, setLiveFiguresView, useFigures3dStore, type FigureCamera } from '../store/figures3dStore'
 import type { Stage3d } from '../stage3d/figuresStage'
+import { marksRange } from '../field/pitchMarks'
+import { useLayoutStore } from '../store/layoutStore'
 import { Popover } from './Popover'
 import { toggleButtonClass } from './ui'
 import { useFiguresExport } from './useFiguresExport'
@@ -311,12 +313,31 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
       Namen
     </button>
   )
+  const marksPossible = useDrillStore((s) => marksRange(s.fieldType) !== null)
+  const marksHint = !marksPossible && (
+    <p className="basis-full text-xs text-slate-300">Pressing-Zonen gibt es nur auf Ganzfeld und Halbfeld. Ein Raster geht auch hier.</p>
+  )
+  const chooseZonesButton = (
+    <button
+      type="button"
+      title="Raster, Pressing und Trainer-Zonen im Feld-Fenster wählen – sie erscheinen sofort auf dem Rasen"
+      className={smallButton(false)}
+      onClick={() => {
+        // a choice nobody can see would be confusing
+        if (!settings.marks) setSettings({ marks: true })
+        useLayoutStore.getState().openFieldZones()
+      }}
+    >
+      Zonen wählen
+    </button>
+  )
   const fieldControls = (
     <>
       {turfSelect}
       {patternSelect}
       {marksButton}
       {markLabelsButton}
+      {marksHint}
     </>
   )
   const exportButtons = (
@@ -409,8 +430,10 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
                   {marksButton}
                   {markLabelsButton}
                 </div>
+                {marksHint}
               </div>
             </Popover>
+            {chooseZonesButton}
           </div>
           <div className="pointer-events-auto flex flex-wrap items-center gap-1 rounded-lg bg-slate-950/70 p-1">
             {camButton}

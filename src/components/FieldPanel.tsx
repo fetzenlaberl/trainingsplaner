@@ -1,6 +1,6 @@
 import { MarkLabelEditor } from './MarkLabelEditor'
 import { TitleCardSection } from './TitleCardSection'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FIELD_TYPE_LABELS, FIELD_TYPES } from '../field/dimensions'
 import type { Orientation } from '../field/orientation'
 import {
@@ -151,6 +151,25 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
   const funnel = funnelSizes(pitch.marks ?? {})
   const funnelLookNow = funnelLook(pitch.marks ?? {})
   const marksPossible = marksRange(fieldType) !== null
+  // "Zonen wählen" in the 3D figure view: unfold pressing and grid and scroll there
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const pressRef = useRef<HTMLDivElement>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const zonesWanted = useLayoutStore((s) => s.fieldPanelZones)
+  useEffect(() => {
+    if (!zonesWanted) return
+    let id = requestAnimationFrame(() => {
+      setOpenState((o) => ({ ...o, press: true, grid: true }))
+      id = requestAnimationFrame(scroll)
+    })
+    const scroll = () => {
+      const scroller = scrollRef.current
+      const target = (marksPossible ? pressRef : gridRef).current
+      if (scroller && target) scroller.scrollTop += target.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+      useLayoutStore.getState().fieldZonesShown()
+    }
+    return () => cancelAnimationFrame(id)
+  }, [zonesWanted, marksPossible])
   const marksSummary =
     [pitch.marks?.pressLines && 'Pressinglinien', pitch.marks?.pressZones && 'Zonen', pitch.marks?.funnel && 'Trichter', pitch.marks?.halfSpaces && 'Halbräume', pitch.marks?.ballSide && 'Ballnah/ballfern', (pitch.marks?.functional?.length ?? 0) > 0 && 'Funktionszonen'].filter(Boolean).join(', ') || undefined
   const lighting = resolveLighting(pitch)
@@ -187,7 +206,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
           ✕
         </button>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
         <Section title="Feldart" summary={FIELD_TYPE_LABELS[fieldType]} open={open.type} onToggle={() => toggle('type')}>
           <div className="grid grid-cols-2 gap-1">
             {FIELD_TYPES.map((type) => (
@@ -341,6 +360,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
           </div>
         </Section>
 
+        <div ref={pressRef} />
         <Section title="Pressing und Räume" summary={marksSummary} open={open.press} onToggle={() => toggle('press')}>
           {!marksPossible && <p className="text-xs text-slate-400">Pressing-Markierungen gibt es nur auf Ganzfeld und Halbfeld.</p>}
           <div className="flex flex-wrap gap-1">
@@ -502,6 +522,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
           </div>
         </Section>
 
+        <div ref={gridRef} />
         <Section title="Raster" summary={GRID_LABELS[pitch.grid]} open={open.grid} onToggle={() => toggle('grid')}>
           <select
             className={selectClass}
