@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { totalDuration } from '../animation/interpolate'
+import { lineWindows } from '../animation/stepTiming'
 import type { Item, ItemType, Line } from '../model/types'
 import { fieldLayout } from './field'
 import { buildMotion, OUTRO, type MotionScene } from './motion'
@@ -210,5 +211,72 @@ describe('ball at the foot', () => {
     expect(m.ball('ball', 1.5)).toEqual(m.ball('ball', 0))
     const loose = buildMotion([scene([player('a', 30), ball(40)]), scene([player('a', 20), ball(40)])], goals)
     expect(loose.ball('ball', 1)).toEqual([40, 30, 0])
+  })
+})
+
+describe('steps and drawn ways', () => {
+  const line = (id: string, type: Line['type'], points: [number, number][], step: number | null = null, extra: Partial<Line> = {}): Line => ({
+    id, type, points: points.map(([x, y]) => ({ x, y })), smooth: false, color: '#fff', pattern: 'solid', weight: 'medium', step, ...extra,
+  })
+  const a0 = item('a', 'player', 20, 30), b0 = item('b', 'player', 40, 30), ball0 = item('ball', 'ball', 20.6, 30)
+  /** ① pass from a to b, ② a runs forward */
+  const passThenRun = (lines = [line('p', 'pass', [[20.6, 30], [39.4, 30]], 1), line('r', 'run', [[20, 30], [35, 50]], 2)]): MotionScene[] => [
+    scene([a0, b0, ball0], 6000, lines),
+    scene([{ ...a0, x: 35, y: 50 }, b0, { ...ball0, x: 39.4 }]),
+  ]
+
+  it('runs the numbered lines one after the other', () => {
+    const drill = passThenRun(), m = buildMotion(drill, [], 1.86, { steps: true })
+    const start = lineWindows(drill[0].lines!).get('r')![0] * 6
+    expect(start).toBeGreaterThan(1)
+    // the passer waits for his step, the pass is on its way before
+    expect(m.fig('a', start - 0.05).x).toBeCloseTo(20, 1)
+    expect(m.balls.ball[0].t0!).toBeLessThan(start)
+    expect(m.fig('a', (start + 6) / 2).x).toBeCloseTo(27.5, 0)
+    expect(m.fig('a', 6).x).toBeCloseTo(35, 1)
+  })
+
+  it('lets the pass wait for a run with a lower number', () => {
+    const drill = passThenRun([line('p', 'pass', [[20.6, 30], [39.4, 30]], 2), line('r', 'run', [[20, 30], [35, 50]], 1)])
+    const m = buildMotion(drill, [], 1.86, { steps: true })
+    const [end] = lineWindows(drill[0].lines!).get('p')!
+    expect(m.balls.ball[0].t0!).toBeCloseTo(end * 6, 1)
+    expect(m.fig('a', end * 6).x).toBeCloseTo(35, 0)
+  })
+
+  it('moves as before without steps and bends', () => {
+    const drill = passThenRun(), plain = passThenRun([line('p', 'pass', [[20.6, 30], [39.4, 30]])])
+    const m = buildMotion(drill, []), n = buildMotion(plain, [], 1.86, { steps: true })
+    for (let t = 0; t < 6; t += 0.25) expect(m.fig('a', t)).toEqual(n.fig('a', t))
+  })
+
+  it('runs along bends and corners and looks where it runs', () => {
+    const bend = line('r', 'run', [[20, 30], [40, 30], [40, 50]])
+    const m = buildMotion([scene([a0], 4000, [bend]), scene([{ ...a0, x: 40, y: 50 }])], [])
+    const half = m.fig('a', 2)
+    expect(half.x).toBeCloseTo(40, 0)
+    expect(half.y).toBeCloseTo(30, 0)
+    expect(m.fig('a', 1).y).toBeCloseTo(30, 1)
+    // yaw: 0 = along y, 90° = along x
+    expect(Math.sin(m.fig('a', 1).yaw)).toBeCloseTo(1, 1)
+    expect(Math.cos(m.fig('a', 3).yaw)).toBeCloseTo(1, 1)
+    expect(m.fig('a', 4).y).toBeCloseTo(50, 1)
+  })
+
+  it('keeps running through a scene on a bend without a jump', () => {
+    const bend = line('r', 'run', [[20, 30], [30, 20], [40, 30]], null, { smooth: true })
+    const m = buildMotion([scene([a0], 2500, [bend]), scene([{ ...a0, x: 40, y: 30 }], 2000), scene([{ ...a0, x: 45, y: 45 }])], [])
+    for (let t = 0; t < 4.5; t += 0.05) {
+      const p = m.fig('a', t), q = m.fig('a', t + 0.05)
+      expect(Math.hypot(p.x - q.x, p.y - q.y) / 0.05).toBeLessThan(16)
+    }
+    expect(m.fig('a', 1.25).y).toBeLessThan(24)
+  })
+
+  it('bends a pass as drawn and still brings it to the receiver', () => {
+    const drill = passThenRun([line('p', 'pass', [[20.6, 30], [30, 22], [39.4, 30]], null, { arc: true })])
+    const m = buildMotion(drill, []), leg = m.balls.ball[0]
+    expect(m.ball('ball', leg.t0! + leg.fl! * 0.4)[1]).toBeLessThan(24)
+    expect(Math.hypot(m.ball('ball', 5.9)[0] - 40, m.ball('ball', 5.9)[1] - 30)).toBeLessThan(1)
   })
 })

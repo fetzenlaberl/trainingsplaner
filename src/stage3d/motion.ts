@@ -7,8 +7,10 @@
 // still flies into the net); the timeline itself ends at T[n-1].
 
 import { ballOwner } from '../animation/ballOwner'
-import { pacedTimes, pacedWindow } from '../animation/pace'
+import { sceneWays, type Way } from '../animation/autoPose'
 import { canRotate } from '../items/palette'
+import { linePath } from '../lines/arc'
+import { pointAtDistance, polylineLength } from '../lines/geometry'
 import type { Item, Line, Scene } from '../model/types'
 import { actFromLook, FIGURE_3D_TYPES, keeperFromLook, type ItemP3 } from '../model/p3'
 
@@ -50,6 +52,39 @@ export function lerpAng(a: number, b: number, t: number) {
   return a + d * t
 }
 
+/** A way along a drawn line that is not straight, from item to item. */
+export interface Curve {
+  length: number
+  /** Direction (unit vector) at the start and at the end */
+  d0: [number, number]
+  d1: [number, number]
+  /** Place after this share (0–1) of the way between two spots near the ends of the line */
+  at: (u: number, a: { x: number; y: number }, z: { x: number; y: number }) => [number, number]
+}
+
+/** The drawn way of an item; null when it is (nearly) straight. */
+function curveOf(way: Way | undefined): Curve | null {
+  if (!way?.path || way.path.points.length < 3) return null
+  const points = linePath(way.path)
+  const length = polylineLength(points), first = points[0], last = points[points.length - 1]
+  if (length < 0.3 || length < hyp(last.x - first.x, last.y - first.y) * 1.002) return null
+  const dir = (p: { x: number; y: number }, q: { x: number; y: number }): [number, number] => {
+    const l = hyp(q.x - p.x, q.y - p.y) || 1
+    return [(q.x - p.x) / l, (q.y - p.y) / l]
+  }
+  const near = Math.min(0.5, length / 4)
+  return {
+    length,
+    d0: dir(first, pointAtDistance(points, near)),
+    d1: dir(pointAtDistance(points, length - near), last),
+    // the small gaps between the items and the ends of the line blend out, as in the 2D animation
+    at: (u, a, z) => {
+      const p = pointAtDistance(points, u * length)
+      return [p.x + (a.x - first.x) * (1 - u) + (z.x - last.x) * u, p.y + (a.y - first.y) * (1 - u) + (z.y - last.y) * u]
+    },
+  }
+}
+
 export interface BallLeg {
   k: 'hold' | 'dribble' | 'pass'
   a: MotionItem
@@ -63,6 +98,8 @@ export interface BallLeg {
   ht?: string
   g?: GoalInfo
   toHead?: number
+  /** Drawn bend of the pass or shot */
+  curve?: Curve | null
 }
 
 export interface FigureEvent {
@@ -112,6 +149,9 @@ interface Track {
   gk: boolean
 }
 
+/** The ways are looked up in the lines of a scene; the same scene stays the same object (it is remembered by it). */
+const full = (s: MotionScene) => (s.lines ? s : { ...s, lines: [] }) as Scene
+
 /**
  * Builds all motion of a drill. `goals` are the goals of the field (the goal items of the drill
  * are added here), `HH` the height of the head at a header (meters).
@@ -132,12 +172,18 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
     return i
   }
   const sceneAt = (t: number) => (n < 2 ? 0 : t >= T[n - 1] - 1e-6 ? n - 1 : seg(t))
-  // "Echtes Tempo": start and end (seconds) of an item's own movement in transition k, as in the 2D animation
+  // Ways as in the 2D animation: the line an item follows and when it moves ("Schritte nacheinander", "Echtes Tempo")
+  const ways = S.slice(0, -1).map((s, k) => new Map(sceneWays(full(s), full(S[k + 1]), options.steps === true).map((w) => [w.from.id, w])))
+  /** Start and end (seconds) of an item's own movement in transition k */
   const own = (id: string, k: number): [number, number] => {
-    const paced = pacedTimes(S[k], S[k + 1], options.steps === true)
-    const w = paced && pacedWindow(paced, id, S[k].durationMs)
+    const w = ways[k]?.get(id)?.window
     const D = T[k + 1] - T[k]
     return w ? [T[k] + w[0] * D, T[k] + w[1] * D] : [T[k], T[k + 1]]
+  }
+  /** Moves in the time of its numbered step ("Echtes Tempo" has its own times) */
+  const stepped = (id: string, k: number) => {
+    const w = ways[k]?.get(id)
+    return options.steps === true && !S[k].pace && !!w?.window && w.path != null && w.path.step !== null
   }
   const goals = [...fieldGoals]
   for (const i of S[0]?.items ?? []) if (i.type === 'goal' || i.type === 'minigoal') goals.push(goalOfItem(i))
@@ -157,7 +203,10 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
     for (let k = 0; k < n - 1; k++) {
       const a = at(b, k), z = at(b, k + 1)
       if (!a || !z) { const q = (a || z)!; L.push({ k: 'hold', a: a || q, z: z || q }); prevPass = false; continue }
-      const o = near(a, k), o2 = near(z, k + 1), d = hyp(a.x - z.x, a.y - z.y), D = T[k + 1] - T[k]
+      const o = near(a, k), o2 = near(z, k + 1), D = T[k + 1] - T[k]
+      const line = ways[k].get(b)?.path
+      const curve = line?.type === 'pass' || line?.type === 'shot' ? curveOf(ways[k].get(b)) : null
+      const d = curve?.length ?? hyp(a.x - z.x, a.y - z.y)
       let ln: Line | null = null, bs = 4
       for (const l of S[k].lines || []) {
         if ((l.type !== 'pass' && l.type !== 'shot') || !l.points || l.points.length < 2) continue
@@ -181,12 +230,13 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
       const wait = Math.max(lead, Math.min(bs0 - T[k], D - 0.3))
       let fl = D - wait
       if (shot) fl = Math.min(fl, Math.max(0.35, d / (head ? 14 : 21)))
+      else if (stepped(b, k)) fl = Math.min(fl, Math.max(be - T[k] - wait, 0.35, d / 30))
       else if (S[k].pace) fl = Math.min(fl, Math.max(be - bs0, 0.35))
       else fl = Math.min(fl * 0.96, Math.max(d / (ht === 'flat' ? 7.5 : 8.5), 0.5))
       fl = Math.max(0.05, fl)
-      const e: BallLeg = { k: 'pass', a, z, o, o2, t0: T[k] + wait, fl, shot, head, ht, g }
+      const e: BallLeg = { k: 'pass', a, z, o, o2, t0: T[k] + wait, fl, shot, head, ht, g, curve }
       L.push(e)
-      if (o) events[o].push({ t: e.t0!, act: head ? 'header' : shot || ht === 'high' || d > 24 ? 'kick' : 'pass', dir: Math.atan2(z.x - a.x, z.y - a.y), ball: a, k })
+      if (o) events[o].push({ t: e.t0!, act: head ? 'header' : shot || ht === 'high' || d > 24 ? 'kick' : 'pass', dir: curve ? Math.atan2(curve.d0[0], curve.d0[1]) : Math.atan2(z.x - a.x, z.y - a.y), ball: a, k })
       prevPass = true
     }
     for (let k = 1; k < L.length; k++) if (L[k].head && L[k - 1].k === 'pass') { L[k - 1].toHead = 1; L[k - 1].fl = L[k].t0! - L[k - 1].t0! }
@@ -230,7 +280,8 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
   function fly(e: BallLeg, t: number, t0: number, t1: number): [number, number, number] {
     const { a, z } = e
     if (e.k === 'hold' || e.k === 'dribble') { const u = sm(t0, t1, t); return [a.x + (z.x - a.x) * u, a.y + (z.y - a.y) * u, 0] }
-    const u = (t - e.t0!) / e.fl!, d = hyp(z.x - a.x, z.y - a.y) || 1e-6
+    const u = (t - e.t0!) / e.fl!, d = e.curve?.length ?? (hyp(z.x - a.x, z.y - a.y) || 1e-6)
+    const go = (s: number): [number, number] => (e.curve ? e.curve.at(s, a, z) : [a.x + (z.x - a.x) * s, a.y + (z.y - a.y) * s])
     const h0 = e.head ? HH : 0
     if (u <= 0) return [a.x, a.y, h0 ? (e.t0! - t < 0.03 ? h0 : Math.max(0, h0 * (1 - Math.pow((e.t0! - t) / 0.5, 2)))) : 0]
     if (e.shot) {
@@ -239,19 +290,19 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
       if (u > 1) {
         const q = (u - 1) * e.fl!
         const hh = Math.max(0, hE - 4.9 * q * q)
-        const nx = (z.x - a.x) / d, ny = (z.y - a.y) / d, b = Math.min(0.35, q * 0.6)
+        const [nx, ny] = e.curve?.d1 ?? [(z.x - a.x) / d, (z.y - a.y) / d], b = Math.min(0.35, q * 0.6)
         return [z.x + nx * b * 0.5, z.y + ny * b * 0.5, hh]
       }
-      return [a.x + (z.x - a.x) * v, a.y + (z.y - a.y) * v, h]
+      return [...go(v), h]
     }
     const v = Math.min(1, u)
-    if (e.ht === 'flat') { const s = 1 - Math.pow(1 - v, 1.45); return [a.x + (z.x - a.x) * s, a.y + (z.y - a.y) * s, h0 * (1 - v) ** 2] }
+    if (e.ht === 'flat') { const s = 1 - Math.pow(1 - v, 1.45); return [...go(s), h0 * (1 - v) ** 2] }
     const H = e.ht === 'high' ? cl(d * 0.17, 2.2, 7) : cl(d * 0.08, 1.0, 2.6)
-    if (e.toHead) return [a.x + (z.x - a.x) * v, a.y + (z.y - a.y) * v, 4 * H * v * (1 - v) + HH * v * v]
+    if (e.toHead) return [...go(v), 4 * H * v * (1 - v) + HH * v * v]
     const c = 0.8
-    if (v < c) { const q = v / c, s = q * 0.9; return [a.x + (z.x - a.x) * s, a.y + (z.y - a.y) * s, 4 * H * q * (1 - q)] }
+    if (v < c) { const q = v / c, s = q * 0.9; return [...go(s), 4 * H * q * (1 - q)] }
     const q = (v - c) / (1 - c), s = 0.9 + 0.1 * (1 - (1 - q) * (1 - q))
-    return [a.x + (z.x - a.x) * s, a.y + (z.y - a.y) * s, q < 1 ? H * 0.13 * 4 * q * (1 - q) : 0]
+    return [...go(s), q < 1 ? H * 0.13 * 4 * q * (1 - q) : 0]
   }
   const ballRaw = (b: string, t: number): [number, number, number] => {
     const L = ballLegs[b]
@@ -272,14 +323,19 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
     let last = by.map((m) => m.get(f)).find(Boolean)!
     for (let k = 0; k < n; k++) { const q = at(f, k); vis.push(!!q); if (q) last = q; P.push(last) }
     const ev = events[f]
+    const curves = ways.map((w) => curveOf(w.get(f)))
     const hold = (k: number) => {
       if (k >= n - 1) return 0
       const e = ev.find((e) => e.k === k && (e.act === 'pass' || e.act === 'kick' || e.act === 'header'))
-      return e ? Math.min(0.12 + e.t - T[k], (T[k + 1] - T[k]) * 0.6) : 0
+      return e ? Math.min(0.12 + e.t - T[k], (T[k + 1] - T[k]) * (stepped(f, k) ? 0.9 : 0.6)) : 0
     }
     // time in which the figure is on its way in transition k
     const way = (k: number): [number, number] => {
       const [t0, t1] = own(f, k), h = T[k] + hold(k)
+      // his run has a lower step number than his pass: he does not wait for it
+      const kick = ev.find((e) => e.k === k && e.ball)
+      const pass = kick && balls.find((b) => at(b, k) === kick.ball)
+      if (pass && stepped(f, k) && stepped(pass, k) && own(pass, k)[0] > t0 + 1e-3) return [t0, t1]
       return h <= t0 ? [t0, t1] : [h, Math.max(h + 0.05, Math.min(T[k + 1], t1 + h - t0))]
     }
     const M: [number, number][] = []
@@ -287,7 +343,9 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
       let m: [number, number] = [0, 0]
       // runs on without a stop only when the ways follow each other directly
       if (k > 0 && k < n - 1 && !hold(k) && T[k] - way(k - 1)[1] < 0.12 && way(k)[0] - T[k] < 0.05) {
-        const a = [P[k].x - P[k - 1].x, P[k].y - P[k - 1].y], b = [P[k + 1].x - P[k].x, P[k + 1].y - P[k].y]
+        const c0 = curves[k - 1], c1 = curves[k]
+        const a = c0 ? c0.d1.map((v) => v * c0.length) : [P[k].x - P[k - 1].x, P[k].y - P[k - 1].y]
+        const b = c1 ? c1.d0.map((v) => v * c1.length) : [P[k + 1].x - P[k].x, P[k + 1].y - P[k].y]
         const da = hyp(a[0], a[1]), db = hyp(b[0], b[1])
         const ta = Math.max(0.05, T[k] - way(k - 1)[0]), tb = Math.max(0.05, way(k)[1] - T[k])
         if (da > 0.5 && db > 0.5) {
@@ -307,18 +365,27 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
       const k = seg(t), h0 = hold(k), [t0, t1] = way(k), D = Math.max(1e-3, t1 - t0)
       const u = cl((t - t0) / D, 0, 1)
       const m0 = h0 ? [0, 0] : M[k], m1 = M[k + 1], a = P[k], b = P[k + 1]
-      const dist = hyp(b.x - a.x, b.y - a.y)
+      const curve = curves[k]
+      const dist = curve?.length ?? hyp(b.x - a.x, b.y - a.y)
       if (dist > 0.3 && hyp(m0[0], m0[1]) < 0.1 && hyp(m1[0], m1[1]) < 0.1) {
         // start and stop with constant acceleration, steady speed in between
         // (with "Echtes Tempo" everybody needs about the same time to get going)
         const A = S[k].pace ? cl(0.7 / D, 0.05, 0.3) : 0.3
         const tr = (q: number) => (q < A ? (q * q) / (2 * A) : q < 1 - A ? q - A / 2 : 1 - A - ((1 - q) * (1 - q)) / (2 * A))
         const w = tr(u) / (1 - A)
-        X[i] = a.x + (b.x - a.x) * w
-        Y[i] = a.y + (b.y - a.y) * w
+        if (curve) [X[i], Y[i]] = curve.at(w, a, b)
+        else {
+          X[i] = a.x + (b.x - a.x) * w
+          Y[i] = a.y + (b.y - a.y) * w
+        }
         continue
       }
       const u2 = u * u, u3 = u2 * u, H0 = 2 * u3 - 3 * u2 + 1, H1 = u3 - 2 * u2 + u, H2 = -2 * u3 + 3 * u2, H3 = u3 - u2
+      if (curve) {
+        const w = H1 * D * hyp(m0[0], m0[1]) + H2 * curve.length + H3 * D * hyp(m1[0], m1[1])
+        ;[X[i], Y[i]] = curve.at(cl(w / curve.length, 0, 1), a, b)
+        continue
+      }
       X[i] = H0 * a.x + H1 * D * m0[0] + H2 * b.x + H3 * D * m1[0]
       Y[i] = H0 * a.y + H1 * D * m0[1] + H2 * b.y + H3 * D * m1[1]
     }
@@ -451,7 +518,8 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
       const e = leg.o ? events[leg.o].find((e) => e.ball === leg.a && e.k === k) : undefined
       leg.a = { ...leg.a, x: from[0], y: from[1] }
       leg.z = { ...leg.z, x: R[k + 1][0], y: R[k + 1][1] }
-      if (e) { e.ball = leg.a; e.dir = Math.atan2(leg.z.x - leg.a.x, leg.z.y - leg.a.y) }
+      if (e) e.ball = leg.a
+      if (e && !leg.curve) e.dir = Math.atan2(leg.z.x - leg.a.x, leg.z.y - leg.a.y)
     })
   }
   const ball = (b: string, t: number): [number, number, number] => {

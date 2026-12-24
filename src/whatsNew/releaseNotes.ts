@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24k',
+    title: '„3D-Figuren“ laufen ab wie in 2D',
+    items: [
+      '①② „Schritte nacheinander“ gilt jetzt auch in „3D-Figuren“: Nummerierte Pässe und Laufwege kommen der Reihe nach.',
+      '↪ Spieler laufen und dribbeln dort entlang der gezeichneten Linie, auch in Bögen und um Ecken. Gebogene Pässe und Schüsse fliegen im Bogen.',
+    ],
+  },
+  {
     id: '2026-12-24j',
     title: 'Texte und Wappen in „3D-Figuren“',
     items: [
