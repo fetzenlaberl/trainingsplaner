@@ -1,5 +1,23 @@
 @import 'tailwindcss';
 
+/*
+ * Pale colored text (amber-300, emerald-300 …) is made for dark surfaces. Every such class asks for
+ * an "ink" of its hue first; only the light look sets one (dark, see below), so the other looks
+ * keep Tailwind's colors. `inline` keeps the question in the class itself, so a strong colored
+ * surface inside the light look can switch the ink off again.
+ */
+@theme inline {
+  --text-color-amber-50: var(--ink-amber, var(--color-amber-50)); --text-color-amber-100: var(--ink-amber, var(--color-amber-100)); --text-color-amber-200: var(--ink-amber, var(--color-amber-200)); --text-color-amber-300: var(--ink-amber, var(--color-amber-300)); --text-color-amber-400: var(--ink-amber, var(--color-amber-400));
+  --text-color-yellow-50: var(--ink-yellow, var(--color-yellow-50)); --text-color-yellow-100: var(--ink-yellow, var(--color-yellow-100)); --text-color-yellow-200: var(--ink-yellow, var(--color-yellow-200)); --text-color-yellow-300: var(--ink-yellow, var(--color-yellow-300)); --text-color-yellow-400: var(--ink-yellow, var(--color-yellow-400));
+  --text-color-orange-50: var(--ink-orange, var(--color-orange-50)); --text-color-orange-100: var(--ink-orange, var(--color-orange-100)); --text-color-orange-200: var(--ink-orange, var(--color-orange-200)); --text-color-orange-300: var(--ink-orange, var(--color-orange-300)); --text-color-orange-400: var(--ink-orange, var(--color-orange-400));
+  --text-color-red-50: var(--ink-red, var(--color-red-50)); --text-color-red-100: var(--ink-red, var(--color-red-100)); --text-color-red-200: var(--ink-red, var(--color-red-200)); --text-color-red-300: var(--ink-red, var(--color-red-300)); --text-color-red-400: var(--ink-red, var(--color-red-400));
+  --text-color-rose-50: var(--ink-rose, var(--color-rose-50)); --text-color-rose-100: var(--ink-rose, var(--color-rose-100)); --text-color-rose-200: var(--ink-rose, var(--color-rose-200)); --text-color-rose-300: var(--ink-rose, var(--color-rose-300)); --text-color-rose-400: var(--ink-rose, var(--color-rose-400));
+  --text-color-emerald-50: var(--ink-emerald, var(--color-emerald-50)); --text-color-emerald-100: var(--ink-emerald, var(--color-emerald-100)); --text-color-emerald-200: var(--ink-emerald, var(--color-emerald-200)); --text-color-emerald-300: var(--ink-emerald, var(--color-emerald-300)); --text-color-emerald-400: var(--ink-emerald, var(--color-emerald-400));
+  --text-color-cyan-50: var(--ink-cyan, var(--color-cyan-50)); --text-color-cyan-100: var(--ink-cyan, var(--color-cyan-100)); --text-color-cyan-200: var(--ink-cyan, var(--color-cyan-200)); --text-color-cyan-300: var(--ink-cyan, var(--color-cyan-300)); --text-color-cyan-400: var(--ink-cyan, var(--color-cyan-400));
+  --text-color-sky-50: var(--ink-sky, var(--color-sky-50)); --text-color-sky-100: var(--ink-sky, var(--color-sky-100)); --text-color-sky-200: var(--ink-sky, var(--color-sky-200)); --text-color-sky-300: var(--ink-sky, var(--color-sky-300)); --text-color-sky-400: var(--ink-sky, var(--color-sky-400));
+  --text-color-violet-50: var(--ink-violet, var(--color-violet-50)); --text-color-violet-100: var(--ink-violet, var(--color-violet-100)); --text-color-violet-200: var(--ink-violet, var(--color-violet-200)); --text-color-violet-300: var(--ink-violet, var(--color-violet-300)); --text-color-violet-400: var(--ink-violet, var(--color-violet-400));
+}
+
 html,
 body,
 #root {
@@ -104,6 +122,81 @@ body {
   --color-slate-200: #1e293b;
   --color-slate-100: #0f172a;
   --color-slate-50: #020617;
+  /* pale colored text becomes dark … */
+  --ink-amber: var(--color-amber-800);
+  --ink-yellow: var(--color-yellow-800);
+  --ink-orange: var(--color-orange-800);
+  --ink-red: var(--color-red-800);
+  --ink-rose: var(--color-rose-800);
+  --ink-emerald: var(--color-emerald-800);
+  --ink-cyan: var(--color-cyan-800);
+  --ink-sky: var(--color-sky-800);
+  --ink-violet: var(--color-violet-800);
+  /* … and the darkest shades, used for notes and marked rows, become pale */
+  --color-amber-900: var(--color-amber-200);
+  --color-amber-950: var(--color-amber-200);
+  --color-yellow-900: var(--color-yellow-200);
+  --color-yellow-950: var(--color-yellow-200);
+  --color-orange-900: var(--color-orange-200);
+  --color-orange-950: var(--color-orange-200);
+  --color-red-900: var(--color-red-200);
+  --color-red-950: var(--color-red-200);
+  --color-rose-900: var(--color-rose-200);
+  --color-rose-950: var(--color-rose-200);
+  --color-emerald-900: var(--color-emerald-200);
+  --color-emerald-950: var(--color-emerald-200);
+  --color-cyan-900: var(--color-cyan-200);
+  --color-cyan-950: var(--color-cyan-200);
+  --color-sky-900: var(--color-sky-200);
+  --color-sky-950: var(--color-sky-200);
+  --color-violet-900: var(--color-violet-200);
+  --color-violet-950: var(--color-violet-200);
+}
+/* On strong colored surfaces (green, red, amber buttons and badges) pale text stays pale. */
+:root[data-ui='light'] :is(
+  [class^='bg-amber-6'], [class*=' bg-amber-6'], [class^='bg-amber-7'], [class*=' bg-amber-7'], [class^='bg-amber-8'], [class*=' bg-amber-8'],
+  [class^='bg-red-6'], [class*=' bg-red-6'], [class^='bg-red-7'], [class*=' bg-red-7'], [class^='bg-red-8'], [class*=' bg-red-8'],
+  [class^='bg-emerald-6'], [class*=' bg-emerald-6'], [class^='bg-emerald-7'], [class*=' bg-emerald-7'], [class^='bg-emerald-8'], [class*=' bg-emerald-8'],
+  [class^='bg-cyan-6'], [class*=' bg-cyan-6'], [class^='bg-cyan-7'], [class*=' bg-cyan-7'], [class^='bg-cyan-8'], [class*=' bg-cyan-8'],
+  [class^='bg-sky-6'], [class*=' bg-sky-6'], [class^='bg-sky-7'], [class*=' bg-sky-7'], [class^='bg-sky-8'], [class*=' bg-sky-8'],
+  [class^='bg-violet-6'], [class*=' bg-violet-6'], [class^='bg-violet-7'], [class*=' bg-violet-7'], [class^='bg-violet-8'], [class*=' bg-violet-8']
+):not([class*='-600/1'], [class*='-600/2'], [class*='-600/3']) {
+  --ink-amber: initial;
+  --ink-yellow: initial;
+  --ink-orange: initial;
+  --ink-red: initial;
+  --ink-rose: initial;
+  --ink-emerald: initial;
+  --ink-cyan: initial;
+  --ink-sky: initial;
+  --ink-violet: initial;
+  --ink-white: #fff;
+}
+/* … and text without a color of its own is white there, not the dark one of the page. */
+@layer base {
+  :root[data-ui='light'] :is(
+    [class^='bg-amber-6'], [class*=' bg-amber-6'], [class^='bg-amber-7'], [class*=' bg-amber-7'], [class^='bg-amber-8'], [class*=' bg-amber-8'],
+    [class^='bg-red-6'], [class*=' bg-red-6'], [class^='bg-red-7'], [class*=' bg-red-7'], [class^='bg-red-8'], [class*=' bg-red-8'],
+    [class^='bg-emerald-6'], [class*=' bg-emerald-6'], [class^='bg-emerald-7'], [class*=' bg-emerald-7'], [class^='bg-emerald-8'], [class*=' bg-emerald-8'],
+    [class^='bg-cyan-6'], [class*=' bg-cyan-6'], [class^='bg-cyan-7'], [class*=' bg-cyan-7'], [class^='bg-cyan-8'], [class*=' bg-cyan-8'],
+    [class^='bg-sky-6'], [class*=' bg-sky-6'], [class^='bg-sky-7'], [class*=' bg-sky-7'], [class^='bg-sky-8'], [class*=' bg-sky-8'],
+    [class^='bg-violet-6'], [class*=' bg-violet-6'], [class^='bg-violet-7'], [class*=' bg-violet-7'], [class^='bg-violet-8'], [class*=' bg-violet-8']
+  ):not([class*='-600/1'], [class*='-600/2'], [class*='-600/3']) {
+    color: #fff;
+  }
+}
+/* Half see-through strong colors would turn milky on the light page: full color there. */
+:root[data-ui='light'] {
+  .bg-emerald-600\/90 { background-color: var(--color-emerald-600); }
+  .bg-emerald-700\/70 { background-color: var(--color-emerald-700); }
+  .bg-cyan-700\/60 { background-color: var(--color-cyan-700); }
+  .bg-sky-700\/80 { background-color: var(--color-sky-700); }
+  .bg-sky-800\/70 { background-color: var(--color-sky-800); }
+  .bg-violet-700\/70 { background-color: var(--color-violet-700); }
+}
+/* Dark text on yellow stays dark although the slate scale is turned around. */
+:root[data-ui='light'] :is(.text-slate-900, .text-slate-950):is([class*='bg-amber-4'], [class*='bg-amber-5'], [class*='bg-yellow-4'], [class*='bg-yellow-5']) {
+  color: #0f172a;
 }
 
 :root:not([data-ui='light']) {
@@ -115,14 +208,18 @@ body {
  * white text on colored buttons (green, blue, amber, red …) stays white.
  */
 :root[data-ui='light'] :is(.text-white, .hover\:text-white:hover):is(:not([class*='bg-']), [class*='bg-slate-']) {
+  color: var(--ink-white, var(--color-slate-100));
+}
+/* The same for white text on the pale notes and rows. */
+:root[data-ui='light'] .text-white:is(
+  [class^='bg-amber-9'], [class*=' bg-amber-9'],
+  [class^='bg-red-9'], [class*=' bg-red-9'],
+  [class^='bg-emerald-9'], [class*=' bg-emerald-9'],
+  [class^='bg-cyan-9'], [class*=' bg-cyan-9'],
+  [class^='bg-sky-9'], [class*=' bg-sky-9'],
+  [class^='bg-violet-9'], [class*=' bg-violet-9']
+) {
   color: var(--color-slate-100);
-}
-/* Pale green and violet text on grey buttons is unreadable in the light look. */
-:root[data-ui='light'] .app-button:not([class*=' bg-']):is(.text-emerald-200, .text-emerald-300) {
-  color: var(--color-emerald-700);
-}
-:root[data-ui='light'] .app-button:not([class*=' bg-']).text-violet-200 {
-  color: var(--color-violet-700);
 }
 
 /*

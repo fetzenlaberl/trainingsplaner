@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24g',
+    title: '„Hell“ ist gut lesbar',
+    items: [
+      '☀ In der Darstellung „Hell“ ist gelbe, grüne, rote und blaue Schrift jetzt dunkel genug – auch draußen in der Sonne.',
+      '🟩 Hinweise und markierte Zeilen haben dort einen hellen statt trüben Hintergrund.',
+    ],
+  },
+  {
     id: '2026-12-24f',
     title: 'Wichtige Knöpfe in Farbe',
     items: [

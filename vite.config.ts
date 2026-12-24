@@ -104,5 +104,7 @@ export default defineConfig({
   },
   test: {
     include: ['src/**/*.test.ts'],
+    // lightLook.test.ts reads the real file (Vitest hands out empty CSS otherwise)
+    css: { include: [/src[\\/]index\.css/] },
   },
 })
