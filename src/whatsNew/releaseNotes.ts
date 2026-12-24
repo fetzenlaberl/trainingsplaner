@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24j',
+    title: 'Texte und Wappen in „3D-Figuren“',
+    items: [
+      '💬 Texte, Textfelder, Sprechblasen, Coaching-Etiketten, Wappen und Bilder sind jetzt auch in „3D-Figuren“ zu sehen – im Bild und im Video ebenso.',
+      '🧭 Aufrechte Texte schauen immer zur Kamera, Texte „auf dem Rasen“ liegen flach. Gezogene Zeiger zeigen weiter auf ihre Stelle am Feld.',
+      '👁 Ausschalten geht unter „Feld ▾ → Texte“ (Handy: ⚙).',
+    ],
+  },
+  {
     id: '2026-12-24i',
     title: 'Zonen direkt in „3D-Figuren“ wählen',
     items: [

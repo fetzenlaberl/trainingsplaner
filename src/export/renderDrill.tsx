@@ -135,7 +135,7 @@ export async function renderScenePerspective(
 }
 
 /** Draws Konva content into a canvas of the given size, off screen. */
-async function renderOffscreen(width: number, height: number, content: ReactNode): Promise<HTMLCanvasElement> {
+export async function renderOffscreen(width: number, height: number, content: ReactNode): Promise<HTMLCanvasElement> {
   const container = document.createElement('div')
   container.style.position = 'fixed'
   container.style.left = '-100000px'

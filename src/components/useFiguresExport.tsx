@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { sceneStartTime, totalDuration } from '../animation/interpolate'
+import { drawSign } from '../export/signPicture'
 import { useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
 import { liveFiguresView, useFigures3dStore } from '../store/figures3dStore'
@@ -23,6 +24,7 @@ function exportInput(): FigureExportInput {
     camera: f.camera,
     pose: liveFiguresView()?.pose() ?? null,
     speed: usePlaybackStore.getState().speed,
+    drawSign: (item, ownTail, maxPixels) => drawSign(item, d.images, ownTail, maxPixels),
   }
 }
 

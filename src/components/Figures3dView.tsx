@@ -5,6 +5,7 @@ import { usePlaybackStore } from '../store/playbackStore'
 import { captionAt } from '../animation/caption'
 import { FIGURE_LIGHTS, FIGURE_PATTERNS, FIGURE_SIZES, FIGURE_TURFS, setLiveFiguresView, useFigures3dStore, type FigureCamera } from '../store/figures3dStore'
 import type { Stage3d } from '../stage3d/figuresStage'
+import { drawSign } from '../export/signPicture'
 import { marksRange } from '../field/pitchMarks'
 import { useLayoutStore } from '../store/layoutStore'
 import { Popover } from './Popover'
@@ -106,6 +107,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
             onContextLost: () => {
               if (!cancelled) setGeneration((g) => g + 1)
             },
+            drawSign: (item, ownTail, maxPixels) => drawSign(item, useDrillStore.getState().images, ownTail, maxPixels),
           },
           mod.detailForScreen(window.innerWidth, window.innerHeight),
         )
@@ -313,6 +315,17 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
       Namen
     </button>
   )
+  const textsButton = (
+    <button
+      type="button"
+      aria-pressed={settings.texts}
+      title="Texte, Textfelder, Wappen und Bilder der Übung zeigen"
+      className={smallButton(settings.texts)}
+      onClick={() => setSettings({ texts: !settings.texts })}
+    >
+      Texte
+    </button>
+  )
   const marksPossible = useDrillStore((s) => marksRange(s.fieldType) !== null)
   const marksHint = !marksPossible && (
     <p className="basis-full text-xs text-slate-300">Pressing-Zonen gibt es nur auf Ganzfeld und Halbfeld. Ein Raster geht auch hier.</p>
@@ -337,6 +350,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
       {patternSelect}
       {marksButton}
       {markLabelsButton}
+      {textsButton}
       {marksHint}
     </>
   )
@@ -395,7 +409,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
               type="button"
               aria-expanded={settingsOpen}
               aria-label="Einstellungen der 3D-Figuren"
-              title="Licht, Größe, Nummern, Rasen, Zonen"
+              title="Licht, Größe, Nummern, Rasen, Zonen, Texte"
               className={smallButton(settingsOpen)}
               onClick={() => setSettingsOpen(!settingsOpen)}
             >
@@ -422,13 +436,14 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
             {lightSelect}
             {sizeSelect}
             {numbersButton}
-            <Popover label="Feld" title="Feld: Rasen, Muster, Zonen und Namen" width="w-56">
+            <Popover label="Feld" title="Feld: Rasen, Muster, Zonen, Namen und Texte" width="w-56">
               <div className="flex flex-col gap-1.5">
                 {turfSelect}
                 {patternSelect}
                 <div className="flex gap-1.5">
                   {marksButton}
                   {markLabelsButton}
+                  {textsButton}
                 </div>
                 {marksHint}
               </div>

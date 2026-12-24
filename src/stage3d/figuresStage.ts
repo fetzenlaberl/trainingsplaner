@@ -19,6 +19,7 @@ import { figureLookOf } from '../model/p3'
 import { fieldMarks } from './fieldMarks'
 import { labelVisibility, placeLabels, type LabelBox, type LabelPlace } from './labelPlace'
 import { marksRange } from '../field/pitchMarks'
+import { createSigns, type SignSource } from './signs'
 import { resolveTurf, type TurfChoice, type TurfPattern } from './turf'
 
 /** 'regie': glides between the cameras remembered in the scenes (`scene.p3.cam`). */
@@ -35,6 +36,8 @@ export interface StageOptions {
   /** Grid, pressing marks, funnel … of the pitch and their labels */
   marks?: boolean
   markLabels?: boolean
+  /** Texts, text boxes, crests and pictures */
+  texts?: boolean
 }
 export type Stage3dDrill = Pick<Drill, 'fieldType' | 'pitch' | 'scenes'> & { stepTiming: boolean }
 
@@ -54,6 +57,8 @@ export interface Stage3d {
   durations(): { timeline: number; motion: number }
   /** Number of GPU geometries and textures (to check that nothing piles up) */
   memory(): { geometries: number; textures: number }
+  /** Resolves when all texts and pictures of the drill are drawn (before saving a picture or video) */
+  signsReady(): Promise<void>
   dispose(): void
 }
 
@@ -85,6 +90,8 @@ export interface StageCallbacks {
   onViewChange?: (view: CameraView) => void
   /** The WebGL context was lost; the shell builds a new view. */
   onContextLost?: () => void
+  /** Draws a text, text box, crest or picture (missing = the view leaves them out) */
+  drawSign?: SignSource
 }
 
 /** Loads three.js data, figures and turf pictures (once per page). */
@@ -198,6 +205,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   const figs = new Map<string, P.Figure>()
   const objs = new Map<string, THREE.Group>()
   const ballsM = new Map<string, THREE.Mesh>()
+  const signs = createSigns(scene, callbacks.drawSign, detail === 'low' ? 1024 : 2048, () => schedule())
   const X = (x: number) => x - field.ox
   const Z = (y: number) => y - field.oy
 
@@ -504,6 +512,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       }
     }
     turnLabels()
+    signs.place(t * 1000, drill.stepTiming, drill.pitch?.orientation, field.ox, field.oy, cam, opt.texts !== false)
     for (const [id, o] of objs) {
       const i = items.get(id)
       o.visible = !!i
@@ -757,6 +766,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
         zoneScene = -1
       }
       sync()
+      if (next.scenes !== old?.scenes) signs.setScenes(next.scenes)
       rebuild()
       if (fieldChanged && view !== 'ball' && view !== 'frei') goTo(view, false)
       schedule()
@@ -807,6 +817,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       const T = TL?.T ?? [0]
       return { timeline: T[T.length - 1] * 1000, motion: (TL?.end ?? 0) * 1000 }
     },
+    signsReady: () => signs.ready(),
     memory() {
       return { geometries: R.info.memory.geometries, textures: R.info.memory.textures }
     },
@@ -822,6 +833,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       figs.clear()
       objs.clear()
       ballsM.clear()
+      signs.dispose()
       disposeTree(scene)
       scene.environment?.dispose()
       scene.environment = null

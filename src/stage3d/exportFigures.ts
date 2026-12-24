@@ -9,6 +9,7 @@ import { fileNameFromTitle } from '../model/serialize'
 import { pickMimeType, VIDEO_FPS, extensionFor } from '../video/plan'
 import type { VideoProgress } from '../video/exportVideo'
 import { FIGURE_VIDEO_BITRATE, FIGURE_VIDEO_HEIGHT, FIGURE_VIDEO_WIDTH, figureFrameTimes, pictureSize } from './framePlan'
+import type { SignSource } from './signs'
 import type { CameraPose, CameraView, Stage3d, Stage3dDrill, StageOptions } from './figuresStage'
 
 export interface FigureExportInput {
@@ -19,6 +20,8 @@ export interface FigureExportInput {
   pose: CameraPose | null
   /** Playback speed (the video runs at this speed, like the flat video) */
   speed: number
+  /** Draws the texts and pictures of the drill */
+  drawSign?: SignSource
 }
 
 /** Thrown when a picture or video cannot be created; the message is shown to the user. */
@@ -34,12 +37,13 @@ async function offscreenStage(input: FigureExportInput, width: number, height: n
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const stage = mod.createStage3d(canvas, {}, 'export')
+  const stage = mod.createStage3d(canvas, { drawSign: input.drawSign }, 'export')
   stage.setOptions(input.settings)
   stage.resize(width, height)
   stage.setDrill(input.drill)
   if (input.camera === 'frei' && input.pose) stage.setCameraPose(input.pose)
   else stage.setView(input.camera === 'frei' ? 'seite' : input.camera, false)
+  await stage.signsReady()
   return { stage, canvas }
 }
 
