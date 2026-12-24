@@ -787,23 +787,23 @@ export function footballFitness(name: string): Drill {
   }
   for (const x of [4, 10, 17, 24, 31, 37]) addItem(b, 'figure', x, 33, { color: RED, pose: x === 24 ? 'stand' : 'run', size: 0.8 })
   // 1: 80 % to the top, walk back
-  colored(b, 'run', [3.5, 31], [3.5, 2.5], BLACK, null, 'dashed')
-  colored(b, 'run', [5, 2.5], [5, 31], BLUE, null, 'dashed')
+  colored(b, 'run', [3.5, 31.2], [3.5, 2.5], BLACK, 1, 'dashed')
+  colored(b, 'run', [5.4, 2.5], [5.4, 31], BLUE, 2, 'dashed')
   // 2: full sprint to the red line, walk back
-  colored(b, 'run', [9.5, 31], [9.5, 20.5], RED, null, 'dashed')
-  colored(b, 'run', [11, 20.5], [11, 31], BLUE, null, 'dashed')
+  colored(b, 'run', [9.5, 31.2], [9.5, 20.5], RED, 1, 'dashed')
+  colored(b, 'run', [11.4, 20.5], [11.4, 31], BLUE, 2, 'dashed')
   // 3: 80 % to the green line and back
-  colored(b, 'run', [16.5, 31], [16.5, 10.5], BLACK, null, 'dashed')
-  colored(b, 'run', [18, 10.5], [18, 31], BLACK, null, 'dashed')
+  colored(b, 'run', [16.5, 31.2], [16.5, 10.5], BLACK, 1, 'dashed')
+  colored(b, 'run', [18.4, 10.5], [18.4, 31], BLACK, 2, 'dashed')
   // 4: jogging forth and back
-  colored(b, 'run', [23.5, 31], [23.5, 2.5], GREY, null, 'dashed')
-  colored(b, 'run', [25, 2.5], [25, 31], GREY, null, 'dashed')
+  colored(b, 'run', [23.5, 31.2], [23.5, 2.5], GREY, 1, 'dashed')
+  colored(b, 'run', [25.4, 2.5], [25.4, 31], GREY, 2, 'dashed')
   // 5: full sprint to the green line and back
-  colored(b, 'run', [30.5, 31], [30.5, 10.5], RED, null, 'dashed')
-  colored(b, 'run', [32, 10.5], [32, 31], RED, null, 'dashed')
+  colored(b, 'run', [30.5, 31.2], [30.5, 10.5], RED, 1, 'dashed')
+  colored(b, 'run', [32.4, 10.5], [32.4, 31], RED, 2, 'dashed')
   // 6: 80 % to the top, walk back
-  colored(b, 'run', [36.5, 31], [36.5, 2.5], BLACK, null, 'dashed')
-  colored(b, 'run', [38, 2.5], [38, 31], BLUE, null, 'dashed')
+  colored(b, 'run', [36.5, 31.2], [36.5, 2.5], BLACK, 1, 'dashed')
+  colored(b, 'run', [38.4, 2.5], [38.4, 31], BLUE, 2, 'dashed')
   oval(b, [10, 32], 4.5, 2.6)
   oval(b, [31, 32], 4.5, 2.6)
   oval(b, [31, 10], 4.5, 2.6)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EXTRA_TEMPLATES, extraTemplateDrill } from '../model/extraTemplates'
 import { FANGO_TEMPLATES, fangoTemplateDrill } from '../model/fangoTemplates'
+import { FIGURE_3D_TYPES } from '../model/p3'
 import type { Item, ItemType, Line, Scene } from '../model/types'
 import { buildMotion } from '../stage3d/motion'
 import { frameAt, totalDuration } from './interpolate'
@@ -101,6 +102,20 @@ describe('playing the steps of a single scene', () => {
     }
   })
 
+  it('moves every kind of person along a run, a round player first', () => {
+    const after = (items: Item[], lines = [line('1', 'run', 1, [10, 10], [30, 10])]) => playScenes([{ ...scene(lines), items }], true).at(-1)!.items
+    for (const type of ['figure', 'coach', 'referee', 'assistant', 'refereeFigure', 'assistantFigure'] as ItemType[]) {
+      expect(after([item('p', type, 11, 10)])[0]).toMatchObject({ x: 30, y: 10 })
+    }
+    // the coach is nearer, but the player runs
+    expect(after([item('c', 'coach', 10, 10), item('p', 'player', 11.5, 10)])).toMatchObject([{ x: 10 }, { x: 30 }])
+    // two arrows at one player do not pull the coach along
+    const two = [line('1', 'run', null, [10, 10], [30, 10]), line('2', 'run', null, [10, 10], [10, 40])]
+    expect(after([item('c', 'coach', 9, 10), item('p', 'player', 10, 10)], two)).toMatchObject([{ x: 9, y: 10 }, { x: 30, y: 10 }])
+    // material stays
+    for (const type of ['dummy', 'figureDummy', 'cone', 'goal'] as ItemType[]) expect(after([item('m', type, 10, 10)])[0]).toMatchObject({ x: 10, y: 10 })
+  })
+
   it('changes nothing for other drills', () => {
     const two = [scene(chain()), scene([])]
     expect(playScenes(two, true)).toBe(two)
@@ -138,7 +153,7 @@ describe('playing the steps of a single scene', () => {
           if (l.step !== step) continue
           const end = l.points[l.points.length - 1]
           for (const type of MOVERS[l.type]) {
-            const arrives = made[i + 1].items.some((q, k) => q.type === type && Math.hypot(q.x - end.x, q.y - end.y) < 0.01 && Math.hypot(q.x - made[i].items[k].x, q.y - made[i].items[k].y) > 0.05)
+            const arrives = made[i + 1].items.some((q, k) => (type === 'player' ? FIGURE_3D_TYPES.has(q.type) : q.type === type) && Math.hypot(q.x - end.x, q.y - end.y) < 0.01 && Math.hypot(q.x - made[i].items[k].x, q.y - made[i].items[k].y) > 0.05)
             if (!arrives) gaps.push(`${name}: step ${step} ${l.type} without ${type}`)
           }
         }

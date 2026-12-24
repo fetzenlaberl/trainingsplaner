@@ -76,8 +76,11 @@ export function faceWeight(p: number, share = TURN_SHARE): number {
   return Math.min(1, p / share, (1 - p) / share)
 }
 
+/** People drawn with a direction (the others look the same from every side). */
+const FACING_TYPES: ReadonlySet<Item['type']> = new Set(['player', 'figure', 'refereeFigure', 'assistantFigure'])
+
 export function shouldFace(item: Item, target: Item): boolean {
-  return item.type === 'player' && distance(item, target) >= MIN_FACE_DISTANCE
+  return FACING_TYPES.has(item.type) && distance(item, target) >= MIN_FACE_DISTANCE
 }
 
 /** Running direction (degrees, 0–360) from one point to the next; null if they are the same. */

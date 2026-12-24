@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-24p',
+    title: 'Laufwege für Trainer und Schiedsrichter',
+    items: [
+      '🏃 Laufwege und Dribblings bewegen jetzt auch Trainer, Schiedsrichter, Assistenten und Spielerfiguren. Steht ein runder Spieler am Pfeil, läuft weiterhin er.',
+      '⚽ Das „Fußballspezifische Konditionstraining“ in den Vorlagen spielt jetzt ab: erst der Lauf, dann zurück.',
+    ],
+  },
+  {
     id: '2026-12-24o',
     title: 'Auch Pfeile ohne Nummern abspielen',
     items: [

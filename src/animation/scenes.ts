@@ -4,7 +4,7 @@ import type { Item, ItemType, Line, LineType, Point, Scene } from '../model/type
 /** An item counts as standing at a line's start (or end) within this distance (meters). */
 export const ATTACH_DISTANCE = 2
 
-/** Which item types move along which line type when a new scene is created. */
+/** Which item types move along which line type when a new scene is created ('player' = any person, see nearestPerson). */
 export const MOVERS: Record<LineType, ItemType[]> = {
   pass: ['ball'],
   shot: ['ball'],
@@ -15,6 +15,19 @@ export const MOVERS: Record<LineType, ItemType[]> = {
   // Freehand strokes are drawings and move nothing either.
   free: [],
   freeArrow: [],
+}
+
+/** People who run along an arrow when no round player stands at its start. */
+const OTHER_PEOPLE: readonly ItemType[] = ['figure', 'coach', 'referee', 'assistant', 'refereeFigure', 'assistantFigure']
+
+/**
+ * The person at the start of a run or dribble: a round player comes first (also when he already
+ * runs along another arrow), so a coach beside him stays where he is.
+ */
+function nearestPerson(items: Item[], point: Point, taken: Set<string>): Item | undefined {
+  if (nearestItem(items, 'player', point, new Set())) return nearestItem(items, 'player', point, taken)
+  const others = OTHER_PEOPLE.flatMap((type) => nearestItem(items, type, point, taken) ?? [])
+  return others.sort((a, b) => distance(a, point) - distance(b, point))[0]
 }
 
 function nearestItem(items: Item[], type: ItemType, point: Point, exclude: Set<string>, reach = ATTACH_DISTANCE) {
@@ -48,7 +61,8 @@ export function nextSceneFrom(scene: Scene, dribbleReach = ATTACH_DISTANCE): Sce
   const targets = new Map<string, Point>()
   for (const line of scene.lines) {
     for (const type of MOVERS[line.type]) {
-      const item = nearestItem(scene.items, type, line.points[0], new Set(targets.keys()), line.type === 'dribble' && line.step !== null && type === 'ball' ? dribbleReach : ATTACH_DISTANCE)
+      const taken = new Set(targets.keys())
+      const item = type === 'player' ? nearestPerson(scene.items, line.points[0], taken) : nearestItem(scene.items, type, line.points[0], taken, line.type === 'dribble' && line.step !== null ? dribbleReach : ATTACH_DISTANCE)
       if (item) targets.set(item.id, line.points[line.points.length - 1])
     }
   }
