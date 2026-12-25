@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysBetween, developmentRows, sinceText, sortDevelopment } from './development'
+import { daysBetween, developmentRows, sinceText, sortDevelopment, teamObservations } from './development'
 import type { Team, TeamPlayer } from './team'
 
 const player = (id: string, name: string, profile?: TeamPlayer['profile']): TeamPlayer => ({ id, name, number: id, position: null, starter: true, ...(profile ? { profile } : {}) })
@@ -36,6 +36,22 @@ describe('development overview', () => {
     expect(lena).toMatchObject({ daysSince: 8, stale: false, average: 3.5, openGoals: 2, overdueGoals: 1, reachedGoals: 1 })
     expect(ali).toMatchObject({ daysSince: null, stale: true, average: null, openGoals: 0 })
     expect(tom).toMatchObject({ daysSince: 85, stale: true, average: 5 })
+  })
+
+  it('shows the latest observation and lists those of the squad', () => {
+    const noted = (list: [string, string][]) => ({ strengths: '', weaknesses: '', goals: [], ratings: [], observations: list.map(([date, text], i) => ({ id: `${i}`, date, text })) })
+    const squad: Team = {
+      ...team,
+      players: [player('1', 'Lena', noted([['2026-12-01', 'Kopfball'], ['2026-08-01', 'Tempo']])), player('2', 'Ali'), player('3', 'Tom', noted([['2026-12-05', 'Laut'], ['2026-12-08', ' '], ['2026-05-01', 'Alt']]))],
+    }
+    const rows = developmentRows(squad, '2026-12-09')
+    expect(rows.map((r) => [r.lastNote?.text, r.noteDays])).toEqual([['Kopfball', 8], [undefined, null], ['Laut', 4]])
+    expect(sortDevelopment(rows, 'notes').map((r) => r.player.name)).toEqual(['Ali', 'Lena', 'Tom'])
+    const texts = (playerId: string | null, range: 'month' | 'season' | 'all') => teamObservations(squad, { playerId, range }, '2026-12-09').map((x) => x.observation.text)
+    expect(texts(null, 'month')).toEqual(['Laut', 'Kopfball'])
+    expect(texts(null, 'season')).toEqual(['Laut', 'Kopfball', 'Tempo'])
+    expect(texts(null, 'all')).toEqual(['Laut', 'Kopfball', 'Tempo', 'Alt'])
+    expect(texts('1', 'all')).toEqual(['Kopfball', 'Tempo'])
   })
 
   it('sorts', () => {

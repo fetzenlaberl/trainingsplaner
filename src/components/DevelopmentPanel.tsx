@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { downloadBlob } from '../export/download'
 import { canShareFiles, pdfFile, shareFile } from '../export/share'
 import { todayIso } from '../store/drillHelpers'
-import { DEVELOPMENT_SORTS, developmentRows, sinceText, sortDevelopment, STALE_DAYS, type DevelopmentSort } from '../teams/development'
+import { DEVELOPMENT_SORTS, developmentRows, sinceText, sortDevelopment, STALE_DAYS, type DevelopmentSort, type ObservationFilter } from '../teams/development'
 import { RATING_AREAS } from '../teams/playerProfile'
 import { playerLabel, setPlayerProfile, type Team, type TeamPlayer } from '../teams/team'
+import { ObservationsDialog } from './ObservationsDialog'
 import { PlayerProfileDialog } from './PlayerProfileDialog'
 import { ShareReady } from './ShareReady'
 import { buttonClass, inputClass } from './ui'
@@ -32,6 +33,9 @@ export function DevelopmentPanel({ team, onChange }: { team: Team; onChange: (ch
   /** Off every time the page opens: the sheet often goes to parents */
   const [withNotes, setWithNotes] = useState(false)
   const hasNotes = team.players.some((p) => p.profile?.observations?.length)
+  /** "Alle Beobachtungen"; hidden while a profile is open, so closing that leads back to the list */
+  const [listOpen, setListOpen] = useState(false)
+  const [filter, setFilter] = useState<ObservationFilter>({ playerId: null, range: 'season' })
   const [ready, setReady] = useState<{ file: File; title: string } | null>(null)
   const rows = sortDevelopment(developmentRows(team, today), sort)
   const due = rows.filter((r) => r.stale).length
@@ -89,10 +93,15 @@ export function DevelopmentPanel({ team, onChange }: { team: Team; onChange: (ch
         </select>
       </div>
       {hasNotes && (
-        <label className="flex min-h-10 items-center gap-2 text-sm text-slate-200" title="Die Beobachtungen aus dem Spielerprofil mit in den Entwicklungsbogen drucken">
-          <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} />
-          📝 Beobachtungen ins PDF
-        </label>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <button type="button" className={buttonClass} onClick={() => setListOpen(true)} title="Beobachtungen der ganzen Mannschaft, die neueste oben">
+            📝 Alle Beobachtungen
+          </button>
+          <label className="flex min-h-10 items-center gap-2 text-sm text-slate-200" title="Die Beobachtungen aus dem Spielerprofil mit in den Entwicklungsbogen drucken">
+            <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} />
+            Beobachtungen ins PDF
+          </label>
+        </div>
       )}
       {rows.length === 0 && <p className="text-sm text-slate-400">Noch keine Spieler im Kader.</p>}
       <ul className="flex flex-col gap-1.5">
@@ -109,6 +118,13 @@ export function DevelopmentPanel({ team, onChange }: { team: Team; onChange: (ch
                 Eingeschätzt: {sinceText(r.daysSince)}
                 {r.stale && r.daysSince !== null ? ' – wieder fällig' : ''}
               </span>
+              {r.lastNote ? (
+                <span className="line-clamp-2 text-xs break-words text-slate-300">
+                  📝 {sinceText(r.noteDays)}: {r.lastNote.text.trim()}
+                </span>
+              ) : (
+                sort === 'notes' && <span className="text-xs text-slate-400">📝 noch nichts notiert</span>
+              )}
             </button>
             <div className="flex items-center gap-2 text-xs text-slate-400" aria-label="Letzte Einschätzung">
               {RATING_AREAS.map(({ key, name, short }) => (
@@ -152,6 +168,7 @@ export function DevelopmentPanel({ team, onChange }: { team: Team; onChange: (ch
       <p className="text-xs text-slate-500">
         Tipp: alle 4–6 Wochen kurz einschätzen. Die Daten werden mit dem Kader über Google Drive abgeglichen (wenn verbunden) und kommen in die Sicherungsdatei.
       </p>
+      {listOpen && !openPlayer && <ObservationsDialog team={team} today={today} filter={filter} onFilter={setFilter} onOpen={setOpenId} onClose={() => setListOpen(false)} />}
       {openPlayer && (
         <PlayerProfileDialog
           team={team}

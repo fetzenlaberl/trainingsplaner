@@ -23,6 +23,13 @@ describe('search over everything', () => {
     expect(scoreText(['rondo', 'pressing'], 'Torschuss', 'nach Rondo')).toBeNull()
   })
 
+  it('finds players by their observations and shows the one that fits', () => {
+    const observations = [{ id: 'a', date: '2026-12-01', text: 'Stark im Kopfball' }, { id: 'b', date: '2026-12-05', text: 'Sehr leise' }]
+    const teams = [{ ...data.teams[0], players: [{ ...data.teams[0].players[0], profile: { strengths: '', weaknesses: '', goals: [], ratings: [], observations } }] }]
+    expect(searchAll({ ...data, teams }, 'kopfball')).toMatchObject([{ kind: 'player', id: 'p1', subtitle: 'U13 · ZM · 📝 Stark im Kopfball' }])
+    expect(searchAll({ ...data, teams }, 'jurgen')[0].subtitle).toBe('U13 · ZM')
+  })
+
   it('finds drills, sessions, journal, players, matches and series; deleted journal entries not', () => {
     const hits = searchAll(data, 'pressing')
     expect(hits.map((h) => `${h.kind}:${h.id}`).sort()).toEqual(['drill:e1', 'journal:j1', 'match:m1', 'series:r1', 'session:s1'])

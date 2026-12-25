@@ -9,6 +9,7 @@ import { drillSearchText } from '../library/libraryFind'
 import type { DrillSeries } from '../library/series'
 import type { TrainingSession } from '../sessions/session'
 import type { Match } from '../teams/match'
+import { sortedObservations } from '../teams/playerProfile'
 import type { Team } from '../teams/team'
 
 export type HitKind = 'drill' | 'session' | 'journal' | 'player' | 'match' | 'series'
@@ -98,7 +99,12 @@ export function searchAll(data: SearchData, query: string): SearchHit[] {
   }
   for (const t of data.teams) {
     for (const p of t.players) {
-      add({ kind: 'player', id: p.id, teamId: t.id, title: `${p.number ? `${p.number} ` : ''}${p.name || 'Ohne Namen'}`, subtitle: [t.name, p.position].filter(Boolean).join(' · ') }, `${p.name} ${p.number}`, t.name)
+      const notes = sortedObservations(p.profile?.observations).map((o) => o.text)
+      // A word that is only in an observation: show that one.
+      const known = fold(`${p.name} ${p.number} ${t.name}`)
+      const found = notes.find((n) => words.some((w) => !known.includes(w) && fold(n).includes(w)))
+      const subtitle = [t.name, p.position, found && `📝 ${short(found)}`].filter(Boolean).join(' · ')
+      add({ kind: 'player', id: p.id, teamId: t.id, title: `${p.number ? `${p.number} ` : ''}${p.name || 'Ohne Namen'}`, subtitle }, `${p.name} ${p.number}`, `${t.name} ${notes.join(' ')}`)
     }
   }
   const teamName = new Map(data.teams.map((t) => [t.id, t.name]))

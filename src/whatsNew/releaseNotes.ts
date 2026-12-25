@@ -10,6 +10,28 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25t',
+    title: 'Beobachtungen wiederfinden',
+    items: [
+      '📝 Mannschaft → „Entwicklung“ zeigt bei jedem Spieler die letzte Beobachtung. Sortiere nach „Am längsten nichts notiert“, dann übersiehst du niemanden.',
+      '📋 „Alle Beobachtungen“ listet die ganze Mannschaft auf, filterbar nach Spieler und Zeitraum. Antippen öffnet das Profil.',
+      '🔍 Die Suche findet jetzt auch Wörter aus den Beobachtungen.',
+    ],
+  },
+  {
+    id: '2026-12-25s',
+    title: 'Fragebogen Teamentwicklung',
+    items: [
+      '📝 Unter „Teambuilding“ (Handy: „Spiele“ → „📝 Bogen“) füllen die Spieler nacheinander am selben Gerät einen Fragebogen zu Zielen, Werten und Rollen aus, mit Auswertung.',
+      '🔒 Die Antworten bleiben nur auf diesem Gerät: kein Abgleich, nicht in der Datensicherung.',
+    ],
+  },
+  {
+    id: '2026-12-25r',
+    title: 'Training starten am iPad',
+    items: ['⤢ „Training starten“ füllt am iPad wieder den ganzen Bildschirm. Der Knopf „Groß“ beim Übungsbild heißt jetzt „Vollbild“.'],
+  },
+  {
     id: '2026-12-25q',
     title: 'Notizen im Live-Spiel',
     items: [
