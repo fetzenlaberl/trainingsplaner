@@ -97,3 +97,45 @@ export function matchQuickInfo(match: Pick<Match, 'players' | 'events' | 'durati
   }
   return { zero, hints }
 }
+
+/** How many of the latest marks make the "Form" of a player */
+export const FORM_LAST = 5
+const FORM_STEP = 0.3
+
+export interface PlayerForm {
+  /** Average of the latest FORM_LAST marks (one decimal) */
+  average: number
+  /** Number of marks used (1 … FORM_LAST) */
+  count: number
+  /** Latest marks clearly above/below the earlier ones (only with earlier marks) */
+  trend: 'up' | 'down' | null
+}
+
+/** Form from rating points (oldest first): mean of the latest five, trend against everything before. */
+export function playerForm(points: RatingPoint[]): PlayerForm | null {
+  if (points.length === 0) return null
+  const recent = points.slice(-FORM_LAST).map((p) => p.total)
+  const earlier = points.slice(0, -FORM_LAST).map((p) => p.total)
+  const average = mean(recent) ?? 0
+  const before = mean(earlier)
+  let trend: PlayerForm['trend'] = null
+  if (before !== null) {
+    if (average - before >= FORM_STEP) trend = 'up'
+    else if (before - average >= FORM_STEP) trend = 'down'
+  }
+  return { average, count: recent.length, trend }
+}
+
+/** Form of every squad player of one team (player id → form; players without marks are missing). */
+export function squadForm(team: Team, matches: Match[], attendances: Attendance[]): Map<string, PlayerForm> {
+  const mine = matches.filter((m) => m.teamId === team.id)
+  const sessions = attendances.filter((a) => a.teamId === team.id)
+  const result = new Map<string, PlayerForm>()
+  for (const p of team.players) {
+    const form = playerForm(playerRatingPoints(p.id, mine, sessions))
+    if (form) result.set(p.id, form)
+  }
+  return result
+}
+
+export const trendArrow = (t: PlayerForm['trend']) => (t === 'up' ? '↗' : t === 'down' ? '↘' : '')

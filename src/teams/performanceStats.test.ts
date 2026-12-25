@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Attendance } from './attendance'
 import { createMatch } from './match'
 import { withDetailed, withNote, withPart, withScore } from './performance'
-import { matchQuickInfo, playerRatingPoints, ratingSummary } from './performanceStats'
+import { matchQuickInfo, playerForm, playerRatingPoints, ratingSummary } from './performanceStats'
 import { ratingsCsv } from './ratingsExport'
 import { markPairText, playerSeasonRows } from './seasonStats'
 import type { Team, TeamPlayer } from './team'
@@ -54,5 +54,20 @@ describe('performance marks over the season', () => {
       events: [{ id: 'e', kind: 'sub' as const, minute: '40', playerId: 'a', otherId: 'c' }],
     }
     expect(matchQuickInfo(match as never)).toEqual({ zero: ['b'], hints: { a: '40 Min.', b: 'nicht eingewechselt', c: '20 Min.' } })
+  })
+})
+
+describe('playerForm', () => {
+  const pts = (...totals: number[]) => totals.map((total, i) => ({ date: `2026-01-${String(i + 1).padStart(2, '0')}`, kind: 'training' as const, label: 'T', total }))
+  it('has no form without marks', () => {
+    expect(playerForm([])).toBeNull()
+  })
+  it('averages the latest five and has no trend without earlier marks', () => {
+    expect(playerForm(pts(3, 4, 5))).toEqual({ average: 4, count: 3, trend: null })
+  })
+  it('shows a trend against the earlier marks', () => {
+    expect(playerForm(pts(2, 2, 4, 4, 4, 4, 4))?.trend).toBe('up')
+    expect(playerForm(pts(5, 5, 3, 3, 3, 3, 3))?.trend).toBe('down')
+    expect(playerForm(pts(4, 4, 4, 4, 4, 4, 4))?.trend).toBeNull()
   })
 })

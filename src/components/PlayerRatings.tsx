@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Attendance } from '../teams/attendance'
 import { markColor, markText, MAX_MARK } from '../teams/performance'
-import { criteriaAverages, playerRatingPoints, type CriterionAverage, type RatingPoint } from '../teams/performanceStats'
+import { criteriaAverages, playerForm, playerRatingPoints, trendArrow, type CriterionAverage, type RatingPoint } from '../teams/performanceStats'
 import { listAttendance } from '../teams/attendanceDb'
 import type { Match } from '../teams/match'
 import { listMatches } from '../teams/matchDb'
@@ -95,9 +95,16 @@ export function PlayerSeasonLine({ team, playerId, today }: { team: Team; player
 function MarkTrend({ points }: { points: RatingPoint[] }) {
   if (points.length === 0) return null
   const shown = points.slice(-20)
+  const form = playerForm(points)
   return (
     <div className="flex flex-col gap-1 rounded-lg bg-slate-800/60 px-3 py-2">
       <span className="text-xs text-slate-400">Leistungsnoten 0–5 (■ Spiel, □ Training, 🏆 Man of the Match)</span>
+      {form && (
+        <span className="text-sm text-slate-200">
+          Form (Schnitt der letzten {form.count}): <b style={{ color: markColor(form.average) }}>{markText(form.average)}</b>{' '}
+          {form.trend && <span title={form.trend === 'up' ? 'besser als davor' : 'schwächer als davor'}>{trendArrow(form.trend)}</span>}
+        </span>
+      )}
       <div className="mt-3 flex h-12 items-end gap-1" aria-label="Verlauf der Leistungsnoten">
         {shown.map((p, i) => (
           <span
