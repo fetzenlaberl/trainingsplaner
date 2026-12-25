@@ -21,7 +21,7 @@ const CROP_HINTS = {
 }
 
 const PRINT_CROP_HINTS = {
-  ok: 'Gilt für PDF und Übungskarten: nur der Teil des Felds mit der Übung, dafür größer',
+  ok: 'Gilt für PDF, Übungskarten, Einheiten, Reihen und Heimprogramme: nur der Teil des Felds mit der Übung, dafür größer',
   '3d': 'Gilt für PDF und Übungskarten – diese Szene ist in 3D und wird ganz gedruckt',
   full: 'Gilt für PDF und Übungskarten – diese Übung wird ganz gedruckt',
 }

@@ -2,7 +2,7 @@ import { descriptionHeight, drawDrillPage } from '../export/exportDrill'
 import { halfPageLayout, pdfLayout } from '../export/layout'
 import { downloadBlob } from '../export/download'
 import type { DescriptionBlock } from '../model/descriptionBlocks'
-import { renderSceneToCanvas } from '../export/renderDrill'
+import { renderDrillForPrint } from '../export/printDrill'
 import type { LibraryEntry } from '../library/library'
 import { listEntries } from '../library/libraryDb'
 import { drillInfoLine } from '../model/drillInfo'
@@ -163,7 +163,7 @@ export async function sessionPdf(session: TrainingSession, compact = false): Pro
     }
     const entry = row.block.drillId ? byId.get(row.block.drillId) : undefined
     if (!entry) continue
-    const canvas = await renderSceneToCanvas(entry.drill.fieldType, entry.drill.pitch, entry.drill.scenes[0], undefined, entry.drill.images)
+    const canvas = await renderDrillForPrint(entry.drill)
     const description = [
       ...descriptionBlocks(entry.drill.description, entry.drill.sections, drillInfoLine(entry.drill.info)),
       ...(row.block.notes.trim() ? [{ heading: 'Hinweis für diese Einheit', text: row.block.notes.trim() }] : []),

@@ -17,7 +17,7 @@ const PICTURE_MAX_H = 125
  * with the drill's picture and description.
  */
 export async function seriesPdf(series: DrillSeries, entries: LibraryEntry[]): Promise<{ blob: Blob; fileName: string }> {
-  const [{ jsPDF }, { renderSceneToCanvas }, { drawBlocks }] = await Promise.all([import('jspdf'), import('../export/renderDrill'), import('../export/exportDrill')])
+  const [{ jsPDF }, { renderDrillForPrint }, { drawBlocks }] = await Promise.all([import('jspdf'), import('../export/printDrill'), import('../export/exportDrill')])
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const title = series.title.trim() || 'Übungsreihe'
   doc.setProperties({ title })
@@ -103,7 +103,7 @@ export async function seriesPdf(series: DrillSeries, entries: LibraryEntry[]): P
       note.forEach((line, k) => doc.text(line, MARGIN + 4, y + 2 + lineH(10) * (k + 0.8)))
       y += boxH + 4
     } else y += 2
-    const canvas = await renderSceneToCanvas(drill.fieldType, drill.pitch, drill.scenes[0], PICTURE_SCALE, drill.images)
+    const canvas = await renderDrillForPrint(drill, PICTURE_SCALE)
     let pictureW = WIDTH
     let pictureH = (WIDTH * canvas.height) / Math.max(1, canvas.width)
     if (pictureH > PICTURE_MAX_H) {

@@ -18,6 +18,7 @@ import { todayIso } from '../store/drillHelpers'
 import { DrillPicker } from './DrillPicker'
 import { SeriesImportDialog } from './SeriesImportDialog'
 import { parseSeriesFile, SERIES_FILE_EXTENSION, SeriesFileError, seriesToFile, type ParsedSeriesFile } from '../library/seriesFile'
+import { PrintCropCheck } from './PrintCropCheck'
 import { seriesPdf } from '../library/seriesPdf'
 import { downloadBlob } from '../export/download'
 import { shareOrDownload } from '../export/share'
@@ -270,6 +271,7 @@ export function SeriesPanel({
                 + Übung
               </button>
               <span className="flex-1" />
+              <PrintCropCheck />
               <button
                 type="button"
                 className={buttonClass}

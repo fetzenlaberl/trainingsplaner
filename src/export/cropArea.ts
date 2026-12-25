@@ -18,6 +18,11 @@ const MAX_RATIO = 16 / 9
 /** A part that covers more of the field than this is not worth it */
 const MAX_SHARE = 0.75
 
+/** How much larger the part can be drawn to fill the picture of the whole field (at most four times). */
+export function cropZoom(whole: Rect, crop: Rect): number {
+  return Math.min(4, whole.width / crop.width, whole.height / crop.height)
+}
+
 export type Drawn = Pick<Scene, 'items' | 'lines' | 'zones'>
 /** Reach of a text box from its middle (meters at size 1); measuring needs a canvas, so the caller does it */
 export type BoxReach = (item: Item) => number

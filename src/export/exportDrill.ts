@@ -16,6 +16,7 @@ import { currentFootnote, stampFootnote } from '../settings/footnote'
 import { stampCaption } from '../animation/caption'
 import { stampTitleCards, titleCardShownIn } from '../animation/titleCard'
 import { renderDrillToCanvas, renderScenePerspective } from './renderDrill'
+import { cropZoom } from './cropArea'
 import { drillCrop } from './drillCrop'
 import { EXPORT_SCALE } from './layout'
 
@@ -64,8 +65,7 @@ function renderCropped(background: string | null): Promise<HTMLCanvasElement> {
   const crop = drillCrop('picture')
   if (typeof crop === 'string') return renderForExport(background)
   const whole = viewRect(getViewport(fieldType, pitch.area, pitch.surround), pitch.orientation)
-  const zoom = Math.min(4, whole.width / crop.width, whole.height / crop.height)
-  return renderDrillToCanvas(EXPORT_SCALE * zoom, crop)
+  return renderDrillToCanvas(EXPORT_SCALE * cropZoom(whole, crop), crop)
 }
 
 export async function exportPng(cropped = false): Promise<void> {

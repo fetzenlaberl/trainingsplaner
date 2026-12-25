@@ -11,7 +11,7 @@ import { cropArea } from './cropArea'
 type DrillState = ReturnType<typeof useDrillStore.getState>
 
 /** Reach of a text box from its middle, pointer included (meters at size 1). */
-function boxReach(item: Item): number {
+export function boxReach(item: Item): number {
   const { width, height } = textBoxLayout(item.label, item.box)
   const tip = item.box?.tailTip
   return Math.max(Math.hypot(width, height) / 2 + (item.box?.tail ? 2 : 0), tip ? Math.hypot(tip.x, tip.y) : 0)

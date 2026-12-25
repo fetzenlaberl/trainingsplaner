@@ -23,7 +23,7 @@ const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
  * with picture and description, and a tick table per week to fill in at home.
  */
 export async function homeProgramPdf(program: HomeProgram, drills: LibraryEntry[], teamName: string): Promise<{ blob: Blob; fileName: string }> {
-  const [{ jsPDF }, { renderSceneToCanvas }, { drawBlocks }] = await Promise.all([import('jspdf'), import('../export/renderDrill'), import('../export/exportDrill')])
+  const [{ jsPDF }, { renderDrillForPrint }, { drawBlocks }] = await Promise.all([import('jspdf'), import('../export/printDrill'), import('../export/exportDrill')])
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const title = program.title.trim() || 'Heimprogramm'
   doc.setProperties({ title })
@@ -67,7 +67,7 @@ export async function homeProgramPdf(program: HomeProgram, drills: LibraryEntry[
   // The drills: picture on the left, description on the right.
   for (const [i, entry] of drills.entries()) {
     const { drill } = entry
-    const canvas = await renderSceneToCanvas(drill.fieldType, drill.pitch, drill.scenes[0], PICTURE_SCALE, drill.images)
+    const canvas = await renderDrillForPrint(drill, PICTURE_SCALE)
     const pictureH = Math.min(95, (PICTURE_W * canvas.height) / Math.max(1, canvas.width))
     const height = 8 + Math.max(pictureH, 30)
     ensure(height)

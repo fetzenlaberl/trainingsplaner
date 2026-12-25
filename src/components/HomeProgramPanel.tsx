@@ -29,6 +29,7 @@ import { createId, dateText } from '../teams/match'
 import { playerLabel, type Team } from '../teams/team'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 import { MessageDialog } from './MessageDialog'
+import { PrintCropCheck } from './PrintCropCheck'
 import { homeProgramPdf, participantPdf } from '../teams/homeProgramPdf'
 import { participantCsv, participantTable } from '../teams/homeParticipants'
 import { fileNameFromTitle } from '../model/serialize'
@@ -269,6 +270,7 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
         >
           {busy ? 'PDF wird erstellt …' : '📄 PDF für Spieler'}
         </button>
+        <PrintCropCheck />
         <button
           type="button"
           className={buttonClass}

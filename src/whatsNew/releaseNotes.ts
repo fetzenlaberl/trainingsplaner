@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25b',
+    title: 'Ausschnitt auch für Einheit, Reihe und Heimprogramm',
+    items: [
+      '🖨 „🔍 Nur Ausschnitt drucken“ gibt es jetzt auch beim PDF von Einheiten, Übungsreihen und Heimprogrammen. Kleine Übungen werden größer gedruckt, Übungen über das ganze Feld bleiben ganz.',
+    ],
+  },
+  {
     id: '2026-12-25',
     title: 'Nur den Ausschnitt drucken',
     items: [
