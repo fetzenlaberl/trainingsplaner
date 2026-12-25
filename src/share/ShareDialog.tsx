@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { buttonClass, inputClass } from '../components/ui'
 import { currentDrill, useDrillStore } from '../store/drillStore'
+import { OnlineShareSection } from './OnlineShareSection'
 import { QrCode } from './QrCode'
 import { ShareFiles } from './ShareFiles'
 import { prepareForSharing, QR_MAX_LENGTH, shareUrl } from './shareLink'
@@ -90,7 +91,7 @@ export function ShareDialog({ onClose, withFiles = false }: { onClose: () => voi
         </h2>
         <p className="text-sm text-slate-400">
           Die ganze Übung steckt im Link selbst. Sie wird nirgends hochgeladen – wer den Link öffnet, kann sie in seinen
-          Trainingsplaner übernehmen.
+          Trainingsplaner übernehmen. Wer lieber einen kurzen, widerrufbaren Link will, nimmt unten den Kurzlink.
         </p>
         <div className="flex justify-center">
           {fitsQr ? (
@@ -127,6 +128,7 @@ export function ShareDialog({ onClose, withFiles = false }: { onClose: () => voi
             Importierte Bilder, Wappen und das Hintergrundbild kommen nicht mit, weil der Link sonst viel zu lang würde.
           </p>
         )}
+        <OnlineShareSection drill={drill} withoutNames={withoutNames} />
         {message && (
           <p role="status" className="text-sm text-emerald-300">
             {message}

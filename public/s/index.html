@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Short link for a shared drill ("Kurzlink"): own preview in WhatsApp & Co. (title, text, app
+         icon), then on to the app. The content is not in this page: the app fetches it with the token
+         after "#". __SITE__ is replaced with the app address when building (vite.config.ts). -->
+    <title>Übung aus dem Trainingsplaner</title>
+    <meta name="description" content="Eine Übung ansehen und in den eigenen Trainingsplaner übernehmen." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="⚽ Übung aus dem Trainingsplaner" />
+    <meta property="og:description" content="Antippen zum Ansehen – du kannst sie in deinen Trainingsplaner übernehmen." />
+    <meta property="og:image" content="__SITE__icon-512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:url" content="__SITE__s/" />
+    <meta name="theme-color" content="#0f172a" />
+    <link rel="icon" href="../favicon.svg" />
+    <style>
+      body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; }
+      a { color: #6ee7b7; }
+    </style>
+    <script>
+      // "#TOKEN" → the app with "#teilen=TOKEN"
+      location.replace('../#teilen=' + encodeURIComponent(location.hash.replace(/^#/, '')))
+    </script>
+  </head>
+  <body>
+    <p>Übung wird geöffnet … <a href="../">Zur App</a></p>
+  </body>
+</html>
