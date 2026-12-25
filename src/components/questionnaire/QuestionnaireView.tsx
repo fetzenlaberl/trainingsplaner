@@ -6,17 +6,20 @@ import { emptyAnswer, upsertAnswer, type Answer, type FormData } from '../../que
 import { loadForm, saveForm } from '../../questionnaire/questionnaireStorage'
 import { buttonClass, dangerButtonClass, toggleButtonClass } from '../ui'
 import { AnswerForm } from './AnswerForm'
+import { BackupPanel } from './BackupPanel'
+import { SeasonPanel } from './SeasonPanel'
 import { SociogramPanel } from './SociogramPanel'
 import { ManifestPanel } from './ManifestPanel'
 import { QuestionnaireResults } from './QuestionnaireResults'
 import { TemplatePanel } from './TemplatePanel'
 
-type Tab = 'fill' | 'answers' | 'results' | 'social' | 'manifest' | 'template'
+type Tab = 'fill' | 'answers' | 'results' | 'social' | 'seasons' | 'manifest' | 'template'
 const TABS: { key: Tab; name: string }[] = [
   { key: 'fill', name: '✍ Ausfüllen' },
   { key: 'answers', name: '📂 Antworten' },
   { key: 'results', name: '📊 Auswertung' },
   { key: 'social', name: '🕸 Soziogramm' },
+  { key: 'seasons', name: '📚 Saisons' },
   { key: 'manifest', name: '📜 Manifest' },
   { key: 'template', name: '⚙ Vorlage' },
 ]
@@ -144,6 +147,12 @@ export function QuestionnaireView() {
           )}
           {tab === 'results' && <QuestionnaireResults form={form} />}
           {tab === 'social' && <SociogramPanel form={form} />}
+          {tab === 'seasons' && (
+            <>
+              <SeasonPanel form={form} onChange={update} />
+              <BackupPanel form={form} onChange={update} />
+            </>
+          )}
           {tab === 'manifest' && <ManifestPanel form={form} onChange={update} />}
           {tab === 'template' && <TemplatePanel form={form} onChange={update} />}
         </div>
