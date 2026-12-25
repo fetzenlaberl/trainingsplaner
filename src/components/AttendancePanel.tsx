@@ -287,7 +287,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
       )}
     </section>
     {ratingsPanel}
-    {splitting && <TeamSplitSheet sessionId={session.id} team={team} players={presentPlayers} onClose={() => setSplitting(false)} />}
+    {splitting && <TeamSplitSheet session={session} team={team} players={presentPlayers} onClose={() => setSplitting(false)} />}
     </>
   )
 }

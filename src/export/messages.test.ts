@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { matchMessage, recentAttendance, sessionMessage, shortDate, whatsappUrl, homeProgramMessage } from './messages'
+import { matchMessage, recentAttendance, sessionMessage, shortDate, teamsMessage, whatsappUrl, homeProgramMessage } from './messages'
 import { createSession } from '../sessions/session'
 import { createMatch } from '../teams/match'
 
@@ -9,6 +9,17 @@ describe('group messages', () => {
   it('writes weekday and day', () => {
     expect(shortDate('2026-12-12')).toBe('Sa 12.12.')
     expect(shortDate('')).toBe('')
+  })
+
+  it('writes the teams of a training with their bib colours', () => {
+    const player = (id: string, name: string, number = '') => ({ id, name, number, position: null, starter: false })
+    const players = [player('a', 'Lena', '7'), player('b', 'Tom'), player('c', '', '5'), player('d', 'Mia')]
+    const split = { mode: 'random' as const, teams: [['b', 'a'], ['c']], out: ['d'] }
+    const text = teamsMessage(split, players, '2026-12-12')
+    expect(text).toContain('👥 Teams · Sa 12.12.\n\n🟡 Gelb (2): Tom, Lena\n\n🔵 Blau (1): ')
+    expect(text).toContain('5')
+    expect(text.endsWith('\n\nSetzt aus: Mia')).toBe(true)
+    expect(teamsMessage({ ...split, out: [] }, players, '')).not.toContain('Setzt aus')
   })
 
   it('writes a match message with the squad, starters first', () => {

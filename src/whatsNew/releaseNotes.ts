@@ -10,6 +10,22 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25n',
+    title: 'Teams herzeigen und verschicken',
+    items: [
+      '👥 „Teams“ gibt es jetzt auch bei „Training starten“: die Einteilung in großer Schrift zum Herzeigen, die Uhr läuft oben weiter. Mit „✎ Ändern“ mischst oder verschiebst du.',
+      '💬 „Nachricht“ macht aus den Teams einen fertigen Text zum Kopieren, Teilen oder für WhatsApp.',
+    ],
+  },
+  {
+    id: '2026-12-25m',
+    title: 'Bibliothek nach Thema, Kurzlink',
+    items: [
+      '🏷 In der Bibliothek filterst du jetzt nach Thema und Spielidee. Beides stellst du an der Karte unter „Thema & Schlagwörter“ ein, die App schlägt etwas vor.',
+      '🔗 „Übung teilen“ kann einen Kurzlink mit Ablaufdatum erstellen, den du jederzeit zurückziehen kannst. Er erscheint, sobald er online eingerichtet ist.',
+    ],
+  },
+  {
     id: '2026-12-25l',
     title: 'Teams einteilen beim Training',
     items: [

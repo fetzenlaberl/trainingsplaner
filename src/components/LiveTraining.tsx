@@ -24,6 +24,11 @@ import { phaseInfo, type TrainingSession } from '../sessions/session'
 import { DrillPlayer } from './DrillPlayer'
 import { LiveSummary } from './LiveSummary'
 import { clearLiveRun, saveLiveRun, storedRun } from '../sessions/liveRunStorage'
+import { playersByNumber } from '../teams/attendance'
+import { listAttendance } from '../teams/attendanceDb'
+import { listTeams } from '../teams/teamDb'
+import type { Team, TeamPlayer } from '../teams/team'
+import { TeamSplitSheet } from './TeamSplitSheet'
 
 const clock = () => Date.now()
 
@@ -53,6 +58,8 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
   const [now, setNow] = useState(clock)
   /** "🔍 Groß": only the picture, for showing it to the team; the clock goes on */
   const [large, setLarge] = useState(false)
+  /** "👥 Teams": the present players, split into teams */
+  const [splitting, setSplitting] = useState<{ team: Team; players: TeamPlayer[] } | null>(null)
   const signalled = useRef<string | null>(null)
 
   useEffect(() => {
@@ -92,6 +99,22 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
   function end() {
     if (!window.confirm('Training beenden? Danach siehst du, wie lange die Blöcke wirklich gedauert haben.')) return
     setRun((r) => finishRun(r, clock()))
+  }
+
+  /** Opens the teams; without anybody marked as present it offers the way to the attendance. */
+  async function openTeams() {
+    try {
+      const [teams, attendances] = await Promise.all([listTeams(), listAttendance()])
+      const attendance = attendances.find((a) => a.id === session.id)
+      const team = teams.find((t) => t.id === attendance?.teamId)
+      const players = team ? playersByNumber(team.players).filter((p) => attendance?.statuses[p.id] === 'present') : []
+      if (team && players.length >= 2) setSplitting({ team, players })
+      else if (teams.length === 0) window.alert('Zum Einteilen braucht die App deine Mannschaft: Lege sie zuerst unter „Mannschaft“ mit ihren Spielern an.')
+      else if (window.confirm('Trage zuerst in der Anwesenheit ein, wer da ist (mindestens zwei Spieler). Jetzt dorthin? Die Uhr läuft weiter.')) onClose({ toAttendance: true })
+    } catch (err) {
+      console.error(err)
+      window.alert('Die Anwesenheit konnte nicht geladen werden.')
+    }
   }
 
   function leave(result?: LiveResult) {
@@ -186,9 +209,16 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
               +1
             </button>
           </div>
-          <button type="button" className={`${big} flex-none bg-sky-700`} disabled={!next} onClick={() => act((r, t) => goToBlock(r, r.index + 1, t))}>
-            {next ? `⏭ Nächster Block` : 'Letzter Block'}
-          </button>
+          <div className="flex gap-2">
+            <button type="button" className={`${big} flex-[2] bg-sky-700`} disabled={!next} onClick={() => act((r, t) => goToBlock(r, r.index + 1, t))}>
+              {next ? `⏭ Nächster Block` : 'Letzter Block'}
+            </button>
+            {canRecord && (
+              <button type="button" className={`${big} bg-slate-800`} onClick={() => void openTeams()} title="Alle, die da sind, in Teams einteilen und herzeigen – die Uhr läuft weiter">
+                👥 Teams
+              </button>
+            )}
+          </div>
           {next && (
             <div className="text-sm text-slate-400">
               Danach: <span className="text-slate-200">{next.title || 'Block'}</span> · {next.durationMin} Min
@@ -224,6 +254,15 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
           )}
         </div>
       </div>
+      {splitting && (
+        <TeamSplitSheet
+          session={session}
+          team={splitting.team}
+          players={splitting.players}
+          clock={<span className={`font-mono text-lg font-bold tabular-nums ${over ? 'text-red-400' : running ? 'text-emerald-300' : 'text-slate-300'}`}>{countdownText(remaining)}</span>}
+          onClose={() => setSplitting(null)}
+        />
+      )}
     </div>
   )
 }

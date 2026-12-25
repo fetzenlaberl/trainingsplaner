@@ -8,10 +8,10 @@ export const TEAM_COUNTS = [2, 3, 4] as const
 
 /** Bib colours of the teams, in order */
 export const SPLIT_TEAMS = [
-  { name: 'Gelb', color: '#facc15', text: '#0f172a' },
-  { name: 'Blau', color: '#2563eb', text: '#ffffff' },
-  { name: 'Rot', color: '#dc2626', text: '#ffffff' },
-  { name: 'Grün', color: '#15803d', text: '#ffffff' },
+  { name: 'Gelb', dot: '🟡', color: '#facc15', text: '#0f172a' },
+  { name: 'Blau', dot: '🔵', color: '#2563eb', text: '#ffffff' },
+  { name: 'Rot', dot: '🔴', color: '#dc2626', text: '#ffffff' },
+  { name: 'Grün', dot: '🟢', color: '#15803d', text: '#ffffff' },
 ] as const
 
 export interface TeamSplit {

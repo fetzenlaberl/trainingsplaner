@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { teamsMessage } from '../export/messages'
 import { useFocusTrap } from '../hooks/useFocusTrap'
+import type { TrainingSession } from '../sessions/session'
 import { fitSplit, movePlayer, SPLIT_TEAMS, splitTeams, TEAM_COUNTS, type SplitMode, type TeamSplit } from '../sessions/teamSplit'
 import { saveSplit, storedSplit } from '../sessions/teamSplitStorage'
 import { listAttendance } from '../teams/attendanceDb'
 import { listMatches } from '../teams/matchDb'
 import { squadForm } from '../teams/performanceStats'
 import type { Team, TeamPlayer } from '../teams/team'
+import { MessageDialog } from './MessageDialog'
 
 const MODES: { key: SplitMode; name: string }[] = [
   { key: 'balanced', name: '⚖ Ausgeglichen' },
@@ -25,15 +28,20 @@ async function loadMarks(team: Team): Promise<Map<string, number>> {
 
 /**
  * "👥 Teams": full-screen sheet with the present players in 2–4 teams. Made to be shown around,
- * so marks never appear here.
+ * so marks never appear here. `clock`: the countdown of the running training – then the sheet
+ * starts with only the names in large letters ("🔍 Groß").
  */
-export function TeamSplitSheet({ sessionId, team, players, onClose }: { sessionId: string; team: Team; players: TeamPlayer[]; onClose: () => void }) {
+export function TeamSplitSheet({ session, team, players, clock, onClose }: { session: Pick<TrainingSession, 'id' | 'date'>; team: Team; players: TeamPlayer[]; clock?: ReactNode; onClose: () => void }) {
+  const sessionId = session.id
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   const marks = useRef<Map<string, number>>(new Map())
   const [split, setSplit] = useState<TeamSplit | null>(null)
   /** Player tapped to be moved */
   const [picked, setPicked] = useState<string | null>(null)
+  /** Only the teams, in large letters */
+  const [large, setLarge] = useState(clock !== undefined)
+  const [messageOpen, setMessageOpen] = useState(false)
   const byId = new Map(players.map((p) => [p.id, p]))
 
   // Once when it opens: the stored teams, or new ones.
@@ -74,6 +82,12 @@ export function TeamSplitSheet({ sessionId, team, players, onClose }: { sessionI
   const playerButton = (id: string) => {
     const p = byId.get(id)
     if (!p) return null
+    if (large)
+      return (
+        <li key={id} className="px-2 py-0.5 text-xl leading-tight font-semibold break-words hyphens-auto sm:text-3xl">
+          {p.name || (p.number ? `Nr. ${p.number}` : 'Ohne Namen')}
+        </li>
+      )
     return (
       <li key={id}>
         <button
@@ -97,15 +111,28 @@ export function TeamSplitSheet({ sessionId, team, players, onClose }: { sessionI
       aria-label="Teams einteilen"
       tabIndex={-1}
       className="fixed inset-0 z-[60] flex flex-col bg-slate-950 text-slate-100 outline-none"
-      onKeyDown={(e) => e.key === 'Escape' && (picked ? setPicked(null) : onClose())}
+      onKeyDown={(e) => e.key === 'Escape' && !messageOpen && (picked ? setPicked(null) : onClose())}
     >
       <header className="flex items-center gap-2 border-b border-slate-800 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-semibold">👥 Teams einteilen</h2>
+          <h2 className="truncate text-base font-semibold">👥 {large ? 'Teams' : 'Teams einteilen'}</h2>
           <p className="truncate text-xs text-slate-400">
             {team.name} · {active} Spieler{split && split.out.length > 0 ? ` · ${split.out.length} ${split.out.length === 1 ? 'setzt' : 'setzen'} aus` : ''}
           </p>
         </div>
+        {clock}
+        <button
+          type="button"
+          className="min-h-11 rounded-lg bg-slate-800 px-3 text-sm font-semibold"
+          disabled={!split}
+          onClick={() => {
+            setLarge(!large)
+            setPicked(null)
+          }}
+          title={large ? 'Neu mischen, verschieben oder als Nachricht senden' : 'Nur die Teams in großer Schrift, zum Herzeigen'}
+        >
+          {large ? '✎ Ändern' : '🔍 Groß'}
+        </button>
         <button type="button" className="min-h-11 rounded-lg bg-emerald-600 px-4 font-semibold" onClick={onClose}>
           Fertig
         </button>
@@ -115,7 +142,7 @@ export function TeamSplitSheet({ sessionId, team, players, onClose }: { sessionI
         <>
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
             <div className="mx-auto flex max-w-5xl flex-col gap-3">
-              <div className="flex flex-wrap gap-2">
+              <div className={`${large ? 'hidden' : 'flex'} flex-wrap gap-2`}>
                 <div role="group" aria-label="Anzahl der Teams" className="flex gap-1">
                   {TEAM_COUNTS.map((n) => (
                     <button key={n} type="button" aria-pressed={split.teams.length === n} disabled={active < n} className={choice(split.teams.length === n)} onClick={() => split.teams.length !== n && mix(split, n, split.mode)}>
@@ -133,6 +160,9 @@ export function TeamSplitSheet({ sessionId, team, players, onClose }: { sessionI
                 </div>
                 <button type="button" disabled={active < split.teams.length} className="min-h-11 rounded-lg bg-sky-700 px-4 font-semibold text-white disabled:opacity-40" onClick={() => mix(split, split.teams.length, split.mode)}>
                   🔀 Neu mischen
+                </button>
+                <button type="button" className="min-h-11 rounded-lg bg-slate-800 px-4 font-semibold" onClick={() => setMessageOpen(true)} title="Die Teams als Nachricht kopieren, teilen oder in WhatsApp öffnen">
+                  💬 Nachricht
                 </button>
               </div>
 
@@ -154,7 +184,7 @@ export function TeamSplitSheet({ sessionId, team, players, onClose }: { sessionI
                   <ul className="grid grid-cols-2 gap-1">{split.out.map(playerButton)}</ul>
                 </section>
               )}
-              <p className="text-xs text-slate-400">Spieler antippen, um ihn in ein anderes Team zu verschieben oder aussetzen zu lassen. „Ausgeglichen“ verteilt Torhüter und Positionen und achtet auf ähnlich starke Teams.</p>
+              <p className={`${large ? 'hidden' : ''} text-xs text-slate-400`}>Spieler antippen, um ihn in ein anderes Team zu verschieben oder aussetzen zu lassen. „Ausgeglichen“ verteilt Torhüter und Positionen und achtet auf ähnlich starke Teams.</p>
             </div>
           </div>
 
@@ -178,6 +208,7 @@ export function TeamSplitSheet({ sessionId, team, players, onClose }: { sessionI
               </div>
             </div>
           )}
+          {messageOpen && <MessageDialog title="Teams als Nachricht" initial={teamsMessage(split, players, session.date)} onClose={() => setMessageOpen(false)} />}
         </>
       )}
     </div>

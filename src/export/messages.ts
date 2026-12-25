@@ -1,9 +1,11 @@
 // Ready-made messages for the team group (WhatsApp, Signal, mail …): date, time, place, who plays.
 import { SESSION_KINDS } from '../sessions/week'
 import { createSession, type TrainingSession } from '../sessions/session'
+import { SPLIT_TEAMS, type TeamSplit } from '../sessions/teamSplit'
 import type { Attendance } from '../teams/attendance'
 import { shortDay, type HomeProgram } from '../teams/homeProgram'
 import { matchPlayerLabel, meetingText, type Match } from '../teams/match'
+import { playerLabel, type TeamPlayer } from '../teams/team'
 
 const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
 
@@ -39,6 +41,22 @@ export function matchMessage(match: Match, teamName: string, motm = false): stri
     match.place?.trim() ? `📍 ${match.place.trim()}` : '',
     names.length ? `\nDabei (${names.length}): ${names.join(', ')}` : '',
     motm && motmPlayerName(match) ? `\n🏆 Man of the Match: ${motmPlayerName(match)}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+
+/** Message with the teams of a training: one line per bib colour (names only, no marks). */
+export function teamsMessage(split: TeamSplit, players: TeamPlayer[], date: string): string {
+  const names = (ids: string[]) =>
+    ids
+      .flatMap((id) => players.find((p) => p.id === id) ?? [])
+      .map((p) => p.name.trim() || playerLabel(p) || 'Ohne Namen')
+      .join(', ')
+  return [
+    ['👥 Teams', shortDate(date)].filter(Boolean).join(' · '),
+    ...split.teams.map((ids, i) => `\n${SPLIT_TEAMS[i].dot} ${SPLIT_TEAMS[i].name} (${ids.length}): ${names(ids)}`),
+    split.out.length ? `\nSetzt aus: ${names(split.out)}` : '',
   ]
     .filter(Boolean)
     .join('\n')
