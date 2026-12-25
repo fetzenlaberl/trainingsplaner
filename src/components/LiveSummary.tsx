@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { withFeedback, type LibraryEntry } from '../library/library'
 import { putEntries } from '../library/libraryDb'
+import { createJournalEntry } from '../journal/journal'
+import { putJournalEntry } from '../journal/journalDb'
+import { notesForJournal, noteTime, type LiveNote } from '../sessions/liveNotes'
 import type { RunSummary } from '../sessions/liveTraining'
 import type { TrainingSession } from '../sessions/session'
 import { todayIso } from '../store/drillHelpers'
@@ -19,6 +22,10 @@ interface Props {
   summary: RunSummary
   entries: LibraryEntry[]
   canRecord: boolean
+  /** Written during the training */
+  notes: LiveNote[]
+  /** The notes are in the journal now */
+  onNotesStored: () => void
   onBack: () => void
   onDone: (result?: LiveResult) => void
 }
@@ -30,15 +37,16 @@ const diffText = (planned: number, actual: number | null) => {
 }
 
 /** After "Beenden": planned and actual minutes per block, then into the attendance. */
-export function LiveSummary({ session, summary, entries, canRecord, onBack, onDone }: Props) {
+export function LiveSummary({ session, summary, entries, canRecord, notes, onNotesStored, onBack, onDone }: Props) {
   const big = 'min-h-12 rounded-xl px-4 text-base font-semibold active:scale-95'
   const [feedback, setFeedback] = useState<Record<string, Feedback>>({})
   const [saving, setSaving] = useState(false)
+  const [toJournal, setToJournal] = useState(true)
   // Each library drill of the session once, in the order of the blocks.
   const drills = [...new Set(session.blocks.flatMap((b) => (b.drillId ? [b.drillId] : [])))].flatMap((id) => entries.filter((e) => e.id === id))
   const change = (id: string, part: Partial<Feedback>) => setFeedback((f) => ({ ...f, [id]: { ...(f[id] ?? { rating: null, note: '' }), ...part } }))
 
-  /** Writes stars and notes into the library, then closes. */
+  /** Writes stars and experience into the library and the notes into the journal, then closes. */
   function finish(result?: LiveResult) {
     const label = dateText(session.date || todayIso())
     const now = clock()
@@ -47,14 +55,22 @@ export function LiveSummary({ session, summary, entries, canRecord, onBack, onDo
       const next = f ? withFeedback(e, f.rating, f.note, label, now) : e
       return next === e ? [] : [next]
     })
-    if (changed.length === 0) return onDone(result)
+    const keep = toJournal && notes.length > 0
+    if (changed.length === 0 && !keep) return onDone(result)
     setSaving(true)
-    putEntries(changed).then(
+    const store = async () => {
+      if (changed.length > 0) await putEntries(changed)
+      if (keep) {
+        await putJournalEntry(createJournalEntry(now, notesForJournal(notes, session, todayIso())))
+        onNotesStored()
+      }
+    }
+    store().then(
       () => onDone(result),
       (err) => {
         console.error(err)
         setSaving(false)
-        window.alert('Die Bewertung konnte nicht gespeichert werden.')
+        window.alert(keep ? 'Bewertung oder Notizen konnten nicht gespeichert werden. Bitte noch einmal versuchen.' : 'Die Bewertung konnte nicht gespeichert werden.')
       },
     )
   }
@@ -92,6 +108,27 @@ export function LiveSummary({ session, summary, entries, canRecord, onBack, onDo
           </tr>
         </tbody>
       </table>
+
+      {notes.length > 0 && (
+        <section className="flex flex-col gap-2 rounded-xl bg-slate-900 p-3">
+          <h3 className="font-semibold">📝 Notizen ({notes.length})</h3>
+          <ul className="flex flex-col gap-1.5 text-sm">
+            {notes.map((n) => (
+              <li key={n.id}>
+                <span className="text-xs text-slate-400">
+                  {noteTime(n.at)} · {n.block}
+                </span>
+                <p className="break-words whitespace-pre-wrap">{n.text}</p>
+              </li>
+            ))}
+          </ul>
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={toJournal} onChange={(e) => setToJournal(e.target.checked)} />
+            Als Eintrag ins Journal
+          </label>
+          {!toJournal && <p className="text-xs text-slate-400">Ohne Haken bleiben sie nur auf diesem Gerät und sind wieder da, wenn du dieses Training noch einmal startest.</p>}
+        </section>
+      )}
 
       {drills.length > 0 && (
         <section className="flex flex-col gap-3 rounded-xl bg-slate-900 p-3">

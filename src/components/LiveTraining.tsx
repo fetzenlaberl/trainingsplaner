@@ -29,6 +29,9 @@ import { listAttendance } from '../teams/attendanceDb'
 import { listTeams } from '../teams/teamDb'
 import type { Team, TeamPlayer } from '../teams/team'
 import { TeamSplitSheet } from './TeamSplitSheet'
+import { LiveNotesSheet } from './LiveNotesSheet'
+import type { LiveNote } from '../sessions/liveNotes'
+import { saveNotes, storedNotes } from '../sessions/liveNotesStorage'
 
 const clock = () => Date.now()
 
@@ -60,6 +63,9 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
   const [large, setLarge] = useState(false)
   /** "👥 Teams": the present players, split into teams */
   const [splitting, setSplitting] = useState<{ team: Team; players: TeamPlayer[] } | null>(null)
+  /** "📝 Notiz": written during the training, stored apart from the clock */
+  const [notes, setNotes] = useState<LiveNote[]>(() => storedNotes(session.id))
+  const [noting, setNoting] = useState(false)
   const signalled = useRef<string | null>(null)
 
   useEffect(() => {
@@ -94,6 +100,11 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
   const act = (change: (r: LiveRun, t: number) => LiveRun) => {
     unlockSound()
     setRun((r) => change(r, clock()))
+  }
+
+  function changeNotes(next: LiveNote[]) {
+    setNotes(next)
+    if (!saveNotes(session.id, next)) window.alert('Der Speicher des Geräts ist voll – die Notiz bleibt nur, solange das Training offen ist.')
   }
 
   function end() {
@@ -131,6 +142,8 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
           summary={runSummary(run, blocks)}
           entries={entries}
           canRecord={canRecord}
+          notes={notes}
+          onNotesStored={() => saveNotes(session.id, [])}
           onBack={() => setRun(reopenRun)}
           onDone={leave}
         />
@@ -139,6 +152,7 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
   }
   const showLarge = large && entry !== undefined
   const phase = block.phase ? phaseInfo(block.phase) : null
+  const clockBadge = <span className={`font-mono text-lg font-bold tabular-nums ${over ? 'text-red-400' : running ? 'text-emerald-300' : 'text-slate-300'}`}>{countdownText(remaining)}</span>
   const big = 'flex min-h-14 flex-1 items-center justify-center rounded-xl px-3 text-lg font-semibold active:scale-95 disabled:opacity-40'
 
   return (
@@ -209,9 +223,12 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
               +1
             </button>
           </div>
+          <button type="button" className={`${big} flex-none bg-sky-700`} disabled={!next} onClick={() => act((r, t) => goToBlock(r, r.index + 1, t))}>
+            {next ? `⏭ Nächster Block` : 'Letzter Block'}
+          </button>
           <div className="flex gap-2">
-            <button type="button" className={`${big} flex-[2] bg-sky-700`} disabled={!next} onClick={() => act((r, t) => goToBlock(r, r.index + 1, t))}>
-              {next ? `⏭ Nächster Block` : 'Letzter Block'}
+            <button type="button" className={`${big} bg-slate-800`} onClick={() => setNoting(true)} title="Kurz etwas notieren oder diktieren – die Uhr läuft weiter">
+              📝 Notiz{notes.length > 0 ? ` (${notes.length})` : ''}
             </button>
             {canRecord && (
               <button type="button" className={`${big} bg-slate-800`} onClick={() => void openTeams()} title="Alle, die da sind, in Teams einteilen und herzeigen – die Uhr läuft weiter">
@@ -259,10 +276,11 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
           session={session}
           team={splitting.team}
           players={splitting.players}
-          clock={<span className={`font-mono text-lg font-bold tabular-nums ${over ? 'text-red-400' : running ? 'text-emerald-300' : 'text-slate-300'}`}>{countdownText(remaining)}</span>}
+          clock={clockBadge}
           onClose={() => setSplitting(null)}
         />
       )}
+      {noting && <LiveNotesSheet notes={notes} block={block.title.trim() || entry?.drill.title || 'Block'} clock={clockBadge} onChange={changeNotes} onClose={() => setNoting(false)} />}
     </div>
   )
 }

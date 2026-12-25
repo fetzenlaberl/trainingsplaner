@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25o',
+    title: 'Notizen während des Trainings',
+    items: [
+      '📝 Bei „Training starten“ hältst du mit „Notiz“ schnell fest, was dir auffällt: tippen oder „🎙 Diktieren“. Uhrzeit und Block merkt sich die App, die Uhr läuft weiter.',
+      '📓 Nach „⏹ Beenden“ werden die Notizen zu einem Eintrag im Journal, wenn der Haken gesetzt ist.',
+    ],
+  },
+  {
     id: '2026-12-25n',
     title: 'Teams herzeigen und verschicken',
     items: [
