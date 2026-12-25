@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25e',
+    title: 'Übungskarte und PDF vom Handy teilen',
+    items: [
+      '📱 Am Handy öffnet „🔗“ in der Übung jetzt auch den Bereich „Als Datei“: Übungskarte A5, PDF, Ablauf in Bildern oder Bild direkt an WhatsApp, Mail und andere Apps geben, auf Wunsch nur mit dem Ausschnitt.',
+    ],
+  },
+  {
     id: '2026-12-25d',
     title: 'Alle Szenen im PDF der Einheit',
     items: [

@@ -3,6 +3,7 @@ import { useFocusTrap } from '../hooks/useFocusTrap'
 import { buttonClass, inputClass } from '../components/ui'
 import { currentDrill, useDrillStore } from '../store/drillStore'
 import { QrCode } from './QrCode'
+import { ShareFiles } from './ShareFiles'
 import { prepareForSharing, QR_MAX_LENGTH, shareUrl } from './shareLink'
 
 const PRIMARY = `${buttonClass} bg-emerald-700 hover:bg-emerald-600`
@@ -14,9 +15,10 @@ function appAddress(): string {
 
 /**
  * Shares the current drill as a link: QR code, the system share sheet (Web Share) or copying.
- * The drill travels inside the link after "#"; nothing is uploaded.
+ * The drill travels inside the link after "#"; nothing is uploaded. `withFiles` (phone, which has no
+ * export menu) adds the drill as PDF or picture.
  */
-export function ShareDialog({ onClose }: { onClose: () => void }) {
+export function ShareDialog({ onClose, withFiles = false }: { onClose: () => void; withFiles?: boolean }) {
   const dialogRef = useRef<HTMLDivElement>(null)
   useFocusTrap(dialogRef)
   const onCloseRef = useRef(onClose)
@@ -84,7 +86,7 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
         className="flex max-h-full w-full max-w-md flex-col gap-3 overflow-y-auto rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl outline-none"
       >
         <h2 id="share-title" className="text-base font-semibold text-white">
-          Übung als Link teilen
+          {withFiles ? 'Übung teilen' : 'Übung als Link teilen'}
         </h2>
         <p className="text-sm text-slate-400">
           Die ganze Übung steckt im Link selbst. Sie wird nirgends hochgeladen – wer den Link öffnet, kann sie in seinen
@@ -131,18 +133,28 @@ export function ShareDialog({ onClose }: { onClose: () => void }) {
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={buttonClass} onClick={onClose}>
-            Schließen
-          </button>
+          {!withFiles && (
+            <button type="button" className={buttonClass} onClick={onClose}>
+              Schließen
+            </button>
+          )}
           {canShare && (
             <button type="button" className={buttonClass} onClick={() => void copy()}>
               Link kopieren
             </button>
           )}
           <button type="button" className={PRIMARY} onClick={() => void (canShare ? share() : copy())}>
-            {canShare ? 'Teilen …' : 'Link kopieren'}
+            {canShare ? (withFiles ? 'Link teilen …' : 'Teilen …') : 'Link kopieren'}
           </button>
         </div>
+        {withFiles && (
+          <>
+            <ShareFiles title={title} hasNames={hasNames} />
+            <button type="button" className={buttonClass} onClick={onClose}>
+              Schließen
+            </button>
+          </>
+        )}
       </div>
     </div>
   )

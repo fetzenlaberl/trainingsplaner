@@ -319,8 +319,8 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
         <button
           type="button"
           className={buttonClass}
-          title="Als Link teilen (QR-Code, Teilen, Kopieren)"
-          aria-label="Als Link teilen"
+          title="Teilen: Link mit QR-Code, PDF, Übungskarte oder Bild"
+          aria-label="Übung teilen"
           onClick={() => setShareOpen(true)}
         >
           🔗
@@ -355,7 +355,7 @@ function DrillViewer({ onBack, backLabel }: { onBack: () => void; backLabel: str
           ⤢
         </button>
       </header>
-      {shareOpen && <ShareDialog onClose={() => setShareOpen(false)} />}
+      {shareOpen && <ShareDialog withFiles onClose={() => setShareOpen(false)} />}
       <div className="flex min-h-0 flex-1 flex-col">
         {noticeBar}
         <div className="min-h-0 flex-1">{field}</div>

@@ -68,13 +68,20 @@ function renderCropped(background: string | null): Promise<HTMLCanvasElement> {
   return renderDrillToCanvas(EXPORT_SCALE * cropZoom(whole, crop), crop)
 }
 
-export async function exportPng(cropped = false): Promise<void> {
+/** The scene shown as a picture, `cropped` to the part with the drill where possible. */
+export async function drillPng(cropped = false): Promise<{ blob: Blob; fileName: string }> {
   // PNG keeps the area around the tilted pitch transparent.
   const notes = exportNotes()
   const rendered = withFootnote(await (cropped ? renderCropped(null) : renderForExport(null)))
   const canvas = notes ? appendNotes(rendered, notes) : rendered
   const blob = await canvasToBlob(canvas, 'image/png')
-  downloadBlob(blob, `${fileNameFromTitle(useDrillStore.getState().title)}${cropped ? ' Ausschnitt' : ''}.png`)
+  const part = cropped && typeof drillCrop('picture') !== 'string'
+  return { blob, fileName: `${fileNameFromTitle(useDrillStore.getState().title)}${part ? ' Ausschnitt' : ''}.png` }
+}
+
+export async function exportPng(cropped = false): Promise<void> {
+  const { blob, fileName } = await drillPng(cropped)
+  downloadBlob(blob, fileName)
 }
 
 /** Draws title, field image and (optional) description onto the current PDF page. */
@@ -200,7 +207,8 @@ export async function exportDrillCard(mode: CardMode): Promise<void> {
   downloadBlob(blob, fileName)
 }
 
-export async function exportPdf(): Promise<void> {
+/** The open drill on one A4 page: picture and description. */
+export async function drillPdf(): Promise<{ blob: Blob; fileName: string }> {
   // Loaded on demand so jsPDF does not slow down the app start.
   const [{ jsPDF }, canvas] = await Promise.all([import('jspdf'), drillPicture()])
   const { title, description: text, info, sections } = useDrillStore.getState()
@@ -212,5 +220,10 @@ export async function exportPdf(): Promise<void> {
   const doc = new jsPDF({ orientation: layout.orientation, unit: 'mm', format: 'a4' })
   doc.setProperties({ title })
   drawDrillPage(doc, layout, title, canvas, description)
-  doc.save(`${fileNameFromTitle(title)}.pdf`)
+  return { blob: doc.output('blob'), fileName: `${fileNameFromTitle(title)}.pdf` }
+}
+
+export async function exportPdf(): Promise<void> {
+  const { blob, fileName } = await drillPdf()
+  downloadBlob(blob, fileName)
 }
