@@ -77,10 +77,10 @@ export function DrillPlayer({ drill: given }: { drill: Drill }) {
   const stepButton = 'flex h-12 w-16 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-xl active:scale-95 disabled:opacity-40'
 
   return (
-    <div className="flex h-full w-full flex-col">
+    <div className="flex h-full w-full min-w-0 flex-col">
       <div
         ref={box}
-        className="relative min-h-0 w-full flex-1 cursor-pointer select-none"
+        className="relative min-h-0 w-full min-w-0 flex-1 cursor-pointer select-none overflow-hidden"
         role="button"
         aria-label="Animation abspielen"
         title={length > 0 ? 'Antippen: Animation noch einmal abspielen' : undefined}
@@ -91,7 +91,8 @@ export function DrillPlayer({ drill: given }: { drill: Drill }) {
         }}
       >
         {scale > 0 && (
-          <Stage width={size.width} height={size.height} listening={false} className="absolute inset-0">
+          <div className="absolute inset-0 overflow-hidden">
+          <Stage width={size.width} height={size.height} listening={false}>
             <Layer>
               <FieldView
                 fieldType={drill.fieldType}
@@ -108,6 +109,7 @@ export function DrillPlayer({ drill: given }: { drill: Drill }) {
               />
             </Layer>
           </Stage>
+          </div>
         )}
         {length > 0 && (resting || time >= length) && <span className="absolute bottom-2 right-2 rounded-full bg-slate-900/80 px-3 py-1 text-sm text-slate-200">{resting && !tapped ? '▶ Abspielen' : '▶ nochmal'}</span>}
       </div>
