@@ -1,3 +1,5 @@
+import { sceneRows } from '../export/sceneSheet'
+import { usePrintScenesStore } from '../store/printCropStore'
 import { descriptionBlocks } from '../model/descriptionBlocks'
 import { drillInfoLine } from '../model/drillInfo'
 import { fileNameFromTitle } from '../model/serialize'
@@ -17,7 +19,7 @@ const PICTURE_MAX_H = 125
  * with the drill's picture and description.
  */
 export async function seriesPdf(series: DrillSeries, entries: LibraryEntry[]): Promise<{ blob: Blob; fileName: string }> {
-  const [{ jsPDF }, { renderDrillForPrint }, { drawBlocks }] = await Promise.all([import('jspdf'), import('../export/printDrill'), import('../export/exportDrill')])
+  const [{ jsPDF }, { renderDrillForPrint }, { descriptionHeight, drawBlocks }, { drawScenePicture, scenePictures }] = await Promise.all([import('jspdf'), import('../export/printDrill'), import('../export/exportDrill'), import('../export/sceneSheetPdf')])
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const title = series.title.trim() || 'Übungsreihe'
   doc.setProperties({ title })
@@ -79,7 +81,8 @@ export async function seriesPdf(series: DrillSeries, entries: LibraryEntry[]): P
     y += 4
   })
 
-  // One page per step.
+  // One page per step (more when all scenes of a long drill are shown).
+  const allScenes = usePrintScenesStore.getState().on
   for (const [i, step] of series.steps.entries()) {
     const entry = byId.get(step.entryId)
     if (!entry) continue
@@ -103,6 +106,31 @@ export async function seriesPdf(series: DrillSeries, entries: LibraryEntry[]): P
       note.forEach((line, k) => doc.text(line, MARGIN + 4, y + 2 + lineH(10) * (k + 0.8)))
       y += boxH + 4
     } else y += 2
+    const blocks = descriptionBlocks(drill.description, drill.sections, drillInfoLine(drill.info))
+    if (allScenes && drill.scenes.length > 1) {
+      const ensure = (height: number) => {
+        if (y + height <= PAGE_H - MARGIN) return
+        doc.addPage('a4', 'portrait')
+        y = MARGIN + 3
+        font(9, 'normal', 100)
+        doc.text(`${title} · Schritt ${i + 1}/${total} (Fortsetzung)`, MARGIN, y)
+        y += 6
+      }
+      const pictures = await scenePictures(drill)
+      let number = 0
+      for (const row of sceneRows(pictures.length, Math.min(...pictures.map((p) => p.ratio)), WIDTH)) {
+        ensure(row.height)
+        for (const box of row.pictures) drawScenePicture(doc, { ...box, x: MARGIN + box.x, y }, pictures[number], ++number)
+        y += row.height + 2
+      }
+      if (blocks.length > 0) {
+        ensure(descriptionHeight(doc, blocks, 10.5)(WIDTH) + 1)
+        font(10.5)
+        drawBlocks(doc, { x: MARGIN, y, maxWidth: WIDTH, maxHeight: PAGE_H - MARGIN - y }, blocks, 10.5)
+      }
+      doc.setTextColor(0)
+      continue
+    }
     const canvas = await renderDrillForPrint(drill, PICTURE_SCALE)
     let pictureW = WIDTH
     let pictureH = (WIDTH * canvas.height) / Math.max(1, canvas.width)
@@ -112,7 +140,6 @@ export async function seriesPdf(series: DrillSeries, entries: LibraryEntry[]): P
     }
     doc.addImage(canvas.toDataURL('image/jpeg', 0.88), 'JPEG', MARGIN + (WIDTH - pictureW) / 2, y, pictureW, pictureH)
     y += pictureH + 3
-    const blocks = descriptionBlocks(drill.description, drill.sections, drillInfoLine(drill.info))
     font(10.5)
     if (blocks.length > 0) drawBlocks(doc, { x: MARGIN, y, maxWidth: WIDTH, maxHeight: PAGE_H - MARGIN - y }, blocks, 10.5)
     doc.setTextColor(0)

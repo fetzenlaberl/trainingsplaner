@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25j',
+    title: 'Übungsreihe mit allen Szenen',
+    items: [
+      '🎬 „Alle Szenen zeigen“ gibt es jetzt auch beim PDF der Übungsreihe: Jeder Schritt mit mehreren Szenen zeigt den ganzen Ablauf in Bildern.',
+    ],
+  },
+  {
     id: '2026-12-25i',
     title: 'Heimprogramm mit allen Szenen',
     items: [

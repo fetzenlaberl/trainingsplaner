@@ -19,7 +19,7 @@ import { DrillPicker } from './DrillPicker'
 import { SeriesImportDialog } from './SeriesImportDialog'
 import { parseSeriesFile, SERIES_FILE_EXTENSION, SeriesFileError, seriesToFile, type ParsedSeriesFile } from '../library/seriesFile'
 import { PdfButtons } from './PdfButtons'
-import { PrintCropCheck } from './PrintCropCheck'
+import { PrintCropCheck, PrintScenesCheck } from './PrintCropCheck'
 import { seriesPdf } from '../library/seriesPdf'
 import { shareOrDownload } from '../export/share'
 import { fileNameFromTitle } from '../model/serialize'
@@ -271,6 +271,7 @@ export function SeriesPanel({
               </button>
               <span className="flex-1" />
               <PrintCropCheck />
+              <PrintScenesCheck />
               <PdfButtons
                 label="📄 PDF"
                 title="Übersicht mit allen Schritten, dann je Schritt eine Seite mit Bild und Beschreibung"
