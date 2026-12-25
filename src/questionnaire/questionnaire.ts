@@ -1,5 +1,6 @@
 import { clubFromData, emptyClub, type ClubPart } from './club'
 import { manifestFromData, type Manifest } from './manifest'
+import { snapshotsFromData, type SeasonSnapshot } from './seasons'
 
 // TPEX questionnaire ("Teamentwicklung"): every player answers the same questions about motivation,
 // goals, values, roles, squad structure, position and self-image. Works for any club (name, league,
@@ -137,6 +138,8 @@ export interface FormData {
   club: ClubPart
   /** The edited manifest (null = not drafted yet) */
   manifest: Manifest | null
+  /** Closed seasons (answers of earlier years, for the comparison) */
+  archive: SeasonSnapshot[]
   answers: Answer[]
 }
 
@@ -155,6 +158,7 @@ export function emptyData(): FormData {
     },
     club: emptyClub(),
     manifest: null,
+    archive: [],
     answers: [],
   }
 }
@@ -236,7 +240,7 @@ function markFromData(v: unknown): PitchMark | null {
 }
 
 /** Checks one stored answer; broken ones are dropped. */
-function answerFromData(v: unknown): Answer | null {
+export function answerFromData(v: unknown): Answer | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null
   const a = v as Partial<Answer> & { personal?: { goals?: unknown; appearances?: unknown; assists?: unknown } }
   if (typeof a.id !== 'string' || !a.id) return null
@@ -289,7 +293,7 @@ function ratingsFromData(v: unknown): Record<string, number> {
   return r
 }
 
-function tableFromData(v: unknown): TableRow[] {
+export function tableFromData(v: unknown): TableRow[] {
   if (!Array.isArray(v)) return []
   const rows: TableRow[] = []
   for (const r of v.slice(0, 40)) {
@@ -338,6 +342,7 @@ export function formFromData(value: unknown): FormData {
     },
     club: clubFromData(raw.club),
     manifest: manifestFromData(raw.manifest),
+    archive: snapshotsFromData(raw.archive),
     answers: Array.isArray(raw.answers) ? raw.answers.map(answerFromData).filter((a): a is Answer => a !== null) : [],
   }
 }
