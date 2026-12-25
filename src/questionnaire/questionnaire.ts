@@ -1,3 +1,5 @@
+import { clubFromData, emptyClub, type ClubPart } from './club'
+
 // TPEX questionnaire ("Teamentwicklung"): every player answers the same questions about motivation,
 // goals, values, roles, squad structure, position and self-image. Works for any club (name, league,
 // season, crest and the standings table are part of the form). The answers can name other children
@@ -119,12 +121,19 @@ export interface Answer {
   fitness: string
   improve: string
   idea: string
+  /** Club part: how well the player knows each principle (1–5, by code), the up to 3 he wants to work on, his main virtue, what he needs from the coach */
+  principleRatings: Record<string, number>
+  principleFocus: string[]
+  virtuePick: string
+  needFromCoach: string
   updatedAt: number
 }
 
 export interface FormData {
   header: FormHeader
   settings: FormSettings
+  /** The part special to the club (mountain, virtues, principles, planning, coach) */
+  club: ClubPart
   answers: Answer[]
 }
 
@@ -141,6 +150,7 @@ export function emptyData(): FormData {
       ownTeam: '',
       sections: { goals: true, values: true, structure: true, personal: true, position: true, selfview: true },
     },
+    club: emptyClub(),
     answers: [],
   }
 }
@@ -193,6 +203,10 @@ export function emptyAnswer(id: string, now: number, player = ''): Answer {
     fitness: '',
     improve: '',
     idea: '',
+    principleRatings: {},
+    principleFocus: [],
+    virtuePick: '',
+    needFromCoach: '',
     updatedAt: now,
   }
 }
@@ -257,8 +271,18 @@ function answerFromData(v: unknown): Answer | null {
     fitness: str(a.fitness, 2),
     improve: str(a.improve, 1000),
     idea: str(a.idea, 1000),
+    principleRatings: ratingsFromData(a.principleRatings),
+    principleFocus: Array.isArray(a.principleFocus) ? a.principleFocus.filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 6)).slice(0, 3) : [],
+    virtuePick: str(a.virtuePick, 40),
+    needFromCoach: str(a.needFromCoach, 1000),
     updatedAt: typeof a.updatedAt === 'number' && Number.isFinite(a.updatedAt) ? a.updatedAt : 0,
   }
+}
+
+function ratingsFromData(v: unknown): Record<string, number> {
+  const r: Record<string, number> = {}
+  if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, n] of Object.entries(v)) if (typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 5) r[k.slice(0, 6)] = n
+  return r
 }
 
 function tableFromData(v: unknown): TableRow[] {
@@ -308,6 +332,7 @@ export function formFromData(value: unknown): FormData {
         selfview: sec.selfview !== false,
       },
     },
+    club: clubFromData(raw.club),
     answers: Array.isArray(raw.answers) ? raw.answers.map(answerFromData).filter((a): a is Answer => a !== null) : [],
   }
 }

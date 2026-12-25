@@ -1,7 +1,9 @@
 import { ROLES, initialsOf, toggleValue, type Answer, type FormData } from '../../questionnaire/questionnaire'
 import { ownRowIndex } from '../../questionnaire/tableImport'
 import * as T from '../../questionnaire/texts'
+import { hasClubPart } from '../../questionnaire/club'
 import { inputClass } from '../ui'
+import { MountainGraphic } from './MountainGraphic'
 import { FormHeaderBar } from './FormHeaderBar'
 import { PitchPick } from './PitchPick'
 
@@ -240,6 +242,58 @@ export function AnswerForm({ form, answer, onChange }: { form: FormData; answer:
           </div>
           <Label text="Begründe deine Antwort:">
             <textarea className={area} rows={3} value={answer.positionReason} onChange={(e) => set({ positionReason: e.target.value })} />
+          </Label>
+        </Section>
+      )}
+
+      {hasClubPart(form.club) && (
+        <Section title={`Unser Verein${header.club ? `: ${header.club}` : ''}`}>
+          <MountainGraphic mountain={form.club.mountain} tag={form.club.tag} motto={form.club.motto} />
+          {form.club.principles.length > 0 && (
+            <>
+              <p className="font-semibold text-white">Unsere Prinzipien: Wie sicher sitzt jedes bei dir? (1 = unklar, 5 = sitzt)</p>
+              <ul className="flex flex-col gap-1.5">
+                {form.club.principles.map((p) => (
+                  <li key={p.code} className="flex flex-wrap items-center gap-2 rounded-md bg-slate-800 p-2 text-sm text-slate-200">
+                    <span className="w-9 font-bold text-emerald-300">{p.code}</span>
+                    <span className="min-w-0 flex-1">{p.text}</span>
+                    <span className="flex gap-1" role="radiogroup" aria-label={`${p.code} Einschätzung`}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <button key={n} type="button" role="radio" aria-checked={answer.principleRatings[p.code] === n} className={`h-9 w-9 rounded-md ${answer.principleRatings[p.code] === n ? 'bg-emerald-600 text-white' : 'bg-slate-700 text-slate-200'}`} onClick={() => { const r = { ...answer.principleRatings }; if (r[p.code] === n) delete r[p.code]; else r[p.code] = n; set({ principleRatings: r }) }}>
+                          {n}
+                        </button>
+                      ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="font-semibold text-white">An welchen 3 Prinzipien willst du zuerst arbeiten? ({answer.principleFocus.length}/3)</p>
+              <div className="flex flex-wrap gap-1.5">
+                {form.club.principles.map((p) => {
+                  const on = answer.principleFocus.includes(p.code)
+                  return (
+                    <button key={p.code} type="button" aria-pressed={on} disabled={!on && answer.principleFocus.length >= 3} className={`min-h-9 rounded-md px-3 text-sm disabled:opacity-40 ${on ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-200'}`} onClick={() => set({ principleFocus: on ? answer.principleFocus.filter((x) => x !== p.code) : [...answer.principleFocus, p.code] })}>
+                      {p.code}
+                    </button>
+                  )
+                })}
+              </div>
+            </>
+          )}
+          {form.club.virtues.length > 0 && (
+            <Label text="Welche unserer Tugenden ist für dich die wichtigste?">
+              <select className={inputClass} value={answer.virtuePick} onChange={(e) => set({ virtuePick: e.target.value })}>
+                <option value="">–</option>
+                {form.club.virtues.map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {v.name}{v.meaning ? ` – ${v.meaning}` : ''}
+                  </option>
+                ))}
+              </select>
+            </Label>
+          )}
+          <Label text="Was brauchst du vom Trainer und vom Verein, um das Ziel zu erreichen?">
+            <textarea className={area} rows={3} value={answer.needFromCoach} onChange={(e) => set({ needFromCoach: e.target.value })} />
           </Label>
         </Section>
       )}

@@ -1,4 +1,11 @@
+import { focusCounts, principleAverages } from '../../questionnaire/club'
 import { averageFitness, behindCounts, medianOf, captainCounts, commanderCounts, missingPlayers, reasonList, roleCounts, valueCounts, type Count, type FormData } from '../../questionnaire/questionnaire'
+
+function countsOf(names: string[]): Count[] {
+  const m = new Map<string, number>()
+  for (const n of names.map((x) => x.trim()).filter(Boolean)) m.set(n, (m.get(n) ?? 0) + 1)
+  return [...m].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count)
+}
 
 function Bars({ title, rows, max }: { title: string; rows: Count[]; max?: number }) {
   const top = max ?? Math.max(1, ...rows.map((r) => r.count))
@@ -38,7 +45,23 @@ export function QuestionnaireResults({ form }: { form: FormData }) {
         <p>Fitness nach eigener Sicht (Ø 1–10): {averageFitness(answers) ?? '–'}</p>
       </section>
       <Bars title="Wichtigste Werte" rows={valueCounts(answers, settings.values)} />
+      {form.club.principles.length > 0 && (
+        <>
+          <Bars title="Prinzipien: Wer will zuerst daran arbeiten?" rows={focusCounts(answers, form.club.principles).map((f) => ({ name: `${f.code} ${f.text}`, count: f.count }))} />
+          <section className="rounded-lg border border-slate-700 bg-slate-900 p-3">
+            <h3 className="mb-2 font-semibold text-white">Prinzipien: Selbsteinschätzung (Ø 1–5, schwächste zuerst = Trainingsschwerpunkte)</h3>
+            <ul className="flex flex-col gap-1 text-sm text-slate-200">
+              {principleAverages(answers, form.club.principles).map((r) => (
+                <li key={r.code}>
+                  <b className="text-emerald-300">{r.code}</b> {r.text}: {r.average ?? '–'} <span className="text-slate-400">({r.votes})</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
       <Bars title="Rollen" rows={roleCounts(answers).map((r) => ({ name: r.name, count: r.count }))} />
+      {form.club.virtues.length > 0 && <Bars title="Wichtigste Tugend" rows={countsOf(answers.map((a) => a.virtuePick))} />}
       <Bars title="Sicher hinter uns (laut Spielern)" rows={behindCounts(answers)} />
       <Bars title="Wer soll Kapitän sein?" rows={captainCounts(answers)} />
       <Bars title="Wer übernimmt das Kommando?" rows={commanderCounts(answers)} />
