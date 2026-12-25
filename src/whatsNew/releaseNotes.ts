@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25p',
+    title: 'Notizen zu einzelnen Spielern',
+    items: [
+      '👤 Bei „📝 Notiz“ im Training wählst du mit „Zu Spieler“ aus, um wen es geht. Nach „⏹ Beenden“ kommt die Notiz in sein Profil, nicht ins Journal.',
+      '📈 Im Spielerprofil gibt es dafür den Abschnitt „Beobachtungen“ mit Datum. In den Entwicklungsbogen kommen sie nur, wenn du den Haken setzt.',
+      '⚠ Bitte die App auf allen deinen Geräten aktualisieren: Ältere Versionen kennen die Beobachtungen nicht und können neue Sicherungen nicht öffnen.',
+    ],
+  },
+  {
     id: '2026-12-25o',
     title: 'Notizen während des Trainings',
     items: [

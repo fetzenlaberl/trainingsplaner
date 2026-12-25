@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { parseJournalText } from '../journal/journalFormat'
-import { addNote, editNote, MAX_NOTE_TEXT, notesForJournal, notesFromData, noteTime } from './liveNotes'
+import { createTeam } from '../teams/team'
+import { aboutText, notesToProfiles, addNote, editNote, MAX_NOTE_TEXT, notesForJournal, notesFromData, noteTime } from './liveNotes'
 
 const at = (h: number, m: number) => new Date(2026, 11, 25, h, m).getTime()
 
@@ -28,6 +29,28 @@ describe('live notes', () => {
     })
     expect(parseJournalText(entry.text).map((b) => b.kind)).toEqual(['heading', 'bullet', 'blank', 'heading', 'bullet', 'bullet'])
     expect(notesForJournal(notes, { title: ' ', date: '' }, '2026-12-26').title).toBe('Training – 26.12.2026')
+  })
+
+  it('puts notes about players into their profiles, once', () => {
+    const player = (id: string, name: string) => ({ id, name, number: '', position: null, starter: false })
+    const team = { ...createTeam(1, '#fff'), id: 't', players: [player('a', 'Max'), player('b', 'Ben'), player('c', 'Cem')] }
+    const about = { teamId: 't', players: [{ id: 'a', name: 'Max' }, { id: 'b', name: 'Ben' }] }
+    const notes = addNote([], 'Stark im Zweikampf', 'Spielform', at(18, 4), about)
+    expect(aboutText(notes[0])).toBe('Max, Ben')
+    expect(notesFromData(JSON.parse(JSON.stringify(notes)))).toEqual(notes)
+    const first = notesToProfiles([team], notes, '2026-12-25', 5)
+    expect(first.missed).toEqual([])
+    expect(first.changed).toHaveLength(1)
+    expect(first.changed[0].updatedAt).toBe(5)
+    expect(first.changed[0].players.map((p) => p.profile?.observations?.map((o) => [o.date, o.text]))).toEqual([[['2026-12-25', 'Stark im Zweikampf']], [['2026-12-25', 'Stark im Zweikampf']], undefined])
+    const again = notesToProfiles(first.changed, notes, '2026-12-25', 6)
+    expect(again.changed[0].players[0].profile?.observations).toHaveLength(1)
+    // Without a player any more the note is reported, the others still get it.
+    const left = notesToProfiles([{ ...team, players: team.players.slice(1) }], notes, '2026-12-25', 7)
+    expect(left.missed).toEqual(notes)
+    expect(left.changed[0].players[0].profile?.observations).toHaveLength(1)
+    // Changing the note can take the players away again.
+    expect(editNote(notes, notes[0].id, 'Alle stark', null)[0].about).toBeUndefined()
   })
 
   it('reads stored notes and drops broken ones', () => {

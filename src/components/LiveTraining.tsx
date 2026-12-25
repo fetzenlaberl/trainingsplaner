@@ -24,7 +24,7 @@ import { phaseInfo, type TrainingSession } from '../sessions/session'
 import { DrillPlayer } from './DrillPlayer'
 import { LiveSummary } from './LiveSummary'
 import { clearLiveRun, saveLiveRun, storedRun } from '../sessions/liveRunStorage'
-import { playersByNumber } from '../teams/attendance'
+import { guessTeam, playersByNumber } from '../teams/attendance'
 import { listAttendance } from '../teams/attendanceDb'
 import { listTeams } from '../teams/teamDb'
 import type { Team, TeamPlayer } from '../teams/team'
@@ -66,6 +66,8 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
   /** "📝 Notiz": written during the training, stored apart from the clock */
   const [notes, setNotes] = useState<LiveNote[]>(() => storedNotes(session.id))
   const [noting, setNoting] = useState(false)
+  /** Players a note can be about: who is there, else the whole squad */
+  const [noteSquad, setNoteSquad] = useState<{ team: Team; players: TeamPlayer[] } | null>(null)
   const signalled = useRef<string | null>(null)
 
   useEffect(() => {
@@ -112,6 +114,22 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
     setRun((r) => finishRun(r, clock()))
   }
 
+  function openNotes() {
+    setNoting(true)
+    Promise.all([listTeams(), listAttendance()]).then(
+      ([teams, attendances]) => {
+        const attendance = attendances.find((a) => a.id === session.id)
+        const team = teams.find((t) => t.id === attendance?.teamId) ?? guessTeam(teams, session.team)
+        if (!team) return
+        const all = playersByNumber(team.players)
+        const present = attendance?.teamId === team.id ? all.filter((p) => attendance.statuses[p.id] === 'present') : []
+        setNoteSquad({ team, players: present.length > 0 ? present : all })
+      },
+      // Without the squad there are still general notes.
+      (err) => console.error(err),
+    )
+  }
+
   /** Opens the teams; without anybody marked as present it offers the way to the attendance. */
   async function openTeams() {
     try {
@@ -143,7 +161,7 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
           entries={entries}
           canRecord={canRecord}
           notes={notes}
-          onNotesStored={() => saveNotes(session.id, [])}
+          onNotesStored={changeNotes}
           onBack={() => setRun(reopenRun)}
           onDone={leave}
         />
@@ -227,7 +245,7 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
             {next ? `⏭ Nächster Block` : 'Letzter Block'}
           </button>
           <div className="flex gap-2">
-            <button type="button" className={`${big} bg-slate-800`} onClick={() => setNoting(true)} title="Kurz etwas notieren oder diktieren – die Uhr läuft weiter">
+            <button type="button" className={`${big} bg-slate-800`} onClick={openNotes} title="Kurz etwas notieren oder diktieren – die Uhr läuft weiter">
               📝 Notiz{notes.length > 0 ? ` (${notes.length})` : ''}
             </button>
             {canRecord && (
@@ -280,7 +298,7 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
           onClose={() => setSplitting(null)}
         />
       )}
-      {noting && <LiveNotesSheet notes={notes} block={block.title.trim() || entry?.drill.title || 'Block'} clock={clockBadge} onChange={changeNotes} onClose={() => setNoting(false)} />}
+      {noting && <LiveNotesSheet notes={notes} squad={noteSquad} block={block.title.trim() || entry?.drill.title || 'Block'} clock={clockBadge} onChange={changeNotes} onClose={() => setNoting(false)} />}
     </div>
   )
 }

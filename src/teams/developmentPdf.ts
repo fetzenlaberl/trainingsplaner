@@ -4,7 +4,7 @@ import { fileNameFromTitle } from '../model/serialize'
 import { listAttendance } from './attendanceDb'
 import { dateText } from './match'
 import { listMatches } from './matchDb'
-import { RATING_AREAS, ratingTrend, sortedGoals, sortedRatings } from './playerProfile'
+import { RATING_AREAS, ratingTrend, sortedGoals, sortedObservations, sortedRatings } from './playerProfile'
 import { attendanceText, homeText, inRange, playerSeasonRows, presetRange } from './seasonStats'
 import { markText } from './performance'
 import { listHomePrograms } from './homeProgramDb'
@@ -18,7 +18,8 @@ const PAGE_H = 297
 const WIDTH = PAGE_W - 2 * MARGIN
 const MM_PER_PT = 0.3528
 
-export async function developmentPdf(team: Team, player: TeamPlayer, today: string): Promise<{ blob: Blob; fileName: string }> {
+/** `observations`: also print the dated notes (only when asked, the sheet often goes to parents). */
+export async function developmentPdf(team: Team, player: TeamPlayer, today: string, observations = false): Promise<{ blob: Blob; fileName: string }> {
   const [{ jsPDF }, matches, attendance, programs] = await Promise.all([
     import('jspdf'),
     listMatches().catch(() => []),
@@ -211,6 +212,18 @@ export async function developmentPdf(team: Team, player: TeamPlayer, today: stri
       RATING_AREAS.forEach(({ key }, i) => doc.text(r.scores[key] !== undefined ? String(r.scores[key]) : '–', cols[1 + i].x + 3, y))
       comment.forEach((line, i) => doc.text(line, cols[5].x, y + i * lineH(9)))
       y += h
+    }
+  }
+
+  const notes = observations ? sortedObservations(profile?.observations).filter((o) => o.text.trim()) : []
+  if (notes.length > 0) {
+    heading('Beobachtungen')
+    for (const o of notes) {
+      ensure(lineH(10))
+      font(10, 'bold', 80)
+      doc.text(dateText(o.date), MARGIN, y)
+      paragraph(o.text.trim(), 10, MARGIN + 24, WIDTH - 24)
+      y += 1.2
     }
   }
 

@@ -3,11 +3,12 @@ import { withFeedback, type LibraryEntry } from '../library/library'
 import { putEntries } from '../library/libraryDb'
 import { createJournalEntry } from '../journal/journal'
 import { putJournalEntry } from '../journal/journalDb'
-import { notesForJournal, noteTime, type LiveNote } from '../sessions/liveNotes'
+import { aboutText, notesForJournal, notesToProfiles, noteTime, type LiveNote } from '../sessions/liveNotes'
 import type { RunSummary } from '../sessions/liveTraining'
 import type { TrainingSession } from '../sessions/session'
 import { todayIso } from '../store/drillHelpers'
 import { dateText } from '../teams/match'
+import { listTeams, putTeams } from '../teams/teamDb'
 import type { LiveResult } from './LiveTraining'
 
 const clock = () => Date.now()
@@ -24,8 +25,8 @@ interface Props {
   canRecord: boolean
   /** Written during the training */
   notes: LiveNote[]
-  /** The notes are in the journal now */
-  onNotesStored: () => void
+  /** Notes were put away; `left` stay on this device */
+  onNotesStored: (left: LiveNote[]) => void
   onBack: () => void
   onDone: (result?: LiveResult) => void
 }
@@ -42,11 +43,14 @@ export function LiveSummary({ session, summary, entries, canRecord, notes, onNot
   const [feedback, setFeedback] = useState<Record<string, Feedback>>({})
   const [saving, setSaving] = useState(false)
   const [toJournal, setToJournal] = useState(true)
+  const [toProfiles, setToProfiles] = useState(true)
+  const general = notes.filter((n) => !n.about)
+  const personal = notes.filter((n) => n.about)
   // Each library drill of the session once, in the order of the blocks.
   const drills = [...new Set(session.blocks.flatMap((b) => (b.drillId ? [b.drillId] : [])))].flatMap((id) => entries.filter((e) => e.id === id))
   const change = (id: string, part: Partial<Feedback>) => setFeedback((f) => ({ ...f, [id]: { ...(f[id] ?? { rating: null, note: '' }), ...part } }))
 
-  /** Writes stars and experience into the library and the notes into the journal, then closes. */
+  /** Writes stars and experience into the library, the notes into journal and profiles, then closes. */
   function finish(result?: LiveResult) {
     const label = dateText(session.date || todayIso())
     const now = clock()
@@ -55,14 +59,24 @@ export function LiveSummary({ session, summary, entries, canRecord, notes, onNot
       const next = f ? withFeedback(e, f.rating, f.note, label, now) : e
       return next === e ? [] : [next]
     })
-    const keep = toJournal && notes.length > 0
-    if (changed.length === 0 && !keep) return onDone(result)
+    const journal = toJournal && general.length > 0
+    const profiles = toProfiles && personal.length > 0
+    if (changed.length === 0 && !journal && !profiles) return onDone(result)
     setSaving(true)
     const store = async () => {
       if (changed.length > 0) await putEntries(changed)
-      if (keep) {
-        await putJournalEntry(createJournalEntry(now, notesForJournal(notes, session, todayIso())))
-        onNotesStored()
+      // Each part is taken off the device once it is stored, so trying again adds nothing twice.
+      let left = notes
+      if (journal) {
+        await putJournalEntry(createJournalEntry(now, notesForJournal(general, session, todayIso())))
+        left = personal
+        onNotesStored(left)
+      }
+      if (profiles) {
+        const { changed: teams, missed } = notesToProfiles(await listTeams(), personal, session.date || todayIso(), now)
+        await putTeams(teams)
+        onNotesStored(left.filter((n) => !n.about || missed.includes(n)))
+        if (missed.length > 0) window.alert(`Nicht alle Notizen kamen ins Profil: ${missed.map(aboutText).join(', ')} – der Spieler ist nicht mehr im Kader oder sein Profil ist voll. Diese Notizen bleiben auf diesem Gerät bei diesem Training.`)
       }
     }
     store().then(
@@ -70,7 +84,7 @@ export function LiveSummary({ session, summary, entries, canRecord, notes, onNot
       (err) => {
         console.error(err)
         setSaving(false)
-        window.alert(keep ? 'Bewertung oder Notizen konnten nicht gespeichert werden. Bitte noch einmal versuchen.' : 'Die Bewertung konnte nicht gespeichert werden.')
+        window.alert(journal || profiles ? 'Bewertung oder Notizen konnten nicht gespeichert werden. Bitte noch einmal versuchen.' : 'Die Bewertung konnte nicht gespeichert werden.')
       },
     )
   }
@@ -118,15 +132,24 @@ export function LiveSummary({ session, summary, entries, canRecord, notes, onNot
                 <span className="text-xs text-slate-400">
                   {noteTime(n.at)} · {n.block}
                 </span>
+                {n.about && <div className="font-semibold break-words text-emerald-300">👤 {aboutText(n)}</div>}
                 <p className="break-words whitespace-pre-wrap">{n.text}</p>
               </li>
             ))}
           </ul>
-          <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={toJournal} onChange={(e) => setToJournal(e.target.checked)} />
-            Als Eintrag ins Journal
-          </label>
-          {!toJournal && <p className="text-xs text-slate-400">Ohne Haken bleiben sie nur auf diesem Gerät und sind wieder da, wenn du dieses Training noch einmal startest.</p>}
+          {general.length > 0 && (
+            <label className="flex min-h-11 items-center gap-2">
+              <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={toJournal} onChange={(e) => setToJournal(e.target.checked)} />
+              {personal.length > 0 ? 'Allgemeine Notizen ins Journal' : 'Als Eintrag ins Journal'}
+            </label>
+          )}
+          {personal.length > 0 && (
+            <label className="flex min-h-11 items-center gap-2">
+              <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={toProfiles} onChange={(e) => setToProfiles(e.target.checked)} />
+              Spieler-Notizen ins Profil (nicht ins Journal)
+            </label>
+          )}
+          {((!toJournal && general.length > 0) || (!toProfiles && personal.length > 0)) && <p className="text-xs text-slate-400">Ohne Haken bleiben sie nur auf diesem Gerät und sind wieder da, wenn du dieses Training noch einmal startest.</p>}
         </section>
       )}
 

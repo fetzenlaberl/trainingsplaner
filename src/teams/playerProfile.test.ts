@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addObservation,
+  MAX_OBSERVATIONS,
+  removeObservation,
+  sortedObservations,
+  updateObservation,
   addGoal,
   emptyProfile,
   hasProfile,
@@ -31,6 +36,23 @@ describe('player profile', () => {
     p = toggleGoal(p, id, '2027-02-11')
     expect(p.goals[0].doneAt).toBe('')
     expect(removeGoal(p, id).goals).toHaveLength(0)
+  })
+
+  it('keeps dated observations, newest first', () => {
+    let p = addObservation(emptyProfile(), '2026-12-01', 'erste', 'a')!
+    p = addObservation(p, '2026-12-20', 'zweite', 'b')!
+    p = addObservation(p, '2026-12-20', 'dritte', 'c')!
+    expect(addObservation(p, '2026-12-21', 'doppelt', 'a')).toBe(p)
+    expect(sortedObservations(p.observations).map((o) => o.id)).toEqual(['c', 'b', 'a'])
+    expect(hasProfile(p)).toBe(true)
+    expect(profileFromData(JSON.parse(JSON.stringify(p)))).toEqual(p)
+    p = updateObservation(p, 'a', { text: 'neu' })
+    expect(p.observations![0].text).toBe('neu')
+    for (const id of ['a', 'b', 'c']) p = removeObservation(p, id)
+    expect(p).toEqual(emptyProfile())
+    expect(profileFromData({ strengths: 'x', observations: [{ id: 'a', date: 'gestern', text: 'x' }, 3] })?.observations).toBeUndefined()
+    const full = { ...p, observations: Array.from({ length: MAX_OBSERVATIONS }, (_, i) => ({ id: `${i}`, date: '2026-12-01', text: '' })) }
+    expect(addObservation(full, '2026-12-02')).toBeNull()
   })
 
   it('sorts open goals by date, reached ones after them', () => {

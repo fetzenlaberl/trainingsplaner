@@ -137,9 +137,11 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
       sheet={{ title: `Bewertung ${team.name} – ${session.title.trim() || 'Training'}`, subtitle: session.date ? session.date.split('-').reverse().join('.') : '' }}
       onChange={(ratings) => store((a) => withRatings(a, ratings), false)}
       onTeamCriteria={(ratingCriteria) => {
-        const next = { ...team, ratingCriteria, updatedAt: nowMs() }
-        setTeams((list) => (list ?? []).map((t) => (t.id === next.id ? next : t)))
-        putTeam(next).catch(reportError)
+        setTeams((list) => (list ?? []).map((t) => (t.id === team.id ? { ...t, ratingCriteria } : t)))
+        // On the stored squad: notes from "Training live" may have changed the profiles since.
+        listTeams()
+          .then((list) => putTeam({ ...(list.find((t) => t.id === team.id) ?? team), ratingCriteria, updatedAt: nowMs() }))
+          .catch(reportError)
       }}
     />
   )

@@ -29,14 +29,26 @@ export interface PlayerRating {
   comment: string
 }
 
+/** A dated note about the player, e.g. written during a training. */
+export interface PlayerObservation {
+  id: string
+  /** "YYYY-MM-DD" */
+  date: string
+  text: string
+}
+
 export interface PlayerProfile {
   strengths: string
   weaknesses: string
   goals: PlayerGoal[]
   /** Assessments over the season, in any order (shown newest first) */
   ratings: PlayerRating[]
+  /** Dated notes, in any order (missing = none; since backup version 54) */
+  observations?: PlayerObservation[]
 }
 
+export const MAX_OBSERVATIONS = 300
+export const MAX_OBSERVATION_TEXT = 1000
 export const MAX_GOALS = 30
 export const MAX_RATINGS = 100
 const MAX_COMMENT = 500
@@ -57,7 +69,7 @@ export function emptyProfile(): PlayerProfile {
 export function hasProfile(profile: PlayerProfile | undefined): profile is PlayerProfile {
   return (
     !!profile &&
-    (profile.strengths.trim() !== '' || profile.weaknesses.trim() !== '' || profile.goals.length > 0 || profile.ratings.length > 0)
+    (profile.strengths.trim() !== '' || profile.weaknesses.trim() !== '' || profile.goals.length > 0 || profile.ratings.length > 0 || !!profile.observations?.length)
   )
 }
 
@@ -154,6 +166,29 @@ export function overdueGoals(profile: PlayerProfile | undefined, today: string):
   return openGoals(profile).filter((g) => g.due !== '' && g.due < today)
 }
 
+/** Adds a note about the player; the same id is only added once. Null when the list is full. */
+export function addObservation(profile: PlayerProfile, date: string, text = '', id = newId('observation')): PlayerProfile | null {
+  const list = profile.observations ?? []
+  if (list.some((o) => o.id === id)) return profile
+  if (list.length >= MAX_OBSERVATIONS) return null
+  return { ...profile, observations: [...list, { id, date, text: text.slice(0, MAX_OBSERVATION_TEXT) }] }
+}
+
+export function updateObservation(profile: PlayerProfile, id: string, change: Partial<Omit<PlayerObservation, 'id'>>): PlayerProfile {
+  return { ...profile, observations: (profile.observations ?? []).map((o) => (o.id === id ? { ...o, ...change } : o)) }
+}
+
+export function removeObservation(profile: PlayerProfile, id: string): PlayerProfile {
+  const { observations = [], ...rest } = profile
+  const left = observations.filter((o) => o.id !== id)
+  return left.length > 0 ? { ...rest, observations: left } : rest
+}
+
+/** Newest first; on the same day the one added last. */
+export function sortedObservations(observations: PlayerObservation[] = []): PlayerObservation[] {
+  return [...observations].reverse().sort((a, b) => b.date.localeCompare(a.date))
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 const text = (v: unknown) => (typeof v === 'string' ? v.slice(0, MAX_TEXT) : '')
@@ -183,6 +218,19 @@ export function profileFromData(value: unknown): PlayerProfile | undefined {
       ratings.push({ id: r.id, date: date(r.date), scores, comment: typeof r.comment === 'string' ? r.comment.slice(0, MAX_COMMENT) : '' })
     }
   }
-  const profile: PlayerProfile = { strengths: text(value.strengths), weaknesses: text(value.weaknesses), goals, ratings }
+  const observations: PlayerObservation[] = []
+  if (Array.isArray(value.observations)) {
+    for (const o of value.observations.slice(0, MAX_OBSERVATIONS)) {
+      if (!isRecord(o) || typeof o.id !== 'string' || typeof o.text !== 'string' || !date(o.date)) continue
+      observations.push({ id: o.id, date: date(o.date), text: o.text.slice(0, MAX_OBSERVATION_TEXT) })
+    }
+  }
+  const profile: PlayerProfile = {
+    strengths: text(value.strengths),
+    weaknesses: text(value.weaknesses),
+    goals,
+    ratings,
+    ...(observations.length > 0 ? { observations } : {}),
+  }
   return hasProfile(profile) ? profile : undefined
 }

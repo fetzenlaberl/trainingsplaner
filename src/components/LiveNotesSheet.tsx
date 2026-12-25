@@ -1,13 +1,16 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { appendSentence } from '../scouting/scoutVideo'
-import { addNote, editNote, MAX_NOTE_TEXT, noteTime, type LiveNote } from '../sessions/liveNotes'
+import { aboutText, addNote, editNote, MAX_NOTE_TEXT, noteTime, type LiveNote, type NotePlayers } from '../sessions/liveNotes'
+import { playerLabel, type Team, type TeamPlayer } from '../teams/team'
 import { DictateButton } from './scouting/DictateButton'
 
 const nowMs = () => Date.now()
 
 interface Props {
   notes: LiveNote[]
+  /** Players a note can be about (null = no squad here, or still loading) */
+  squad: { team: Team; players: TeamPlayer[] } | null
   /** Title of the running block, kept with a new note */
   block: string
   clock: ReactNode
@@ -16,21 +19,36 @@ interface Props {
 }
 
 /** "📝 Notiz" during the training: write or dictate, below the notes so far (newest first). */
-export function LiveNotesSheet({ notes, block, clock, onChange, onClose }: Props) {
+export function LiveNotesSheet({ notes, squad, block, clock, onChange, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   const [text, setText] = useState('')
   /** Note being changed; null = a new one */
   const [editing, setEditing] = useState<string | null>(null)
 
+  /** Players the note in the field is about */
+  const [about, setAbout] = useState<NotePlayers | null>(null)
+  const [choosing, setChoosing] = useState(false)
+
   /** The notes with what stands in the field (nothing is lost by closing). */
-  const withDraft = () => (editing ? editNote(notes, editing, text) : addNote(notes, text, block, nowMs()))
+  const withDraft = () => (editing ? editNote(notes, editing, text, about) : addNote(notes, text, block, nowMs(), about))
 
   function save() {
     const next = withDraft()
     if (next !== notes) onChange(next)
+    clear()
+  }
+
+  function clear() {
     setText('')
     setEditing(null)
+    setAbout(null)
+    setChoosing(false)
+  }
+
+  function togglePlayer(p: { id: string; name: string }, teamId: string) {
+    const chosen = about?.teamId === teamId ? about.players : []
+    setAbout({ teamId, players: chosen.some((x) => x.id === p.id) ? chosen.filter((x) => x.id !== p.id) : [...chosen, p] })
   }
 
   function close() {
@@ -41,13 +59,18 @@ export function LiveNotesSheet({ notes, block, clock, onChange, onClose }: Props
   function remove(note: LiveNote) {
     if (!window.confirm(`Notiz „${note.text.slice(0, 60)}${note.text.length > 60 ? '…' : ''}“ löschen?`)) return
     onChange(notes.filter((n) => n.id !== note.id))
-    if (editing === note.id) {
-      setEditing(null)
-      setText('')
-    }
+    if (editing === note.id) clear()
   }
 
   const edited = notes.find((n) => n.id === editing)
+  const chosen = about?.players ?? []
+  // Also the chosen ones who are not marked as present any more
+  const choices = squad
+    ? [
+        ...squad.players.map((p) => ({ id: p.id, name: p.name.trim() || playerLabel(p) || 'Ohne Namen' })),
+        ...(about?.teamId === squad.team.id ? chosen.filter((c) => !squad.players.some((p) => p.id === c.id)) : []),
+      ]
+    : []
 
   return (
     <div
@@ -82,6 +105,30 @@ export function LiveNotesSheet({ notes, block, clock, onChange, onClose }: Props
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
+          {squad && choices.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                aria-expanded={choosing}
+                className={`min-h-11 rounded-lg px-3 text-left font-semibold ${chosen.length > 0 ? 'bg-emerald-800 text-white' : 'bg-slate-800 text-slate-200'}`}
+                onClick={() => setChoosing(!choosing)}
+              >
+                {choosing ? '▾' : '▸'} 👤 {chosen.length > 0 ? `Zu ${chosen.map((p) => p.name).join(', ')}` : 'Zu Spieler …'}
+              </button>
+              {choosing && (
+                <div role="group" aria-label={`Spieler aus ${squad.team.name}`} className="flex flex-wrap gap-1.5">
+                  {choices.map((p) => {
+                    const on = chosen.some((c) => c.id === p.id)
+                    return (
+                      <button key={p.id} type="button" aria-pressed={on} className={`min-h-11 rounded-lg px-3 ${on ? 'bg-emerald-700 font-semibold text-white' : 'bg-slate-800 text-slate-200'}`} onClick={() => togglePlayer(p, squad.team.id)}>
+                        {p.name}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          )}
           <button type="button" className="min-h-12 rounded-xl bg-sky-700 px-4 text-lg font-semibold text-white disabled:opacity-40" disabled={!text.trim()} onClick={save}>
             {edited ? '✓ Änderung speichern' : '+ Notiz speichern'}
           </button>
@@ -93,6 +140,7 @@ export function LiveNotesSheet({ notes, block, clock, onChange, onClose }: Props
                     <div className="truncate text-xs text-slate-400">
                       {noteTime(n.at)} · {n.block}
                     </div>
+                    {n.about && <div className="text-sm font-semibold break-words text-emerald-300">👤 {aboutText(n)}</div>}
                     <p className="break-words whitespace-pre-wrap">{n.text}</p>
                   </div>
                   <button
@@ -103,6 +151,8 @@ export function LiveNotesSheet({ notes, block, clock, onChange, onClose }: Props
                       const next = withDraft()
                       if (next !== notes) onChange(next)
                       setEditing(n.id)
+                      setAbout(n.about ?? null)
+                      setChoosing(false)
                       setText(next.find((x) => x.id === n.id)?.text ?? n.text)
                     }}
                   >
@@ -115,7 +165,7 @@ export function LiveNotesSheet({ notes, block, clock, onChange, onClose }: Props
               ))}
             </ul>
           )}
-          <p className="text-xs text-slate-400">Bleibt auf diesem Gerät gespeichert. Nach „⏹ Beenden“ werden die Notizen auf Wunsch zu einem Eintrag im Journal.</p>
+          <p className="text-xs text-slate-400">Bleibt auf diesem Gerät gespeichert. Nach „⏹ Beenden“ kommen Notizen zu Spielern auf Wunsch in ihr Profil, alle anderen als ein Eintrag ins Journal.</p>
         </div>
       </div>
     </div>

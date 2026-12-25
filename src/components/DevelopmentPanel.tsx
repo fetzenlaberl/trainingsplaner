@@ -29,6 +29,9 @@ export function DevelopmentPanel({ team, onChange }: { team: Team; onChange: (ch
   const [sort, setSort] = useState<DevelopmentSort>(storedSort)
   const [openId, setOpenId] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  /** Off every time the page opens: the sheet often goes to parents */
+  const [withNotes, setWithNotes] = useState(false)
+  const hasNotes = team.players.some((p) => p.profile?.observations?.length)
   const [ready, setReady] = useState<{ file: File; title: string } | null>(null)
   const rows = sortDevelopment(developmentRows(team, today), sort)
   const due = rows.filter((r) => r.stale).length
@@ -39,7 +42,7 @@ export function DevelopmentPanel({ team, onChange }: { team: Team; onChange: (ch
     setBusy(player.id)
     try {
       const { developmentPdf } = await import('../teams/developmentPdf')
-      const { blob, fileName } = await developmentPdf(team, player, today)
+      const { blob, fileName } = await developmentPdf(team, player, today, withNotes)
       if (how === 'download') downloadBlob(blob, fileName)
       else {
         const file = pdfFile(blob, fileName)
@@ -85,6 +88,12 @@ export function DevelopmentPanel({ team, onChange }: { team: Team; onChange: (ch
           ))}
         </select>
       </div>
+      {hasNotes && (
+        <label className="flex min-h-10 items-center gap-2 text-sm text-slate-200" title="Die Beobachtungen aus dem Spielerprofil mit in den Entwicklungsbogen drucken">
+          <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} />
+          📝 Beobachtungen ins PDF
+        </label>
+      )}
       {rows.length === 0 && <p className="text-sm text-slate-400">Noch keine Spieler im Kader.</p>}
       <ul className="flex flex-col gap-1.5">
         {rows.map((r) => (
