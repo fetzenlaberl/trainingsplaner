@@ -1,4 +1,4 @@
-import { captainCounts, commanderCounts, missingPlayers, reasonList, roleCounts, valueCounts, type Count, type FormData } from '../../questionnaire/questionnaire'
+import { averageFitness, behindCounts, medianOf, captainCounts, commanderCounts, missingPlayers, reasonList, roleCounts, valueCounts, type Count, type FormData } from '../../questionnaire/questionnaire'
 
 function Bars({ title, rows, max }: { title: string; rows: Count[]; max?: number }) {
   const top = max ?? Math.max(1, ...rows.map((r) => r.count))
@@ -31,8 +31,15 @@ export function QuestionnaireResults({ form }: { form: FormData }) {
         {settings.squad.length > 0 && ` von ${settings.squad.length} im Kader`}
         {missing.length > 0 && <span className="text-slate-400"> · fehlt noch: {missing.join(', ')}</span>}
       </p>
+      <section className="rounded-lg border border-slate-700 bg-slate-900 p-3 text-sm text-slate-200">
+        <h3 className="mb-1 font-semibold text-white">Ziele und Selbstbild</h3>
+        <p>Platz im Traum (Mitte): {medianOf(answers.map((a) => a.dream)) ?? '–'} · mindestens (Mitte): {medianOf(answers.map((a) => a.minimum)) ?? '–'}</p>
+        <p>Tipp Endplatz (Mitte): {medianOf(answers.map((a) => a.guessPlace)) ?? '–'} · Punkte (Mitte): {medianOf(answers.map((a) => a.guessPoints)) ?? '–'}</p>
+        <p>Fitness nach eigener Sicht (Ø 1–10): {averageFitness(answers) ?? '–'}</p>
+      </section>
       <Bars title="Wichtigste Werte" rows={valueCounts(answers, settings.values)} />
       <Bars title="Rollen" rows={roleCounts(answers).map((r) => ({ name: r.name, count: r.count }))} />
+      <Bars title="Sicher hinter uns (laut Spielern)" rows={behindCounts(answers)} />
       <Bars title="Wer soll Kapitän sein?" rows={captainCounts(answers)} />
       <Bars title="Wer übernimmt das Kommando?" rows={commanderCounts(answers)} />
       <section className="rounded-lg border border-slate-700 bg-slate-900 p-3">

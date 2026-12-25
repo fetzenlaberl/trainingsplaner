@@ -8,7 +8,7 @@ export const TEAM_GAMES: { view: TeamGame; label: string }[] = [
   { view: 'schocken', label: '🎲 Schocken' },
   { view: 'quiz', label: '🧠 Quiz' },
   { view: 'darts', label: '🏹 Darts' },
-  { view: 'teamform', label: '📝 Fragebogen' },
+  { view: 'teamform', label: '📝 TPEX – Fragebogen' },
 ]
 export const isTeamGame = (view: View): view is TeamGame => TEAM_GAMES.some((g) => g.view === view)
 

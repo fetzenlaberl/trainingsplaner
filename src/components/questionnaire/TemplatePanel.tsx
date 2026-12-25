@@ -4,6 +4,7 @@ import { listTeams } from '../../teams/teamDb'
 import type { Team } from '../../teams/team'
 import { buttonClass, inputClass, toggleButtonClass } from '../ui'
 import { crestFromFile } from './crestPicture'
+import { TablePanel } from './TablePanel'
 
 const lines = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean)
 
@@ -49,6 +50,14 @@ export function TemplatePanel({ form, onChange }: { form: FormData; onChange: (f
           <input className={inputClass} value={header.title} onChange={(e) => head({ title: e.target.value })} />
         </label>
         <label className={field}>
+          Liga
+          <input className={inputClass} value={header.league} onChange={(e) => head({ league: e.target.value })} placeholder="z. B. 2. Landesliga West" />
+        </label>
+        <label className={field}>
+          Letztes Spiel der Saison
+          <input className={inputClass} value={header.lastMatch} onChange={(e) => head({ lastMatch: e.target.value })} placeholder="z. B. gegen MELK am 7. Juni 2027" />
+        </label>
+        <label className={field}>
           Saison
           <input className={inputClass} value={header.season} onChange={(e) => head({ season: e.target.value })} />
         </label>
@@ -74,6 +83,8 @@ export function TemplatePanel({ form, onChange }: { form: FormData; onChange: (f
         </div>
         {error && <p className="text-sm text-red-400 sm:col-span-2">{error}</p>}
       </section>
+
+      <TablePanel settings={settings} club={header.club || header.team} onChange={(s) => onChange({ ...form, settings: s })} />
 
       <section className="flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-900 p-3">
         <h3 className="font-semibold text-white">Kader (für die Namensvorschläge)</h3>
@@ -110,6 +121,8 @@ export function TemplatePanel({ form, onChange }: { form: FormData; onChange: (f
             ['values', 'Werte'],
             ['structure', 'Struktur'],
             ['personal', 'Deine Ziele'],
+            ['position', 'Position (2 Felder)'],
+            ['selfview', 'Selbstbild (5a)'],
           ] as const
         ).map(([k, name]) => (
           <button key={k} type="button" aria-pressed={settings.sections[k]} className={toggleButtonClass(settings.sections[k])} onClick={() => sett({ sections: { ...settings.sections, [k]: !settings.sections[k] } })}>
