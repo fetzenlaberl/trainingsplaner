@@ -12,7 +12,7 @@ import { canShareFiles, shareFile } from '../export/share'
 import { VideoProgressDialog } from './VideoProgressDialog'
 import { useFiguresExport } from './useFiguresExport'
 
-type ExportKind = 'png' | 'pngCrop' | 'mp4Crop' | 'pdf' | 'card' | 'cards' | VideoFormat
+type ExportKind = 'png' | 'pngCrop' | 'mp4Crop' | 'pdf' | 'scenes' | 'card' | 'cards' | VideoFormat
 
 const CROP_HINTS = {
   ok: 'Nur der Teil des Felds mit der Übung, dafür größer',
@@ -48,6 +48,7 @@ function isAbort(err: unknown): boolean {
  */
 export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs: ReactNode } {
   const canAnimate = useDrillStore((s) => totalDuration(playScenes(s.scenes, s.stepTiming)) > 0)
+  const sceneCount = useDrillStore((s) => s.scenes.length)
   const pictureCrop = useDrillStore((s) => cropState(drillCrop('picture', s)))
   const videoCrop = useDrillStore((s) => cropState(drillCrop('video', s)))
   const printCrop = usePrintCropStore()
@@ -79,6 +80,9 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
       if (kind === 'png' || kind === 'pngCrop' || kind === 'pdf') {
         const { exportPdf, exportPng } = await import('../export/exportDrill')
         await (kind === 'pdf' ? exportPdf() : exportPng(kind === 'pngCrop'))
+      } else if (kind === 'scenes') {
+        const { exportSceneSheet } = await import('../export/sceneSheetPdf')
+        await exportSceneSheet()
       } else if (kind === 'card' || kind === 'cards') {
         const { exportDrillCard } = await import('../export/exportDrill')
         await exportDrillCard(kind === 'card' ? 'a5' : 'a4x2')
@@ -153,6 +157,13 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
       toggle: true,
       disabled: busy,
       onSelect: printCrop.toggle,
+    },
+    {
+      section: 'Exportieren',
+      label: 'Ablauf in Bildern (PDF)',
+      hint: sceneCount > 1 ? `Alle ${sceneCount} Szenen mit Nummer und Bildunterschrift, danach die Beschreibung` : 'Braucht mindestens zwei Szenen',
+      disabled: busy || sceneCount < 2,
+      onSelect: () => void runExport('scenes'),
     },
     {
       section: 'Exportieren',

@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25c',
+    title: 'Ablauf in Bildern drucken',
+    items: [
+      '🎬 Im Menü „Datei“ gibt es unter „Exportieren“ jetzt „Ablauf in Bildern (PDF)“: alle Szenen einer Übung mit Nummer und Bildunterschrift auf A4, bis zu 6 Bilder pro Seite, danach Beschreibung und Coaching-Punkte. Auch nur mit dem Ausschnitt.',
+    ],
+  },
+  {
     id: '2026-12-25b',
     title: 'Ausschnitt auch für Einheit, Reihe und Heimprogramm',
     items: [
