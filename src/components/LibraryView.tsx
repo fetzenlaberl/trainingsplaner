@@ -9,6 +9,7 @@ import { OverviewBar } from './LibraryOverviewBar'
 import { useCallback, useEffect, useState } from 'react'
 import { FIELD_TYPE_LABELS } from '../field/dimensions'
 import { LibraryTagEditor } from './LibraryTagEditor'
+import { classOptions, className, suggestClass, type ClassKind } from '../library/libraryClasses'
 import { LibraryNotesEditor, RatingStars } from './LibraryEntryNotes'
 import {
   drillUsage,
@@ -37,6 +38,7 @@ import {
   withNotes,
   withRating,
   withTags,
+  withClass,
   type LibraryEntry,
 } from '../library/library'
 import { applyDesignToEntry, isEditorDirty, openEntryInEditor, unlinkEditor } from '../library/libraryActions'
@@ -97,6 +99,8 @@ export function LibraryView() {
   const [players, setPlayers] = useState<PlayerRange | null>(null)
   const [favorites, setFavorites] = useState(false)
   const [tag, setTag] = useState<string | null>(null)
+  const [theme, setTheme] = useState<string | null>(null)
+  const [idea, setIdea] = useState<string | null>(null)
   const [material, setMaterial] = useState<string | null>(null)
   const [size, setSize] = useState<FieldSizeClass | null>(null)
   const [rating, setRating] = useState<number | 'unrated' | null>(null)
@@ -213,6 +217,8 @@ export function LibraryView() {
           ageGroup,
           players,
           favorites,
+          theme,
+          idea,
           tag: activeTag,
           material,
           size,
@@ -228,6 +234,8 @@ export function LibraryView() {
     (players ? 1 : 0) +
     (favorites ? 1 : 0) +
     (activeTag ? 1 : 0) +
+    (theme ? 1 : 0) +
+    (idea ? 1 : 0) +
     (material ? 1 : 0) +
     (size ? 1 : 0) +
     (rating ? 1 : 0) +
@@ -239,6 +247,10 @@ export function LibraryView() {
 
   function changeTags(entry: LibraryEntry, tags: string[]) {
     void run(() => putEntry(withTags(entry, tags, Date.now())))
+  }
+
+  function changeClass(entry: LibraryEntry, kind: ClassKind, keys: string[]) {
+    void run(() => putEntry(withClass(entry, kind, keys, Date.now())))
   }
 
   function changeRating(entry: LibraryEntry, value: number | null) {
@@ -381,6 +393,28 @@ export function LibraryView() {
             </option>
           ))}
         </select>
+        {(['themes', 'ideas'] as const).map((kind) => {
+          const value = kind === 'themes' ? theme : idea
+          const set = kind === 'themes' ? setTheme : setIdea
+          const counts = new Map<string, number>()
+          for (const e of entries ?? []) for (const k of e[kind] ?? []) counts.set(k, (counts.get(k) ?? 0) + 1)
+          return (
+            <select
+              key={kind}
+              className={inputClass}
+              aria-label={kind === 'themes' ? 'Thema' : 'Spielidee'}
+              value={value ?? ''}
+              onChange={(e) => set(e.target.value === '' ? null : e.target.value)}
+            >
+              <option value="">{kind === 'themes' ? 'Alle Themen' : 'Alle Spielideen'}</option>
+              {classOptions(kind).map((o) => (
+                <option key={o.key} value={o.key}>
+                  {o.name} ({counts.get(o.key) ?? 0})
+                </option>
+              ))}
+            </select>
+          )
+        })}
         <select
           className={inputClass}
           aria-label="Spieleranzahl"
@@ -458,6 +492,8 @@ export function LibraryView() {
               setPlayers(null)
               setFavorites(false)
               setTag(null)
+              setTheme(null)
+              setIdea(null)
               setMaterial(null)
               setSize(null)
               setRating(null)
@@ -656,12 +692,30 @@ export function LibraryView() {
                   <LibraryTagEditor
                     tags={entry.tags ?? []}
                     suggestions={tagList.map((t) => t.tag)}
+                    themes={entry.themes ?? []}
+                    ideas={entry.ideas ?? []}
+                    suggested={{ themes: suggestClass('themes', entry.drill), ideas: suggestClass('ideas', entry.drill) }}
                     onChange={(tags) => changeTags(entry, tags)}
+                    onClassChange={(kind, keys) => changeClass(entry, kind, keys)}
                     onClose={() => setTagsFor(null)}
                   />
                 ) : (
-                  (entry.tags ?? []).length > 0 && (
+                  ((entry.tags ?? []).length > 0 || (entry.themes ?? []).length > 0 || (entry.ideas ?? []).length > 0) && (
                     <ul className="flex flex-wrap gap-1" aria-label="Schlagwörter">
+                      {(['themes', 'ideas'] as const).flatMap((kind) =>
+                        (entry[kind] ?? []).map((k) => (
+                          <li key={`${kind}-${k}`}>
+                            <button
+                              type="button"
+                              title={`Nur Übungen mit „${className(kind, k)}“ zeigen`}
+                              onClick={() => (kind === 'themes' ? setTheme(k) : setIdea(k))}
+                              className="min-h-7 rounded-full bg-emerald-900/70 px-2 text-xs text-emerald-100 hover:bg-emerald-800"
+                            >
+                              {className(kind, k)}
+                            </button>
+                          </li>
+                        )),
+                      )}
                       {(entry.tags ?? []).map((t) => (
                         <li key={t}>
                           <button
@@ -702,7 +756,7 @@ export function LibraryView() {
                     aria-expanded={tagsFor === entry.id}
                     onClick={() => setTagsFor(tagsFor === entry.id ? null : entry.id)}
                   >
-                    🏷 Schlagwörter
+                    🏷 Thema & Schlagwörter
                   </button>
                   <button
                     type="button"
