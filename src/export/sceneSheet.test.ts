@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SCENE_SHEET, sceneSheetLayout } from './sceneSheet'
+import { SCENE_SHEET, sceneRows, sceneSheetLayout } from './sceneSheet'
 
 const bottom = SCENE_SHEET.height - SCENE_SHEET.margin
 
@@ -29,5 +29,24 @@ describe('"Ablauf in Bildern" pages', () => {
     expect(long.newPage).toBe(true)
     expect(long.maxHeight).toBeGreaterThan(200)
     expect(sceneSheetLayout(4, 1.5, 0).text).toBeNull()
+  })
+})
+
+describe('pictures in rows (home programme)', () => {
+  it('shows every scene once inside the width, also for portrait fields', () => {
+    for (const ratio of [0.65, 1, 1.5])
+      for (const count of [2, 3, 4, 5, 7]) {
+        const rows = sceneRows(count, ratio, 182)
+        expect(rows.flatMap((r) => r.pictures)).toHaveLength(count)
+        for (const { height, pictures } of rows)
+          for (const [i, b] of pictures.entries()) {
+            expect(b.width / b.height).toBeCloseTo(ratio)
+            expect(b.height + 10).toBeCloseTo(height)
+            expect(b.x + b.width).toBeLessThanOrEqual(182.01)
+            if (i > 0) expect(b.x).toBeGreaterThan(pictures[i - 1].x + pictures[i - 1].width)
+          }
+      }
+    expect(sceneRows(4, 1.5, 182).map((r) => r.pictures.length)).toEqual([2, 2])
+    expect(sceneRows(5, 1.5, 182).map((r) => r.pictures.length)).toEqual([3, 2])
   })
 })

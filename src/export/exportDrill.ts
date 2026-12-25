@@ -114,7 +114,6 @@ export function drawDrillPage(
 
 const BULLET_INDENT = 4
 const DESCRIPTION_FONT_SIZE = 11
-const DESCRIPTION_LINE = DESCRIPTION_FONT_SIZE * 0.3528 * 1.35 // pt to mm, with line spacing
 
 const lineHeightOf = (fontSize: number) => fontSize * 0.3528 * 1.35 // pt to mm, with line spacing
 
@@ -125,9 +124,9 @@ function descriptionLines(doc: JsPDF, blocks: DescriptionBlock[], width: number,
 }
 
 /** Height (mm) the description needs at a width, to choose the page orientation. */
-export function descriptionHeight(doc: JsPDF, description: string | DescriptionBlock[]) {
+export function descriptionHeight(doc: JsPDF, description: string | DescriptionBlock[], fontSize = DESCRIPTION_FONT_SIZE) {
   const blocks = typeof description === 'string' ? (description.trim() ? [{ text: description.trim() }] : []) : description
-  return (width: number) => descriptionLines(doc, blocks, width).reduce((sum, line) => sum + line.gap + DESCRIPTION_LINE, 0)
+  return (width: number) => descriptionLines(doc, blocks, width, fontSize).reduce((sum, line) => sum + line.gap + lineHeightOf(fontSize), 0)
 }
 
 /** Description blocks in a box: headings bold, coaching points as bullets; cut with "…" when full. */

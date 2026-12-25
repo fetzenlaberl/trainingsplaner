@@ -1,3 +1,5 @@
+import { sceneRows } from '../export/sceneSheet'
+import { usePrintScenesStore } from '../store/printCropStore'
 import type { LibraryEntry } from '../library/library'
 import { descriptionBlocks } from '../model/descriptionBlocks'
 import { drillInfoLine } from '../model/drillInfo'
@@ -23,7 +25,7 @@ const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
  * with picture and description, and a tick table per week to fill in at home.
  */
 export async function homeProgramPdf(program: HomeProgram, drills: LibraryEntry[], teamName: string): Promise<{ blob: Blob; fileName: string }> {
-  const [{ jsPDF }, { renderDrillForPrint }, { drawBlocks }] = await Promise.all([import('jspdf'), import('../export/printDrill'), import('../export/exportDrill')])
+  const [{ jsPDF }, { renderDrillForPrint }, { descriptionHeight, drawBlocks }, { drawScenePicture, scenePictures }] = await Promise.all([import('jspdf'), import('../export/printDrill'), import('../export/exportDrill'), import('../export/sceneSheetPdf')])
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const title = program.title.trim() || 'Heimprogramm'
   doc.setProperties({ title })
@@ -65,17 +67,44 @@ export async function homeProgramPdf(program: HomeProgram, drills: LibraryEntry[
   }
 
   // The drills: picture on the left, description on the right.
+  const allScenes = usePrintScenesStore.getState().on
   for (const [i, entry] of drills.entries()) {
     const { drill } = entry
+    const heading = `${i + 1}. ${drill.title.trim() || 'Übung ohne Titel'}`
+    const blocks = descriptionBlocks(drill.description, drill.sections, drillInfoLine(drill.info))
+    // "Alle Szenen zeigen": the pictures in rows, the description below in full width.
+    if (allScenes && drill.scenes.length > 1) {
+      const pictures = await scenePictures(drill)
+      const rows = sceneRows(pictures.length, Math.min(...pictures.map((p) => p.ratio)), WIDTH)
+      ensure(3 + rows[0].height)
+      font(12, 'bold')
+      doc.text(heading, MARGIN, y)
+      y += 3
+      let number = 0
+      for (const row of rows) {
+        ensure(row.height)
+        for (const box of row.pictures) drawScenePicture(doc, { ...box, x: MARGIN + box.x, y }, pictures[number], ++number)
+        y += row.height + 2
+      }
+      if (blocks.length > 0) {
+        const textH = descriptionHeight(doc, blocks, 9.5)(WIDTH) + 1
+        y += 2
+        ensure(textH)
+        drawBlocks(doc, { x: MARGIN, y: y - 3, maxWidth: WIDTH, maxHeight: Math.min(textH, PAGE_H - MARGIN - y + 3) }, blocks, 9.5)
+        y += textH
+      }
+      doc.setTextColor(0)
+      y += 6
+      continue
+    }
     const canvas = await renderDrillForPrint(drill, PICTURE_SCALE)
     const pictureH = Math.min(95, (PICTURE_W * canvas.height) / Math.max(1, canvas.width))
     const height = 8 + Math.max(pictureH, 30)
     ensure(height)
     font(12, 'bold')
-    doc.text(`${i + 1}. ${drill.title.trim() || 'Übung ohne Titel'}`, MARGIN, y)
+    doc.text(heading, MARGIN, y)
     y += 3
     doc.addImage(canvas.toDataURL('image/jpeg', 0.85), 'JPEG', MARGIN, y, PICTURE_W, pictureH)
-    const blocks = descriptionBlocks(drill.description, drill.sections, drillInfoLine(drill.info))
     font(9.5)
     if (blocks.length > 0) drawBlocks(doc, { x: MARGIN + PICTURE_W + 5, y: y - 3, maxWidth: WIDTH - PICTURE_W - 5, maxHeight: Math.max(pictureH, 30) + 2 }, blocks, 9.5)
     doc.setTextColor(0)

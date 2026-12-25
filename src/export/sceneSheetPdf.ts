@@ -15,6 +15,7 @@ import { downloadBlob } from './download'
 import { allScenesCrop, type SceneSource } from './drillCrop'
 import { descriptionHeight, drawBlocks } from './exportDrill'
 import { renderScenePerspective, renderSceneToCanvas } from './renderDrill'
+import type { Box } from './drillCard'
 import { SCENE_SHEET, sceneSheetLayout } from './sceneSheet'
 
 /** Smaller pictures keep the file small; enough for half a page width. */
@@ -33,28 +34,59 @@ interface SheetOptions {
   stamp?: (canvas: HTMLCanvasElement) => void
 }
 
-/** Draws all scenes with number and caption, then the description, starting on the current (empty) A4 portrait page. */
-export async function drawSceneSheet(doc: JsPDF, drill: SheetDrill, { title, blocks, pageWord, ghosts, stamp }: SheetOptions): Promise<void> {
+export interface ScenePicture {
+  data: string
+  /** Width / height */
+  ratio: number
+  caption: string
+}
+
+/** All scenes of a drill as pictures; with "Nur Ausschnitt drucken" all of them show the same part. */
+export async function scenePictures(drill: SheetDrill, { ghosts, stamp }: Pick<SheetOptions, 'ghosts' | 'stamp'> = {}): Promise<ScenePicture[]> {
   const { scenes, fieldType, pitch, camera, images } = drill
   // The same part for all scenes, so the runs can be compared.
   const area = usePrintCropStore.getState().on ? allScenesCrop(drill) : 'full'
   const crop = typeof area === 'string' ? undefined : area
   const scale = crop ? PICTURE_SCALE * cropZoom(viewRect(getViewport(fieldType, pitch.area, pitch.surround), pitch.orientation), crop) : PICTURE_SCALE
 
-  const pictures: { data: string; ratio: number }[] = []
+  const pictures: ScenePicture[] = []
   for (const [i, scene] of scenes.entries()) {
     const view = scene.camera ?? camera
     const canvas = view?.on
       ? await renderScenePerspective(fieldType, pitch, scene, view.tilt, '#ffffff', PICTURE_SCALE, images, view.turn, view.distance ?? null)
       : await renderSceneToCanvas(fieldType, pitch, scene, scale, images, false, ghosts ? ghostsFor(scenes, i) : undefined, crop)
     stamp?.(canvas)
-    pictures.push({ data: canvas.toDataURL('image/jpeg', 0.88), ratio: canvas.width / canvas.height })
+    pictures.push({ data: canvas.toDataURL('image/jpeg', 0.88), ratio: canvas.width / canvas.height, caption: (scene.caption ?? '').trim() })
   }
+  return pictures
+}
+
+/** One picture, centred in its box, with number and caption (at most two lines) below. */
+export function drawScenePicture(doc: JsPDF, box: Box, { data, ratio, caption }: ScenePicture, number: number): void {
+  const height = Math.min(box.height, box.width / ratio)
+  const width = height * ratio
+  doc.addImage(data, 'JPEG', box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height)
+  const label = `${number}.`
+  doc.setTextColor(0)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(10)
+  doc.text(caption ? label : `Szene ${number}`, box.x, box.y + box.height + 4.2)
+  if (!caption) return
+  const indent = doc.getTextWidth(label) + 1.5
+  doc.setFont('helvetica', 'normal')
+  const lines = doc.splitTextToSize(caption, box.width - indent - 3) as string[]
+  const shown = lines.length > 2 ? [lines[0], `${lines[1]} …`] : lines
+  shown.forEach((line, k) => doc.text(line, box.x + indent, box.y + box.height + 4.2 + k * 4.2))
+}
+
+/** Draws all scenes with number and caption, then the description, starting on the current (empty) A4 portrait page. */
+export async function drawSceneSheet(doc: JsPDF, drill: SheetDrill, { title, blocks, pageWord, ghosts, stamp }: SheetOptions): Promise<void> {
+  const pictures = await scenePictures(drill, { ghosts, stamp })
 
   const inner = SCENE_SHEET.width - 2 * SCENE_SHEET.margin
   // Flat and 3D scenes differ in shape: the boxes suit the highest one, wider ones are centred in them.
   const ratio = Math.min(...pictures.map((p) => p.ratio))
-  const layout = sceneSheetLayout(scenes.length, ratio, blocks.length > 0 ? descriptionHeight(doc, blocks)(inner) : 0)
+  const layout = sceneSheetLayout(pictures.length, ratio, blocks.length > 0 ? descriptionHeight(doc, blocks)(inner) : 0)
   const pageCount = layout.pages.length + (layout.text?.newPage ? 1 : 0)
 
   const header = (page: number) => {
@@ -75,21 +107,7 @@ export async function drawSceneSheet(doc: JsPDF, drill: SheetDrill, { title, blo
     header(pageIndex + 1)
     for (const [i, box] of page.pictures.entries()) {
       const number = page.first + i + 1
-      const picture = pictures[number - 1]
-      const height = Math.min(box.height, box.width / picture.ratio)
-      const width = height * picture.ratio
-      doc.addImage(picture.data, 'JPEG', box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height)
-      const caption = (scenes[number - 1].caption ?? '').trim()
-      const label = `${number}.`
-      doc.setFont('helvetica', 'bold')
-      doc.setFontSize(10)
-      doc.text(caption ? label : `Szene ${number}`, box.x, box.y + box.height + 4.2)
-      if (!caption) continue
-      const indent = doc.getTextWidth(label) + 1.5
-      doc.setFont('helvetica', 'normal')
-      const lines = doc.splitTextToSize(caption, box.width - indent - 3) as string[]
-      const shown = lines.length > 2 ? [lines[0], `${lines[1]} …`] : lines
-      shown.forEach((line, k) => doc.text(line, box.x + indent, box.y + box.height + 4.2 + k * 4.2))
+      drawScenePicture(doc, box, pictures[number - 1], number)
     }
   }
   if (layout.text) {

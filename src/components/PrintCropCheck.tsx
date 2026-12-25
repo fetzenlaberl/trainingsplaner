@@ -11,7 +11,7 @@ export function PrintCropCheck({ label = 'Nur Ausschnitt drucken' }: { label?: s
   )
 }
 
-/** "🎬 Alle Szenen zeigen" in the PDF menu of a session. */
+/** "🎬 Alle Szenen zeigen" at the PDF of a session or home programme. */
 export function PrintScenesCheck() {
   const { on, toggle } = usePrintScenesStore()
   return (

@@ -30,7 +30,7 @@ import { playerLabel, type Team } from '../teams/team'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 import { MessageDialog } from './MessageDialog'
 import { PdfButtons } from './PdfButtons'
-import { PrintCropCheck } from './PrintCropCheck'
+import { PrintCropCheck, PrintScenesCheck } from './PrintCropCheck'
 import { homeProgramPdf, participantPdf } from '../teams/homeProgramPdf'
 import { participantCsv, participantTable } from '../teams/homeParticipants'
 import { fileNameFromTitle } from '../model/serialize'
@@ -259,6 +259,7 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
           make={() => homeProgramPdf(program, drills, team.name)}
         />
         <PrintCropCheck />
+        <PrintScenesCheck />
         <button
           type="button"
           className={buttonClass}

@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25i',
+    title: 'Heimprogramm mit allen Szenen',
+    items: [
+      '🎬 Neben „PDF für Spieler“ gibt es jetzt „Alle Szenen zeigen“: Übungen mit mehreren Szenen bekommen alle Bilder mit Nummer und Bildunterschrift, damit die Spieler zu Hause den ganzen Ablauf sehen.',
+    ],
+  },
+  {
     id: '2026-12-25h',
     title: 'Ganzer Text der Übung am Platz',
     items: [
