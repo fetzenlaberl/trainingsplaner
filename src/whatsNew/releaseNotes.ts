@@ -20,9 +20,9 @@ export const RELEASE_NOTES: ReleaseNote[] = [
   },
   {
     id: '2026-12-25s',
-    title: 'Fragebogen Teamentwicklung',
+    title: 'TPEX – Fragebogen zur Teamentwicklung',
     items: [
-      '📝 Unter „Teambuilding“ (Handy: „Spiele“ → „📝 Bogen“) füllen die Spieler nacheinander am selben Gerät einen Fragebogen zu Zielen, Werten und Rollen aus, mit Auswertung.',
+      '📝 Unter „Teambuilding“ (Handy: „Spiele“ → „📝 TPEX“) füllen die Spieler nacheinander am selben Gerät einen Fragebogen zu Zielen, Werten und Rollen aus. Dazu gibt es eine Auswertung und ein Manifest als PDF.',
       '🔒 Die Antworten bleiben nur auf diesem Gerät: kein Abgleich, nicht in der Datensicherung.',
     ],
   },
