@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { LibraryEntry } from '../library/library'
 import { foldableParts } from '../model/descriptionBlocks'
 import { coachingPoints } from '../model/drillSections'
@@ -52,14 +53,20 @@ interface Props {
 }
 
 /** Full-screen view for the pitch: the current block with picture, a countdown and big buttons. */
-export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
+export function LiveTraining(props: Props) {
+  // Into <body>: inside the sessions view an ancestor (sticky/transform) made "fixed" relative to the
+  // detail pane, so the view sat beside the list and was cut off on the iPad.
+  return createPortal(<LiveTrainingView {...props} />, document.body)
+}
+
+function LiveTrainingView({ session, entries, onClose, canRecord }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   useWakeLock()
   const blocks = session.blocks
   const [run, setRun] = useState<LiveRun>(() => storedRun(session) ?? startRun(session.id, blocks.length, clock()))
   const [now, setNow] = useState(clock)
-  /** "🔍 Groß": only the picture, for showing it to the team; the clock goes on */
+  /** "⤢ Vollbild": only the picture, for showing it to the team; the clock goes on */
   const [large, setLarge] = useState(false)
   /** "👥 Teams": the present players, split into teams */
   const [splitting, setSplitting] = useState<{ team: Team; players: TeamPlayer[] } | null>(null)
@@ -202,14 +209,14 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
               {showLarge && (
                 <span className={`rounded-lg bg-slate-950/85 px-3 py-2 font-mono text-lg font-bold tabular-nums ${over ? 'text-red-400' : running ? 'text-emerald-300' : 'text-slate-300'}`}>{countdownText(remaining)}</span>
               )}
-              <button type="button" className="min-h-11 rounded-lg bg-slate-950/85 px-3 text-sm font-semibold" onClick={() => setLarge(!showLarge)} title={showLarge ? 'Zurück zu Uhr und Coaching-Punkten' : 'Nur das Übungsbild zeigen – die Uhr läuft weiter'}>
-                {showLarge ? '⤡ Zurück' : '🔍 Groß'}
+              <button type="button" className="min-h-11 rounded-lg bg-slate-950/85 px-3 text-sm font-semibold" onClick={() => setLarge(!showLarge)} title={showLarge ? 'Zurück zu Uhr und Coaching-Punkten' : 'Die Übung im Vollbild zeigen – die Uhr läuft weiter'}>
+                {showLarge ? '⤡ Zurück' : '⤢ Vollbild'}
               </button>
             </div>
           )}
         </div>
 
-        <div className={`${showLarge ? 'hidden' : 'flex'} max-h-[60%] shrink-0 flex-col gap-3 overflow-y-auto p-4 landscape:max-h-none landscape:w-[26rem]`}>
+        <div className={`${showLarge ? 'hidden' : 'flex'} max-h-[60%] shrink-0 flex-col gap-3 overflow-y-auto p-4 landscape:max-h-none landscape:w-80 landscape:xl:w-96`}>
           <div>
             {phase && (
               <span className="mr-2 rounded-full px-2 py-0.5 text-xs font-semibold text-white" style={{ background: phase.color }}>
