@@ -5,6 +5,7 @@ import type { Team } from '../../teams/team'
 import { buttonClass, inputClass, toggleButtonClass } from '../ui'
 import { crestFromFile } from './crestPicture'
 import { TablePanel } from './TablePanel'
+import { ClubPanel } from './ClubPanel'
 
 const lines = (t: string) => t.split('\n').map((x) => x.trim()).filter(Boolean)
 
@@ -13,6 +14,7 @@ export function TemplatePanel({ form, onChange }: { form: FormData; onChange: (f
   const { header, settings } = form
   const [teams, setTeams] = useState<Team[]>([])
   const [error, setError] = useState('')
+  const [part, setPart] = useState<'general' | 'club'>('general')
   const [valueText, setValueText] = useState(settings.values.join('\n'))
   const [squadText, setSquadText] = useState(settings.squad.join('\n'))
   useEffect(() => {
@@ -44,6 +46,18 @@ export function TemplatePanel({ form, onChange }: { form: FormData; onChange: (f
   const field = 'flex flex-col gap-1 text-sm text-slate-300'
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex gap-1" role="group" aria-label="Teil der Vorlage">
+        <button type="button" aria-pressed={part === 'general'} className={toggleButtonClass(part === 'general')} onClick={() => setPart('general')}>
+          Allgemeiner Teil
+        </button>
+        <button type="button" aria-pressed={part === 'club'} className={toggleButtonClass(part === 'club')} onClick={() => setPart('club')}>
+          Vereinsteil
+        </button>
+      </div>
+      {part === 'club' ? (
+        <ClubPanel club={form.club} onChange={(club) => onChange({ ...form, club })} />
+      ) : (
+        <>
       <section className="grid gap-2 rounded-lg border border-slate-700 bg-slate-900 p-3 sm:grid-cols-2">
         <label className={field}>
           Titel
@@ -131,6 +145,8 @@ export function TemplatePanel({ form, onChange }: { form: FormData; onChange: (f
         ))}
         <p className="w-full text-xs text-slate-400">„Motivation“ bleibt immer dabei.</p>
       </section>
+        </>
+      )}
     </div>
   )
 }

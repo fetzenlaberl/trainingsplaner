@@ -1,5 +1,6 @@
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { clubFromData } from '../../questionnaire/club'
 import { emptyAnswer, emptyData } from '../../questionnaire/questionnaire'
 import { readTable } from '../../questionnaire/tableImport'
 import { AnswerForm } from './AnswerForm'
@@ -14,5 +15,16 @@ describe('AnswerForm', () => {
       expect(html).toContain(part)
     }
     expect(html).toContain('MM')
+    expect(html).not.toContain('Unser Verein')
+  })
+
+  it('adds the club part when one is loaded', () => {
+    const form = emptyData()
+    form.club = clubFromData({ mountain: { start: 14, min: 12, max: 9 }, principles: [{ code: 'P1', text: 'Kurze Abstände' }], virtues: [{ name: 'Virtus', meaning: 'Mut' }] })
+    const html = renderToString(<AnswerForm form={form} answer={emptyAnswer('a', 0, 'Max')} onChange={() => {}} />)
+    expect(html).toContain('Unser Verein')
+    expect(html).toContain('Kurze Abstände')
+    expect(html).toContain('Platz 12')
+    expect(html).toContain('Virtus')
   })
 })
