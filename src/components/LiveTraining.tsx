@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { LibraryEntry } from '../library/library'
+import { foldableParts } from '../model/descriptionBlocks'
 import { coachingPoints } from '../model/drillSections'
 import { blockEndSignal, unlockSound } from '../hooks/beep'
 import { useFocusTrap } from '../hooks/useFocusTrap'
@@ -79,6 +80,7 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
   const next = blocks[run.index + 1]
   const entry = block?.drillId ? entries.find((e) => e.id === block.drillId) : undefined
   const points = entry ? coachingPoints(entry.drill.sections) : []
+  const parts = entry ? foldableParts(entry.drill.description, entry.drill.sections) : []
   const planned = blockPlanned(run, blocks)
   const progress = planned > 0 ? Math.min(1, blockElapsed(run, now) / planned) : 0
   const over = remaining < 0 || (planned > 0 && remaining === 0)
@@ -152,7 +154,7 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
           )}
         </div>
 
-        <div className={`${showLarge ? 'hidden' : 'flex'} shrink-0 flex-col gap-3 overflow-y-auto p-4 landscape:w-[26rem]`}>
+        <div className={`${showLarge ? 'hidden' : 'flex'} max-h-[60%] shrink-0 flex-col gap-3 overflow-y-auto p-4 landscape:max-h-none landscape:w-[26rem]`}>
           <div>
             {phase && (
               <span className="mr-2 rounded-full px-2 py-0.5 text-xs font-semibold text-white" style={{ background: phase.color }}>
@@ -165,7 +167,7 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
           <div className={`text-center font-mono text-7xl font-bold tabular-nums ${over ? 'text-red-400' : running ? 'text-emerald-300' : 'text-slate-300'}`} aria-live="off">
             {countdownText(remaining)}
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+          <div className="h-2 shrink-0 overflow-hidden rounded-full bg-slate-800">
             <div className={`h-full ${over ? 'bg-red-500' : 'bg-emerald-500'}`} style={{ width: `${progress * 100}%` }} />
           </div>
           <div className="text-center text-sm text-slate-400">
@@ -202,6 +204,22 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
                   <li key={i}>{p}</li>
                 ))}
               </ul>
+            </div>
+          )}
+          {entry && parts.length > 0 && (
+            // A new block starts with everything folded.
+            <div key={`${run.index}-${entry.id}`} className="flex flex-col gap-2">
+              {parts.map(({ heading, text }) => (
+                <details key={heading} className="group rounded-lg bg-slate-900 text-sm">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 font-semibold [&::-webkit-details-marker]:hidden">
+                    <span aria-hidden className="w-3 text-xs text-slate-400 transition-transform group-open:rotate-90">
+                      ▸
+                    </span>
+                    {heading}
+                  </summary>
+                  <p className="px-3 pb-3 whitespace-pre-wrap">{text}</p>
+                </details>
+              ))}
             </div>
           )}
         </div>

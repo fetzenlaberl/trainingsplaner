@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25h',
+    title: 'Ganzer Text der Übung am Platz',
+    items: [
+      '📋 Bei „Training starten“ klappst du unter den Coaching-Punkten jetzt auch Beschreibung, Organisation, Ablauf, „Leichter“ und „Schwerer“ auf, sofern sie ausgefüllt sind.',
+    ],
+  },
+  {
     id: '2026-12-25g',
     title: 'Übung am Platz Szene für Szene zeigen',
     items: [

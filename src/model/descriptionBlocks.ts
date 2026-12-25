@@ -1,7 +1,7 @@
 // The description of a drill as ordered blocks (heading, text, bullet points), shared by the PDF
 // pages and the read-only view on the phone.
 
-import { coachingPoints, type DrillSections } from './drillSections'
+import { coachingPoints, SECTION_FIELDS, type DrillSections } from './drillSections'
 
 export interface DescriptionBlock {
   heading?: string
@@ -25,6 +25,16 @@ export function descriptionBlocks(description: string, sections: DrillSections |
     .join('\n')
   add({ heading: 'Variationen', text: variations })
   return blocks
+}
+
+/** Filled parts to fold out during the training; the coaching points are always shown there and left out here. */
+export function foldableParts(description: string, sections: DrillSections | undefined): { heading: string; text: string }[] {
+  return [
+    { heading: 'Beschreibung', text: description },
+    ...SECTION_FIELDS.filter(({ key }) => key !== 'coaching').map(({ key, label }) => ({ heading: label, text: sections?.[key] ?? '' })),
+  ]
+    .map((part) => ({ ...part, text: part.text.trim() }))
+    .filter((part) => part.text !== '')
 }
 
 /** Blocks as plain text (e.g. for a plain text field or sharing). */

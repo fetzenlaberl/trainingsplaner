@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blocksToText, descriptionBlocks, printLines } from './descriptionBlocks'
+import { blocksToText, descriptionBlocks, foldableParts, printLines } from './descriptionBlocks'
 import { sectionsSummary } from './drillSections'
 
 const sections = { organisation: '20 × 15 m', coaching: '- Kopf hoch\nOffene Stellung', harder: 'Zwei Kontakte' }
@@ -35,4 +35,13 @@ describe('description blocks', () => {
     expect(sectionsSummary({ coaching: 'A' })).toBe('1 Coaching-Punkt')
     expect(sectionsSummary(undefined)).toBe('')
   })
+})
+
+it('gives the filled parts to fold out during the training, without the coaching points', () => {
+  const parts = foldableParts('  ', { organisation: 'Feld 20 × 20', coaching: 'Kopf hoch', harder: ' Zwei Kontakte\nZeitdruck ' })
+  expect(parts).toEqual([
+    { heading: 'Organisation', text: 'Feld 20 × 20' },
+    { heading: 'Schwerer', text: 'Zwei Kontakte\nZeitdruck' },
+  ])
+  expect(foldableParts('Freier Text', undefined)).toEqual([{ heading: 'Beschreibung', text: 'Freier Text' }])
 })
