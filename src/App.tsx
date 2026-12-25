@@ -24,6 +24,7 @@ import { ScoutingView } from './components/scouting/ScoutingView'
 import { SchockenView } from './components/schocken/SchockenView'
 import { QuizView } from './components/quiz/QuizView'
 import { DartsView } from './components/darts/DartsView'
+import { QuestionnaireView } from './components/questionnaire/QuestionnaireView'
 import { TipSlipGate } from './components/tipgame/TipSlipGate'
 import { TipOnlineGate } from './components/tipgame/TipOnlineGate'
 import { ExpertTipGate } from './components/tipgame/ExpertTipGate'
@@ -311,6 +312,8 @@ function DesktopApp() {
             <QuizView />
           ) : view === 'darts' ? (
             <DartsView />
+          ) : view === 'teamform' ? (
+            <QuestionnaireView />
           ) : (
             <TeamsView />
           )}
