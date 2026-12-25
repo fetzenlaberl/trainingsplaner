@@ -52,8 +52,8 @@ summary,
 [role='button'] {
   touch-action: manipulation;
 }
-@media (pointer: coarse) and (max-width: 640px) {
-  /* 16 px stops the browser from zooming into a field when it gets focus */
+@media (pointer: coarse) {
+  /* 16 px stops the browser from zooming into a field when it gets focus (iPad too: the zoom stayed on and cut off the live view) */
   input:not([type='checkbox'], [type='radio'], [type='range'], [type='color']),
   select,
   textarea {

@@ -173,7 +173,7 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col landscape:flex-row">
-        <div className="relative min-h-0 flex-1 bg-slate-900">
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-slate-900">
           {entry ? (
             <DrillPlayer key={entry.id} drill={entry.drill} />
           ) : (
