@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25k',
+    title: 'Form der Spieler im Kader',
+    items: [
+      '📈 Im Kader und im Spielerprofil steht jetzt die „Form“: der Schnitt der letzten 5 Noten aus Spielen und Trainings. Ein Pfeil zeigt, wenn ein Spieler deutlich besser ↗ oder schwächer ↘ ist als davor.',
+    ],
+  },
+  {
     id: '2026-12-25j',
     title: 'Übungsreihe mit allen Szenen',
     items: [
