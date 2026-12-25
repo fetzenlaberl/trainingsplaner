@@ -3,6 +3,7 @@ import { emptyDrill } from '../model/serialize'
 import type { Item } from '../model/types'
 import { usePrintCropStore } from '../store/printCropStore'
 import { cropZoom } from './cropArea'
+import { allScenesCrop } from './drillCrop'
 import { printCrop } from './printDrill'
 
 const player = (x: number, y: number) => ({ id: `${x}-${y}`, type: 'player', x, y, size: 1, label: '', name: '', rotation: 0, color: '#dc2626' }) as Item
@@ -29,6 +30,16 @@ describe('drill pictures in the PDFs of session, series and home programme', () 
     expect(printCrop(drillWith([]))).toBeNull()
     const drill = drillWith([player(80, 20)])
     expect(printCrop({ ...drill, camera: { on: true, tilt: 50, turn: 0 } })).toBeNull()
+  })
+
+  it('uses one part for all scenes of a picture sequence', () => {
+    const one = drillWith([player(80, 20)])
+    const drill = { ...one, scenes: [one.scenes[0], { ...one.scenes[0], items: [{ ...player(60, 30), id: '80-20' }] }] }
+    const crop = allScenesCrop(drill)
+    if (typeof crop === 'string') throw new Error(crop)
+    expect(crop.x).toBeLessThan(60)
+    expect(crop.x + crop.width).toBeGreaterThan(80)
+    expect(allScenesCrop({ ...drill, camera: { on: true, tilt: 50, turn: 0 } })).toBe('3d')
   })
 
   it('enlarges a part at most four times', () => {

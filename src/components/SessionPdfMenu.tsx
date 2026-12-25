@@ -3,7 +3,7 @@ import { canShareFiles, pdfFile, shareFile } from '../export/share'
 import { downloadBlob } from '../export/download'
 import type { TrainingSession } from '../sessions/session'
 import { Popover } from './Popover'
-import { PrintCropCheck } from './PrintCropCheck'
+import { PrintCropCheck, PrintScenesCheck } from './PrintCropCheck'
 import { ShareReady } from './ShareReady'
 import { buttonClass } from './ui'
 
@@ -47,6 +47,8 @@ export function SessionPdfMenu({ session }: { session: TrainingSession }) {
         <div className="border-b border-slate-800 pb-2">
           <PrintCropCheck />
           <p className="text-xs text-slate-400">Kleine Übungen größer – für „Ausführlich“ und „Kompakt“</p>
+          <PrintScenesCheck />
+          <p className="text-xs text-slate-400">Ablauf in Bildern bei Übungen mit mehreren Szenen – für „Ausführlich“</p>
         </div>
         {KINDS.map(({ kind, label, hint }) => (
           <div key={kind} className="flex flex-col gap-1.5 border-b border-slate-800 pb-2 last:border-b-0 last:pb-0">

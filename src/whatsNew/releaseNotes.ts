@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25d',
+    title: 'Alle Szenen im PDF der Einheit',
+    items: [
+      '🎬 Bei Einheiten gibt es unter „📄 PDF“ den Schalter „Alle Szenen zeigen“: Übungen mit mehreren Szenen werden bei „Ausführlich“ als Ablauf in Bildern gedruckt, mit Nummer und Bildunterschrift.',
+    ],
+  },
+  {
     id: '2026-12-25c',
     title: 'Ablauf in Bildern drucken',
     items: [

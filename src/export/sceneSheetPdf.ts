@@ -1,17 +1,18 @@
+import type { jsPDF as JsPDF } from 'jspdf'
 import { ghostsFor } from '../animation/ghosts'
 import { getViewport } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
-import { descriptionBlocks } from '../model/descriptionBlocks'
+import { descriptionBlocks, type DescriptionBlock } from '../model/descriptionBlocks'
 import { drillInfoLine } from '../model/drillInfo'
 import { fileNameFromTitle } from '../model/serialize'
-import { sceneCamera } from '../perspective/camera'
+import type { Drill } from '../model/types'
 import { currentFootnote, stampFootnote } from '../settings/footnote'
 import { useDrillStore } from '../store/drillStore'
 import { useGhostStore } from '../store/ghostStore'
 import { usePrintCropStore } from '../store/printCropStore'
 import { cropZoom } from './cropArea'
 import { downloadBlob } from './download'
-import { drillCrop } from './drillCrop'
+import { allScenesCrop, type SceneSource } from './drillCrop'
 import { descriptionHeight, drawBlocks } from './exportDrill'
 import { renderScenePerspective, renderSceneToCanvas } from './renderDrill'
 import { SCENE_SHEET, sceneSheetLayout } from './sceneSheet'
@@ -19,34 +20,37 @@ import { SCENE_SHEET, sceneSheetLayout } from './sceneSheet'
 /** Smaller pictures keep the file small; enough for half a page width. */
 const PICTURE_SCALE = 14
 
-/** "Ablauf in Bildern": every scene of the open drill as a numbered picture with its caption, then the description. */
-export async function sceneSheetPdf(): Promise<{ blob: Blob; fileName: string }> {
-  // One state for all pictures, also if something changes meanwhile.
-  const state = useDrillStore.getState()
-  const { title, scenes, fieldType, pitch, camera, images } = state
-  const withGhosts = useGhostStore.getState().on
+type SheetDrill = SceneSource & Pick<Drill, 'images'>
+
+interface SheetOptions {
+  title: string
+  blocks: DescriptionBlock[]
+  /** Word before "1 von 2" when the drill needs several pages */
+  pageWord: string
+  /** Faded earlier scenes */
+  ghosts?: boolean
+  /** Drawn onto a finished picture, e.g. the footnote */
+  stamp?: (canvas: HTMLCanvasElement) => void
+}
+
+/** Draws all scenes with number and caption, then the description, starting on the current (empty) A4 portrait page. */
+export async function drawSceneSheet(doc: JsPDF, drill: SheetDrill, { title, blocks, pageWord, ghosts, stamp }: SheetOptions): Promise<void> {
+  const { scenes, fieldType, pitch, camera, images } = drill
   // The same part for all scenes, so the runs can be compared.
-  const area = usePrintCropStore.getState().on ? drillCrop('video', state) : 'full'
+  const area = usePrintCropStore.getState().on ? allScenesCrop(drill) : 'full'
   const crop = typeof area === 'string' ? undefined : area
   const scale = crop ? PICTURE_SCALE * cropZoom(viewRect(getViewport(fieldType, pitch.area, pitch.surround), pitch.orientation), crop) : PICTURE_SCALE
-  const footnote = currentFootnote(state)
 
   const pictures: { data: string; ratio: number }[] = []
   for (const [i, scene] of scenes.entries()) {
-    const view = sceneCamera(scene, camera)
-    const canvas = view.on
+    const view = scene.camera ?? camera
+    const canvas = view?.on
       ? await renderScenePerspective(fieldType, pitch, scene, view.tilt, '#ffffff', PICTURE_SCALE, images, view.turn, view.distance ?? null)
-      : await renderSceneToCanvas(fieldType, pitch, scene, scale, images, false, withGhosts ? ghostsFor(scenes, i) : undefined, crop)
-    const ctx = canvas.getContext('2d')
-    if (ctx && footnote) stampFootnote(ctx, canvas.width, canvas.height, footnote, pitch.color === 'white', 0)
+      : await renderSceneToCanvas(fieldType, pitch, scene, scale, images, false, ghosts ? ghostsFor(scenes, i) : undefined, crop)
+    stamp?.(canvas)
     pictures.push({ data: canvas.toDataURL('image/jpeg', 0.88), ratio: canvas.width / canvas.height })
   }
 
-  const { jsPDF } = await import('jspdf')
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
-  doc.setProperties({ title })
-  const notes = pitch.showNotes ? (pitch.notes ?? '').trim() : ''
-  const blocks = [...descriptionBlocks(state.description, state.sections, drillInfoLine(state.info)), ...(notes ? [{ heading: 'Notizen', text: notes }] : [])]
   const inner = SCENE_SHEET.width - 2 * SCENE_SHEET.margin
   // Flat and 3D scenes differ in shape: the boxes suit the highest one, wider ones are centred in them.
   const ratio = Math.min(...pictures.map((p) => p.ratio))
@@ -63,7 +67,7 @@ export async function sceneSheetPdf(): Promise<{ blob: Blob; fileName: string }>
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(9)
     doc.setTextColor(110)
-    doc.text(`Seite ${page} von ${pageCount}`, SCENE_SHEET.width - SCENE_SHEET.margin, SCENE_SHEET.margin + 5, { align: 'right' })
+    doc.text(`${pageWord} ${page} von ${pageCount}`, SCENE_SHEET.width - SCENE_SHEET.margin, SCENE_SHEET.margin + 5, { align: 'right' })
     doc.setTextColor(0)
   }
 
@@ -92,6 +96,28 @@ export async function sceneSheetPdf(): Promise<{ blob: Blob; fileName: string }>
     if (layout.text.newPage) header(pageCount)
     drawBlocks(doc, layout.text, blocks)
   }
+}
+
+/** "Ablauf in Bildern": every scene of the open drill as a numbered picture with its caption, then the description. */
+export async function sceneSheetPdf(): Promise<{ blob: Blob; fileName: string }> {
+  // One state for all pictures, also if something changes meanwhile.
+  const state = useDrillStore.getState()
+  const { title, pitch } = state
+  const footnote = currentFootnote(state)
+  const notes = pitch.showNotes ? (pitch.notes ?? '').trim() : ''
+  const { jsPDF } = await import('jspdf')
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
+  doc.setProperties({ title })
+  await drawSceneSheet(doc, state, {
+    title,
+    blocks: [...descriptionBlocks(state.description, state.sections, drillInfoLine(state.info)), ...(notes ? [{ heading: 'Notizen', text: notes }] : [])],
+    pageWord: 'Seite',
+    ghosts: useGhostStore.getState().on,
+    stamp: (canvas) => {
+      const ctx = canvas.getContext('2d')
+      if (ctx && footnote) stampFootnote(ctx, canvas.width, canvas.height, footnote, pitch.color === 'white', 0)
+    },
+  })
   return { blob: doc.output('blob'), fileName: `${fileNameFromTitle(title)} Ablauf.pdf` }
 }
 

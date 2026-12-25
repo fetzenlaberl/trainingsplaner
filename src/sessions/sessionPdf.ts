@@ -3,6 +3,8 @@ import { halfPageLayout, pdfLayout } from '../export/layout'
 import { downloadBlob } from '../export/download'
 import type { DescriptionBlock } from '../model/descriptionBlocks'
 import { renderDrillForPrint } from '../export/printDrill'
+import { drawSceneSheet } from '../export/sceneSheetPdf'
+import { usePrintScenesStore } from '../store/printCropStore'
 import type { LibraryEntry } from '../library/library'
 import { listEntries } from '../library/libraryDb'
 import { drillInfoLine } from '../model/drillInfo'
@@ -153,6 +155,8 @@ export async function sessionPdf(session: TrainingSession, compact = false): Pro
     doc.addPage('a4', layout.orientation)
     drawDrillPage(doc, layout, title, canvas, description)
   }
+  // "🎬 Alle Szenen zeigen": drills with several scenes get their picture sequence (not in the compact version).
+  const allScenes = !compact && usePrintScenesStore.getState().on
   for (const row of rows) {
     const sketch = sketchOf(row.block)
     if (sketch) {
@@ -163,12 +167,17 @@ export async function sessionPdf(session: TrainingSession, compact = false): Pro
     }
     const entry = row.block.drillId ? byId.get(row.block.drillId) : undefined
     if (!entry) continue
-    const canvas = await renderDrillForPrint(entry.drill)
+    const heading = `${row.number}. ${entry.drill.title} (${row.time})`
     const description = [
       ...descriptionBlocks(entry.drill.description, entry.drill.sections, drillInfoLine(entry.drill.info)),
       ...(row.block.notes.trim() ? [{ heading: 'Hinweis für diese Einheit', text: row.block.notes.trim() }] : []),
     ]
-    place(canvas, `${row.number}. ${entry.drill.title} (${row.time})`, description)
+    if (allScenes && entry.drill.scenes.length > 1) {
+      doc.addPage('a4', 'portrait')
+      await drawSceneSheet(doc, entry.drill, { title: heading, blocks: description, pageWord: 'Blatt' })
+      continue
+    }
+    place(await renderDrillForPrint(entry.drill), heading, description)
   }
 
   return { blob: doc.output('blob'), fileName: `${fileNameFromTitle(session.title)}${compact ? '-kompakt' : ''}.pdf` }
