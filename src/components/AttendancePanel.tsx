@@ -17,6 +17,7 @@ import { absenceKindInfo, absenceOn, absencePresets, absenceReason } from '../te
 import { listTeams, putTeam } from '../teams/teamDb'
 import { RatingsPanel } from './RatingsPanel'
 import { MarkSelect, MotmButton } from './MarkSelect'
+import { TeamSplitSheet } from './TeamSplitSheet'
 import { isMotm, notPlayed, withMotm, withScore, type Ratings } from '../teams/performance'
 import type { Team } from '../teams/team'
 import type { TrainingSession } from '../sessions/session'
@@ -51,6 +52,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
   const [teams, setTeams] = useState<Team[] | null>(null)
   const [attendance, setAttendance] = useState<Attendance | null>(null)
   const [open, setOpen] = useState(focus)
+  const [splitting, setSplitting] = useState(false)
   const cloudRevision = useCloudRevision()
   const sectionRef = useRef<HTMLElement>(null)
   /** Latest attendance, so quick taps in a row build on each other */
@@ -173,6 +175,9 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
             <button type="button" className={buttonClass} disabled={counts.open === 0} onClick={() => store((a) => allPresent(a, team, nowMs(), presets))} title="Alle ohne Eintrag als „da“ markieren – wer laut Kader ausfällt, bekommt seinen Ausfall">
               ✓ Alle da
             </button>
+            <button type="button" className={buttonClass} disabled={presentPlayers.length < 2} onClick={() => setSplitting(true)} title="Alle, die da sind, in Teams einteilen – ab zwei Spielern mit „da“">
+              👥 Teams
+            </button>
             <span className="text-xs text-slate-400">Wird mit dem Kader über Google Drive abgeglichen, wenn verbunden.</span>
           </div>
           {presentIds.length > 0 && (
@@ -282,6 +287,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
       )}
     </section>
     {ratingsPanel}
+    {splitting && <TeamSplitSheet sessionId={session.id} team={team} players={presentPlayers} onClose={() => setSplitting(false)} />}
     </>
   )
 }

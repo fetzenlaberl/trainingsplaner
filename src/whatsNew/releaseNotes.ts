@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25l',
+    title: 'Teams einteilen beim Training',
+    items: [
+      '👥 In der Anwesenheit einer Einheit teilt „Teams“ alle, die da sind, in 2, 3 oder 4 Teams ein: ausgeglichen nach Positionen und letzten Noten oder per Zufall.',
+      '🔀 „Neu mischen“ gibt eine andere Einteilung. Tippst du einen Spieler an, kannst du ihn verschieben oder aussetzen lassen. Noten sind dort nicht zu sehen.',
+    ],
+  },
+  {
     id: '2026-12-25k',
     title: 'Form der Spieler im Kader',
     items: [
