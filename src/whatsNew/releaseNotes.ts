@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25f',
+    title: 'Reihe und Heimprogramm als PDF teilen',
+    items: [
+      '↗ Beim PDF von Übungsreihen und beim „PDF für Spieler“ des Heimprogramms gibt es jetzt „Teilen“: direkt an WhatsApp, Mail und andere Apps, ohne Umweg über den Download.',
+    ],
+  },
+  {
     id: '2026-12-25e',
     title: 'Übungskarte und PDF vom Handy teilen',
     items: [

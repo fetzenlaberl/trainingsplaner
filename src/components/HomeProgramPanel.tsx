@@ -29,6 +29,7 @@ import { createId, dateText } from '../teams/match'
 import { playerLabel, type Team } from '../teams/team'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 import { MessageDialog } from './MessageDialog'
+import { PdfButtons } from './PdfButtons'
 import { PrintCropCheck } from './PrintCropCheck'
 import { homeProgramPdf, participantPdf } from '../teams/homeProgramPdf'
 import { participantCsv, participantTable } from '../teams/homeParticipants'
@@ -208,7 +209,6 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
   const [messageOpen, setMessageOpen] = useState(false)
   const [resultsOpen, setResultsOpen] = useState(false)
   const [quickOpen, setQuickOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [withList, setWithList] = useState(false)
   const shown = periods.includes(period) ? period : periods[0]
   const hasUnits = (program.units?.length ?? 0) > 0
@@ -252,24 +252,12 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
         <button type="button" className={buttonClass} onClick={() => setMessageOpen(true)} title="Fertiger Text für die Gruppe – kopieren, teilen oder in WhatsApp öffnen">
           💬 Nachricht
         </button>
-        <button
-          type="button"
-          className={buttonClass}
-          disabled={busy}
+        <PdfButtons
+          label="📄 PDF für Spieler"
           title="Blatt für die Spieler: Beschreibung, Übungen mit Bild und Abhak-Tabelle – ohne Spielernamen"
-          onClick={() => {
-            setBusy(true)
-            homeProgramPdf(program, drills, team.name)
-              .then(({ blob, fileName }) => downloadBlob(blob, fileName))
-              .catch((err) => {
-                console.error(err)
-                window.alert('Das PDF konnte nicht erstellt werden.')
-              })
-              .finally(() => setBusy(false))
-          }}
-        >
-          {busy ? 'PDF wird erstellt …' : '📄 PDF für Spieler'}
-        </button>
+          shareTitle={program.title.trim() || 'Heimprogramm'}
+          make={() => homeProgramPdf(program, drills, team.name)}
+        />
         <PrintCropCheck />
         <button
           type="button"

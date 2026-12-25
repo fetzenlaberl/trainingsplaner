@@ -18,9 +18,9 @@ import { todayIso } from '../store/drillHelpers'
 import { DrillPicker } from './DrillPicker'
 import { SeriesImportDialog } from './SeriesImportDialog'
 import { parseSeriesFile, SERIES_FILE_EXTENSION, SeriesFileError, seriesToFile, type ParsedSeriesFile } from '../library/seriesFile'
+import { PdfButtons } from './PdfButtons'
 import { PrintCropCheck } from './PrintCropCheck'
 import { seriesPdf } from '../library/seriesPdf'
-import { downloadBlob } from '../export/download'
 import { shareOrDownload } from '../export/share'
 import { fileNameFromTitle } from '../model/serialize'
 import { TrashIcon } from './TrashIcon'
@@ -53,7 +53,6 @@ export function SeriesPanel({
   const [openId, setOpenId] = useState<string | null>(initialOpenId)
   const [picking, setPicking] = useState(false)
   const [importing, setImporting] = useState<ParsedSeriesFile | null>(null)
-  const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const cloudRevision = useCloudRevision()
 
@@ -272,24 +271,13 @@ export function SeriesPanel({
               </button>
               <span className="flex-1" />
               <PrintCropCheck />
-              <button
-                type="button"
-                className={buttonClass}
-                disabled={busy || open.steps.length === 0}
+              <PdfButtons
+                label="📄 PDF"
                 title="Übersicht mit allen Schritten, dann je Schritt eine Seite mit Bild und Beschreibung"
-                onClick={() => {
-                  setBusy(true)
-                  seriesPdf(open, entries)
-                    .then(({ blob, fileName }) => downloadBlob(blob, fileName))
-                    .catch((err) => {
-                      console.error(err)
-                      window.alert('Das PDF konnte nicht erstellt werden.')
-                    })
-                    .finally(() => setBusy(false))
-                }}
-              >
-                {busy ? 'PDF wird erstellt …' : '📄 PDF'}
-              </button>
+                shareTitle={open.title.trim() || 'Übungsreihe'}
+                disabled={open.steps.length === 0}
+                make={() => seriesPdf(open, entries)}
+              />
               <button
                 type="button"
                 className={buttonClass}
