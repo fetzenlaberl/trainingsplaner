@@ -94,7 +94,7 @@ export function PhoneApp() {
                   ['schocken', '🎲 Schocken'],
                   ['quiz', '🧠 Quiz'],
                   ['darts', '🏹 Darts'],
-                  ['teamform', '📝 Bogen'],
+                  ['teamform', '📝 TPEX'],
                 ] as const
               ).map(([key, name]) => (
                 <button
