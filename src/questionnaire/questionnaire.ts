@@ -1,4 +1,5 @@
 import { clubFromData, emptyClub, type ClubPart } from './club'
+import { manifestFromData, type Manifest } from './manifest'
 
 // TPEX questionnaire ("Teamentwicklung"): every player answers the same questions about motivation,
 // goals, values, roles, squad structure, position and self-image. Works for any club (name, league,
@@ -134,6 +135,8 @@ export interface FormData {
   settings: FormSettings
   /** The part special to the club (mountain, virtues, principles, planning, coach) */
   club: ClubPart
+  /** The edited manifest (null = not drafted yet) */
+  manifest: Manifest | null
   answers: Answer[]
 }
 
@@ -151,6 +154,7 @@ export function emptyData(): FormData {
       sections: { goals: true, values: true, structure: true, personal: true, position: true, selfview: true },
     },
     club: emptyClub(),
+    manifest: null,
     answers: [],
   }
 }
@@ -333,6 +337,7 @@ export function formFromData(value: unknown): FormData {
       },
     },
     club: clubFromData(raw.club),
+    manifest: manifestFromData(raw.manifest),
     answers: Array.isArray(raw.answers) ? raw.answers.map(answerFromData).filter((a): a is Answer => a !== null) : [],
   }
 }
