@@ -7,6 +7,7 @@ import { loadForm, saveForm } from '../../questionnaire/questionnaireStorage'
 import { buttonClass, dangerButtonClass, toggleButtonClass } from '../ui'
 import { AnswerForm } from './AnswerForm'
 import { BackupPanel } from './BackupPanel'
+import { ProfileTransferPanel } from './ProfileTransferPanel'
 import { SeasonPanel } from './SeasonPanel'
 import { SociogramPanel } from './SociogramPanel'
 import { ManifestPanel } from './ManifestPanel'
@@ -117,6 +118,7 @@ export function QuestionnaireView() {
                   📄 Alle Zielvereinbarungen (PDF)
                 </button>
               )}
+              {form.answers.length > 0 && <ProfileTransferPanel form={form} />}
               <p className="text-xs text-slate-400">Nur für das Trainerteam. Die Antworten bleiben auf diesem Gerät (kein Abgleich, nicht in der Datensicherung).</p>
               {form.answers.length === 0 && <p className="text-sm text-slate-400">Noch kein Bogen abgegeben.</p>}
               {form.answers.map((a) => (
