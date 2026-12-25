@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { exportAgreementPdf } from '../../questionnaire/agreementPdf'
+import { exportBlankSheetPdf } from '../../questionnaire/blankSheetPdf'
 import { createId } from '../../teams/match'
 import { emptyAnswer, upsertAnswer, type Answer, type FormData } from '../../questionnaire/questionnaire'
 import { loadForm, saveForm } from '../../questionnaire/questionnaireStorage'
@@ -28,6 +30,15 @@ export function QuestionnaireView() {
   function update(next: FormData) {
     setForm(next)
     setError(saveForm(next) ? '' : 'Speichern hat nicht geklappt (Speicher voll?).')
+  }
+
+  async function run(job: () => Promise<void>) {
+    try {
+      await job()
+      setError('')
+    } catch {
+      setError('Das PDF konnte nicht erstellt werden.')
+    }
   }
 
   const startNew = () => (setDraft(emptyAnswer(createId('bogen'), Date.now())), setHandOver(false))
@@ -89,10 +100,18 @@ export function QuestionnaireView() {
                 <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} onClick={startNew}>
                   Neuen Bogen ausfüllen
                 </button>
+                <button type="button" className={buttonClass} onClick={() => run(() => exportBlankSheetPdf(form))}>
+                  🖨 Leeren Bogen zum Drucken (PDF)
+                </button>
               </div>
             ))}
           {tab === 'answers' && (
             <div className="flex flex-col gap-2">
+              {form.answers.length > 0 && (
+                <button type="button" className={`${buttonClass} self-start`} onClick={() => run(() => exportAgreementPdf(form, [...form.answers].sort((a, b) => a.player.localeCompare(b.player, 'de'))))}>
+                  📄 Alle Zielvereinbarungen (PDF)
+                </button>
+              )}
               <p className="text-xs text-slate-400">Nur für das Trainerteam. Die Antworten bleiben auf diesem Gerät (kein Abgleich, nicht in der Datensicherung).</p>
               {form.answers.length === 0 && <p className="text-sm text-slate-400">Noch kein Bogen abgegeben.</p>}
               {form.answers.map((a) => (
@@ -101,6 +120,9 @@ export function QuestionnaireView() {
                     <div className="truncate font-medium text-white">{a.player}</div>
                     <div className="text-xs text-slate-400">{a.date} · {a.values.length} Werte{a.captain ? ` · Kapitän: ${a.captain}` : ''}{a.roommates.some(Boolean) ? ` · Zimmer: ${a.roommates.filter(Boolean).join(', ')}` : ''}</div>
                   </div>
+                  <button type="button" className={buttonClass} aria-label={`Zielvereinbarung von ${a.player} als PDF`} onClick={() => run(() => exportAgreementPdf(form, [a]))}>
+                    📄
+                  </button>
                   <button type="button" className={buttonClass} onClick={() => openAnswer(a)}>
                     Ansehen / ändern
                   </button>
