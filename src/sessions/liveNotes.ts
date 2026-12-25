@@ -1,5 +1,6 @@
 // "📝 Notiz" while a training is running: short notes with time and block. They stay on this
-// device until they become one journal entry after the training.
+// device until they become one journal entry after the training. The live match uses them too
+// (`src/teams/matchNotes.ts`).
 
 import { MAX_JOURNAL_TITLE } from '../journal/journal'
 import { dateText } from '../teams/match'
@@ -11,7 +12,7 @@ export interface LiveNote {
   id: string
   /** When it was written (ms) */
   at: number
-  /** Title of the block that was on */
+  /** Title of the block that was on (in a match: the minute) */
   block: string
   text: string
   /** Players the note is about (missing = a general note) */
@@ -27,7 +28,8 @@ export interface NotePlayers {
 /** Spread helper: the field only when somebody is chosen. */
 const withAbout = (about: NotePlayers | null) => (about && about.players.length > 0 ? { about } : {})
 
-export const MAX_NOTE_TEXT = 1000
+/** Leaves room for opponent and minute within an observation */
+export const MAX_NOTE_TEXT = 900
 
 export function addNote(notes: LiveNote[], text: string, block: string, now: number, about: NotePlayers | null = null): LiveNote[] {
   const clean = text.trim().slice(0, MAX_NOTE_TEXT)
@@ -74,7 +76,7 @@ export const aboutText = (note: LiveNote) => note.about?.players.map((p) => p.na
  * Puts the notes about players into their profiles as observations of that day. `missed`: notes
  * with a player who is no longer in the squad (or whose list is full). Doing it twice adds nothing.
  */
-export function notesToProfiles(teams: Team[], notes: LiveNote[], date: string, now: number): { changed: Team[]; missed: LiveNote[] } {
+export function notesToProfiles(teams: Team[], notes: LiveNote[], date: string, now: number, textOf = (n: LiveNote) => n.text): { changed: Team[]; missed: LiveNote[] } {
   const byId = new Map(teams.map((t) => [t.id, t]))
   const changed = new Set<string>()
   const missed: LiveNote[] = []
@@ -83,7 +85,7 @@ export function notesToProfiles(teams: Team[], notes: LiveNote[], date: string, 
     for (const { id } of n.about?.players ?? []) {
       const team = byId.get(n.about!.teamId)
       const player = team?.players.find((p) => p.id === id)
-      const profile = player && addObservation(player.profile ?? emptyProfile(), date, n.text, `${n.id}-${id}`)
+      const profile = player && addObservation(player.profile ?? emptyProfile(), date, textOf(n), `${n.id}-${id}`)
       if (!team || !profile) {
         complete = false
         continue

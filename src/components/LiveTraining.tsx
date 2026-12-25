@@ -305,7 +305,12 @@ function LiveTrainingView({ session, entries, onClose, canRecord }: Props) {
           onClose={() => setSplitting(null)}
         />
       )}
-      {noting && <LiveNotesSheet notes={notes} squad={noteSquad} block={block.title.trim() || entry?.drill.title || 'Block'} clock={clockBadge} onChange={changeNotes} onClose={() => setNoting(false)} />}
+      {noting && <LiveNotesSheet
+          placeholder="z. B. Regel nochmal erklären, Feld nächstes Mal größer"
+          hint="Nach „⏹ Beenden“ kommen Notizen zu Spielern auf Wunsch in ihr Profil, alle anderen als ein Eintrag ins Journal."
+          notes={notes}
+          squad={noteSquad}
+          block={block.title.trim() || entry?.drill.title || 'Block'} clock={clockBadge} onChange={changeNotes} onClose={() => setNoting(false)} />}
     </div>
   )
 }

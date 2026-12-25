@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25q',
+    title: 'Notizen im Live-Spiel',
+    items: [
+      '📝 „Notiz“ gibt es jetzt auch im Live-Spiel: tippen oder diktieren, mit Spielminute und auf Wunsch zu einem Spieler. In der Halbzeit siehst du alle auf einen Blick.',
+      '✓ Nach dem Abpfiff übernimmst du sie: allgemeine Notizen in den Spielbericht, Notizen zu Spielern in ihr Profil unter „Beobachtungen“.',
+    ],
+  },
+  {
     id: '2026-12-25p',
     title: 'Notizen zu einzelnen Spielern',
     items: [

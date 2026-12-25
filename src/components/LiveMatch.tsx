@@ -25,7 +25,13 @@ import { TaggingView } from './tagging/TaggingView'
 import { QuickRatingSheet } from './QuickRatingSheet'
 import { matchQuickInfo } from '../teams/performanceStats'
 import { withSuggestedZeros, ratingTotal } from '../teams/performance'
-import type { Position, TeamPlayer } from '../teams/team'
+import type { Position, Team, TeamPlayer } from '../teams/team'
+import { aboutText, type LiveNote } from '../sessions/liveNotes'
+import { saveNotes, storedNotes } from '../sessions/liveNotesStorage'
+import { matchNoteLabel, matchNotesToProfiles, withLiveNotes } from '../teams/matchNotes'
+import { todayIso } from '../store/drillHelpers'
+import { LiveNotesSheet } from './LiveNotesSheet'
+import { MatchNotesCard } from './MatchNotesCard'
 
 interface Props {
   match: Match
@@ -41,6 +47,8 @@ interface Props {
   onActionSetChange?: (set: TagActionSet | null) => void
   /** Players of the line-up as squad players, for "⭐ Jetzt bewerten" after the final whistle */
   ratingPlayers?: TeamPlayer[]
+  /** The squad and how to change its players: notes about players go into their profiles (missing = general notes only) */
+  squad?: { team: Team; onPlayers: (players: TeamPlayer[]) => void }
 }
 
 /** What is being entered: the steps of the picker at the bottom. The minute is taken when the big button is tapped. */
@@ -62,7 +70,7 @@ const NEXT_LABEL: Record<LivePhase | 'before', string> = {
 }
 
 /** Full-screen live mode for the touchline: clock, score, big buttons and the latest events. */
-export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actionSet, onActionSetChange, ratingPlayers = [], positions }: Props) {
+export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actionSet, onActionSetChange, ratingPlayers = [], positions, squad }: Props) {
   const [rating, setRating] = useState(false)
   const quick = matchQuickInfo(match)
   const ratedCount = ratingPlayers.filter((p) => ratingTotal(match.ratings, p.id) !== null || match.ratings?.players[p.id]?.score === 0).length
@@ -71,6 +79,9 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
     if (next !== match.ratings) onChange({ ratings: next })
     setRating(true)
   }
+  /** "📝 Notiz", kept on this device until taken over after the final whistle */
+  const [notes, setNotes] = useState<LiveNote[]>(() => storedNotes(match.id))
+  const [noting, setNoting] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   useWakeLock()
@@ -97,7 +108,8 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      // The note sheet closes itself (and keeps its text).
+      if (e.key !== 'Escape' || noting) return
       e.stopPropagation()
       if (step) setStep(null)
       else if (ask) setAsk(null)
@@ -105,7 +117,7 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [step, ask, onClose])
+  }, [step, ask, noting, onClose])
 
   const phase = livePhase(match)
   const running = phase === 'first' || phase === 'second'
@@ -132,6 +144,36 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
     // Half-time and final whistle are asked in a sheet (no browser pop-up during the match).
     if (phase === 'first' || phase === 'second') setAsk({ kind: 'advance' })
     else onChange(nextPhase(match, Date.now()))
+  }
+
+  function changeNotes(next: LiveNote[]) {
+    setNotes(next)
+    if (!saveNotes(match.id, next)) window.alert('Der Speicher des Geräts ist voll – die Notiz bleibt nur, solange das Live-Spiel offen ist.')
+  }
+
+  /** After the final whistle: general notes into the report, notes about players into their profiles. */
+  function takeNotes(toReport: boolean, toProfiles: boolean) {
+    let left = notes
+    const problems: string[] = []
+    const general = notes.filter((n) => !n.about)
+    if (toReport && general.length > 0) {
+      const text = withLiveNotes(match.notes, general)
+      if (text === null) problems.push('Im Spielbericht ist unter „Notizen“ nicht mehr genug Platz. Kürze dort den Text und versuch es noch einmal.')
+      else {
+        onChange({ notes: text })
+        left = left.filter((n) => n.about)
+      }
+    }
+    const personal = notes.filter((n) => n.about)
+    if (toProfiles && personal.length > 0 && squad) {
+      const { players, missed } = matchNotesToProfiles(squad.team, match, personal, todayIso(), Date.now())
+      if (players) squad.onPlayers(players)
+      left = left.filter((n) => !n.about || missed.includes(n))
+      if (missed.length > 0) problems.push(`Nicht alle Notizen kamen ins Profil: ${missed.map(aboutText).join(', ')} – der Spieler ist nicht mehr im Kader oder sein Profil ist voll.`)
+    }
+    changeNotes(left)
+    if (problems.length > 0) window.alert(`${problems.join('\n\n')}\n\nDiese Notizen bleiben hier im Live-Spiel.`)
+    else notify({ text: '✓ Notizen übernommen' })
   }
 
   function undoEvent(id: string) {
@@ -287,6 +329,8 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
         </section>
 
         <div className="px-3">
+          {notes.length > 0 && phase === 'halftime' && <MatchNotesCard title="Notizen für die Halbzeit" notes={notes} />}
+          {notes.length > 0 && phase === 'ended' && <MatchNotesCard title={`Notizen (${notes.length})`} notes={notes} onTake={takeNotes} />}
           <LiveRotationCard match={match} now={now} onChange={onChange} />
         </div>
 
@@ -303,6 +347,9 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
           <BigButton className="bg-sky-800 hover:bg-sky-700" onClick={() => open('sub')}>
             🔁 Wechsel
           </BigButton>
+          <button type="button" className="col-span-2 min-h-14 rounded-2xl bg-slate-800 text-lg font-bold shadow hover:bg-slate-700" onClick={() => setNoting(true)}>
+            📝 Notiz{notes.length > 0 ? ` (${notes.length})` : ''}
+          </button>
         </section>
 
         <section className="mx-auto max-w-lg px-3 py-4">
@@ -396,6 +443,19 @@ export function LiveMatch({ match, teamName, onChange, onClose, keeperIds, actio
               },
             },
           ]}
+        />
+      )}
+      {noting && (
+        <LiveNotesSheet
+          notes={notes}
+          squad={squad && ratingPlayers.length > 0 ? { team: squad.team, players: ratingPlayers } : null}
+          block={matchNoteLabel(match, now)}
+          labelOf={(n) => n.block}
+          placeholder="z. B. Abstände zu groß, rechts mehr Druck machen"
+          hint="In der Halbzeit siehst du alle Notizen auf einen Blick. Nach dem Abpfiff kommen Notizen zu Spielern auf Wunsch in ihr Profil, alle anderen in den Spielbericht."
+          clock={<span className="font-mono text-lg font-bold tabular-nums">{clockText(match, now)}</span>}
+          onChange={changeNotes}
+          onClose={() => setNoting(false)}
         />
       )}
       {rating && (

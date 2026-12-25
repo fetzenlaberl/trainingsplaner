@@ -11,27 +11,34 @@ interface Props {
   notes: LiveNote[]
   /** Players a note can be about (null = no squad here, or still loading) */
   squad: { team: Team; players: TeamPlayer[] } | null
-  /** Title of the running block, kept with a new note */
+  /** Title of the running block or minute of the match, kept with a new note */
   block: string
+  /** Line above a note, e.g. "18:24 · Spielform" */
+  labelOf?: (note: LiveNote) => string
+  placeholder: string
+  /** Where the notes go afterwards */
+  hint: string
   clock: ReactNode
   onChange: (notes: LiveNote[]) => void
   onClose: () => void
 }
 
-/** "📝 Notiz" during the training: write or dictate, below the notes so far (newest first). */
-export function LiveNotesSheet({ notes, squad, block, clock, onChange, onClose }: Props) {
+/** "📝 Notiz" during a training or match: write or dictate, below the notes so far (newest first). */
+export function LiveNotesSheet({ notes, squad, block, labelOf = (n) => `${noteTime(n.at)} · ${n.block}`, placeholder, hint, clock, onChange, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   const [text, setText] = useState('')
   /** Note being changed; null = a new one */
   const [editing, setEditing] = useState<string | null>(null)
+  /** Block or minute when the new note was begun */
+  const [begun, setBegun] = useState<string | null>(null)
 
   /** Players the note in the field is about */
   const [about, setAbout] = useState<NotePlayers | null>(null)
   const [choosing, setChoosing] = useState(false)
 
   /** The notes with what stands in the field (nothing is lost by closing). */
-  const withDraft = () => (editing ? editNote(notes, editing, text, about) : addNote(notes, text, block, nowMs(), about))
+  const withDraft = () => (editing ? editNote(notes, editing, text, about) : addNote(notes, text, begun ?? block, nowMs(), about))
 
   function save() {
     const next = withDraft()
@@ -41,6 +48,7 @@ export function LiveNotesSheet({ notes, squad, block, clock, onChange, onClose }
 
   function clear() {
     setText('')
+    setBegun(null)
     setEditing(null)
     setAbout(null)
     setChoosing(false)
@@ -77,7 +85,7 @@ export function LiveNotesSheet({ notes, squad, block, clock, onChange, onClose }
       ref={ref}
       role="dialog"
       aria-modal="true"
-      aria-label="Notizen zum Training"
+      aria-label="Notizen schreiben"
       tabIndex={-1}
       className="fixed inset-0 z-[60] flex flex-col bg-slate-950 text-slate-100 outline-none"
       onKeyDown={(e) => e.key === 'Escape' && close()}
@@ -93,17 +101,26 @@ export function LiveNotesSheet({ notes, squad, block, clock, onChange, onClose }
         <div className="mx-auto flex max-w-xl flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label htmlFor="live-note" className="text-sm text-slate-400">
-              {edited ? `Notiz von ${noteTime(edited.at)} ändern` : `Neue Notiz · ${block}`}
+              {edited ? `Ändern: ${labelOf(edited)}` : `Neue Notiz · ${begun ?? block}`}
             </label>
-            <DictateButton onText={(t) => setText((x) => appendSentence(x, t).slice(0, MAX_NOTE_TEXT))} />
+            <DictateButton
+              onText={(t) => {
+                setBegun((b) => b ?? block)
+                setText((x) => appendSentence(x, t).slice(0, MAX_NOTE_TEXT))
+              }}
+            />
           </div>
           <textarea
             id="live-note"
             className="min-h-24 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-base"
-            placeholder="z. B. Regel nochmal erklären, Feld nächstes Mal größer"
+            placeholder={placeholder}
             maxLength={MAX_NOTE_TEXT}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value
+              setBegun((b) => (value ? (b ?? block) : null))
+              setText(value)
+            }}
           />
           {squad && choices.length > 0 && (
             <div className="flex flex-col gap-2">
@@ -138,7 +155,7 @@ export function LiveNotesSheet({ notes, squad, block, clock, onChange, onClose }
                 <li key={n.id} className={`flex items-start gap-1 rounded-lg bg-slate-900 p-2 ${editing === n.id ? 'ring-2 ring-emerald-400' : ''}`}>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-xs text-slate-400">
-                      {noteTime(n.at)} · {n.block}
+                      {labelOf(n)}
                     </div>
                     {n.about && <div className="text-sm font-semibold break-words text-emerald-300">👤 {aboutText(n)}</div>}
                     <p className="break-words whitespace-pre-wrap">{n.text}</p>
@@ -146,7 +163,7 @@ export function LiveNotesSheet({ notes, squad, block, clock, onChange, onClose }
                   <button
                     type="button"
                     className="h-11 w-11 shrink-0 rounded-lg bg-slate-800"
-                    aria-label={`Notiz von ${noteTime(n.at)} ändern`}
+                    aria-label={`Notiz ${labelOf(n)} ändern`}
                     onClick={() => {
                       const next = withDraft()
                       if (next !== notes) onChange(next)
@@ -158,14 +175,14 @@ export function LiveNotesSheet({ notes, squad, block, clock, onChange, onClose }
                   >
                     ✎
                   </button>
-                  <button type="button" className="h-11 w-11 shrink-0 rounded-lg bg-slate-800" aria-label={`Notiz von ${noteTime(n.at)} löschen`} onClick={() => remove(n)}>
+                  <button type="button" className="h-11 w-11 shrink-0 rounded-lg bg-slate-800" aria-label={`Notiz ${labelOf(n)} löschen`} onClick={() => remove(n)}>
                     🗑
                   </button>
                 </li>
               ))}
             </ul>
           )}
-          <p className="text-xs text-slate-400">Bleibt auf diesem Gerät gespeichert. Nach „⏹ Beenden“ kommen Notizen zu Spielern auf Wunsch in ihr Profil, alle anderen als ein Eintrag ins Journal.</p>
+          <p className="text-xs text-slate-400">Bleibt auf diesem Gerät gespeichert. {hint}</p>
         </div>
       </div>
     </div>

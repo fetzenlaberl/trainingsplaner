@@ -163,6 +163,7 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
         onActionSetChange={onTeamChange ? (set) => onTeamChange(actionSetChange(set)) : undefined}
         ratingPlayers={matchRatedPlayers(open, team)}
         positions={playerPositions(team)}
+        squad={onTeamChange && { team, onPlayers: (players) => onTeamChange({ players }) }}
       />
     )
     const back = (
