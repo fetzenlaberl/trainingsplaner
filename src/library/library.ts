@@ -1,3 +1,4 @@
+import { normalizeClass, type ClassKind } from './libraryClasses'
 import { DrillFileError, drillFromData } from '../model/serialize'
 import { inPlayerRange, type AgeGroup, type PlayerRange } from '../model/drillInfo'
 import type { Category, Drill, DrillArea } from '../model/types'
@@ -56,7 +57,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 45: tip games put online (`online`: id, join code and game-master key of the online tip game).
 // Version 51: quiz and darts (`quiz`, `darts`; before only in localStorage and not backed up).
 // Version 52: goal zone and assist place of tagged goals (`tag.goalZone`, `assistX`/`assistY`, `variant`, `playId`/`playTitle`).
-export const BACKUP_VERSION = 52
+// Version 53: topics and game ideas of library entries (`themes`, `ideas`; catalogue keys from `libraryClasses.ts`).
+export const BACKUP_VERSION = 53
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',
@@ -79,6 +81,10 @@ export interface LibraryEntry {
   favorite?: true
   /** Own tags, e.g. "U15" or "Vorbereitung" (missing = none) */
   tags?: string[]
+  /** Topics of the drill (`THEMES` keys, e.g. 'passing'; missing = none) */
+  themes?: string[]
+  /** Game ideas of the drill (`IDEAS` keys, e.g. 'buildUp'; missing = none) */
+  ideas?: string[]
   /** How well the drill worked, 1–5 stars (missing = not rated) */
   rating?: number
   /** Experiences after training, e.g. "Feld zu klein für 14" (missing = none) */
@@ -119,16 +125,27 @@ export function normalizeNotes(value: unknown): string | undefined {
   return text.trim() === '' ? undefined : text
 }
 
-type EntryMeta = Pick<LibraryEntry, 'favorite' | 'tags' | 'rating' | 'notes'>
+type EntryMeta = Pick<LibraryEntry, 'favorite' | 'tags' | 'themes' | 'ideas' | 'rating' | 'notes'>
 
 /** Favourite, tags, rating and notes in their stored form (left out when empty or invalid). */
-export function entryMeta(value: { favorite?: unknown; tags?: unknown; rating?: unknown; notes?: unknown }): EntryMeta {
+export function entryMeta(value: {
+  favorite?: unknown
+  tags?: unknown
+  themes?: unknown
+  ideas?: unknown
+  rating?: unknown
+  notes?: unknown
+}): EntryMeta {
   const tags = normalizeTags(value.tags)
+  const themes = normalizeClass('themes', value.themes)
+  const ideas = normalizeClass('ideas', value.ideas)
   const rating = normalizeRating(value.rating)
   const notes = normalizeNotes(value.notes)
   return {
     ...(value.favorite === true ? { favorite: true as const } : {}),
     ...(tags.length > 0 ? { tags } : {}),
+    ...(themes.length > 0 ? { themes } : {}),
+    ...(ideas.length > 0 ? { ideas } : {}),
     ...(rating !== undefined ? { rating } : {}),
     ...(notes !== undefined ? { notes } : {}),
   }
@@ -177,6 +194,15 @@ export function withTags(entry: LibraryEntry, tags: string[], now: number): Libr
   const next = { ...entry, updatedAt: now }
   if (clean.length > 0) next.tags = clean
   else delete next.tags
+  return next
+}
+
+/** New topics or game ideas of an entry (unknown keys are dropped). */
+export function withClass(entry: LibraryEntry, kind: ClassKind, keys: string[], now: number): LibraryEntry {
+  const clean = normalizeClass(kind, keys)
+  const next = { ...entry, updatedAt: now }
+  if (clean.length > 0) next[kind] = clean
+  else delete next[kind]
   return next
 }
 
@@ -241,6 +267,10 @@ export interface LibraryFilter {
   players?: PlayerRange | null
   /** Only drills with a star */
   favorites?: boolean
+  /** Only drills with this topic (`THEMES` key) */
+  theme?: string | null
+  /** Only drills with this game idea (`IDEAS` key) */
+  idea?: string | null
   /** Only drills with this tag (case ignored) */
   tag?: string | null
   /** Only drills with this material (`MATERIAL_FILTERS` key) */
@@ -253,7 +283,7 @@ export interface LibraryFilter {
 
 /**
  * Filters by search text (title, description, texts on the field, captions, tags and notes; case-insensitive),
- * category, age group, players, favourites, tag, material, field size and rating.
+ * category, age group, players, favourites, topic, game idea, tag, material, field size and rating.
  */
 export function filterEntries(
   entries: LibraryEntry[],
@@ -268,6 +298,8 @@ export function filterEntries(
     if (filter.ageGroup && entry.drill.info.ageGroup !== filter.ageGroup) return false
     if (filter.players && !inPlayerRange(entry.drill.info.players, filter.players)) return false
     if (filter.favorites && !entry.favorite) return false
+    if (filter.theme && !(entry.themes ?? []).includes(filter.theme)) return false
+    if (filter.idea && !(entry.ideas ?? []).includes(filter.idea)) return false
     if (filter.tag) {
       const wanted = filter.tag.toLocaleLowerCase('de')
       if (!(entry.tags ?? []).some((t) => t.toLocaleLowerCase('de') === wanted)) return false
