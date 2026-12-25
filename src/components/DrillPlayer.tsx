@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Layer, Stage } from 'react-konva'
 import { withDrillDurations } from '../animation/pace'
+import { captionAt } from '../animation/caption'
 import { frameAt, totalDuration } from '../animation/interpolate'
 import { playScenes } from '../animation/playScenes'
+import { nextStop, previousStop } from '../animation/sceneSteps'
 import { getViewport } from '../field/dimensions'
 import { viewRect } from '../field/orientation'
 import type { Drill } from '../model/types'
@@ -12,14 +14,17 @@ import { FieldView } from './FieldView'
 /**
  * A drill's field, fitted into its box (top view, read-only). Tap to play the animation once
  * more; it starts by itself when the drill changes. A single scene with numbered lines stays as
- * drawn, plays its steps when tapped and then shows the drawing again.
+ * drawn, plays its steps when tapped and then shows the drawing again. With several scenes a bar
+ * below goes scene by scene and shows the caption.
  */
 export function DrillPlayer({ drill: given }: { drill: Drill }) {
   const drill = useMemo(() => withDrillDurations(given), [given])
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [time, setTime] = useState(0)
-  const [run, setRun] = useState(0)
+  /** What is playing: from one time to another. Null = standing still */
+  const [run, setRun] = useState<{ from: number; to: number } | null>(null)
+  const [tapped, setTapped] = useState(false)
   const scenes = playScenes(drill.scenes, drill.stepTiming === true)
   const bySteps = scenes !== drill.scenes
   const length = totalDuration(scenes)
@@ -32,60 +37,105 @@ export function DrillPlayer({ drill: given }: { drill: Drill }) {
     return () => observer.disconnect()
   }, [])
 
-  // Plays from the start once per "run" (drill change or tap), then stays on the last scene.
+  const play = (from: number, to: number) => {
+    setTime(from)
+    setRun({ from, to })
+  }
+
+  // Drills with several scenes start by themselves.
   useEffect(() => {
-    if (length <= 0 || (bySteps && run === 0)) return
+    setTime(0)
+    setTapped(false)
+    setRun(length > 0 && !bySteps ? { from: 0, to: length } : null)
+  }, [drill, length, bySteps])
+
+  useEffect(() => {
+    if (!run) return
     let frame = 0
     let start: number | null = null
     const tick = (t: number) => {
       start ??= t
-      const elapsed = Math.min(length, t - start)
-      setTime(elapsed)
-      if (elapsed < length) frame = requestAnimationFrame(tick)
+      const reached = Math.min(run.to, run.from + t - start)
+      setTime(reached)
+      if (reached < run.to) frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
-  }, [drill, run, length, bySteps])
+  }, [run])
 
   usePreloadFigures(scenes, drill.pitch.orientation, { steps: drill.stepTiming === true, face: drill.faceRun === true, pose: drill.autoPose === true })
   const viewport = getViewport(drill.fieldType, drill.pitch.area, drill.pitch.surround)
   const vr = viewRect(viewport, drill.pitch.orientation)
   const scale = size.width > 0 && size.height > 0 ? Math.min(size.width / vr.width, size.height / vr.height) : 0
-  const resting = bySteps && (run === 0 || time >= length)
+  const resting = bySteps && (!tapped || time >= length)
   const frame = frameAt(resting ? drill.scenes : scenes, resting ? 0 : Math.min(time, length), { steps: drill.stepTiming === true, face: drill.faceRun === true, pose: drill.autoPose === true })
 
+  const several = drill.scenes.length > 1
+  const back = previousStop(scenes, time)
+  const forward = nextStop(scenes, time)
+  const caption = captionAt(scenes, 0, time)
+  const stepButton = 'flex h-12 w-16 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-xl active:scale-95 disabled:opacity-40'
+
   return (
-    <div
-      ref={box}
-      className="relative h-full w-full cursor-pointer select-none"
-      role="button"
-      aria-label="Animation abspielen"
-      title={length > 0 ? 'Antippen: Animation noch einmal abspielen' : undefined}
-      onClick={() => {
-        setTime(0)
-        setRun((r) => r + 1)
-      }}
-    >
-      {scale > 0 && (
-        <Stage width={size.width} height={size.height} listening={false} className="absolute inset-0">
-          <Layer>
-            <FieldView
-              fieldType={drill.fieldType}
-              pitch={drill.pitch}
-              items={frame.items}
-              lines={frame.lines}
-              zones={frame.zones}
-              viewport={viewport}
-              scale={scale}
-              offsetX={(size.width - vr.width * scale) / 2}
-              offsetY={(size.height - vr.height * scale) / 2}
-              interactive={false}
-              images={drill.images}
-            />
-          </Layer>
-        </Stage>
+    <div className="flex h-full w-full flex-col">
+      <div
+        ref={box}
+        className="relative min-h-0 w-full flex-1 cursor-pointer select-none"
+        role="button"
+        aria-label="Animation abspielen"
+        title={length > 0 ? 'Antippen: Animation noch einmal abspielen' : undefined}
+        onClick={() => {
+          if (length <= 0) return
+          setTapped(true)
+          play(0, length)
+        }}
+      >
+        {scale > 0 && (
+          <Stage width={size.width} height={size.height} listening={false} className="absolute inset-0">
+            <Layer>
+              <FieldView
+                fieldType={drill.fieldType}
+                pitch={drill.pitch}
+                items={frame.items}
+                lines={frame.lines}
+                zones={frame.zones}
+                viewport={viewport}
+                scale={scale}
+                offsetX={(size.width - vr.width * scale) / 2}
+                offsetY={(size.height - vr.height * scale) / 2}
+                interactive={false}
+                images={drill.images}
+              />
+            </Layer>
+          </Stage>
+        )}
+        {length > 0 && (resting || time >= length) && <span className="absolute bottom-2 right-2 rounded-full bg-slate-900/80 px-3 py-1 text-sm text-slate-200">{resting && !tapped ? '▶ Abspielen' : '▶ nochmal'}</span>}
+      </div>
+      {several && (
+        <div className="flex shrink-0 items-center gap-2 border-t border-slate-800 bg-slate-950 px-2 py-1.5">
+          <button
+            type="button"
+            className={stepButton}
+            aria-label="Vorherige Szene"
+            disabled={back === null}
+            onClick={() => {
+              setRun(null)
+              setTime(back ?? 0)
+            }}
+          >
+            ◀
+          </button>
+          <div className="min-w-0 flex-1 text-center">
+            <div className="text-xs text-slate-400">
+              Szene {frame.sceneIndex + 1} von {drill.scenes.length}
+            </div>
+            {caption && <div className="line-clamp-2 text-base font-semibold text-slate-100">{caption}</div>}
+          </div>
+          <button type="button" className={stepButton} aria-label="Nächste Szene" disabled={forward === null} onClick={() => forward !== null && play(time, forward)}>
+            ▶
+          </button>
+        </div>
       )}
-      {length > 0 && (resting || time >= length) && <span className="absolute bottom-2 right-2 rounded-full bg-slate-900/80 px-3 py-1 text-sm text-slate-200">{resting && run === 0 ? '▶ Abspielen' : '▶ nochmal'}</span>}
     </div>
   )
 }

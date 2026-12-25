@@ -50,6 +50,8 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
   const blocks = session.blocks
   const [run, setRun] = useState<LiveRun>(() => storedRun(session) ?? startRun(session.id, blocks.length, clock()))
   const [now, setNow] = useState(clock)
+  /** "🔍 Groß": only the picture, for showing it to the team; the clock goes on */
+  const [large, setLarge] = useState(false)
   const signalled = useRef<string | null>(null)
 
   useEffect(() => {
@@ -110,12 +112,13 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
       </div>
     )
   }
+  const showLarge = large && entry !== undefined
   const phase = block.phase ? phaseInfo(block.phase) : null
   const big = 'flex min-h-14 flex-1 items-center justify-center rounded-xl px-3 text-lg font-semibold active:scale-95 disabled:opacity-40'
 
   return (
-    <div ref={ref} role="dialog" aria-modal="true" aria-label="Training läuft" className="fixed inset-0 z-50 flex flex-col bg-slate-950 text-slate-100">
-      <div className="flex items-center gap-2 border-b border-slate-800 px-3 py-2">
+    <div ref={ref} role="dialog" aria-modal="true" aria-label="Training läuft" className={`fixed inset-0 z-50 flex flex-col bg-slate-950 text-slate-100 ${showLarge ? 'pb-[env(safe-area-inset-bottom)]' : ''}`}>
+      <div className={`${showLarge ? 'hidden' : 'flex'} items-center gap-2 border-b border-slate-800 px-3 py-2`}>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm text-slate-400">{session.title}</div>
           <div className="text-sm font-semibold">
@@ -137,9 +140,19 @@ export function LiveTraining({ session, entries, onClose, canRecord }: Props) {
           ) : (
             <div className="flex h-full items-center justify-center p-6 text-center text-2xl text-slate-400">{block.board ? '🖊 Seite aus dem Zeichenbrett' : block.title || 'Freier Block'}</div>
           )}
+          {entry && (
+            <div className="absolute top-[max(0.5rem,env(safe-area-inset-top))] right-2 flex items-center gap-2">
+              {showLarge && (
+                <span className={`rounded-lg bg-slate-950/85 px-3 py-2 font-mono text-lg font-bold tabular-nums ${over ? 'text-red-400' : running ? 'text-emerald-300' : 'text-slate-300'}`}>{countdownText(remaining)}</span>
+              )}
+              <button type="button" className="min-h-11 rounded-lg bg-slate-950/85 px-3 text-sm font-semibold" onClick={() => setLarge(!showLarge)} title={showLarge ? 'Zurück zu Uhr und Coaching-Punkten' : 'Nur das Übungsbild zeigen – die Uhr läuft weiter'}>
+                {showLarge ? '⤡ Zurück' : '🔍 Groß'}
+              </button>
+            </div>
+          )}
         </div>
 
-        <div className="flex shrink-0 flex-col gap-3 overflow-y-auto p-4 landscape:w-[26rem]">
+        <div className={`${showLarge ? 'hidden' : 'flex'} shrink-0 flex-col gap-3 overflow-y-auto p-4 landscape:w-[26rem]`}>
           <div>
             {phase && (
               <span className="mr-2 rounded-full px-2 py-0.5 text-xs font-semibold text-white" style={{ background: phase.color }}>

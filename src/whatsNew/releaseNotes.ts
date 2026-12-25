@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25g',
+    title: 'Übung am Platz Szene für Szene zeigen',
+    items: [
+      '▶ Bei „Training starten“ gehst du mit ◀ und ▶ unter dem Übungsbild Szene für Szene durch den Ablauf, mit Bildunterschrift.',
+      '🔍 „Groß“ zeigt nur das Übungsbild, zum Herzeigen vor der Mannschaft. Die Uhr läuft weiter.',
+    ],
+  },
+  {
     id: '2026-12-25f',
     title: 'Reihe und Heimprogramm als PDF teilen',
     items: [
