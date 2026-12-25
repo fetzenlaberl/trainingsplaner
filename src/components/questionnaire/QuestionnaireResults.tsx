@@ -1,0 +1,45 @@
+import { captainCounts, commanderCounts, missingPlayers, reasonList, roleCounts, valueCounts, type Count, type FormData } from '../../questionnaire/questionnaire'
+
+function Bars({ title, rows, max }: { title: string; rows: Count[]; max?: number }) {
+  const top = max ?? Math.max(1, ...rows.map((r) => r.count))
+  return (
+    <section className="rounded-lg border border-slate-700 bg-slate-900 p-3">
+      <h3 className="mb-2 font-semibold text-white">{title}</h3>
+      {rows.length === 0 && <p className="text-sm text-slate-400">Noch keine Antworten.</p>}
+      <ul className="flex flex-col gap-1">
+        {rows.map((r) => (
+          <li key={r.name} className="flex items-center gap-2 text-sm text-slate-200">
+            <span className="w-44 shrink-0 truncate">{r.name}</span>
+            <span className="h-3 rounded bg-emerald-600" style={{ width: `${(r.count / top) * 100}%`, minWidth: r.count ? 4 : 0 }} />
+            <span className="text-slate-400">{r.count}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Overview over all players: values, roles, captain and command votes, reasons without names. */
+export function QuestionnaireResults({ form }: { form: FormData }) {
+  const { answers, settings } = form
+  const missing = missingPlayers(settings.squad, answers)
+  const reasons = reasonList(answers)
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-slate-300">
+        {answers.length} Antwort{answers.length === 1 ? '' : 'en'}
+        {settings.squad.length > 0 && ` von ${settings.squad.length} im Kader`}
+        {missing.length > 0 && <span className="text-slate-400"> · fehlt noch: {missing.join(', ')}</span>}
+      </p>
+      <Bars title="Wichtigste Werte" rows={valueCounts(answers, settings.values)} />
+      <Bars title="Rollen" rows={roleCounts(answers).map((r) => ({ name: r.name, count: r.count }))} />
+      <Bars title="Wer soll Kapitän sein?" rows={captainCounts(answers)} />
+      <Bars title="Wer übernimmt das Kommando?" rows={commanderCounts(answers)} />
+      <section className="rounded-lg border border-slate-700 bg-slate-900 p-3">
+        <h3 className="mb-2 font-semibold text-white">Gründe fürs Team (ohne Namen)</h3>
+        {reasons.length === 0 ? <p className="text-sm text-slate-400">Noch keine Antworten.</p> : <ul className="list-disc pl-5 text-sm text-slate-200">{reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>}
+      </section>
+      <p className="text-xs text-slate-500">Zimmerwünsche stehen nur im einzelnen Bogen unter „Antworten“.</p>
+    </div>
+  )
+}

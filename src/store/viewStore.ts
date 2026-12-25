@@ -1,13 +1,14 @@
 import { create } from 'zustand'
 
-export type View = 'editor' | 'library' | 'sessions' | 'teams' | 'journal' | 'board' | 'tipgame' | 'scouting' | 'schocken' | 'quiz' | 'darts'
+export type View = 'editor' | 'library' | 'sessions' | 'teams' | 'journal' | 'board' | 'tipgame' | 'scouting' | 'schocken' | 'quiz' | 'darts' | 'teamform'
 
 /** The games of the "Teambuilding" tab (own views, so links and the search keep working). */
-export type TeamGame = 'schocken' | 'quiz' | 'darts'
+export type TeamGame = 'schocken' | 'quiz' | 'darts' | 'teamform'
 export const TEAM_GAMES: { view: TeamGame; label: string }[] = [
   { view: 'schocken', label: '🎲 Schocken' },
   { view: 'quiz', label: '🧠 Quiz' },
   { view: 'darts', label: '🏹 Darts' },
+  { view: 'teamform', label: '📝 Fragebogen' },
 ]
 export const isTeamGame = (view: View): view is TeamGame => TEAM_GAMES.some((g) => g.view === view)
 

@@ -11,6 +11,7 @@ import { ScoutingView } from '../components/scouting/ScoutingView'
 import { SchockenView } from '../components/schocken/SchockenView'
 import { QuizView } from '../components/quiz/QuizView'
 import { DartsView } from '../components/darts/DartsView'
+import { QuestionnaireView } from '../components/questionnaire/QuestionnaireView'
 import { buttonClass } from '../components/ui'
 import { useFullscreen } from '../hooks/useFullscreen'
 import { usePlaybackLoop } from '../hooks/usePlaybackLoop'
@@ -52,7 +53,7 @@ export function PhoneApp() {
   const setView = useViewStore((s) => s.setView)
   const [tab, setTab] = useState<Tab>('library')
   // The "Spiele" tab holds the tip game, Schocken, the quiz and darts (switch at the top).
-  const [games, setGames] = useState<'tipgame' | 'schocken' | 'quiz' | 'darts'>('tipgame')
+  const [games, setGames] = useState<'tipgame' | 'schocken' | 'quiz' | 'darts' | 'teamform'>('tipgame')
   // Opening a drill (from the library or a session) switches the shared view to "editor".
   const showingDrill = view === 'editor'
   // A search hit switches to the tab that shows it (the view there opens the hit itself).
@@ -93,6 +94,7 @@ export function PhoneApp() {
                   ['schocken', '🎲 Schocken'],
                   ['quiz', '🧠 Quiz'],
                   ['darts', '🏹 Darts'],
+                  ['teamform', '📝 Bogen'],
                 ] as const
               ).map(([key, name]) => (
                 <button
@@ -109,7 +111,7 @@ export function PhoneApp() {
                 </button>
               ))}
             </div>
-            <div className="min-h-0 flex-1">{games === 'schocken' ? <SchockenView /> : games === 'quiz' ? <QuizView /> : games === 'darts' ? <DartsView /> : <TipGameView />}</div>
+            <div className="min-h-0 flex-1">{games === 'schocken' ? <SchockenView /> : games === 'quiz' ? <QuizView /> : games === 'darts' ? <DartsView /> : games === 'teamform' ? <QuestionnaireView /> : <TipGameView />}</div>
           </div>
         ) : tab === 'focus' ? (
           <ScoutingView />

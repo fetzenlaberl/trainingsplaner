@@ -90,3 +90,8 @@ Gleicher Feldname und Inhalt wie im eigenständigen 3D-Planer, damit dessen Date
 - Item `coneFigure` (stehendes Hütchen mit weißen Bändern, `symbol: 'flat'` ohne Bänder), `figureDummy` mit `symbol: 'outline'` (Torso farbig, Kopf und Beine als Umriss).
 - Tor-Ansichten `frontLeft`/`frontRight` (schräg von links/rechts) bei `goalFront` und `minigoalFront`; Netze sind leicht getönt.
 - Sechs Vorlagen in „Perspektive: Felder“ (`pfKaroFull`, `pfKaroStripes`, `pfKaroGoal`, `pfEndZones`, `pfSideZones`, `pfKaroStand`).
+
+
+## Teamentwicklungs-Fragebogen (`src/questionnaire/questionnaire.ts`)
+- localStorage `trainingsplaner-teamform`, ein Objekt `FormData`: `header` (Verein, Mannschaft, Saison, Titel, Wappen als kleine PNG-Data-URL), `settings` (Anzahl Kreuze bei Werten, Kader-Namen, Werteliste, sichtbare Teile), `answers` (`Answer` je Spieler: Gründe ×3, Traum-/Mindestplatz, „sicher hinter uns“, Werte mit Erklärungen, Rolle `leader|wizard|worker`, Zimmer ×3, Kommando ×2, Kapitän, Tore/Einsätze/Vorlagen, Hilfe).
+- Keine Dateiversion und keine Sicherungs-Version betroffen (bewusst nicht in Backup/Drive). `formFromData` repariert kaputte Daten.
