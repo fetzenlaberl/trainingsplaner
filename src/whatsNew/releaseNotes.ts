@@ -10,6 +10,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-25',
+    title: 'Nur den Ausschnitt drucken',
+    items: [
+      '🖨 Im Menü „Datei“ gibt es unter „Exportieren“ den Schalter „🔍 Nur Ausschnitt drucken“: PDF und Übungskarten zeigen dann nur den Teil des Felds mit deiner Übung, dafür größer. Das Gerät merkt sich die Einstellung.',
+    ],
+  },
+  {
     id: '2026-12-24w',
     title: 'Bild und Video nur vom Ausschnitt',
     items: [

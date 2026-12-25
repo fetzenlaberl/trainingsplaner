@@ -9,6 +9,7 @@ import { downloadBlob } from './download'
 import type { PdfLayout } from './layout'
 import { pdfLayout } from './layout'
 import { cardLayout, cardPage, type CardMode } from './drillCard'
+import { usePrintCropStore } from '../store/printCropStore'
 import { exportDistance, exportTilt, exportTurn } from '../store/perspectiveStore'
 import { appendNotes } from './notesImage'
 import { currentFootnote, stampFootnote } from '../settings/footnote'
@@ -57,11 +58,11 @@ function exportNotes(): string {
   return pitch.showNotes ? (pitch.notes ?? '').trim() : ''
 }
 
-/** The part of the field with the drill, enlarged (at most four times). */
-function renderCropped(): Promise<HTMLCanvasElement> {
+/** The part of the field with the drill, enlarged (at most four times); the whole picture where no part is possible. */
+function renderCropped(background: string | null): Promise<HTMLCanvasElement> {
   const { fieldType, pitch } = useDrillStore.getState()
   const crop = drillCrop('picture')
-  if (typeof crop === 'string') return renderForExport(null)
+  if (typeof crop === 'string') return renderForExport(background)
   const whole = viewRect(getViewport(fieldType, pitch.area, pitch.surround), pitch.orientation)
   const zoom = Math.min(4, whole.width / crop.width, whole.height / crop.height)
   return renderDrillToCanvas(EXPORT_SCALE * zoom, crop)
@@ -70,7 +71,7 @@ function renderCropped(): Promise<HTMLCanvasElement> {
 export async function exportPng(cropped = false): Promise<void> {
   // PNG keeps the area around the tilted pitch transparent.
   const notes = exportNotes()
-  const rendered = withFootnote(await (cropped ? renderCropped() : renderForExport(null)))
+  const rendered = withFootnote(await (cropped ? renderCropped(null) : renderForExport(null)))
   const canvas = notes ? appendNotes(rendered, notes) : rendered
   const blob = await canvasToBlob(canvas, 'image/png')
   downloadBlob(blob, `${fileNameFromTitle(useDrillStore.getState().title)}${cropped ? ' Ausschnitt' : ''}.png`)
@@ -145,10 +146,11 @@ export function drawBlocks(
   }
 }
 
-/** Field picture and description of the open drill, as used by the PDF, the card and sharing. */
+/** Field picture of the open drill for the PDF, the cards and sharing; only the part with the drill if switched on. */
 async function drillPicture(): Promise<HTMLCanvasElement> {
   // White around the tilted pitch, so the printed page has no black corners.
-  return renderForExport('#ffffff').then(withFootnote)
+  const white = '#ffffff'
+  return withFootnote(await (usePrintCropStore.getState().on ? renderCropped(white) : renderForExport(white)))
 }
 
 /** Description blocks of the open drill (info line, introduction, sections). */
@@ -200,8 +202,7 @@ export async function exportDrillCard(mode: CardMode): Promise<void> {
 
 export async function exportPdf(): Promise<void> {
   // Loaded on demand so jsPDF does not slow down the app start.
-  // White around the tilted pitch, so the printed page has no black corners.
-  const [{ jsPDF }, canvas] = await Promise.all([import('jspdf'), renderForExport('#ffffff').then(withFootnote)])
+  const [{ jsPDF }, canvas] = await Promise.all([import('jspdf'), drillPicture()])
   const { title, description: text, info, sections } = useDrillStore.getState()
   const notes = exportNotes()
   const description = [...descriptionBlocks(text, sections, drillInfoLine(info)), ...(notes ? [{ heading: 'Notizen', text: notes }] : [])]

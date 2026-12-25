@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react'
 import { totalDuration } from '../animation/interpolate'
 import { playScenes } from '../animation/playScenes'
 import { useDrillStore } from '../store/drillStore'
+import { usePrintCropStore } from '../store/printCropStore'
 import type { VideoFormat, VideoProgress } from '../video/exportVideo'
 import type { DropdownItem } from './Dropdown'
 import { TacticSheetDialog } from './TacticSheetDialog'
@@ -17,6 +18,12 @@ const CROP_HINTS = {
   ok: 'Nur der Teil des Felds mit der Übung, dafür größer',
   '3d': 'Nur in der flachen Ansicht (ohne 3D)',
   full: 'Die Übung füllt das Feld schon (oder es ist leer)',
+}
+
+const PRINT_CROP_HINTS = {
+  ok: 'Gilt für PDF und Übungskarten: nur der Teil des Felds mit der Übung, dafür größer',
+  '3d': 'Gilt für PDF und Übungskarten – diese Szene ist in 3D und wird ganz gedruckt',
+  full: 'Gilt für PDF und Übungskarten – diese Übung wird ganz gedruckt',
 }
 
 /** Whether "Nur Ausschnitt" is possible */
@@ -43,6 +50,7 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
   const canAnimate = useDrillStore((s) => totalDuration(playScenes(s.scenes, s.stepTiming)) > 0)
   const pictureCrop = useDrillStore((s) => cropState(drillCrop('picture', s)))
   const videoCrop = useDrillStore((s) => cropState(drillCrop('video', s)))
+  const printCrop = usePrintCropStore()
   const [busy, setBusy] = useState(false)
   const [videoProgress, setVideoProgress] = useState<VideoProgress | null>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -136,6 +144,15 @@ export function useExportMenu(): { items: DropdownItem[]; busy: boolean; dialogs
       hint: figures.canVideo ? 'Die ganze Übung mit echten Spielerfiguren, 1920 × 1080' : 'Braucht zwei Szenen oder Pfeile an Spielern und Ball',
       disabled: busy || figures.busy || !figures.canVideo,
       onSelect: () => void figures.exportVideo(),
+    },
+    {
+      section: 'Exportieren',
+      label: '🔍 Nur Ausschnitt drucken',
+      hint: PRINT_CROP_HINTS[pictureCrop],
+      checked: printCrop.on,
+      toggle: true,
+      disabled: busy,
+      onSelect: printCrop.toggle,
     },
     {
       section: 'Exportieren',

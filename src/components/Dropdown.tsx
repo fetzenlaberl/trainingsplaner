@@ -11,6 +11,8 @@ export interface DropdownItem {
   disabled?: boolean
   /** Shows a check mark, e.g. for the current choice */
   checked?: boolean
+  /** An on/off switch (with `checked`): the menu stays open after tapping it */
+  toggle?: boolean
   /** Heading shown above the first item of a group */
   section?: string
   onSelect: () => void
@@ -112,11 +114,11 @@ export function Dropdown({ label, items, disabled, align = 'left' }: DropdownPro
               )}
               <button
                 type="button"
-                role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                role={item.checked === undefined ? 'menuitem' : item.toggle ? 'menuitemcheckbox' : 'menuitemradio'}
                 aria-checked={item.checked}
                 disabled={item.disabled}
                 onClick={() => {
-                  setOpen(false)
+                  if (!item.toggle) setOpen(false)
                   item.onSelect()
                 }}
                 className="flex min-h-10 shrink-0 flex-col items-start justify-center rounded-md px-3 py-1 text-left text-sm text-slate-200 -outline-offset-2 hover:bg-slate-700 focus-visible:bg-slate-700 focus-visible:outline-2 focus-visible:outline-emerald-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
