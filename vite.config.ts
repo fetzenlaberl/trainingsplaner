@@ -22,7 +22,7 @@ function invitePage(): Plugin {
     closeBundle() {
       const owner = process.env.GITHUB_REPOSITORY_OWNER
       const site = process.env.SITE_URL ?? (owner ? `https://${owner.toLowerCase()}.github.io${base}` : '')
-      for (const page of ['tipp', 'experte']) {
+      for (const page of ['tipp', 'experte', 's']) {
         const file = `${outDir}/${page}/index.html`
         try {
           writeFileSync(file, readFileSync(file, 'utf8').replaceAll('__SITE__', site))
@@ -70,7 +70,7 @@ export default defineConfig({
         globIgnores: ['**/ffmpeg-core-*', '**/pdf-*.js', '**/pdf.worker*', '**/figuresStage-*'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // the invitation page of the online tip game is its own page, not the app
-        navigateFallbackDenylist: [/\/tipp\//, /\/experte\//],
+        navigateFallbackDenylist: [/\/tipp\//, /\/experte\//, /\/s\//],
         runtimeCaching: [
           {
             urlPattern: /ffmpeg-core-.*\.(js|wasm)$/,

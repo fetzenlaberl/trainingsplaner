@@ -63,7 +63,7 @@ export function prepareForSharing(drill: Drill, options: ShareOptions = {}): Sha
 }
 
 /** Compact JSON: no spaces, numbers rounded to hundredths (1 cm is plenty on a pitch). */
-function compactJson(drill: Drill): string {
+export function compactJson(drill: Drill): string {
   return JSON.stringify({ format: FILE_FORMAT, version: FILE_VERSION, ...drill }, (_key, value: unknown) =>
     typeof value === 'number' && !Number.isInteger(value) ? Math.round(value * 100) / 100 : value,
   )
