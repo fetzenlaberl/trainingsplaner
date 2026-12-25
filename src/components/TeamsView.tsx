@@ -44,6 +44,8 @@ import { TagActionSetEditor } from './tagging/TagActionSetEditor'
 import { actionSetChange } from '../teams/tagActionSet'
 import { SeasonStatsPanel } from './SeasonStatsPanel'
 import { deleteAttendance, listAttendance } from '../teams/attendanceDb'
+import { markColor, markText } from '../teams/performance'
+import { squadForm, trendArrow, type PlayerForm } from '../teams/performanceStats'
 import { deleteHomeProgram, listHomePrograms } from '../teams/homeProgramDb'
 import { HomeProgramPanel } from './HomeProgramPanel'
 import { deleteMatch, listMatches } from '../teams/matchDb'
@@ -359,6 +361,20 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
   const [absenceId, setAbsenceId] = useState<string | null>(null)
   const absencePlayer = team.players.find((p) => p.id === absenceId) ?? null
   const today = todayIso()
+  const cloudRevision = useCloudRevision()
+  const [form, setForm] = useState<Map<string, PlayerForm>>(new Map())
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([listMatches(), listAttendance()]).then(
+      ([matches, attendance]) => {
+        if (!cancelled) setForm(squadForm(team, matches, attendance))
+      },
+      (err) => console.error(err),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [team.id, team.players, cloudRevision])
 
   function applyImport(players: CsvPlayer[], mode: ImportMode) {
     onChange({ players: importPlayers(team, players, mode).players })
@@ -602,6 +618,16 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
               />
               Startelf
             </label>
+            {form.get(player.id) && (
+              <span
+                className="rounded-md bg-slate-800 px-1.5 py-1 text-xs text-slate-200"
+                title={`Form: Schnitt der letzten ${form.get(player.id)?.count} Noten (0–5)`}
+              >
+                Form{' '}
+                <b style={{ color: markColor(form.get(player.id)?.average ?? 0) }}>{markText(form.get(player.id)?.average ?? null)}</b>
+                {trendArrow(form.get(player.id)?.trend ?? null)}
+              </span>
+            )}
             <button
               type="button"
               className={`${buttonClass} ${player.profile ? 'text-emerald-300' : ''}`}
