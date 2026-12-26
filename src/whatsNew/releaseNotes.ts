@@ -10,6 +10,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26e',
+    title: 'Neue Mähmuster',
+    items: [
+      '🌱 Feld → „Farbe und Belag“: Den Rasen gibt es jetzt auch „Diagonal“, mit „Rauten“, „Kreisen“, „Karo + Kreis“ und als „Strafraum“ (Streifen mit feinem Karo vor den Toren) – für jede Farbe.',
+      '▦ Das Karo kannst du „Fein“ oder „Groß“ wählen.',
+      '🏃 Auch „3D-Figuren“ zeigt die neuen Muster.',
+      '⚠ Bitte die App auf allen deinen Geräten aktualisieren: Ältere Versionen zeigen statt der neuen Muster normale Streifen oder Karo.',
+    ],
+  },
+  {
     id: '2026-12-26d',
     title: 'Schönerer Rasen',
     items: [

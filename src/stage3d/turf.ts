@@ -1,7 +1,8 @@
 // Which turf the 3D figure view shows (no three.js, tested): the pitch design of the drill, or
 // the own choice of the view.
 
-import { CHECK_CELL, PITCH_COLORS, resolveMowing } from '../field/pitchColors'
+import { CHECK_CELL, checkCell, FINE_CHECK_CELL, PITCH_COLORS, resolveMowing } from '../field/pitchColors'
+import { patternGeometry, type PatternGeometry } from '../field/mowPatterns'
 import { PITCH } from '../field/dimensions'
 import { DEFAULT_PITCH_STYLE, type PitchStyle } from '../field/pitchStyle'
 
@@ -12,16 +13,18 @@ export type TurfPattern = 'drill' | 'across' | 'along' | 'check' | 'none'
 
 export interface Turf {
   stadium: boolean
-  /** 0 = stripes across, 1 = stripes along, 2 = check, 3 = none, 4 = the usual fine stripes of the natural turf */
-  kind: 0 | 1 | 2 | 3 | 4
+  /** 0 = stripes across, 1 = stripes along, 2 = check, 3 = none, 4 = the usual fine stripes of the natural turf, 5 = diagonal, 6 = diamonds, 7 = circles, 8 = check with rings, 9 = stripes across with a check in the boxes */
+  kind: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
   /** Size of a stripe or check cell in meters (along, across) */
   cell: [number, number]
+  /** Center, bands, rings and boxes of the special patterns (5–9) */
+  geometry: PatternGeometry
   /** Colors of the lighter and darker mown grass */
   light: string
   dark: string
 }
 
-const KINDS = { across: 0, along: 1, check: 2, none: 3 } as const
+const KINDS = { across: 0, along: 1, check: 2, none: 3, diagonal: 5, diamond: 6, circles: 7, checkCircle: 8, boxCheck: 9 } as const
 type Tone = { light: string; dark: string }
 /** Stadium turf: one natural green, plus the four tinted stadium designs of the flat pitch */
 const STADIUM: Tone = { light: '#5b9236', dark: '#2c6322' }
@@ -43,20 +46,20 @@ export function resolveTurf(pitch: PitchStyle | undefined, size: { length: numbe
   const style = pitch ?? DEFAULT_PITCH_STYLE
   // Plain designs say nothing about mowing: stadium turf chosen for them gets the usual stripes across.
   const stadiumDesign = style.color.startsWith('grassPro') || style.color === 'grassStadium'
-  const unmown = style.mowing === undefined && PITCH_COLORS[style.color].stripe === null && !stadiumDesign
+  const unmown = style.mowing === undefined && style.mowPattern === undefined && PITCH_COLORS[style.color].stripe === null && !stadiumDesign
   const own = unmown ? { kind: 'across' as const, count: 14 } : resolveMowing(style)
   const name = pattern === 'drill' ? own.kind : pattern
   // Counts of the design hold for the big pitch; small fields get stripes of the same width.
-  const count = name === own.kind && own.count > 0 ? own.count : name === 'along' ? 9 : 14
+  const count = name === own.kind && own.count > 0 ? own.count : name === 'along' ? 9 : name === 'boxCheck' ? 18 : 14
   const step = name === 'along' ? PITCH.width / count : PITCH.length / count
   const fit = (total: number, s: number) => total / Math.max(2, Math.round(total / s))
-  const cell: [number, number] =
-    name === 'check' ? [fit(size.length, CHECK_CELL.length), fit(size.width, CHECK_CELL.width)] : [fit(size.length, step), fit(size.width, step)]
+  const check = name === 'checkCircle' ? FINE_CHECK_CELL : name === 'check' ? (own.kind === 'check' && pattern === 'drill' ? checkCell(own.count) : CHECK_CELL) : null
+  const cell: [number, number] = check ? [fit(size.length, check.length), fit(size.width, check.width)] : [fit(size.length, step), fit(size.width, step)]
   const stadium = choice === 'stadium' || (choice === 'drill' && stadiumDesign)
   // A drill that never chose a mowing pattern (plain or usual stripes) keeps the look the 3D view always had.
   const scheme = PITCH_COLORS[style.color]
-  const usual = !stadium && pattern === 'drill' && style.mowing === undefined && (unmown || (own.kind === 'across' && scheme.stripeCount === undefined && scheme.pattern !== 'fineStripes'))
+  const usual = !stadium && pattern === 'drill' && style.mowing === undefined && style.mowPattern === undefined && (unmown || (own.kind === 'across' && scheme.stripeCount === undefined && scheme.pattern !== 'fineStripes'))
   const kind = usual ? 4 : KINDS[name]
   const colors = stadium ? ((choice === 'drill' ? STADIUM_TINTS[style.color] : undefined) ?? STADIUM) : classicTone(style.color)
-  return { stadium, kind, cell, ...colors }
+  return { stadium, kind, cell, geometry: patternGeometry(size), ...colors }
 }

@@ -1,10 +1,12 @@
 import type { PitchSurround } from './surround'
 import type { FieldArea } from './dimensions'
 import type { Orientation } from './orientation'
+import type { MowPattern } from './mowPatterns'
 
 export * from './pitchColors'
 export * from './pitchGrid'
 export * from './pitchMarks'
+export * from './mowPatterns'
 
 export type PitchColor =
   | 'grass'
@@ -308,6 +310,8 @@ export interface PitchStyle {
   /** Text of the notes below the pitch */
   notes?: string
   mowing?: Mowing
+  /** Special mowing pattern, goes before `mowing` (which then holds the closest usual one for older versions) */
+  mowPattern?: MowPattern
   lighting?: Lighting
   /** Where the light comes from (missing = centre) */
   lightSource?: LightSource

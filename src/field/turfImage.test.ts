@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PITCH } from './dimensions'
-import { DEFAULT_PITCH_STYLE, PITCH_COLOR_ORDER, type PitchStyle } from './pitchStyle'
+import { DEFAULT_PITCH_STYLE, MOW_PATTERNS, patternGeometry, PITCH_COLOR_ORDER, resolveMowing, type PitchStyle } from './pitchStyle'
 import { renderTurf, turfLook, turfPicture, turfResolution, type TurfLook } from './turfImage'
 
 const big: { length: number; width: number } = { length: PITCH.length, width: PITCH.width }
@@ -77,6 +77,65 @@ describe('turf picture', () => {
     }
     expect(most).toBeGreaterThan(10)
     expect(most).toBeLessThan(30)
+  })
+
+  it('draws the special patterns on every design, with only its own colors', () => {
+    for (const { value: mowPattern, mowing } of MOW_PATTERNS) {
+      for (const color of ['grass', 'grassPro', 'grassKaro', 'white'] as const) expect(look({ color, mowing, mowPattern })).not.toBeNull()
+      // The older pattern saved next to it never wins
+      expect(look({ color: 'navy', mowing, mowPattern })).toEqual(look({ color: 'navy', mowPattern }))
+      expect(resolveMowing({ color: 'grass', mowPattern }).kind).toBe(mowPattern === 'checkFine' ? 'check' : mowPattern)
+    }
+    expect(look({ mowPattern: 'checkFine' })!.columns).toHaveLength(18)
+    expect(look({ mowPattern: 'checkFine' })!.rows).toHaveLength(12)
+  })
+
+  it('puts the circles on the centre circle and the fine check into the penalty areas', () => {
+    const big = patternGeometry({ length: PITCH.length, width: PITCH.width })
+    expect(big.center).toEqual([52.5, 34])
+    expect(big.rings[1]).toBe(PITCH.centerCircleRadius)
+    expect(big.box.depth).toBe(PITCH.penaltyAreaDepth)
+    expect(big.box.half * 2).toBeCloseTo(PITCH.penaltyAreaWidth)
+    // Indoor pitch: second ring = centre circle of 3 m
+    expect(patternGeometry({ length: 40, width: 20 }).rings[1]).toBeCloseTo(3)
+
+    const circles = look({ color: 'grass', mowPattern: 'circles' })!
+    // Same distance from the centre spot, same shade; the color changes at the centre circle
+    const [right, up, inner, outer] = greenAt(circles, [[52.5 + 11.4, 34], [52.5, 34 - 11.4], [52.5 + 7, 34], [52.5 + 11.4, 34]])
+    expect(right).toBe(up)
+    expect(inner).not.toBe(outer)
+
+    const boxes = look({ color: 'grass', mowPattern: 'boxCheck' })!
+    const cell = boxes.geometry.box.cell[1]
+    const top = 34 - big.box.half
+    // Along the length of a stripe the shade stays the same outside the box and changes inside it
+    const outside = greenAt(boxes, [[30, top + cell / 2], [30, top + cell * 1.5]])
+    const inside = greenAt(boxes, [[1.4, top + cell / 2], [1.4, top + cell * 1.5]])
+    expect(outside[0]).toBe(outside[1])
+    expect(inside[0]).not.toBe(inside[1])
+    // Both ends of the pitch look the same
+    expect(greenAt(boxes, [[105 - 1.4, top + cell / 2]])[0]).toBe(inside[0])
+  })
+
+  it('runs diagonal bands and diamonds through the centre spot, on small fields too', () => {
+    const diagonal = look({ color: 'grass', mowPattern: 'diagonal' })!
+    const [a, b, c] = greenAt(diagonal, [[52.5, 34], [52.5 + 10, 34 - 10], [52.5 + 10, 34 + 10]])
+    // Constant along the band; three band widths further it is another band
+    expect(a).toBe(b)
+    expect(greenAt(diagonal, [[52.5 + 4.25, 34 + 4.25]])[0]).not.toBe(a)
+    expect(typeof c).toBe('number')
+    for (const { value: mowPattern } of MOW_PATTERNS) {
+      const small = look({ color: 'grassPro', mowPattern }, { length: 6, width: 5 })!
+      const pixels = renderTurf(small, { x: -2, y: -2, width: 10, height: 9 }, 100, 90)
+      expect(pixels.every((v, i) => (i % 4 === 3 ? v === 255 : true))).toBe(true)
+      let dark = 255
+      let light = 0
+      for (let i = 1; i < pixels.length; i += 4) {
+        dark = Math.min(dark, pixels[i])
+        light = Math.max(light, pixels[i])
+      }
+      expect(light - dark).toBeGreaterThan(8)
+    }
   })
 
   it('always gives the same turf, also beyond the lines', () => {

@@ -83,6 +83,12 @@ describe('design templates', () => {
     const plain = { ...BUILT_IN_DESIGNS[2], pitch: { ...BUILT_IN_DESIGNS[2].pitch, mowing: 'none' as const } }
     expect(designFromData(plain)?.pitch.mowing).toBe('none')
     expect(applyDesign(fieldVariantDrill('standard'), plain).pitch).toMatchObject({ color: 'black', mowing: 'none' })
+    // Special patterns belong to the design too; a design without one takes it away.
+    const circles = { ...plain, pitch: { ...plain.pitch, mowing: 'across' as const, mowPattern: 'circles' as const } }
+    expect(designFromData(circles)?.pitch.mowPattern).toBe('circles')
+    const drill = applyDesign(fieldVariantDrill('standard'), circles)
+    expect(drill.pitch.mowPattern).toBe('circles')
+    expect('mowPattern' in applyDesign(drill, plain).pitch).toBe(false)
   })
 
   it('keeps an own pitch color and a player size in percent', () => {

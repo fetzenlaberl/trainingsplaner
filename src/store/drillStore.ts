@@ -143,7 +143,7 @@ export interface DrillState extends DrillContent {
   /** Lines, mowing and lighting of the pitch (undefined = default), as one undo step. */
   setPitchLines: (
     change: Partial<
-      Pick<PitchStyle, 'lineWidth' | 'lineColor' | 'roundedCorners' | 'retreatLines' | 'showNotes' | 'mowing' | 'lighting' | 'lightSource' | 'lightKind' | 'gradient' | 'gridLabelStyle'>
+      Pick<PitchStyle, 'lineWidth' | 'lineColor' | 'roundedCorners' | 'retreatLines' | 'showNotes' | 'mowing' | 'mowPattern' | 'lighting' | 'lightSource' | 'lightKind' | 'gradient' | 'gridLabelStyle'>
     >,
   ) => void
   setOrientation: (orientation: Orientation) => void

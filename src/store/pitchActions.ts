@@ -138,6 +138,7 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
       if (!pitch.retreatLines) delete pitch.retreatLines
       if (!pitch.showNotes) delete pitch.showNotes
       if (pitch.mowing === undefined) delete pitch.mowing
+      if (pitch.mowPattern === undefined) delete pitch.mowPattern
       if (pitch.lighting === undefined) delete pitch.lighting
       if (pitch.lightSource === undefined || pitch.lightSource === 'center') delete pitch.lightSource
       if (pitch.lightKind === undefined || pitch.lightKind === 'spot') delete pitch.lightKind

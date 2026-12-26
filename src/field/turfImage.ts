@@ -3,20 +3,23 @@
 // Only numbers and colors go in (seeded), so the turf looks the same on screen and in every export.
 
 import { PITCH, type Rect } from './dimensions'
-import { CHECK_CELL, checkDarkRows, PITCH_COLORS, resolveMowing, stripeColor } from './pitchColors'
+import { DIAGONAL_ANGLE, DIAMOND_ANGLE, patternGeometry, type PatternGeometry } from './mowPatterns'
+import { checkCell, checkDarkRows, FINE_CHECK_CELL, PITCH_COLORS, resolveMowing, stripeColor, type MowKind } from './pitchColors'
 import type { PitchStyle } from './pitchStyle'
 
 export type Rgb = [number, number, number]
 
 /** Everything the turf picture depends on, apart from its size in pixels. */
 export interface TurfLook {
-  kind: 'across' | 'along' | 'check' | 'none'
-  /** Edges of the bands along the length and across the width, in meters */
+  kind: MowKind
+  /** Edges of the bands (or check cells) along the length and across the width, in meters */
   columns: number[]
   rows: number[]
+  /** Center, bands, rings and boxes of the special patterns */
+  geometry: PatternGeometry
   /**
    * Colors by the bands that cross: [dark column, light column] in dark rows, then in light rows.
-   * Stripes only use the direction they run in.
+   * Patterns that are mown in one pass only use the first two.
    */
   tones: [Rgb, Rgb, Rgb, Rgb]
   /** Half the width of the soft edge between two bands (meters) */
@@ -57,32 +60,36 @@ const mix = (a: Rgb, b: Rgb, t: number): Rgb => [a[0] + (b[0] - a[0]) * t, a[1] 
 
 /**
  * How the turf picture of a pitch looks, or null when flat stripes are enough: the stadium turfs are
- * always drawn as a picture, all other designs only with the check pattern (soft edges).
+ * always drawn as a picture, all other designs only with the check and the special patterns.
  */
 export function turfLook(pitch: PitchStyle, size: { length: number; width: number }): TurfLook | null {
   const scheme = PITCH_COLORS[pitch.color]
   const natural = scheme.texture === 'grassPro' && !pitch.gradient
   const mowing = resolveMowing(pitch)
-  if (!natural && mowing.kind !== 'check') return null
+  const plain = mowing.kind === 'across' || mowing.kind === 'along' || mowing.kind === 'none'
+  if (!natural && plain) return null
+  // Mown twice, crosswise (four shades), or once (two)
+  const crossed = mowing.kind === 'check' || mowing.kind === 'diamond' || mowing.kind === 'checkCircle' || mowing.kind === 'boxCheck'
+  const cells = mowing.kind === 'check' ? checkCell(mowing.count) : mowing.kind === 'checkCircle' ? FINE_CHECK_CELL : null
   // The counts hold for the big pitch; small fields get bands of the same width.
-  const columns =
-    mowing.kind === 'check'
-      ? evenEdges(size.length, CHECK_CELL.length)
-      : mowing.kind === 'across' && mowing.count === UEFA_BANDS && size.length === PITCH.length
-        ? uefaEdges()
-        : evenEdges(size.length, PITCH.length / (mowing.kind === 'across' ? mowing.count : UEFA_BANDS))
-  const rows = evenEdges(size.width, mowing.kind === 'check' ? CHECK_CELL.width : PITCH.width / (mowing.kind === 'along' ? mowing.count : 9))
-  const look = { kind: mowing.kind, columns, rows, soft: mowing.kind === 'check' ? 0.55 : 0.35, natural }
+  const across = mowing.kind === 'across' ? mowing.count : UEFA_BANDS
+  const columns = cells
+    ? evenEdges(size.length, cells.length)
+    : across === UEFA_BANDS && size.length === PITCH.length
+      ? uefaEdges()
+      : evenEdges(size.length, PITCH.length / across)
+  const rows = evenEdges(size.width, cells ? cells.width : PITCH.width / (mowing.kind === 'along' ? mowing.count : 9))
+  const look = { kind: mowing.kind, columns, rows, geometry: patternGeometry(size), soft: crossed ? 0.55 : 0.35, natural }
   if (pitch.gradient) return { ...look, tones: [[255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 255, 255]], veil: 0.08 }
   const base = parseColor(scheme.base)
   const light = parseColor(stripeColor(pitch.color))
   const darkRows = checkDarkRows(pitch.color)
-  if (darkRows && mowing.kind === 'check') return { ...look, tones: [parseColor(darkRows[0]), parseColor(darkRows[1]), base, light] }
-  const spread = natural ? NATURAL_CONTRAST[mowing.kind === 'check' ? 'check' : 'stripes'] : 1
+  if (darkRows && crossed) return { ...look, tones: [parseColor(darkRows[0]), parseColor(darkRows[1]), base, light] }
+  const spread = natural ? NATURAL_CONTRAST[crossed ? 'check' : 'stripes'] : 1
   const tone = (t: number) => mix(base, light, 0.5 + (t - 0.5) * spread)
   // A real check comes from mowing twice, crosswise: where both agree the grass is lightest or darkest,
   // elsewhere it lies in between, with the second pass (the rows) a little stronger.
-  return { ...look, tones: mowing.kind === 'check' ? [tone(-0.06), tone(0.44), tone(0.56), tone(1.06)] : [tone(0), tone(1), tone(0), tone(1)] }
+  return { ...look, tones: crossed ? [tone(-0.06), tone(0.44), tone(0.56), tone(1.06)] : [tone(0), tone(1), tone(0), tone(1)] }
 }
 
 // --- Noise ---------------------------------------------------------------------------------------
@@ -184,17 +191,127 @@ function bandAt(edges: number[], v: number, soft: number): { index: number; valu
 
 /** Bands sampled finely once, so that every pixel only looks them up. */
 const STEP = 0.02
-function bandTable(edges: number[], from: number, to: number, soft: number): { value: Float32Array; index: Int16Array; start: number } {
-  const start = from - 1
-  const n = Math.ceil((to - from + 2) / STEP) + 2
-  const value = new Float32Array(n)
-  const index = new Int16Array(n)
-  for (let i = 0; i < n; i++) {
-    const band = bandAt(edges, start + i * STEP, soft)
-    value[i] = band.value
-    index[i] = band.index
+class BandTable {
+  private readonly values: Float32Array
+  private readonly indices: Int16Array
+  private readonly start: number
+  constructor(edges: number[], from: number, to: number, soft: number) {
+    this.start = from - 1
+    const n = Math.ceil((to - from + 2) / STEP) + 2
+    this.values = new Float32Array(n)
+    this.indices = new Int16Array(n)
+    for (let i = 0; i < n; i++) {
+      const band = bandAt(edges, this.start + i * STEP, soft)
+      this.values[i] = 0.5 + band.value / 2
+      this.indices[i] = band.index
+    }
   }
-  return { value, index, start }
+  /** 0 = darkest … 1 = lightest */
+  value(v: number): number {
+    return this.values[Math.round((v - this.start) / STEP)]
+  }
+  index(v: number): number {
+    return this.indices[Math.round((v - this.start) / STEP)]
+  }
+}
+
+/** How the grass was mown at one point. */
+interface Mown {
+  /** First and second pass, 0 = dark … 1 = light (`second` only when mown twice) */
+  first: number
+  second: number
+  /** Position along and across the last pass, and the number of its band (each has its own blades) */
+  u: number
+  v: number
+  band: number
+}
+
+/** Stripes inside a pattern with four shades: both passes agree, but a little calmer. */
+const agreed = (value: number) => 0.5 + (value - 0.5) * 0.78
+
+/** The pattern as a function of the place in meters; it fills in the given object. */
+function mowing(look: TurfLook, area: Rect, soft: number): (x: number, y: number, out: Mown) => void {
+  const { center, band, rings, box } = look.geometry
+  const [cx, cy] = center
+  const reach = Math.hypot(Math.max(cx - area.x, area.x + area.width - cx), Math.max(cy - area.y, area.y + area.height - cy)) + 1
+  const columns = new BandTable(look.columns, area.x, area.x + area.width, soft)
+  const rows = new BandTable(look.rows, area.y, area.y + area.height, soft)
+  const once = (out: Mown, value: number, u: number, v: number, index: number) => {
+    out.first = value
+    out.second = value
+    out.u = u
+    out.v = v
+    out.band = index
+  }
+  const check = (x: number, y: number, out: Mown) => {
+    once(out, columns.value(x), x, y, rows.index(y))
+    out.second = rows.value(y)
+  }
+  switch (look.kind) {
+    case 'across':
+      return (x, y, out) => once(out, columns.value(x), y, x, columns.index(x))
+    case 'along':
+      return (x, y, out) => once(out, rows.value(y), x, y, rows.index(y))
+    case 'none':
+      return (x, y, out) => once(out, 0.5, x, y, 0)
+    case 'check':
+      return check
+    case 'diagonal':
+    case 'diamond': {
+      // A light band runs through the centre spot.
+      const bands = new BandTable([0, band], -reach + band / 2, reach + band / 2, soft)
+      const angle = ((look.kind === 'diagonal' ? DIAGONAL_ANGLE : DIAMOND_ANGLE) * Math.PI) / 180
+      const cos = Math.cos(angle)
+      const sin = Math.sin(angle)
+      return (x, y, out) => {
+        const dx = x - cx
+        const dy = y - cy
+        const a = dx * cos + dy * sin + band / 2
+        if (look.kind === 'diagonal') return once(out, bands.value(a), dy * cos - dx * sin, a, bands.index(a))
+        const b = dx * cos - dy * sin + band / 2
+        once(out, bands.value(a), dy * cos + dx * sin, b, bands.index(b))
+        out.second = bands.value(b)
+      }
+    }
+    case 'circles': {
+      const circles = new BandTable([0, rings[0]], 0, reach, soft)
+      return (x, y, out) => {
+        const r = Math.hypot(x - cx, y - cy)
+        // Inside the first ring there is no edge at the very centre.
+        once(out, r < rings[0] / 2 ? 1 : circles.value(r), Math.atan2(y - cy, x - cx) * Math.max(r, 1), r, circles.index(r))
+      }
+    }
+    case 'checkCircle': {
+      const circles = new BandTable([0, ...rings], 0, reach, soft)
+      const outer = rings[3]
+      return (x, y, out) => {
+        const r = Math.hypot(x - cx, y - cy)
+        check(x, y, out)
+        if (r > outer + soft) return
+        // The outermost ring runs softly into the check around it.
+        const mixed = Math.min(1, Math.max(0, (r - outer + soft) / (2 * soft)))
+        const ring = agreed(r < rings[0] / 2 ? 1 : r > (rings[2] + outer) / 2 ? 0 : circles.value(r))
+        const { first, second } = out
+        if (r < outer) once(out, ring, Math.atan2(y - cy, x - cx) * Math.max(r, 1), r, circles.index(r))
+        out.first = ring + (first - ring) * mixed
+        out.second = ring + (second - ring) * mixed
+      }
+    }
+    case 'boxCheck': {
+      const [cellX, cellY] = box.cell
+      const length = 2 * cx
+      const inX = new BandTable([0, cellX], 0, box.depth, Math.min(soft, cellX / 4))
+      const inY = new BandTable([0, cellY], 0, 2 * box.half, Math.min(soft, cellY / 4))
+      return (x, y, out) => {
+        const depth = x < cx ? x : length - x
+        const side = y - cy + box.half
+        if (depth > 0 && depth < box.depth && side > 0 && side < 2 * box.half) {
+          once(out, inX.value(depth), x, y, inY.index(side))
+          out.second = inY.value(side)
+        } else once(out, agreed(columns.value(x)), y, x, columns.index(x))
+      }
+    }
+  }
 }
 
 /** Calculates the turf of an area (in meters) as RGBA pixels. */
@@ -202,33 +319,31 @@ export function renderTurf(look: TurfLook, area: Rect, width: number, height: nu
   const out = new Uint8ClampedArray(width * height * 4)
   const perMeter = width / area.width
   // Never finer than the pixels, otherwise the edges would flicker.
-  const soft = Math.max(look.soft, 0.6 / perMeter)
-  const cols = bandTable(look.columns, area.x, area.x + area.width, soft)
-  const rows = bandTable(look.rows, area.y, area.y + area.height, soft)
+  const pattern = mowing(look, area, Math.max(look.soft, 0.6 / perMeter))
   const table = noiseTable()
   const grain = look.natural ? blades() : null
   // Close up the fine blades of the texture on top do the work, in small previews grain would only flicker.
   const fine = perMeter < 9 ? perMeter / 9 : 9 / perMeter
   const [t0, t1, t2, t3] = look.tones
-  const { kind } = look
+  const crossed = look.kind === 'check' || look.kind === 'diamond' || look.kind === 'checkCircle' || look.kind === 'boxCheck'
   const mask = BLADE_N - 1
+  const at: Mown = { first: 0, second: 0, u: 0, v: 0, band: 0 }
   for (let py = 0, o = 0; py < height; py++) {
     const y = area.y + ((py + 0.5) / height) * area.height
     for (let px = 0; px < width; px++, o += 4) {
       const x = area.x + ((px + 0.5) / width) * area.width
       // Frayed edges: a slow wave (the mower's path) and small teeth (the blades)
       const fray = grain ? (noise(table, x * 0.35, y * 0.35) - 0.5) * 0.14 + (noise(table, x * 5, y * 5) - 0.5) * 0.28 : 0
-      const ci = Math.round((x + fray - cols.start) / STEP)
-      const ri = Math.round((y + fray - rows.start) / STEP)
-      const c = kind === 'across' || kind === 'check' ? 0.5 + cols.value[ci] / 2 : kind === 'none' ? 0.5 : 0.5 + rows.value[ri] / 2
-      const r = kind === 'check' ? 0.5 + rows.value[ri] / 2 : 0
+      pattern(x + fray, y + fray, at)
+      const c = at.first
+      const r = crossed ? at.second : 0
       const w0 = (1 - c) * (1 - r)
       const w1 = c * (1 - r)
       const w2 = (1 - c) * r
       const w3 = c * r
       if (look.veil !== undefined) {
         out[o] = out[o + 1] = out[o + 2] = 255
-        out[o + 3] = 255 * look.veil * (c * 0.45 + r * 0.55)
+        out[o + 3] = 255 * look.veil * (crossed ? c * 0.45 + r * 0.55 : c)
         continue
       }
       let red = t0[0] * w0 + t1[0] * w1 + t2[0] * w2 + t3[0] * w3
@@ -236,16 +351,14 @@ export function renderTurf(look: TurfLook, area: Rect, width: number, height: nu
       let blue = t0[2] * w0 + t1[2] * w1 + t2[2] * w2 + t3[2] * w3
       if (grain) {
         // Along the band (u) and across it (v); each band has its own blades.
-        const across = kind === 'across'
-        const u = across ? y : x
-        const v = across ? x : y
-        const band = across ? cols.index[ci] : rows.index[ri]
-        let g = grain[(((v * BLADE_ACROSS) & mask) << 10) | (((u + band * 11.7) * BLADE_ALONG) & mask)]
-        if (kind === 'check') g = g * 0.7 + 0.25 * grain[(((x * BLADE_ACROSS) & mask) << 10) | (((y + cols.index[ci] * 7.3) * BLADE_ALONG) & mask)]
-        const light = kind === 'check' ? (c + r) / 2 : c
+        const { u, v } = at
+        let g = grain[(((v * BLADE_ACROSS) & mask) << 10) | (((u + at.band * 11.7) * BLADE_ALONG) & mask)]
+        // Mown twice: a little of the first pass still shows through.
+        if (crossed) g = g * 0.7 + 0.25 * grain[(((u * BLADE_ACROSS) & mask) << 10) | ((v * BLADE_ALONG) & mask)]
+        const light = crossed ? (c + r) / 2 : c
         let f = 1 + g * 0.165 * fine * (1.18 - 0.36 * light)
         // Faint tracks of the mower, about one meter wide
-        if (kind !== 'none') {
+        if (look.kind !== 'none') {
           const track = v / 1.02
           const off = Math.abs(track - Math.round(track))
           if (off < 0.16) f -= (1 - off / 0.16) * 0.026 * fine

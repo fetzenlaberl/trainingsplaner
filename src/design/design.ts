@@ -10,9 +10,9 @@ import type { Drill, Item, Line, LineType, PlayerShape, SymbolStyle, Zone } from
 import { nameInitials } from '../teams/team'
 
 /** Parts of the pitch style that belong to a design (not grid, orientation, notes or size). */
-export type DesignPitch = Pick<PitchStyle, 'color' | 'lineColor' | 'lineWidth' | 'roundedCorners' | 'mowing' | 'lighting' | 'lightSource' | 'lightKind' | 'gradient'>
+export type DesignPitch = Pick<PitchStyle, 'color' | 'lineColor' | 'lineWidth' | 'roundedCorners' | 'mowing' | 'mowPattern' | 'lighting' | 'lightSource' | 'lightKind' | 'gradient'>
 
-const PITCH_KEYS = ['color', 'lineColor', 'lineWidth', 'roundedCorners', 'mowing', 'lighting', 'lightSource', 'lightKind', 'gradient'] as const
+const PITCH_KEYS = ['color', 'lineColor', 'lineWidth', 'roundedCorners', 'mowing', 'mowPattern', 'lighting', 'lightSource', 'lightKind', 'gradient'] as const
 
 /** Line types with their own style in a design; plain and freehand lines follow the pass style's color. */
 export type DesignLineType = 'pass' | 'run' | 'dribble' | 'shot'

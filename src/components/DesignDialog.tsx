@@ -515,7 +515,7 @@ function DesignEditor({ design, onChange }: { design: Design; onChange: (update:
                   aria-pressed={active}
                   onClick={() => onChange((d) => ({ ...d, pitch: { ...d.pitch, color: c, gradient: undefined } }))}
                   className={`aspect-square rounded border-2 disabled:cursor-not-allowed ${active ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
-                  style={{ background: swatchBackground(c, pitch.mowing, 'landscape') }}
+                  style={{ background: swatchBackground(c, pitch, 'landscape') }}
                 />
               )
             })}
@@ -547,7 +547,7 @@ function DesignEditor({ design, onChange }: { design: Design; onChange: (update:
           </Row>
           <div className="flex flex-col gap-1 text-sm text-slate-300">
             Mähmuster
-            <MowingPicker pitch={pitch} orientation="landscape" disabled={ro} onChange={(mowing) => onChange((d) => ({ ...d, pitch: { ...d.pitch, mowing } }))} />
+            <MowingPicker pitch={pitch} orientation="landscape" disabled={ro} onChange={(choice) => onChange((d) => ({ ...d, pitch: { ...d.pitch, ...choice } }))} />
           </div>
           <Row label="Linienfarbe">
             <select

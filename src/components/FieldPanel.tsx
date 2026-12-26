@@ -231,7 +231,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
 
         <Section title="Farbe und Belag" summary={colorName} open={open.look} onToggle={() => toggle('look')}>
           <span className={label}>Mähmuster</span>
-          <MowingPicker pitch={pitch} orientation={pitch.orientation} onChange={(mowing) => setPitchLines({ mowing })} />
+          <MowingPicker pitch={pitch} orientation={pitch.orientation} onChange={setPitchLines} />
           <span className={label}>Farbe</span>
           <div className="grid grid-cols-7 gap-1.5">
             {PITCH_COLOR_ORDER.map((c) => {
@@ -245,7 +245,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
                   aria-pressed={active}
                   onClick={() => setPitchColor(c)}
                   className={`aspect-square rounded-md border-2 ${active ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
-                  style={{ background: swatchBackground(c, pitch.mowing, pitch.orientation) }}
+                  style={{ background: swatchBackground(c, pitch, pitch.orientation) }}
                 />
               )
             })}

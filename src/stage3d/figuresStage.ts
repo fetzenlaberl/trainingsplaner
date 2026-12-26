@@ -188,7 +188,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
   const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 40, 24), skyM)
   scene.add(sky)
   const pm = new THREE.PMREMGenerator(R)
-  const gU: F.GroundUniforms = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uRect: { value: new THREE.Vector4() }, uStripe: { value: 5 }, uAngle: { value: 0 }, uStad: { value: 0 }, uKind: { value: 0 }, uCell: { value: new THREE.Vector2(5, 5) } }
+  const gU: F.GroundUniforms = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uRect: { value: new THREE.Vector4() }, uStripe: { value: 5 }, uAngle: { value: 0 }, uStad: { value: 0 }, uKind: { value: 0 }, uCell: { value: new THREE.Vector2(5, 5) }, uMid: { value: new THREE.Vector2() }, uBand: { value: 6 }, uRing: { value: new THREE.Vector4(1, 2, 3, 4) }, uBox: { value: new THREE.Vector4(1, 1, 1, 1) } }
   const gg = new THREE.CircleGeometry(420, 64)
   gg.rotateX(-Math.PI / 2)
   const ground = new THREE.Mesh(gg, F.groundMaterial(gU))
@@ -309,6 +309,11 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
     gU.uStad.value = turf.stadium ? 1 : 0
     gU.uKind.value = turf.kind
     gU.uCell.value.set(...turf.cell)
+    const { center, band, rings, box } = turf.geometry
+    gU.uMid.value.set(X(center[0]), Z(center[1]))
+    gU.uBand.value = band
+    gU.uRing.value.set(...rings)
+    gU.uBox.value.set(box.depth, box.half, ...box.cell)
     gU.uRect.value.set(X(0), Z(0), X(L), Z(W))
     gU.uStripe.value = L > 60 ? 5.25 : L > 24 ? L / Math.round(L / 4) : 2
     gU.uAngle.value = 0

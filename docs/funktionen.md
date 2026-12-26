@@ -218,7 +218,11 @@ Aus der CLAUDE.md ausgelagert, damit sie kurz bleibt. Bei neuen oder geänderten
 ## Besserer Rasen, Schritt 1 (26.12.2026)
 - Stadion-Rasen und alle Karo-Muster mit weichen Übergängen (`src/field/turfImage.ts`, siehe `docs/datenmodell.md`).
 - Mähmuster als Bildknöpfe „Senkrecht / Waagrecht / Karo / Ohne“ (`src/components/MowingPicker.tsx`) im Feld-Fenster über den Farben und im Design-Fenster; gemeint ist, was man am Bildschirm sieht, im Hochformat also gedreht. Darunter „Schmal / Normal / Breit“ und „↺ Wie Design“ (Muster, das zur Farbe gehört). Die Farbfelder zeigen das gewählte Muster (`src/components/pitchSwatch.ts`).
-- Geplant: Schritt 2 weitere Muster, Schritt 3 Raseneditor mit Bildimport.
+
+## Besserer Rasen, Schritt 2: neue Mähmuster (26.12.2026)
+- Im Feld- und Design-Fenster neun Bildknöpfe (3 × 3): Senkrecht, Waagrecht, Diagonal, Karo, Rauten, Kreise, Karo + Kreis, Strafraum, Ohne – für jede Farbe. Karo gibt es „Fein“ und „Groß“, Streifen „Schmal“, „Normal“, „Breit“.
+- Die Ansicht „3D-Figuren“ zeigt dieselben Muster („Muster: wie Übung“); Streifen und Karo beginnen dort jetzt genau an der Linie wie auf dem flachen Feld.
+- Geplant: Schritt 3 Raseneditor mit Bildimport.
 
 ## Karo-Rasen, Utensilien und sechs neue 3D-Felder (Version 75)
 - Design-Fenster: „Rasen Karo groß hell“, „Rasen dunkelgrün Streifen (12)“, „Rasen hell, ohne Streifen“, „Rasen hell mit breiten Streifen“; das Karo ist jetzt größer (Zellen wie beim echten Mähen).

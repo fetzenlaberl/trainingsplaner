@@ -16,6 +16,7 @@ import {
   MAX_CUSTOM_SIZE,
   type CustomGrid,
   LIGHTING_OPTIONS,
+  isMowPattern,
   MOWING_OPTIONS,
   type Lighting,
   type GridLabelStyle,
@@ -181,7 +182,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 82: realistic figures (`real` at coach and player: `id`, `ball`, `noShadow`); unknown ids show the usual symbol.
 // Version 83: pace of a scene (`pace` jog/run/sprint, "Echtes Tempo"); missing = fixed length as before.
 // Version 84: standing realistic players show what they do while playing (`autoPose`).
-export const FILE_VERSION = 84
+// Version 85: special mowing patterns (`pitch.mowPattern`); `mowing` holds the closest usual pattern for older versions.
+export const FILE_VERSION = 85
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -537,6 +539,8 @@ export function parsePitchStyle(value: unknown): PitchStyle {
     ...(value.showNotes === true ? { showNotes: true } : {}),
     ...(typeof value.notes === 'string' && value.notes !== '' ? { notes: value.notes } : {}),
     ...(typeof value.mowing === 'string' ? { mowing: value.mowing as Mowing } : {}),
+    // Version 85; unknown patterns of later versions fall back to `mowing`.
+    ...(isMowPattern(value.mowPattern) ? { mowPattern: value.mowPattern } : {}),
     ...(typeof value.lighting === 'string' ? { lighting: value.lighting as Lighting } : {}),
     ...(value.lightSource && value.lightSource !== 'center' ? { lightSource: value.lightSource as LightSource } : {}),
     ...(value.lightKind === 'vignette' ? { lightKind: 'vignette' as const } : {}),

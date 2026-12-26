@@ -92,6 +92,11 @@ export interface GroundUniforms {
   uStad: { value: number }
   uKind: { value: number }
   uCell: { value: THREE.Vector2 }
+  /** Special patterns: centre of the pitch, band width, ring edges, boxes (depth, half width, cell size) */
+  uMid: { value: THREE.Vector2 }
+  uBand: { value: number }
+  uRing: { value: THREE.Vector4 }
+  uBox: { value: THREE.Vector4 }
 }
 
 export function groundMaterial(U: GroundUniforms) {
@@ -102,7 +107,7 @@ export function groundMaterial(U: GroundUniforms) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform sampler2D uG,uN;uniform vec3 uA,uB;uniform vec4 uRect;uniform float uStripe,uAngle,uStad,uKind;uniform vec2 uCell;vec2 gLean;
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform sampler2D uG,uN;uniform vec3 uA,uB;uniform vec4 uRect;uniform float uStripe,uAngle,uStad,uKind;uniform vec2 uCell,uMid;uniform float uBand;uniform vec4 uRing,uBox;vec2 gLean;
 float mow(float t,float w){float k=abs(fract(t*.5)-.5)*2.;return smoothstep(.5-w,.5+w,k)*2.-1.;}
 ${NOISE}\nvec3 gN;`)
       .replace('#include <color_fragment>', `vec2 p=vW.xz;float d=length(vViewPosition);
@@ -114,11 +119,25 @@ ${NOISE}\nvec3 gN;`)
  vec3 base=mix(uB,uA,st);base*=1.+(st-.5)*.10*dirS;float big=gf(p*.09),mid=gf(p*.55+4.);base*=.86+.30*big;base=mix(base,base*vec3(1.22,1.06,.72),smoothstep(.55,.85,mid)*.32);
  gLean=vec2(0.);
  vec3 turf=base*mix(vec3(dot(det,vec3(.333))),det,.45);
- if(uKind<3.5){
-  vec2 c=(p-uRect.xy)/uCell+(vec2(gn(p*2.3),gn(p*2.3+7.))-.5)*.012;vec2 fw=fwidth(c)+.014;
+ if(uKind<3.5||uKind>4.5){
+  // The first band starts at the line, as on the flat pitch.
+  vec2 c=(p-uRect.xy)/uCell-.5+(vec2(gn(p*2.3),gn(p*2.3+7.))-.5)*.012;vec2 fp=fwidth(p);vec2 fw=fp/uCell+.014;float px=max(fp.x,fp.y);
   float sx=mow(c.x,fw.x),sz=mow(c.y,fw.y);
   gLean=uKind<.5?vec2(0.,sx):uKind<1.5?vec2(sz,0.):uKind<2.5?vec2(sz,sx)*.5:vec2(0.);
   float t=uKind<.5?sx:uKind<1.5?sz:uKind<2.5?(sx+sz)*.5:0.;
+  if(uKind>4.5){
+   vec2 m=p-uMid;float r=length(m);vec2 tang=vec2(-m.y,m.x)/max(r,.01);
+   if(uKind<5.5){sx=mow(dot(m,vec2(.7071))/uBand,px/uBand+.03);t=sx;gLean=vec2(-.7071,.7071)*sx;}
+   else if(uKind<6.5){sx=mow(dot(m,vec2(.5736,.8192))/uBand,px/uBand+.03);sz=mow(dot(m,vec2(.5736,-.8192))/uBand,px/uBand+.03);t=(sx+sz)*.5;gLean=vec2(-.8192,.5736)*sx*.5+vec2(.8192,.5736)*sz*.5;}
+   else if(uKind<7.5){sx=mow(r/uRing.x-.5,px/uRing.x+.03);t=sx;gLean=tang*sx;}
+   else if(uKind<8.5){
+    t=(sx+sz)*.5;gLean=vec2(sz,sx)*.5;
+    if(r<uRing.w){float q=r<uRing.y?r/uRing.x:2.+(r-uRing.y)/(uRing.z-uRing.y);sx=q>3.5?-1.:mow(q-.5,px/uRing.x+.03);t=sx*.8;gLean=tang*sx*.8;}
+   }else{
+    vec2 e=vec2(uMid.x-uRect.x-abs(m.x),m.y+uBox.y);t=sx*.8;gLean=vec2(0.,sx)*.8;
+    if(e.x>0.&&e.x<uBox.x&&abs(m.y)<uBox.y){vec2 b=e/uBox.zw-.5,bw=vec2(px)/uBox.zw+.05;sx=mow(b.x,bw.x);sz=mow(b.y,bw.y);t=(sx+sz)*.5;gLean=vec2(sz,sx)*.5;}
+   }
+  }
   // mown blades lie away from the viewer (light) or towards him (dark)
   float see=clamp(dot(gLean,-normalize(vd.xz+1e-4))*length(vd.xz),-1.,1.);
   vec2 off=max(max(uRect.xy-p,p-uRect.zw),0.);float edge=1.-smoothstep(3.,uStad>.5?9.:40.,max(off.x,off.y))*(uStad>.5?.85:.5);

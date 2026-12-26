@@ -257,6 +257,26 @@ describe('serializeDrill / parseDrill', () => {
     expect(() => parseDrill(tamper((d) => (d.pitch.lineWidth = 'huge')))).toThrow()
   })
 
+  it('keeps special mowing patterns and falls back to the usual one for unknown patterns', () => {
+    const withPattern = (mowPattern: unknown) =>
+      parseDrill(
+        tamper((d) => {
+          d.pitch.mowing = 'check'
+          d.pitch.mowPattern = mowPattern
+        }),
+      ).pitch
+    expect(withPattern('checkCircle')).toMatchObject({ mowing: 'check', mowPattern: 'checkCircle' })
+    // A pattern of a later version: the drill still opens, with the closest usual pattern
+    for (const unknown of ['spiral', 7, null]) {
+      const pitch = withPattern(unknown)
+      expect(pitch.mowing).toBe('check')
+      expect('mowPattern' in pitch).toBe(false)
+    }
+    // Older files have none
+    const old = parseDrill(tamper((d) => (d.version = 84)))
+    expect('mowPattern' in old.pitch).toBe(false)
+  })
+
   it('leaves line settings out of older files', () => {
     const pitch = parseDrill(tamper(() => undefined)).pitch
     expect(pitch.lineWidth).toBeUndefined()

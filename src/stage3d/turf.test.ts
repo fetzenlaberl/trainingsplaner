@@ -32,6 +32,17 @@ describe('turf of the 3D figure view', () => {
     }
   })
 
+  it('shows the special patterns of the drill, unless the view has its own', () => {
+    const kinds = (['diagonal', 'diamond', 'circles', 'checkCircle', 'boxCheck'] as const).map((mowPattern) => turf({ color: 'grassPro', mowPattern }).kind)
+    expect(kinds).toEqual([5, 6, 7, 8, 9])
+    expect(turf({ color: 'darkGreenPlain', mowPattern: 'circles' })).toMatchObject({ stadium: false, kind: 7 })
+    expect(turf({ color: 'grassPro', mowPattern: 'circles' }, big, 'drill', 'along').kind).toBe(1)
+    // Fine check only as in the drill; "Großes Karo" of the view stays big
+    expect(turf({ color: 'grassPro', mowPattern: 'checkFine' }).cell[0]).toBeCloseTo(105 / 17)
+    expect(turf({ color: 'grassPro', mowPattern: 'checkFine' }, big, 'drill', 'check').cell[0]).toBeCloseTo(105 / 9)
+    expect(turf({ color: 'grassPro', mowPattern: 'boxCheck' }).cell[0]).toBeCloseTo(105 / 18)
+  })
+
   it('takes the own choice of the view', () => {
     expect(turf({}, big, 'stadium')).toMatchObject({ stadium: true, kind: 0 })
     expect(turf({ color: 'darkGreenPlain' }, big, 'stadium')).toMatchObject({ stadium: true, kind: 0 })

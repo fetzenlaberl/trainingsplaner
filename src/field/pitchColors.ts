@@ -1,5 +1,6 @@
 import type { SurfaceTexture } from './surfaceTextures'
 import type { Lighting, Mowing, PitchColor, PitchStyle } from './pitchStyle'
+import type { MowPattern } from './mowPatterns'
 
 /* Color schemes of the pitch designs and how colors are drawn on them (re-exported by pitchStyle.ts). */
 
@@ -505,8 +506,15 @@ export const PITCH_COLOR_ORDER: PitchColor[] = [
   'white',
 ]
 
-/** Resolved mowing: stripe direction and how many stripes over the pitch length (across) or width (along). */
-export function resolveMowing(style: PitchStyle): { kind: 'across' | 'along' | 'check' | 'none'; count: number } {
+export type MowKind = 'across' | 'along' | 'check' | 'none' | Exclude<MowPattern, 'checkFine'>
+
+/**
+ * Resolved mowing: stripe direction and how many stripes over the pitch length (across) or width (along);
+ * for the check the number of cells over the length. Special patterns have no count (0).
+ */
+export function resolveMowing(style: Pick<PitchStyle, 'color' | 'mowing' | 'mowPattern'>): { kind: MowKind; count: number } {
+  if (style.mowPattern === 'checkFine') return { kind: 'check', count: FINE_CHECK_COUNT }
+  if (style.mowPattern) return { kind: style.mowPattern, count: 0 }
   const scheme = PITCH_COLORS[style.color]
   const mowing: Mowing =
     style.mowing ??
@@ -533,8 +541,7 @@ export function resolveMowing(style: PitchStyle): { kind: 'across' | 'along' | '
     case 'alongWide':
       return { kind: 'along', count: 5 }
     case 'check':
-      // Count 14 = old small cells; the cell size is now fixed in meters (CHECK_CELL).
-      return { kind: 'check', count: 14 }
+      return { kind: 'check', count: 9 }
     case 'none':
       return { kind: 'none', count: 0 }
   }
@@ -581,6 +588,14 @@ export function displayColor(color: string, pitchColor: PitchColor): string {
  * the pattern starts at the touch and goal lines.
  */
 export const CHECK_CELL = { length: 11.5, width: 10.2 }
+/** Pattern "Karo fein" */
+const FINE_CHECK_COUNT = 17
+export const FINE_CHECK_CELL = { length: 6.2, width: 6.2 }
+
+/** Cell size for the count of a resolved check pattern */
+export function checkCell(count: number): { length: number; width: number } {
+  return count === FINE_CHECK_COUNT ? FINE_CHECK_CELL : CHECK_CELL
+}
 
 /** The two colors of the darker rows of a check pattern, or null when all rows look the same. */
 export function checkDarkRows(color: PitchColor): [string, string] | null {
