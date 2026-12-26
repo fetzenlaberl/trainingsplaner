@@ -22,6 +22,7 @@ import { useFigures3dStore } from '../store/figures3dStore'
 import { useTurfEditor } from '../store/turfEditorStore'
 import { LightingDialog } from './LightingDialog'
 import { turfBackground } from './pitchSwatch'
+import { SavedTurfSection } from './SavedTurfSection'
 import { TurfPictureSection } from './TurfPictureSection'
 import { buttonClass } from './ui'
 import { useLiveTurf } from './useLiveTurf'
@@ -126,6 +127,8 @@ export function TurfEditor({ onBack, compact }: { onBack: () => void; compact: b
 
   return (
     <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${compact ? 'max-lg:hidden' : ''}`}>
+      <SavedTurfSection />
+
       <div className={group}>
         <h3 className={heading}>Vorlagen</h3>
         <div className="grid grid-cols-3 gap-1.5">

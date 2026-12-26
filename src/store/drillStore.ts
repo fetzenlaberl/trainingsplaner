@@ -1,3 +1,4 @@
+import type { SavedTurf } from '../field/savedTurf'
 import type { TextBoxStyle } from '../items/textBoxStyle'
 import type { Camera3d, FigureAct } from '../model/p3'
 import { figure3dActions } from './figure3dActions'
@@ -148,6 +149,8 @@ export interface DrillState extends DrillContent {
   ) => void
   /** Own turf from the turf editor (undefined = back to the usual design); live = without an undo step (see pushHistory) */
   setTurf: (turf: OwnTurf | undefined, live?: boolean) => void
+  /** Puts a turf from "Meine Rasen" on the pitch, with its picture and light (one undo step) */
+  applySavedTurf: (saved: SavedTurf) => void
   setOrientation: (orientation: Orientation) => void
   /** Puts a design's look onto the whole drill (all scenes, one undo step). */
   /** Changes name tags (by player id) and puts a design onto the drill (one undo step). */

@@ -165,7 +165,7 @@ export async function syncNow(): Promise<void> {
 
 /** What is stored where; shown before connecting. */
 export const CLOUD_NOTICE =
-  'Bibliothek, Einheiten, Wochenplan, Saisonplanung, Designs, Hefte, Seitenvorlagen, Tippspiele, Schocken (Abende und Kasse), Journal, „Im Fokus“ (auch Fotos), Quiz und Darts, Mannschaften mit Kader, Spielberichten, Anwesenheit und Heimprogrammen werden zusätzlich in einem versteckten App-Ordner ' +
+  'Bibliothek, Einheiten, Wochenplan, Saisonplanung, Designs, eigene Rasen, Hefte, Seitenvorlagen, Tippspiele, Schocken (Abende und Kasse), Journal, „Im Fokus“ (auch Fotos), Quiz und Darts, Mannschaften mit Kader, Spielberichten, Anwesenheit und Heimprogrammen werden zusätzlich in einem versteckten App-Ordner ' +
   'deines eigenen Google Drive gespeichert. Nur diese App sieht den Ordner, sie sieht keine anderen Dateien. ' +
   'Es gibt keinen eigenen Server; ' +
   'für die Daten in Drive gelten die Regeln von Google.'

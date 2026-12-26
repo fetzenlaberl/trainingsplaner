@@ -11,10 +11,13 @@ interface TurfEditorState {
   mirror: boolean
   /** A slider or a stroke is being moved: the turf is drawn coarser to keep up */
   live: boolean
+  /** The saved turf last tapped or saved ("Änderungen speichern" goes there) */
+  savedId: string | null
   setOpen: (open: boolean) => void
   setHand: (hand: 'paint' | 'move' | null) => void
   setMirror: (mirror: boolean) => void
   setLive: (live: boolean) => void
+  setSavedId: (savedId: string | null) => void
 }
 
 export const useTurfEditor = create<TurfEditorState>((set) => ({
@@ -22,8 +25,10 @@ export const useTurfEditor = create<TurfEditorState>((set) => ({
   hand: null,
   mirror: true,
   live: false,
-  setOpen: (open) => set({ open, hand: null, live: false }),
+  savedId: null,
+  setOpen: (open) => set({ open, hand: null, live: false, savedId: null }),
   setHand: (hand) => set({ hand }),
   setMirror: (mirror) => set({ mirror }),
   setLive: (live) => set({ live }),
+  setSavedId: (savedId) => set({ savedId }),
 }))

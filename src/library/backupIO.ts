@@ -4,6 +4,7 @@
 
 import { listNotebooks, listPageTemplates, putNotebooks, putPageTemplates } from '../board/boardDb'
 import { listOwnDesigns, putDesigns } from '../design/designDb'
+import { listSavedTurfs, putSavedTurfs } from '../field/savedTurfDb'
 import { listJournal, putJournalEntries } from '../journal/journalDb'
 import { listDayIntensities, putDayIntensities } from '../sessions/dayDb'
 import { listSessions, putSessions } from '../sessions/sessionDb'
@@ -24,7 +25,7 @@ import { hasDartsData, loadDarts, mergeDarts, saveDarts } from '../darts/dartsSt
 
 /** Everything stored in this browser, as one backup. */
 export async function collectBackup(): Promise<Backup> {
-  const [entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schockenData] = await Promise.all([
+  const [entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schockenData, turfs] = await Promise.all([
     listEntries(),
     listSessions(),
     listTeams(),
@@ -42,8 +43,9 @@ export async function collectBackup(): Promise<Backup> {
     listScouts(),
     listTipLeagues(),
     loadSchocken(),
+    listSavedTurfs(),
   ])
-  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken: schockenData.updatedAt ? [schockenData] : [], ...quizAndDarts() }
+  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken: schockenData.updatedAt ? [schockenData] : [], turfs, ...quizAndDarts() }
 }
 
 /** Quiz and darts live in localStorage; only data worth keeping goes into the backup. */
@@ -109,7 +111,7 @@ export function deviceOnlyText(c: DeviceOnlyCounts): string {
 /** Newest change of the backup's entries (ms), to tell whether something changed after the last backup. */
 export function newestChange(b: Backup): number {
   let newest = 0
-  const lists: { updatedAt?: number }[][] = [b.entries, b.sessions, b.teams, b.matches ?? [], b.journal ?? [], b.notebooks ?? [], b.attendance ?? [], b.homePrograms ?? [], b.series ?? [], b.tipGames ?? [], b.scouts ?? []]
+  const lists: { updatedAt?: number }[][] = [b.entries, b.sessions, b.teams, b.matches ?? [], b.journal ?? [], b.notebooks ?? [], b.attendance ?? [], b.homePrograms ?? [], b.series ?? [], b.tipGames ?? [], b.scouts ?? [], b.turfs ?? []]
   for (const list of lists) for (const e of list) if (typeof e.updatedAt === 'number' && e.updatedAt > newest) newest = e.updatedAt
   return newest
 }
@@ -140,12 +142,14 @@ export async function restoreBackup(text: string): Promise<RestoreResult> {
   const tipLeagues = planImport(await listTipLeagues(), backup.tipLeagues ?? [])
   const ownSchocken = await loadSchocken()
   const schocken = planImport(ownSchocken.updatedAt ? [ownSchocken] : [], backup.schocken ?? [])
+  const turfs = planImport(await listSavedTurfs(), backup.turfs ?? [])
   await putEntries(drills.toStore)
   await putSessions(sessions.toStore)
   await putTeams(teams.toStore)
   await putMatches(matches.toStore)
   await putJournalEntries(journal.toStore)
   await putDesigns(designs.toStore)
+  await putSavedTurfs(turfs.toStore)
   await putNotebooks(notebooks.toStore)
   await putPageTemplates(templates.toStore)
   await putWeekFoci(weeks.toStore)
@@ -170,12 +174,12 @@ export async function restoreBackup(text: string): Promise<RestoreResult> {
   }
   // Day intensities simply take the value from the backup.
   await putDayIntensities(backup.days)
-  const all = [drills, sessions, teams, matches, journal, designs, notebooks, templates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken]
+  const all = [drills, sessions, teams, matches, journal, designs, notebooks, templates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken, turfs]
   const stored = all.reduce((n, p) => n + p.toStore.length, 0) + extras.length
   const skipped = all.reduce((n, p) => n + p.skipped, 0)
   const summary =
     `${drills.toStore.length} Übung(en), ${sessions.toStore.length} Einheit(en), ${teams.toStore.length} Mannschaft(en), ${matches.toStore.length} Spielbericht(e), ` +
-    `${attendance.toStore.length} Anwesenheitsliste(n), ${homePrograms.toStore.length} Heimprogramm(e), ${tipGames.toStore.length} Tippspiel(e), ${scouts.toStore.length} Spieler im Fokus, ${schocken.toStore.length ? 'Schocken, ' : ''}${extras.map((x) => `${x}, `).join('')}${journal.toStore.length} Journal-Eintrag/-Einträge und ${notebooks.toStore.length} Heft(e) eingelesen.` +
+    `${attendance.toStore.length} Anwesenheitsliste(n), ${homePrograms.toStore.length} Heimprogramm(e), ${tipGames.toStore.length} Tippspiel(e), ${scouts.toStore.length} Spieler im Fokus, ${schocken.toStore.length ? 'Schocken, ' : ''}${turfs.toStore.length ? `${turfs.toStore.length} eigene(r) Rasen, ` : ''}${extras.map((x) => `${x}, `).join('')}${journal.toStore.length} Journal-Eintrag/-Einträge und ${notebooks.toStore.length} Heft(e) eingelesen.` +
     (skipped > 0 ? ` ${skipped} übersprungen, weil hier schon dieselbe oder eine neuere Fassung ist.` : '')
   return { stored, skipped, summary }
 }

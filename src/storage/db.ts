@@ -8,14 +8,15 @@ const DB_NAME = 'trainingsplaner'
 // Version 16: players in focus (scouting, stay on the device). Version 17: leagues of the tip game (stay on the device). Version 18: Schocken (stays on the device).
 // Version 19: Quiz and Darts mirror (synced; the working copy stays in localStorage).
 // (Teams, match reports, attendance and home programmes are synced too since 2026-12; no new version needed.)
-const DB_VERSION = 19
+// Version 20: own turfs saved by name (synced).
+const DB_VERSION = 20
 
-export type StoreName = 'drills' | 'sessions' | 'teams' | 'days' | 'matches' | 'journal' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'attendance' | 'homePrograms' | 'series' | 'tipGames' | 'scouts' | 'tipLeagues' | 'schocken' | 'quiz' | 'darts'
-const STORES: StoreName[] = ['drills', 'sessions', 'teams', 'days', 'matches', 'journal', 'designs', 'notebooks', 'pageTemplates', 'weeks', 'attendance', 'homePrograms', 'series', 'tipGames', 'scouts', 'tipLeagues', 'schocken', 'quiz', 'darts']
+export type StoreName = 'drills' | 'sessions' | 'teams' | 'days' | 'matches' | 'journal' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'attendance' | 'homePrograms' | 'series' | 'tipGames' | 'scouts' | 'tipLeagues' | 'schocken' | 'quiz' | 'darts' | 'turfs'
+const STORES: StoreName[] = ['drills', 'sessions', 'teams', 'days', 'matches', 'journal', 'designs', 'notebooks', 'pageTemplates', 'weeks', 'attendance', 'homePrograms', 'series', 'tipGames', 'scouts', 'tipLeagues', 'schocken', 'quiz', 'darts', 'turfs']
 
 /** Stores synced with Google Drive (tip games and their leagues since the online tip game; journal and players in focus too; since the squad sync also squads, match reports, attendance and home programmes). */
-export type SyncedStore = 'drills' | 'sessions' | 'days' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'series' | 'tipGames' | 'tipLeagues' | 'schocken' | 'journal' | 'scouts' | 'quiz' | 'darts' | 'teams' | 'matches' | 'attendance' | 'homePrograms'
-export const SYNCED_STORES: SyncedStore[] = ['drills', 'sessions', 'days', 'designs', 'notebooks', 'pageTemplates', 'weeks', 'series', 'tipGames', 'tipLeagues', 'schocken', 'journal', 'scouts', 'quiz', 'darts', 'teams', 'matches', 'attendance', 'homePrograms']
+export type SyncedStore = 'drills' | 'sessions' | 'days' | 'designs' | 'notebooks' | 'pageTemplates' | 'weeks' | 'series' | 'tipGames' | 'tipLeagues' | 'schocken' | 'journal' | 'scouts' | 'quiz' | 'darts' | 'teams' | 'matches' | 'attendance' | 'homePrograms' | 'turfs'
+export const SYNCED_STORES: SyncedStore[] = ['drills', 'sessions', 'days', 'designs', 'notebooks', 'pageTemplates', 'weeks', 'series', 'tipGames', 'tipLeagues', 'schocken', 'journal', 'scouts', 'quiz', 'darts', 'teams', 'matches', 'attendance', 'homePrograms', 'turfs']
 export const isSynced = (store: StoreName): store is SyncedStore => (SYNCED_STORES as StoreName[]).includes(store)
 
 /** When a record of a synced store was last saved or deleted on this device (key `store:id`). */
@@ -42,6 +43,21 @@ export function onSyncedChange(listener: Listener): () => void {
   return () => listeners.delete(listener)
 }
 
+// An older version of the app still open in another window keeps the database from being updated.
+// Until it is closed nothing saved can be read here, so the app has to say so.
+let blocked = false
+const blockedListeners = new Set<() => void>()
+export const isDbBlocked = () => blocked
+export function onDbBlocked(listener: () => void): () => void {
+  blockedListeners.add(listener)
+  return () => blockedListeners.delete(listener)
+}
+function setBlocked(value: boolean) {
+  if (blocked === value) return
+  blocked = value
+  for (const l of blockedListeners) l()
+}
+
 let dbPromise: Promise<IDBDatabase> | null = null
 
 function openDb(): Promise<IDBDatabase> {
@@ -57,7 +73,11 @@ function openDb(): Promise<IDBDatabase> {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, { keyPath: 'id' })
       }
     }
-    request.onsuccess = () => resolve(request.result)
+    request.onblocked = () => setBlocked(true)
+    request.onsuccess = () => {
+      setBlocked(false)
+      resolve(request.result)
+    }
     request.onerror = () => reject(request.error)
   }).catch((err) => {
     dbPromise = null

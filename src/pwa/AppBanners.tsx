@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { buttonClass } from '../components/ui'
+import { isDbBlocked, onDbBlocked } from '../storage/db'
 
 /** Chrome/Edge/Android event that allows showing the install dialog from a button. */
 interface InstallPromptEvent extends Event {
@@ -33,14 +34,21 @@ export function useInstallPrompt(): (() => Promise<void>) | null {
 }
 
 
-/** Notice at the bottom when a new version of the app has been downloaded. */
+/** Notice at the bottom when a new version of the app has been downloaded, or an old one is still open elsewhere. */
 export function UpdateBanner() {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     offlineReady: [offlineReady, setOfflineReady],
     updateServiceWorker,
   } = useRegisterSW()
+  const blocked = useSyncExternalStore(onDbBlocked, isDbBlocked)
 
+  if (blocked)
+    return (
+      <div role="alert" className="fixed bottom-4 left-1/2 z-50 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-xl border border-amber-500 bg-slate-900/95 px-4 py-3 text-sm text-white shadow-2xl">
+        Die App ist noch in einem anderen Fenster offen, in einer älteren Version. Schließ es bitte, dann erscheinen hier deine gespeicherten Daten.
+      </div>
+    )
   if (!needRefresh && !offlineReady) return null
   return (
     <div

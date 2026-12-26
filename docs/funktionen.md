@@ -223,13 +223,18 @@ Aus der CLAUDE.md ausgelagert, damit sie kurz bleibt. Bei neuen oder geänderten
 - Im Feld- und Design-Fenster neun Bildknöpfe (3 × 3): Senkrecht, Waagrecht, Diagonal, Karo, Rauten, Kreise, Karo + Kreis, Strafraum, Ohne – für jede Farbe. Karo gibt es „Fein“ und „Groß“, Streifen „Schmal“, „Normal“, „Breit“.
 - Die Ansicht „3D-Figuren“ zeigt dieselben Muster („Muster: wie Übung“); Streifen und Karo beginnen dort jetzt genau an der Linie wie auf dem flachen Feld.
 
+## Raseneditor, Teil 3c: Meine Rasen (26.12.2026)
+- Oben im Raseneditor (`src/components/SavedTurfSection.tsx`): „💾 Diesen Rasen speichern …“ fragt nach einem Namen; danach steht der Rasen mit Vorschaubild (Ganzfeld, mit Logo) in jeder Übung bereit. Gespeichert werden Muster, Farben, Rasen, Bild und Licht; auch ein fertiges Design lässt sich so speichern.
+- Antippen übernimmt ihn (ein Rückgängig-Schritt). Der Rasen auf dem Feld ist grün umrandet. Das Bild steht im Hoch- und Querformat aufrecht; liegt es auf einem kleineren Feld außerhalb, kommt es verkleinert in die Mitte.
+- Nach einer Änderung erscheint „Änderungen in „…“ speichern“. Dazu „Umbenennen“ und „Löschen“ (mit Rückfrage). Ein schon vergebener Name fragt beim Speichern, ob überschrieben werden soll. Übungen behalten ihr Aussehen.
+- In Datensicherung und Google-Drive-Abgleich enthalten. Am Handy nicht zu sehen (dort kein Raseneditor).
+
 ## Raseneditor, Teil 3b: Bild (26.12.2026)
 - Abschnitt „Bild“ im Raseneditor (`src/components/TurfPictureSection.tsx`): „🖼 Logo oder Foto laden …“ (JPG, PNG, WebP, SVG; verkleinert auf höchstens 900 Bildpunkte, `importTurfPicture`). Ein Bild je Übung.
 - „Einmähen“: dunkle (oder auf Wunsch helle) Teile werden gegen die Mährichtung gemäht. „Aufmalen“: wie Farbe, die Halme scheinen durch; bei Logos auf Weiß ist „Weißen Hintergrund weglassen“ schon angehakt (nur das Weiß außen herum, weiße Teile im Wappen bleiben; bei einfarbiger Schrift auch das Weiß in den Buchstaben; `withoutWhiteGround`). „Rasenfoto“: die mittlere Fläche des Fotos ersetzt die Halme auf dem ganzen Feld, ohne sichtbare Kanten (gespiegelt aneinandergelegt).
 - „✋ Auf dem Feld verschieben“: Ziehen irgendwo auf dem Feld (Maus, Finger, Stift; `startTurfMove` in `PitchStage.tsx`), ein Zug = ein Rückgängig-Schritt, zwei Finger zoomen weiter. Auf schmalen Tablets klappt das Fenster dabei zu. „↻ Drehen“ in 90°-Schritten, Regler für Größe und Stärke.
 - „Rasenfarben aus dem Bild nehmen“ setzt helle und dunkle Bahnen nach dem Foto; bei gleichmäßig grünen Fotos mit einem Mindestabstand, damit Streifen und Logo sichtbar bleiben.
 - Zu sehen im Editor, in der 3D-Ansicht, in Vorschaubildern und Exporten und am Handy; nicht in „3D-Figuren“, Designs und geteilten Links.
-- Geplant: 3c „Meine Rasen“.
 
 ## Raseneditor, Teil 3a (26.12.2026)
 - Feld → „Farbe und Belag“ → „🌱 Raseneditor …“ (`src/components/TurfEditor.tsx`): ersetzt den Inhalt des Feld-Fensters, das Feld daneben zeigt jede Änderung sofort. Er beginnt mit dem Aussehen des gewählten Designs; erst die erste Änderung legt einen eigenen Rasen an.

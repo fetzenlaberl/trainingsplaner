@@ -11,6 +11,7 @@ import { teamFromData, type Team } from '../teams/team'
 import { matchFromData, type Match } from '../teams/match'
 import { journalEntryFromData, type JournalEntry } from '../journal/journal'
 import { designFromData, type Design } from '../design/design'
+import { savedTurfFromData, type SavedTurf } from '../field/savedTurf'
 import { notebookFromData, pageTemplateFromData, type Notebook, type PageTemplate } from '../board/board'
 import { drillSearchText, fieldSizeClass, matchesMaterial, type FieldSizeClass } from './libraryFind'
 import { seriesFromData, type DrillSeries } from './series'
@@ -60,7 +61,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 53: topics and game ideas of library entries (`themes`, `ideas`; catalogue keys from `libraryClasses.ts`).
 // Version 54: dated observations in the player profile (`profile.observations`).
 // Version 55: talks with players and parents in the player profile (`profile.talks`).
-export const BACKUP_VERSION = 55
+// Version 56: own turfs saved by name (`turfs`, with their picture).
+export const BACKUP_VERSION = 56
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',
@@ -351,12 +353,14 @@ export interface Backup {
   quiz?: QuizData
   /** Darts: running and finished matches (missing in older backups) */
   darts?: DartsData
+  /** Own turfs saved by name (missing in older backups) */
+  turfs?: SavedTurf[]
 }
 
 /** Backup of drills and training sessions as one file. */
-export function serializeBackup({ entries, sessions, teams, days, matches = [], journal = [], designs = [], notebooks = [], pageTemplates = [], weeks = [], attendance = [], homePrograms = [], series = [], tipGames = [], scouts = [], tipLeagues = [], schocken = [], quiz, darts }: Backup): string {
+export function serializeBackup({ entries, sessions, teams, days, matches = [], journal = [], designs = [], notebooks = [], pageTemplates = [], weeks = [], attendance = [], homePrograms = [], series = [], tipGames = [], scouts = [], tipLeagues = [], schocken = [], quiz, darts, turfs = [] }: Backup): string {
   return JSON.stringify(
-    { format: BACKUP_FORMAT, version: BACKUP_VERSION, entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken, quiz, darts },
+    { format: BACKUP_FORMAT, version: BACKUP_VERSION, entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken, quiz, darts, turfs },
     null,
     2,
   )
@@ -399,7 +403,8 @@ export function parseBackup(text: string): Backup {
     !(data.tipGames === undefined || Array.isArray(data.tipGames)) ||
     !(data.scouts === undefined || Array.isArray(data.scouts)) ||
     !(data.tipLeagues === undefined || Array.isArray(data.tipLeagues)) ||
-    !(data.schocken === undefined || Array.isArray(data.schocken))
+    !(data.schocken === undefined || Array.isArray(data.schocken)) ||
+    !(data.turfs === undefined || Array.isArray(data.turfs))
   ) {
     throw new DrillFileError('Die Sicherung ist beschädigt oder unvollständig.')
   }
@@ -478,6 +483,11 @@ export function parseBackup(text: string): Backup {
     if (!l) throw new DrillFileError('Die Sicherung ist beschädigt oder unvollständig.')
     return l
   })
+  const turfs = ((data.turfs as unknown[] | undefined) ?? []).map((value) => {
+    const turf = savedTurfFromData(value)
+    if (!turf) throw new DrillFileError('Die Sicherung ist beschädigt oder unvollständig.')
+    return turf
+  })
   const schocken = ((data.schocken as unknown[] | undefined) ?? []).slice(0, 1).map(schockDataFrom)
   const quiz = data.quiz === undefined ? undefined : quizFromData(data.quiz)
   const darts = data.darts === undefined ? undefined : dartsFromData(data.darts)
@@ -500,7 +510,7 @@ export function parseBackup(text: string): Backup {
       ...entryMeta(value),
     }
   })
-  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken, ...(quiz ? { quiz } : {}), ...(darts ? { darts } : {}) }
+  return { entries, sessions, teams, days, matches, journal, designs, notebooks, pageTemplates, weeks, attendance, homePrograms, series, tipGames, scouts, tipLeagues, schocken, turfs, ...(quiz ? { quiz } : {}), ...(darts ? { darts } : {}) }
 }
 
 /**

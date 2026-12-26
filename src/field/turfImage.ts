@@ -2,7 +2,7 @@
 // lie along the mowing direction, and natural patches that never repeat on the pitch.
 // Only numbers and colors go in (seeded), so the turf looks the same on screen and in every export.
 
-import { PITCH, type Rect } from './dimensions'
+import { fieldSize, PITCH, type Rect } from './dimensions'
 import { patternGeometry, type PatternGeometry } from './mowPatterns'
 import type { OwnTurf, TurfKind, TurfPaint } from './ownTurf'
 import { turfInk, type TurfInk } from './turfInk'
@@ -566,4 +566,29 @@ export function turfPicture(
   pictures.set(key, canvas)
   if (pictures.size > MAX_PICTURES) pictures.delete(pictures.keys().next().value!)
   return canvas
+}
+
+const PREVIEW_WIDTH = 168
+
+/** Small picture (data URL) of an own turf on the big pitch, or null outside the browser. */
+export function turfPreview(pitch: PitchStyle, img?: HTMLImageElement): string | null {
+  if (typeof document === 'undefined') return null
+  const size = fieldSize('full')
+  const look = turfLook(pitch, size)
+  if (!look) return null
+  // Drawn twice as big and scaled down, so that blades do not turn into noise.
+  const large = document.createElement('canvas')
+  const small = document.createElement('canvas')
+  small.width = PREVIEW_WIDTH
+  small.height = Math.round((PREVIEW_WIDTH * size.width) / size.length)
+  large.width = small.width * 2
+  large.height = small.height * 2
+  const [from, to] = [large.getContext('2d'), small.getContext('2d')]
+  if (!from || !to) return null
+  const area = { x: 0, y: 0, width: size.length, height: size.width }
+  const picture = img && pitch.turf?.picture
+  const ink = picture ? turfInk(picture, img, area, large.width, large.height) : null
+  from.putImageData(new ImageData(renderTurf(look, area, large.width, large.height, ink), large.width, large.height), 0, 0)
+  to.drawImage(large, 0, 0, small.width, small.height)
+  return small.toDataURL('image/jpeg', 0.85)
 }

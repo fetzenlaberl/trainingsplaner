@@ -3,6 +3,7 @@ import { parseStadium } from '../field/stadium'
 import { parseArena } from '../field/arena'
 import { MAX_AREA, MIN_AREA } from '../field/dimensions'
 import { cleanFunctional, cleanTweaks, FUNNEL_DEFAULTS, marksAlpha, funnelLook, funnelSizes, hasMarks, MARKS_OPACITY, PRESS_COLORS, type PitchMarks, type PitchStyle, withTurf } from '../field/pitchStyle'
+import { withSavedTurf } from '../field/savedTurf'
 import { emptyDrill } from '../model/serialize'
 import { withSection } from '../model/drillSections'
 import { applyDesign as applyDesignToDrill, setPlayerNames } from '../design/design'
@@ -10,7 +11,7 @@ import { createId, turnTailTip, recorded, type SetDrill, type GetDrill } from '.
 import type { DrillState } from './drillStore'
 
 /** Title, description, info and the look of the field (pitch style, background, orientation, design). */
-export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setSection' | 'replaceSections' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchSurround' | 'setPitchMarks' | 'setPitchLines' | 'setTurf' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote' | 'setStepTiming' | 'setFaceRun' | 'setAutoPose' | 'setTitleCard'> {
+export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setSection' | 'replaceSections' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchSurround' | 'setPitchMarks' | 'setPitchLines' | 'setTurf' | 'applySavedTurf' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote' | 'setStepTiming' | 'setFaceRun' | 'setAutoPose' | 'setTitleCard'> {
   return {
   setTitle: (title) => set({ title }),
   setDescription: (description) => set({ description }),
@@ -131,6 +132,10 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
     }),
   setTurf: (turf, live = false) =>
     set((s) => ({ ...(live ? {} : recorded(s)), pitch: withTurf(s.pitch, turf) })),
+  applySavedTurf: (saved) => {
+    const image = saved.image && saved.turf.picture ? get().addImage(saved.image) : undefined
+    set((s) => ({ ...recorded(s), pitch: withSavedTurf(s.pitch, s.fieldType, saved, image) }))
+  },
   setPitchLines: (change) =>
     set((s) => {
       const pitch = { ...s.pitch, ...change }

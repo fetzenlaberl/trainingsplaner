@@ -10,6 +10,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26h',
+    title: 'Meine Rasen',
+    items: [
+      '💾 Im „Raseneditor“ speicherst du deinen Rasen jetzt mit Namen, z. B. „Heimplatz“. Er steht dann oben unter „Meine Rasen“ mit Vorschaubild.',
+      '👆 Ein Tipp übernimmt ihn in jede Übung, samt Logo oder Foto und Licht. Du kannst ihn ändern, umbenennen und löschen; fertige Übungen behalten ihr Aussehen.',
+      '☁ Deine Rasen sind in der Datensicherung und im Google-Drive-Abgleich dabei.',
+      '⚠ Bitte die App auf allen deinen Geräten aktualisieren: Neue Datensicherungen lassen sich mit älteren Versionen nicht einlesen.',
+    ],
+  },
+  {
     id: '2026-12-26g',
     title: 'Logo und Foto im Rasen',
     items: [

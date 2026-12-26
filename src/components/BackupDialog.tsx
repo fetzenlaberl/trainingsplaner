@@ -190,7 +190,7 @@ function BackupWindow({ onClose, lastBackup, backedUp }: { onClose: () => void; 
 
         <section className="flex flex-col gap-2 rounded-lg border border-slate-700 p-3" aria-label="Sicherung speichern">
           <h3 className="text-sm font-semibold text-white">Sicherung speichern</h3>
-          <p className="text-xs text-slate-400">Eine Datei mit allem: Übungen, Einheiten, Woche, Saison, Mannschaften mit Kader, Spielberichte, Anwesenheit, Heimprogramme, Journal, Zeichenbrett, Designs, Reihen, Tippspiele, Spieler im Fokus, Schocken, Quiz und Darts.</p>
+          <p className="text-xs text-slate-400">Eine Datei mit allem: Übungen, Einheiten, Woche, Saison, Mannschaften mit Kader, Spielberichte, Anwesenheit, Heimprogramme, Journal, Zeichenbrett, Designs, eigene Rasen, Reihen, Tippspiele, Spieler im Fokus, Schocken, Quiz und Darts.</p>
           <label className="flex min-h-9 items-center gap-2 text-sm">
             <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={encrypt} onChange={(e) => setEncrypt(e.target.checked)} />
             Mit Passwort verschlüsseln (empfohlen, wenn die Datei in eine Cloud oder per Mail geht)
