@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26k',
+    title: 'Halbzeitbilanz als PDF',
+    items: [
+      '📄 Mannschaft → „Auswertung“ → „Vergleichen“ → „PDF“: Mannschaft, meiste Spielzeit, beste Trainingsbeteiligung, größte Veränderungen und alle Spieler auf ein bis zwei Seiten. Nur fürs Trainerteam gedacht.',
+      '🔧 Geplante Spiele zählen nicht mehr als 0:0. Spielberichte, Auswertung, Spielerprofil und Entwicklungsbogen rechnen nur noch mit gespielten Spielen; in der Liste steht bei den anderen „geplant“.',
+    ],
+  },
+  {
     id: '2026-12-26j',
     title: 'Zwei Zeiträume vergleichen',
     items: [

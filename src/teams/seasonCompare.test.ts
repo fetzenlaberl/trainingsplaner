@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Attendance } from './attendance'
-import type { Match } from './match'
+import { isPlayed, type Match } from './match'
 import { withScore } from './performance'
-import { changeText, compareRanges, compareSeason, isPlayed, rangeProblem, sortComparison, valueText } from './seasonCompare'
+import { changeText, compareHighlights, compareRanges, compareSeason, rangeProblem, signedText, sortComparison, valueText } from './seasonCompare'
 import type { Team, TeamPlayer } from './team'
 
 const pl = (id: string, number: string, name: string): TeamPlayer => ({ id, name, number, position: null, starter: true })
@@ -10,7 +10,7 @@ const team: Team = { id: 't', name: 'U15', color: '#000', players: [pl('a', '1',
 const match = (date: string, goalsFor: number | null, goalsAgainst: number | null, starters = ['a', 'b'], score = 3): Match => ({
   id: date, teamId: 't', date, time: '', competition: '', opponent: 'X', venue: 'home', goalsFor, goalsAgainst, halfFor: null, halfAgainst: null,
   players: ['a', 'b'].map((id) => ({ playerId: id, name: id, number: '', role: starters.includes(id) ? 'starter' : 'bench' })),
-  events: [], notes: '', createdAt: 1, updatedAt: 1, ratings: withScore(undefined, 'a', score) ?? undefined,
+  events: [], notes: '', createdAt: 1, updatedAt: 1, ratings: goalsFor === null ? undefined : (withScore(undefined, 'a', score) ?? undefined),
 })
 const att = (date: string, statuses: Attendance['statuses']): Attendance => ({ id: date, teamId: 't', date, statuses, updatedAt: 1 })
 const today = '2026-12-26'
@@ -38,6 +38,9 @@ describe('season comparison', () => {
   it('compares the team per game and leaves planned matches out', () => {
     expect(isPlayed(match(today, null, null), today)).toBe(false)
     expect(isPlayed(match(today, 0, 0), today)).toBe(true)
+    expect(isPlayed(match('2026-12-01', null, null), today)).toBe(true)
+    expect(isPlayed({ ...match('', null, null) }, today)).toBe(false)
+    expect(isPlayed(match('', 2, 1), today)).toBe(true)
     const c = compareSeason(team, matches, attendance, ranges, today)
     expect(c.games).toEqual({ before: 3, after: 3 })
     const by = Object.fromEntries(c.team.map((r) => [r.key, r.value]))
@@ -55,6 +58,17 @@ describe('season comparison', () => {
     expect(cem.values.attendance).toEqual({ before: 100, after: null, change: null, thin: false })
     expect(sortComparison(c.players, 'play', true).map((r) => r.playerId)).toEqual(['b', 'a', 'c'])
     expect(sortComparison(c.players, 'play', false).map((r) => r.playerId)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('picks the highlights over both ranges', () => {
+    const h = compareHighlights(compareSeason(team, matches, attendance, ranges, today))
+    expect(h.minutes.map((x) => x.player)).toEqual(['1 Anna', '7 Ben'])
+    expect(h.minutes[0].text).toBe('360 Min. (67 %)')
+    expect(h.attendance.map((x) => [x.playerId, x.text])).toEqual([['a', '100 % (6 von 6)'], ['c', '100 % (3 von 3)'], ['b', '50 % (3 von 6)']])
+    expect(h.up.map((x) => `${x.player} ${x.text} ${x.change}`)).toEqual(['7 Ben Training: 0 % auf 100 % +100', '7 Ben Spielzeit: 0 % auf 100 % +100', '1 Anna Note Spiele: 2 auf 4 +2'])
+    expect(h.down.map((x) => x.playerId + x.change)).toEqual(['a-67'])
+    expect(compareHighlights(compareSeason(team, matches, attendance, ranges, today), 1).up).toHaveLength(1)
+    expect(signedText({ before: 1, after: null, change: null, thin: false })).toBe('')
   })
 
   it('shows no change from too little data', () => {

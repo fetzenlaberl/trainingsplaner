@@ -2,7 +2,7 @@
 import type { jsPDF as JsPdf } from 'jspdf'
 import { fileNameFromTitle } from '../model/serialize'
 import { listAttendance } from './attendanceDb'
-import { dateText } from './match'
+import { dateText, isPlayed } from './match'
 import { listMatches } from './matchDb'
 import { RATING_AREAS, ratingTrend, sortedGoals, sortedObservations, sortedRatings } from './playerProfile'
 import { attendanceText, homeText, inRange, playerSeasonRows, presetRange } from './seasonStats'
@@ -29,7 +29,7 @@ export async function developmentPdf(team: Team, player: TeamPlayer, today: stri
   const range = presetRange('season', today)
   const row = playerSeasonRows(
     team,
-    matches.filter((m) => m.teamId === team.id && inRange(m.date, range)),
+    matches.filter((m) => m.teamId === team.id && isPlayed(m, today) && inRange(m.date, range)),
     attendance.filter((a) => a.teamId === team.id && inRange(a.date, range)),
     homeEntries(programs.filter((p) => p.teamId === team.id)).filter((e) => inRange(e.date, range)),
   ).find((r) => r.playerId === player.id)
@@ -93,7 +93,7 @@ export async function developmentPdf(team: Team, player: TeamPlayer, today: stri
 
   const history = playerTagHistory(
     player.id,
-    matches.filter((m) => m.teamId === team.id && inRange(m.date, range)),
+    matches.filter((m) => m.teamId === team.id && isPlayed(m, today) && inRange(m.date, range)),
   )
   if (history.length > 0) {
     paragraph(`Analyse: ${tagHistoryText(history)} (nur erfasste Aktionen)`, 10, MARGIN, WIDTH, 60)

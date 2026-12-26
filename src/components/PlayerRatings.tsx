@@ -3,7 +3,7 @@ import type { Attendance } from '../teams/attendance'
 import { markColor, markText, MAX_MARK } from '../teams/performance'
 import { criteriaAverages, playerForm, playerRatingPoints, trendArrow, type CriterionAverage, type RatingPoint } from '../teams/performanceStats'
 import { listAttendance } from '../teams/attendanceDb'
-import type { Match } from '../teams/match'
+import { isPlayed, type Match } from '../teams/match'
 import { listMatches } from '../teams/matchDb'
 import {
   addRating,
@@ -54,7 +54,7 @@ export function PlayerSeasonLine({ team, playerId, today }: { team: Team; player
   }, [team.id, cloudRevision])
   if (!data) return null
   const range = presetRange('season', today)
-  const seasonMatches = data.matches.filter((m) => inRange(m.date, range))
+  const seasonMatches = data.matches.filter((m) => isPlayed(m, today) && inRange(m.date, range))
   const row = playerSeasonRows(
     team,
     seasonMatches,

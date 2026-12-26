@@ -167,6 +167,15 @@ export function matchScore(match: Pick<Match, 'goalsFor' | 'goalsAgainst' | 'eve
   return { for: match.goalsFor ?? counted.for, against: match.goalsAgainst ?? counted.against }
 }
 
+/**
+ * Played (or running): a planned match has no result yet and must not count as 0:0. A past match
+ * without any entry counts, because the score is counted from the events (0:0).
+ */
+export function isPlayed(match: Match, today: string): boolean {
+  if (match.date !== '' && match.date < today) return true
+  return match.goalsFor !== null || match.goalsAgainst !== null || match.events.length > 0 || !!match.live || (match.tags?.length ?? 0) > 0 || Object.keys(match.ratings?.players ?? {}).length > 0
+}
+
 /** S (win), U (draw) or N (loss) — the usual German short forms. */
 export function matchOutcome(match: Pick<Match, 'goalsFor' | 'goalsAgainst' | 'events'>): 'S' | 'U' | 'N' {
   const s = matchScore(match)

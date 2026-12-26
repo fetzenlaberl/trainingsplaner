@@ -1,7 +1,7 @@
 // Compares two date ranges of a squad ("⚖ Vergleichen"): team record and one row per player.
 // Everything is per game or in percent, so ranges with a different number of games stay comparable.
 import type { Attendance } from './attendance'
-import type { Match } from './match'
+import { isPlayed, type Match } from './match'
 import { inRange, playerSeasonRows, presetRange, teamRecord, type DateRange, type PlayerSeasonRow } from './seasonStats'
 import type { Team } from './team'
 
@@ -51,12 +51,6 @@ function compareValue(before: number | null, after: number | null, countBefore: 
   const thin = both && Math.min(countBefore, countAfter) < MIN_DATA
   const f = 10 ** digits
   return { before, after, thin, change: both && !thin ? Math.round((after - before) * f) / f : null }
-}
-
-/** Played: planned matches must not count as 0:0. */
-export function isPlayed(match: Match, today: string): boolean {
-  if (match.date === today) return match.goalsFor !== null || match.goalsAgainst !== null || match.events.length > 0
-  return match.date !== '' && match.date < today
 }
 
 export interface TeamCompareRow {
@@ -166,6 +160,52 @@ export function sortComparison(rows: PlayerCompareRow[], key: CompareSort, desce
   })
 }
 
+export interface Highlight {
+  playerId: string
+  player: string
+  /** "540 Min. (82 %)", "90 % (18 von 20)", "Training: 60 % auf 85 %" */
+  text: string
+  /** Only for changes: "+25" */
+  change?: string
+}
+
+/** A change worth a line in the highlights: 10 percentage points or half a mark. */
+export const HIGHLIGHT_STEP: Record<PlayerMetric, number> = { attendance: 10, play: 10, matchMark: 0.5, trainingMark: 0.5 }
+
+/** Short lists for the PDF: most minutes and best attendance over both ranges, biggest changes between them. */
+export function compareHighlights(c: SeasonComparison, limit = 5): { minutes: Highlight[]; attendance: Highlight[]; up: Highlight[]; down: Highlight[] } {
+  const who = (r: PlayerCompareRow) => ({ playerId: r.playerId, player: [r.number, r.name || 'Ohne Namen'].filter(Boolean).join(' ') })
+  const totals = c.players.map((r) => ({
+    r,
+    minutes: r.before.minutes + r.after.minutes,
+    possible: r.before.possibleMinutes + r.after.possibleMinutes,
+    present: r.before.present + r.after.present,
+    trainings: r.before.trainings + r.after.trainings,
+  }))
+  const changes = c.players.flatMap((r) =>
+    PLAYER_METRICS.flatMap((m) => {
+      const v = r.values[m.key]
+      // Steps make percent and marks comparable: 10 points weigh as much as half a mark.
+      const steps = v.change === null ? 0 : v.change / HIGHLIGHT_STEP[m.key]
+      return Math.abs(steps) < 1 ? [] : [{ steps, item: { ...who(r), text: `${m.name}: ${valueText(v.before, m.unit)} auf ${valueText(v.after, m.unit)}`, change: signedText(v) } }]
+    }),
+  )
+  return {
+    minutes: totals
+      .filter((t) => t.minutes > 0)
+      .sort((a, b) => b.minutes - a.minutes)
+      .slice(0, limit)
+      .map((t) => ({ ...who(t.r), text: `${t.minutes} Min.${t.possible ? ` (${Math.round((t.minutes / t.possible) * 100)} %)` : ''}` })),
+    attendance: totals
+      .filter((t) => t.trainings >= MIN_DATA && t.present > 0)
+      .sort((a, b) => b.present / b.trainings - a.present / a.trainings || b.present - a.present)
+      .slice(0, limit)
+      .map((t) => ({ ...who(t.r), text: `${Math.round((t.present / t.trainings) * 100)} % (${t.present} von ${t.trainings})` })),
+    up: changes.filter((x) => x.steps > 0).sort((a, b) => b.steps - a.steps).slice(0, limit).map((x) => x.item),
+    down: changes.filter((x) => x.steps < 0).sort((a, b) => a.steps - b.steps).slice(0, limit).map((x) => x.item),
+  }
+}
+
 const number = (n: number) => n.toLocaleString('de', { maximumFractionDigits: 2 })
 export const valueText = (n: number | null, unit: '' | '%') => (n === null ? '–' : `${number(n)}${unit ? ' %' : ''}`)
 
@@ -175,4 +215,10 @@ export function changeText(value: CompareValue): string {
   if (value.change === null) return ''
   if (value.change === 0) return '= gleich'
   return `${value.change > 0 ? '▲' : '▼'} ${number(Math.abs(value.change))}`
+}
+
+/** For the PDF, whose font has no arrows: "+12", "-0,4", "gleich", "zu wenig Daten" or "" */
+export function signedText(value: CompareValue): string {
+  if (value.change === null || value.change === 0) return changeText(value).replace('= ', '')
+  return `${value.change > 0 ? '+' : '-'}${number(Math.abs(value.change))}`
 }

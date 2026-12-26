@@ -7,6 +7,7 @@ import {
   halfTimeText,
   matchPlayerLabel,
   matchTitle,
+  isPlayed,
   scoreText,
   sortedEvents,
   type Match,
@@ -19,7 +20,7 @@ const PAGE_HEIGHT = 297
 const LINE = 5.6
 
 /** Match report as an A4 PDF (text only, readable when printed in black and white). */
-export async function exportMatchPdf(match: Match, teamName: string): Promise<void> {
+export async function exportMatchPdf(match: Match, teamName: string, today: string): Promise<void> {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' })
   const title = matchTitle(match, teamName)
@@ -58,7 +59,8 @@ export async function exportMatchPdf(match: Match, teamName: string): Promise<vo
   y += 2
   text(title, 18, 'bold')
   const half = halfTimeText(match)
-  text(`${scoreText(match)}${half ? `  (Halbzeit ${half})` : ''}`, 22, 'bold')
+  if (isPlayed(match, today)) text(`${scoreText(match)}${half ? `  (Halbzeit ${half})` : ''}`, 22, 'bold')
+  else text('Noch nicht gespielt', 14, 'bold')
   text(match.venue === 'home' ? 'Heimspiel' : 'Auswärtsspiel', 10)
   const motm = motmPlayerName(match)
   if (motm) text(`Man of the Match: ${motm}`, 11, 'bold')
@@ -70,7 +72,7 @@ export async function exportMatchPdf(match: Match, teamName: string): Promise<vo
   heading(`Ersatzbank (${bench.length})`)
   text(bench.map(matchPlayerLabel).join(', ') || '–')
 
-  const played = playedStats(matchPlayerStats(match))
+  const played = isPlayed(match, today) ? playedStats(matchPlayerStats(match)) : []
   if (played.length > 0) {
     heading(`Spielminuten (${matchLength(match)} min Spieldauer)`)
     const cols = [MARGIN + 100, MARGIN + 118, MARGIN + 136]

@@ -3,7 +3,8 @@ import type { Attendance } from '../teams/attendance'
 import { listAttendance } from '../teams/attendanceDb'
 import { listHomePrograms } from '../teams/homeProgramDb'
 import { homeEntries, type HomeEntry } from '../teams/homeProgram'
-import type { Match } from '../teams/match'
+import { isPlayed, type Match } from '../teams/match'
+import { todayIso } from '../store/drillHelpers'
 import { listMatches } from '../teams/matchDb'
 import type { Team } from '../teams/team'
 import {
@@ -37,12 +38,6 @@ import { useCloudRevision } from '../cloud/cloudSync'
 
 // "Auswertung" of a squad: team record and a sortable table per player over a date range.
 
-function todayText(): string {
-  const d = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
 function tagPdfData(team: Team, matches: Match[]) {
   const c = tagSeasonComparison(matches)
   return { matches: c.matches, comparison: c.rows, players: tagSeasonRows(team, matches) }
@@ -52,7 +47,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
   const [data, setData] = useState<{ matches: Match[]; attendance: Attendance[]; home: HomeEntry[] } | null>(null)
   const cloudRevision = useCloudRevision()
   const [preset, setPreset] = useState<RangePreset>('season')
-  const [custom, setCustom] = useState<DateRange>(() => presetRange('season', todayText()))
+  const [custom, setCustom] = useState<DateRange>(() => presetRange('season', todayIso()))
   const [comparing, setComparing] = useState(false)
   const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: 'number', descending: false })
 
@@ -88,16 +83,19 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
             ‹ Zurück
           </button>
         </div>
-        <SeasonComparePanel team={team} matches={data.matches} attendance={data.attendance} today={todayText()} />
+        <SeasonComparePanel team={team} matches={data.matches} attendance={data.attendance} today={todayIso()} />
       </div>
     )
 
-  const range = preset === 'custom' ? custom : presetRange(preset, todayText())
-  const matches = data.matches.filter((m) => inRange(m.date, range))
+  const range = preset === 'custom' ? custom : presetRange(preset, todayIso())
+  const today = todayIso()
+  const inside = data.matches.filter((m) => inRange(m.date, range))
+  const matches = inside.filter((m) => isPlayed(m, today))
+  const planned = inside.length - matches.length
   const attendance = data.attendance.filter((a) => inRange(a.date, range))
   const record = teamRecord(matches)
   const home = data.home.filter((e) => inRange(e.date, range))
-  const rows = sortRows(playerSeasonRows(team, matches, attendance, home, { range, today: todayText() }), sort.key, sort.descending)
+  const rows = sortRows(playerSeasonRows(team, matches, attendance, home, { range, today }), sort.key, sort.descending)
 
   function chooseSort(key: SortKey) {
     setSort((s) => (s.key === key ? { key, descending: !s.descending } : { key, descending: defaultDescending(key) }))
@@ -172,6 +170,8 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
           </div>
         ))}
       </div>
+
+      {planned > 0 && <p className="text-sm text-slate-400">{planned === 1 ? '1 geplantes Spiel zählt' : `${planned} geplante Spiele zählen`} noch nicht mit.</p>}
 
       {rows.length === 0 ? (
         <p className="text-sm text-slate-400">Der Kader ist leer.</p>

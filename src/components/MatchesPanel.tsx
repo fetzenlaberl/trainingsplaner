@@ -18,6 +18,7 @@ import {
   MAX_MATCH_NOTES,
   matchOutcome,
   matchPlayerLabel,
+  isPlayed,
   matchScore,
   matchTitle,
   meetingText,
@@ -29,6 +30,7 @@ import {
   type MatchEventKind,
   type MatchPlayer,
 } from '../teams/match'
+import { todayIso } from '../store/drillHelpers'
 import { deleteMatch, listMatches, putMatch } from '../teams/matchDb'
 import { exportMatchPdf } from '../teams/matchPdf'
 import { TagAnalysis } from './tagging/TagAnalysis'
@@ -216,7 +218,7 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
               type="button"
               className={buttonClass}
               onClick={() =>
-                exportMatchPdf(open, team.name).catch((err) => {
+                exportMatchPdf(open, team.name, todayIso()).catch((err) => {
                   console.error(err)
                   window.alert('Das PDF konnte nicht erstellt werden.')
                 })
@@ -261,7 +263,6 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
       )}
       <ul className="flex flex-col gap-1.5">
         {matches.map((match) => {
-          const outcome = matchOutcome(match)
           return (
             <li key={match.id}>
               <button
@@ -285,8 +286,7 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
                     🏆 {motmName(match)}
                   </span>
                 )}
-                <span className="text-lg font-bold text-white tabular-nums">{scoreText(match)}</span>
-                <span className={`rounded px-2 py-0.5 text-xs font-bold ${OUTCOME_STYLE[outcome]}`}>{outcome}</span>
+                <Score match={match} />
               </button>
             </li>
           )
@@ -296,8 +296,23 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
   )
 }
 
-/** Short record of all reports: wins, draws, losses and goals. */
-function MatchStats({ matches }: { matches: Match[] }) {
+/** Score with S/U/N, or "geplant" as long as the match has not been played. */
+function Score({ match, large = false }: { match: Match; large?: boolean }) {
+  const badge = `rounded px-2 py-0.5 font-bold ${large ? 'text-sm' : 'text-xs'}`
+  if (!isPlayed(match, todayIso())) return <span className={`${badge} bg-slate-700 text-slate-200`}>geplant</span>
+  const outcome = matchOutcome(match)
+  return (
+    <>
+      <span className={`font-bold text-white tabular-nums ${large ? 'text-4xl' : 'text-lg'}`}>{scoreText(match)}</span>
+      <span className={`${badge} ${OUTCOME_STYLE[outcome]}`}>{outcome}</span>
+    </>
+  )
+}
+
+/** Short record of the played matches: wins, draws, losses and goals. */
+function MatchStats({ matches: all }: { matches: Match[] }) {
+  const matches = all.filter((m) => isPlayed(m, todayIso()))
+  const planned = all.length - matches.length
   const outcomes = matches.map(matchOutcome)
   const goals = matches.reduce(
     (sum, m) => {
@@ -309,7 +324,8 @@ function MatchStats({ matches }: { matches: Match[] }) {
   const count = (o: string) => outcomes.filter((x) => x === o).length
   return (
     <span className="text-sm text-slate-300">
-      {matches.length} Spiele · {count('S')} S · {count('U')} U · {count('N')} N · Tore {goals.for}:{goals.against}
+      {matches.length} {matches.length === 1 ? 'Spiel' : 'Spiele'} · {count('S')} S · {count('U')} U · {count('N')} N · Tore {goals.for}:{goals.against}
+      {planned > 0 && ` · ${planned} geplant`}
     </span>
   )
 }
@@ -326,7 +342,6 @@ function MatchView({ match, teamName, positions, header }: { match: Match; teamN
   const starters = match.players.filter((p) => p.role === 'starter')
   const bench = match.players.filter((p) => p.role === 'bench')
   const half = halfTimeText(match)
-  const outcome = matchOutcome(match)
   const motm = motmName(match)
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
@@ -337,8 +352,7 @@ function MatchView({ match, teamName, positions, header }: { match: Match; teamN
         </p>
         <h2 className="mt-1 text-xl font-semibold text-white">{matchTitle(match, teamName)}</h2>
         <p className="mt-2 flex items-center justify-center gap-3">
-          <span className="text-4xl font-bold text-white tabular-nums">{scoreText(match)}</span>
-          <span className={`rounded px-2 py-0.5 text-sm font-bold ${OUTCOME_STYLE[outcome]}`}>{outcome}</span>
+          <Score match={match} large />
         </p>
         <p className="mt-1 text-sm text-slate-400">
           {match.venue === 'home' ? 'Heimspiel' : 'Auswärtsspiel'}
@@ -396,6 +410,9 @@ function MatchView({ match, teamName, positions, header }: { match: Match; teamN
 function MinutesTable({ match }: { match: Match }) {
   const all = matchPlayerStats(match)
   const planned = match.rotation ? plannedMinutes(match.rotation) : null
+  // Before the match only the plan is worth showing: nobody has played yet.
+  const open = !isPlayed(match, todayIso())
+  if (open && !planned) return null
   // With a plan, also the players who were planned but did not play.
   const benched = new Set(all.filter((s) => !s.appeared).map((s) => s.playerId))
   const played = playedStats(planned ? all.map((s) => (planned.get(s.playerId) ? { ...s, appeared: true } : s)) : all)
@@ -404,7 +421,7 @@ function MinutesTable({ match }: { match: Match }) {
   return (
     <section className="rounded-xl border border-slate-700 bg-slate-900 p-4">
       <h3 className="mb-2 font-semibold text-white">
-        Spielminuten <span className="text-sm font-normal text-slate-400">({matchLength(match)} min Spieldauer)</span>
+        {open ? 'Geplante Spielminuten' : 'Spielminuten'} <span className="text-sm font-normal text-slate-400">({matchLength(match)} min Spieldauer)</span>
       </h3>
       <div className="overflow-x-auto">
         <table className="w-full text-sm text-slate-200">
@@ -427,14 +444,14 @@ function MinutesTable({ match }: { match: Match }) {
               <tr key={s.playerId} className="border-t border-slate-800">
                 <td className="px-2 py-1">
                   <span className="inline-block w-7 text-right font-semibold text-slate-400 tabular-nums">{s.number}</span> {s.name || 'Spieler'}
-                  {benched.has(s.playerId) ? (
+                  {open ? null : benched.has(s.playerId) ? (
                     <span className="ml-1 text-xs text-amber-300">(nicht gespielt)</span>
                   ) : (
                     !s.started && <span className="ml-1 text-xs text-slate-400">(eingewechselt)</span>
                   )}
                 </td>
-                <td className={cell}>{s.minutes ?? '?'}</td>
-                {planned && <PlanCell plan={planned.get(s.playerId) ?? 0} played={s.minutes} />}
+                <td className={cell}>{open ? '–' : (s.minutes ?? '?')}</td>
+                {planned && <PlanCell plan={planned.get(s.playerId) ?? 0} played={open ? null : s.minutes} />}
                 <td className={cell}>{s.goals || ''}</td>
                 <td className={cell}>{s.assists || ''}</td>
                 <td className={cell}>{['🟨'.repeat(s.yellow), '🟧'.repeat(s.yellowRed), '🟥'.repeat(s.red)].join('')}</td>
@@ -446,7 +463,7 @@ function MinutesTable({ match }: { match: Match }) {
       {planned && (
         <p className="mt-2 text-xs text-slate-400">Plan = Minuten laut Wechselplan; gelb = mindestens 5 Minuten Unterschied.</p>
       )}
-      {played.some((s) => s.minutes === null) && (
+      {!open && played.some((s) => s.minutes === null) && (
         <p className="mt-2 text-xs text-slate-400">? = bei einem Wechsel oder Platzverweis fehlt die Minute.</p>
       )}
     </section>

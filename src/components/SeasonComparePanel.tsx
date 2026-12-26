@@ -18,7 +18,8 @@ import {
 } from '../teams/seasonCompare'
 import { rangeText } from '../teams/seasonPdf'
 import type { Team } from '../teams/team'
-import { inputClass } from './ui'
+import { downloadBlob } from '../export/download'
+import { buttonClass, inputClass } from './ui'
 
 function Change({ value, lowerIsBetter = false }: { value: CompareValue; lowerIsBetter?: boolean }) {
   const good = value.change !== null && value.change !== 0 && value.change > 0 !== lowerIsBetter
@@ -40,6 +41,21 @@ export function SeasonComparePanel({ team, matches, attendance, today }: { team:
   const problem = rangeProblem(ranges)
   const c = compareSeason(team, matches, attendance, ranges, today)
   const players = sortComparison(c.players, sort.key, sort.descending)
+  const [busy, setBusy] = useState(false)
+  const empty = c.games.before + c.games.after + c.trainings.before + c.trainings.after === 0
+  async function makePdf() {
+    setBusy(true)
+    try {
+      const { seasonComparePdf } = await import('../teams/seasonComparePdf')
+      const { blob, fileName } = await seasonComparePdf(team.name, preset === 'autumn' ? 'Halbzeitbilanz' : 'Zeiträume im Vergleich', ranges, c, today)
+      downloadBlob(blob, fileName)
+    } catch (err) {
+      console.error(err)
+      window.alert('Das PDF konnte nicht erstellt werden.')
+    } finally {
+      setBusy(false)
+    }
+  }
   const chooseSort = (key: CompareSort) => setSort((s) => (s.key === key ? { key, descending: !s.descending } : { key, descending: key !== 'number' && key !== 'name' }))
   const head = (key: CompareSort, name: string, title: string, className = '') => (
     <th key={key} aria-sort={sort.key === key ? (sort.descending ? 'descending' : 'ascending') : 'none'} className={className}>
@@ -56,7 +72,8 @@ export function SeasonComparePanel({ team, matches, attendance, today }: { team:
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="group" aria-label="Was vergleichen" className="flex flex-wrap gap-1 self-start rounded-lg bg-slate-800 p-1">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div role="group" aria-label="Was vergleichen" className="flex flex-wrap gap-1 rounded-lg bg-slate-800 p-1">
         {COMPARE_PRESETS.map((p) => (
           <button
             key={p.key}
@@ -71,6 +88,10 @@ export function SeasonComparePanel({ team, matches, attendance, today }: { team:
             {p.name}
           </button>
         ))}
+      </div>
+        <button type="button" className={buttonClass} disabled={busy || empty} title={empty ? 'In beiden Zeiträumen gibt es noch keine Spiele oder Trainings' : 'Bilanz fürs Trainerteam: Mannschaft, Auffälliges und alle Spieler'} onClick={makePdf}>
+          📄 PDF
+        </button>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
