@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createJournalEntry, journalEntryFromData, mergeJournalEntries, safeWebUrl } from './journal'
-import { filterLinks, linksToText, linkTitle, usedCategories } from './links'
+import { filterLinks, findDuplicateLink, linksToText, linkTitle, usedCategories } from './links'
 
 describe('safeWebUrl', () => {
   it('adds https and accepts http(s) only', () => {
@@ -25,6 +25,17 @@ describe('link entries', () => {
   })
   it('keeps the url in a merge', () => {
     expect(mergeJournalEntries(a, { ...a, updatedAt: 5, text: 'x' }, 9).url).toBe('https://fifa.com/laws')
+  })
+  it('lets the newer version decide the category in a merge', () => {
+    const cleared = { ...a, updatedAt: 5, tags: [] }
+    expect(mergeJournalEntries(a, cleared, 9).tags).toEqual([])
+    expect(mergeJournalEntries(a, { ...a, updatedAt: 5, tags: ['Taktik'] }, 9).tags).toEqual(['Taktik'])
+  })
+  it('finds a duplicate address (www, slash, fragment ignored), not itself or trashed ones', () => {
+    expect(findDuplicateLink([a], 'https://www.fifa.com/laws/#x')?.id).toBe(a.id)
+    expect(findDuplicateLink([a], 'https://fifa.com/laws', a.id)).toBeNull()
+    expect(findDuplicateLink([{ ...a, deletedAt: 1 }], 'https://fifa.com/laws')).toBeNull()
+    expect(findDuplicateLink([a], 'https://fifa.com/other')).toBeNull()
   })
   it('filters by search and category and ignores notes and trash', () => {
     const all = [a, b, note, { ...a, id: 'z', deletedAt: 1 }]

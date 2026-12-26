@@ -230,7 +230,8 @@ export function mergeJournalEntries(a: JournalEntry, b: JournalEntry, now: numbe
     ...(n.url || o.url ? { url: n.url ?? o.url } : {}),
     title: n.title.trim() ? n.title : o.title,
     text: text.slice(0, MAX_JOURNAL_TEXT),
-    tags: [...new Set([...n.tags, ...o.tags])].slice(0, MAX_TAGS),
+    // Link list entry: the category is tags[0], so the newer version decides (a removed category stays removed).
+    tags: n.url || o.url ? n.tags : [...new Set([...n.tags, ...o.tags])].slice(0, MAX_TAGS),
     createdAt: Math.min(n.createdAt, o.createdAt),
     updatedAt: now,
     deletedAt: same || (n.deletedAt !== null && o.deletedAt !== null) ? n.deletedAt : null,
