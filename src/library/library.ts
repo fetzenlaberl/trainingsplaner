@@ -62,7 +62,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 54: dated observations in the player profile (`profile.observations`).
 // Version 55: talks with players and parents in the player profile (`profile.talks`).
 // Version 56: own turfs saved by name (`turfs`, with their picture).
-export const BACKUP_VERSION = 56
+// Version 57: new session kind `home` (Heimprogramm-Einheit / Einzeltraining; older sessions stay team trainings).
+export const BACKUP_VERSION = 57
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

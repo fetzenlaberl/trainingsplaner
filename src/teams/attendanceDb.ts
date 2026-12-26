@@ -1,10 +1,21 @@
 import { getAll, putAll, removeOne } from '../storage/db'
+import { listSessions } from '../sessions/sessionDb'
 import { attendanceFromData, type Attendance } from './attendance'
 
 /** All recorded attendances (broken records are skipped). */
 export async function listAttendance(): Promise<Attendance[]> {
   const all = await getAll<unknown>('attendance')
   return all.map(attendanceFromData).filter((a): a is Attendance => a !== null)
+}
+
+/**
+ * Attendances for the evaluation: those of sessions of kind `home` (individual home programme
+ * units) are marked `solo`, so they are counted apart from the team trainings (not stored).
+ */
+export async function listAttendanceMarked(): Promise<Attendance[]> {
+  const [all, sessions] = await Promise.all([listAttendance(), listSessions().catch(() => [])])
+  const solo = new Set(sessions.filter((s) => s.kind === 'home').map((s) => s.id))
+  return all.map((a) => (solo.has(a.id) ? { ...a, solo: true as const } : a))
 }
 
 export function putAttendances(list: Attendance[]): Promise<void> {

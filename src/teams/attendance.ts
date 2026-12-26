@@ -33,6 +33,8 @@ export interface Attendance {
   minutes?: number
   /** Performance ratings of the players, mark 0–5 or criteria, Man of the Match (missing = none) */
   ratings?: Ratings
+  /** Not stored: set when loading for the evaluation – the session is a home programme unit (kind `home`) */
+  solo?: true
   updatedAt: number
 }
 

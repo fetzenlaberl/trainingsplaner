@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Attendance } from '../teams/attendance'
 import { markColor, markText, MAX_MARK } from '../teams/performance'
 import { criteriaAverages, playerForm, playerRatingPoints, trendArrow, type CriterionAverage, type RatingPoint } from '../teams/performanceStats'
-import { listAttendance } from '../teams/attendanceDb'
+import { listAttendanceMarked } from '../teams/attendanceDb'
 import { isPlayed, type Match } from '../teams/match'
 import { listMatches } from '../teams/matchDb'
 import {
@@ -34,7 +34,7 @@ export function PlayerSeasonLine({ team, playerId, today }: { team: Team; player
   const cloudRevision = useCloudRevision()
   useEffect(() => {
     let cancelled = false
-    Promise.all([listMatches(), listAttendance(), listHomePrograms()]).then(
+    Promise.all([listMatches(), listAttendanceMarked(), listHomePrograms()]).then(
       ([matches, attendance, programs]) => {
         if (!cancelled)
           setData({

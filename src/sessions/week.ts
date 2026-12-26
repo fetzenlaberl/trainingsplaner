@@ -1,13 +1,14 @@
 // Week planner: dates of a week, sessions per day, session kinds and day intensity.
 import type { TrainingSession } from './session'
 
-export type SessionKind = 'training' | 'tactics' | 'review' | 'match' | 'other'
+export type SessionKind = 'training' | 'tactics' | 'review' | 'match' | 'home' | 'other'
 
 export const SESSION_KINDS: { key: SessionKind; name: string; color: string }[] = [
   { key: 'training', name: 'Training', color: '#2563eb' },
   { key: 'tactics', name: 'Taktik', color: '#7c3aed' },
   { key: 'review', name: 'Spielnachbesprechung', color: '#ea580c' },
   { key: 'match', name: 'Spiel', color: '#dc2626' },
+  { key: 'home', name: 'Heimprogramm (Einzel)', color: '#0d9488' },
   { key: 'other', name: 'Sonstiges', color: '#475569' },
 ]
 

@@ -77,6 +77,10 @@ export interface PlayerSeasonRow {
   injured: number
   /** present / trainings in percent, null without entries */
   attendancePct: number | null
+  /** Individual home programme units from the planner (session kind `home`): recorded, present, percent */
+  soloTrainings: number
+  soloPresent: number
+  soloPct: number | null
   /** Home programme: recorded weeks/periods, done, partly done, not done */
   homeRecorded: number
   homeDone: number
@@ -125,6 +129,9 @@ function emptyRow(playerId: string, name: string, number: string, inSquad: boole
     absent: 0,
     injured: 0,
     attendancePct: null,
+    soloTrainings: 0,
+    soloPresent: 0,
+    soloPct: null,
     homeRecorded: 0,
     homeDone: 0,
     homePartial: 0,
@@ -200,6 +207,11 @@ export function playerSeasonRows(
       const row = rows.get(id)
       // Players who left the squad and only appear in attendance are not listed (no name known).
       if (!row) continue
+      if (a.solo) {
+        row.soloTrainings++
+        if (status === 'present') row.soloPresent++
+        continue
+      }
       row.trainings++
       row[status === 'present' ? 'present' : status]++
     }
@@ -216,14 +228,15 @@ export function playerSeasonRows(
     else row.trainingMarks++
   }
   for (const m of matches) for (const id of Object.keys(m.ratings?.players ?? {})) addMark(id, 'm', ratingTotal(m.ratings, id))
-  for (const a of attendances) for (const id of Object.keys(a.ratings?.players ?? {})) addMark(id, 't', ratingTotal(a.ratings, id))
+  for (const a of attendances) if (!a.solo) for (const id of Object.keys(a.ratings?.players ?? {})) addMark(id, 't', ratingTotal(a.ratings, id))
   for (const m of matches) if (m.ratings?.motm && rows.has(m.ratings.motm)) rows.get(m.ratings.motm)!.motmMatches++
-  for (const a of attendances) if (a.ratings?.motm && rows.has(a.ratings.motm)) rows.get(a.ratings.motm)!.motmTrainings++
+  for (const a of attendances) if (!a.solo && a.ratings?.motm && rows.has(a.ratings.motm)) rows.get(a.ratings.motm)!.motmTrainings++
   for (const row of rows.values()) {
     const sum = sums.get(row.playerId)
     if (sum && row.matchMarks) row.matchMark = Math.round((sum.m / row.matchMarks) * 10) / 10
     if (sum && row.trainingMarks) row.trainingMark = Math.round((sum.t / row.trainingMarks) * 10) / 10
     row.attendancePct = row.trainings ? Math.round((row.present / row.trainings) * 100) : null
+    row.soloPct = row.soloTrainings ? Math.round((row.soloPresent / row.soloTrainings) * 100) : null
     row.playPct = row.possibleMinutes ? Math.round((row.minutes / row.possibleMinutes) * 100) : null
     const share = homeShare(home, row.playerId)
     row.homeRecorded = share.recorded
@@ -236,12 +249,13 @@ export function playerSeasonRows(
   return [...rows.values()]
 }
 
-export type SortKey = 'number' | 'name' | 'attendancePct' | 'homePct' | 'mark' | 'absenceDays' | 'appearances' | 'starts' | 'minutes' | 'playPct' | 'goals' | 'assists' | 'cards'
+export type SortKey = 'number' | 'name' | 'attendancePct' | 'soloPct' | 'homePct' | 'mark' | 'absenceDays' | 'appearances' | 'starts' | 'minutes' | 'playPct' | 'goals' | 'assists' | 'cards'
 
 export const SORT_COLUMNS: { key: SortKey; name: string; title: string }[] = [
   { key: 'number', name: 'Nr.', title: 'Rückennummer' },
   { key: 'name', name: 'Spieler', title: 'Name' },
   { key: 'attendancePct', name: 'Training', title: 'Trainingsbeteiligung (da / eingetragen)' },
+  { key: 'soloPct', name: 'HP', title: 'Heimprogramm-Einheiten aus dem Planer (Art „Heimprogramm“, Einzeltraining): da / eingetragen – zählt nicht bei „Training“' },
   { key: 'homePct', name: 'Heim', title: 'Heimprogramm (gemacht, teilweise zählt halb / eingetragen)' },
   { key: 'mark', name: 'Note', title: 'Leistungsnote 0–5: Schnitt der bewerteten Spiele / Trainings (0 = nicht eingesetzt zählt nicht); 🏆 = wie oft Man of the Match' },
   { key: 'absenceDays', name: 'Ausfall', title: 'Ausfalltage laut Kader (verletzt, krank, Urlaub …) im Zeitraum bis heute' },
@@ -270,6 +284,8 @@ export function sortRows(rows: PlayerSeasonRow[], key: SortKey, descending: bool
         return r.name.toLocaleLowerCase('de')
       case 'attendancePct':
         return r.attendancePct ?? -1
+      case 'soloPct':
+        return r.soloPct ?? -1
       case 'homePct':
         return r.homePct ?? -1
       case 'playPct':
@@ -298,6 +314,10 @@ export function defaultDescending(key: SortKey): boolean {
 
 export function attendanceText(r: PlayerSeasonRow): string {
   return r.attendancePct === null ? '–' : `${r.attendancePct} % (${r.present}/${r.trainings})`
+}
+
+export function soloText(r: PlayerSeasonRow): string {
+  return r.soloPct === null ? '–' : `${r.soloPct} % (${r.soloPresent}/${r.soloTrainings})`
 }
 
 export function homeText(r: PlayerSeasonRow): string {
@@ -332,6 +352,9 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
     'fehlt',
     'verletzt',
     'Trainingsbeteiligung %',
+    'HP-Einheiten eingetragen',
+    'HP-Einheiten da',
+    'HP-Einheiten %',
     'Heimprogramm eingetragen',
     'Heimprogramm gemacht',
     'Heimprogramm teilweise',
@@ -365,6 +388,9 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
       r.absent,
       r.injured,
       r.attendancePct ?? '',
+      r.soloTrainings,
+      r.soloPresent,
+      r.soloPct ?? '',
       r.homeRecorded,
       r.homeDone,
       r.homePartial,

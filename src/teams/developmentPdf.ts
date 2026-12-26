@@ -1,7 +1,7 @@
 // "Entwicklungsbogen": one player's development on A4 for talks with players and parents.
 import type { jsPDF as JsPdf } from 'jspdf'
 import { fileNameFromTitle } from '../model/serialize'
-import { listAttendance } from './attendanceDb'
+import { listAttendanceMarked } from './attendanceDb'
 import { dateText, isPlayed } from './match'
 import { listMatches } from './matchDb'
 import { RATING_AREAS, ratingTrend, sortedGoals, sortedObservations, sortedRatings } from './playerProfile'
@@ -23,7 +23,7 @@ export async function developmentPdf(team: Team, player: TeamPlayer, today: stri
   const [{ jsPDF }, matches, attendance, programs] = await Promise.all([
     import('jspdf'),
     listMatches().catch(() => []),
-    listAttendance().catch(() => []),
+    listAttendanceMarked().catch(() => []),
     listHomePrograms().catch(() => []),
   ])
   const range = presetRange('season', today)
