@@ -161,3 +161,17 @@ describe('setTable', () => {
     expect(() => setTable(e2, ['Cem'], 5, id)).toThrow()
   })
 })
+
+describe('restartEvening', () => {
+  it('closes the running evening and starts a new one', async () => {
+    const { createEvening } = await import('./evening')
+    const { restartEvening, schockDataFrom } = await import('./bank')
+    let n = 0
+    const id = (p: string) => `${p}${++n}`
+    const d = { ...schockDataFrom(null), evening: createEvening('a', ['Anna', 'Ben'], 0, id, 1) }
+    const r = restartEvening(d, ['Cem', 'Dora', 'Eva'], id, 2)
+    expect(r.evening?.players.map((p) => p.name)).toEqual(['Cem', 'Dora', 'Eva'])
+    expect(r.evening?.id).not.toBe('a')
+    expect(() => restartEvening(r, ['Solo'], id, 3)).toThrow()
+  })
+})
