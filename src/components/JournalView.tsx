@@ -99,7 +99,7 @@ function JournalNotes() {
       async (all) => {
         // Keep the trash small: the oldest deleted entries go for good.
         // Entries left completely empty are removed as well.
-        const empty = all.filter((e) => e.deletedAt === null && !e.title.trim() && !e.text.trim() && e.tags.length === 0)
+        const empty = all.filter((e) => e.deletedAt === null && !e.url && !e.title.trim() && !e.text.trim() && e.tags.length === 0)
         const purge = [...journalTrash(all.filter((e) => !e.url)).purge, ...empty]
         for (const e of purge) await deleteJournalEntry(e.id)
         // Entries of the link list (with a web address) belong to the "Links" tab.
