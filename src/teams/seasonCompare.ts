@@ -101,7 +101,7 @@ export function compareSeason(team: Team, matches: Match[], attendance: Attendan
     for (const x of m) for (const p of x.players) lineups.set(p.playerId, (lineups.get(p.playerId) ?? 0) + 1)
     const record = teamRecord(m)
     const perGame = (n: number) => (record.games ? n / record.games : null)
-    return { rows, record, lineups, trainings: a.filter((x) => Object.keys(x.statuses).length > 0).length, perGame, attendancePct: entries ? Math.round((present / entries) * 100) : null }
+    return { rows, record, lineups, trainings: a.filter((x) => !x.solo && Object.keys(x.statuses).length > 0).length, perGame, attendancePct: entries ? Math.round((present / entries) * 100) : null }
   }
   const b = side(ranges.before)
   const a = side(ranges.after)

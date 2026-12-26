@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Attendance } from '../teams/attendance'
-import { listAttendance } from '../teams/attendanceDb'
+import { listAttendanceMarked } from '../teams/attendanceDb'
 import { listHomePrograms } from '../teams/homeProgramDb'
 import { homeEntries, type HomeEntry } from '../teams/homeProgram'
 import { isPlayed, type Match } from '../teams/match'
@@ -10,6 +10,7 @@ import type { Team } from '../teams/team'
 import {
   attendanceText,
   homeText,
+  soloText,
   cardsText,
   defaultDescending,
   inRange,
@@ -53,7 +54,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([listMatches(), listAttendance(), listHomePrograms()]).then(
+    Promise.all([listMatches(), listAttendanceMarked(), listHomePrograms()]).then(
       ([matches, attendance, programs]) => {
         if (!cancelled)
           setData({
@@ -106,7 +107,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
   }
 
   function handlePdf() {
-    exportSeasonPdf(team.name, range, record, attendance.length, rows, tagPdfData(team, matches)).catch((err) => {
+    exportSeasonPdf(team.name, range, record, attendance.filter((a) => !a.solo).length, rows, tagPdfData(team, matches)).catch((err) => {
       console.error(err)
       window.alert('Das PDF konnte nicht erstellt werden.')
     })
@@ -162,7 +163,8 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
           ['Spiele', String(record.games)],
           ['Bilanz S / U / N', `${record.wins} / ${record.draws} / ${record.losses}`],
           ['Tore', `${record.goalsFor}:${record.goalsAgainst}`],
-          ['Trainings mit Anwesenheit', String(attendance.length)],
+          ['Trainings mit Anwesenheit', String(attendance.filter((a) => !a.solo).length)],
+          ...(attendance.some((a) => a.solo) ? [['HP-Einheiten (Einzel)', String(attendance.filter((a) => a.solo).length)]] : []),
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-slate-700 bg-slate-900 p-3">
             <p className="text-xs text-slate-400">{label}</p>
@@ -200,6 +202,9 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
                   </td>
                   <td className={num} title={r.trainings ? `${r.present} da · ${r.excused} entschuldigt · ${r.absent} fehlt · ${r.injured} verletzt` : 'Keine Anwesenheit eingetragen'}>
                     {attendanceText(r)}
+                  </td>
+                  <td className={num} title={r.soloTrainings ? 'Heimprogramm-Einheiten (Einzeltraining) aus dem Planer' : 'Keine Heimprogramm-Einheit eingetragen'}>
+                    {soloText(r)}
                   </td>
                   <td className={num} title={r.homeRecorded ? `Heimprogramm: ${homeText(r)} – ${r.homeDone} gemacht · ${r.homePartial} teilweise · ${r.homeMissed} nicht gemacht` : 'Kein Heimprogramm eingetragen'}>
                     {r.homePct === null ? '–' : `${r.homePct} %`}

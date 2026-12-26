@@ -63,6 +63,20 @@ describe('season statistics', () => {
     expect(sortRows(rows, 'number', false).map((r) => r.playerId)).toEqual(['a', 'old', 'b', 'c'])
     const csv = seasonCsv([{ ...by.a, name: 'Anna "A"; B' }])
     expect(csv.startsWith('﻿Nr.;Name;')).toBe(true)
-    expect(csv).toContain('1;"Anna ""A""; B";2;2;0;0;0;100;0;0;0;0;;0;2;2;180;100;0;1;1;0;0')
+    expect(csv).toContain('1;"Anna ""A""; B";2;2;0;0;0;100;0;0;;0;0;0;0;;0;2;2;180;100;0;1;1;0;0')
+  })
+})
+
+describe('Heimprogramm-Einheiten (HP) getrennt', () => {
+  it('zählt Einzel-Einheiten nicht als Mannschaftstraining', () => {
+    const team = { id: 't', name: 'T', players: [{ id: 'p', name: 'A', number: '1' }] } as never
+    const mk = (id: string, solo: boolean, status: 'present' | 'absent') =>
+      ({ id, teamId: 't', date: '2027-01-10', statuses: { p: status }, updatedAt: 0, ...(solo ? { solo: true as const } : {}) }) as never
+    const [row] = playerSeasonRows(team, [], [mk('a', false, 'present'), mk('b', true, 'present'), mk('c', true, 'absent')])
+    expect(row.trainings).toBe(1)
+    expect(row.attendancePct).toBe(100)
+    expect(row.soloTrainings).toBe(2)
+    expect(row.soloPresent).toBe(1)
+    expect(row.soloPct).toBe(50)
   })
 })
