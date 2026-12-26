@@ -5,7 +5,9 @@ import { Dropdown } from './components/Dropdown'
 import { CloudStatusButton, CloudSyncDialog } from './components/CloudSyncControls'
 import { cloudStatusText, syncNow, useCloudSync } from './cloud/cloudSync'
 import { FIELD_TYPE_LABELS } from './field/dimensions'
-import { useDrillStore } from './store/drillStore'
+import { currentDrill, useDrillStore } from './store/drillStore'
+import { PresentationMode } from './components/PresentationMode'
+import { slideFromDrill, type Slide } from './presentation/slides'
 import { NotesPanel } from './components/NotesPanel'
 import { FileBar } from './components/FileBar'
 import { startNewDrill } from './library/startNewDrill'
@@ -105,6 +107,7 @@ function DesktopApp() {
   const selectionLook = useSelectionLookStore((s) => s.look)
   const setSelectionLook = useSelectionLookStore((s) => s.setLook)
   const fieldType = useDrillStore((s) => s.fieldType)
+  const [presentSlides, setPresentSlides] = useState<Slide[] | null>(null)
   const install = useInstallPrompt()
   const cloud = useCloudSync()
   const lastBackup = useBackupDialog((s) => s.lastBackup)
@@ -184,6 +187,15 @@ function DesktopApp() {
                         label: fullscreen.active ? 'Vollbild beenden' : 'Vollbild',
                         hint: 'Mehr Platz für das Feld',
                         onSelect: () => void fullscreen.toggle(),
+                      },
+                    ]
+                  : []),
+                ...(editor
+                  ? [
+                      {
+                        label: '📺 Übung präsentieren',
+                        hint: 'Groß auf Beamer, Fernseher oder Tablet zeigen',
+                        onSelect: () => setPresentSlides([slideFromDrill(currentDrill(useDrillStore.getState()))]),
                       },
                     ]
                   : []),
@@ -321,6 +333,7 @@ function DesktopApp() {
         </main>
       )}
       <UpdateBanner />
+      {presentSlides && <PresentationMode slides={presentSlides} onClose={() => setPresentSlides(null)} />}
     </div>
   )
 }

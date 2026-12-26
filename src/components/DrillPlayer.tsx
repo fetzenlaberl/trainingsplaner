@@ -15,9 +15,10 @@ import { FieldView } from './FieldView'
  * A drill's field, fitted into its box (top view, read-only). Tap to play the animation once
  * more; it starts by itself when the drill changes. A single scene with numbered lines stays as
  * drawn, plays its steps when tapped and then shows the drawing again. With several scenes a bar
- * below goes scene by scene and shows the caption.
+ * below goes scene by scene and shows the caption. `still`: no animation by itself (presentation:
+ * only the picture), `large`: bigger bar for a TV, `replay`: changes → plays again.
  */
-export function DrillPlayer({ drill: given }: { drill: Drill }) {
+export function DrillPlayer({ drill: given, still = false, large = false, replay = 0 }: { drill: Drill; still?: boolean; large?: boolean; replay?: number }) {
   const drill = useMemo(() => withDrillDurations(given), [given])
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -46,8 +47,18 @@ export function DrillPlayer({ drill: given }: { drill: Drill }) {
   useEffect(() => {
     setTime(0)
     setTapped(false)
-    setRun(length > 0 && !bySteps ? { from: 0, to: length } : null)
-  }, [drill, length, bySteps])
+    setRun(length > 0 && !bySteps && !still ? { from: 0, to: length } : null)
+  }, [drill, length, bySteps, still])
+
+  // The presentation asks for another run (space / OK on the remote).
+  const lastReplay = useRef(replay)
+  useEffect(() => {
+    if (replay === lastReplay.current) return
+    lastReplay.current = replay
+    if (length <= 0) return
+    setTapped(true)
+    play(0, length)
+  }, [replay, length])
 
   useEffect(() => {
     if (!run) return
@@ -74,7 +85,7 @@ export function DrillPlayer({ drill: given }: { drill: Drill }) {
   const back = previousStop(scenes, time)
   const forward = nextStop(scenes, time)
   const caption = captionAt(scenes, 0, time)
-  const stepButton = 'flex h-12 w-16 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-xl active:scale-95 disabled:opacity-40'
+  const stepButton = `flex shrink-0 items-center justify-center rounded-xl bg-slate-800 active:scale-95 disabled:opacity-40 ${large ? 'h-16 w-24 text-3xl' : 'h-12 w-16 text-xl'}`
 
   return (
     <div className="flex h-full w-full min-w-0 flex-col">
@@ -128,10 +139,10 @@ export function DrillPlayer({ drill: given }: { drill: Drill }) {
             ◀
           </button>
           <div className="min-w-0 flex-1 text-center">
-            <div className="text-xs text-slate-400">
+            <div className={large ? 'text-xl text-slate-400' : 'text-xs text-slate-400'}>
               Szene {frame.sceneIndex + 1} von {drill.scenes.length}
             </div>
-            {caption && <div className="line-clamp-2 text-base font-semibold text-slate-100">{caption}</div>}
+            {caption && <div className={`line-clamp-2 font-semibold text-slate-100 ${large ? 'text-3xl' : 'text-base'}`}>{caption}</div>}
           </div>
           <button type="button" className={stepButton} aria-label="Nächste Szene" disabled={forward === null} onClick={() => forward !== null && play(time, forward)}>
             ▶
