@@ -46,6 +46,14 @@ describe('own turf', () => {
     }
   })
 
+  it('keeps a picture on the turf and leaves out a broken one', () => {
+    const picture = { image: 'img-1', mode: 'mow', x: 50, y: 30, size: 25, strength: 0.8, turn: 90, invert: true }
+    expect(parseTurf({ ...turf, picture })).toEqual({ ...turf, picture })
+    expect(parseTurf({ ...turf, picture: { ...picture, mode: 'paint', invert: undefined, turn: 45, cut: true, size: 9999, x: -500 } })?.picture).toEqual({ image: 'img-1', mode: 'paint', x: -20, y: 30, size: 105, strength: 0.8, cut: true })
+    // The turf itself stays
+    for (const bad of [{}, { ...picture, image: '' }, { ...picture, mode: 'burn' }, { ...picture, x: null }, 'img-1']) expect(parseTurf({ ...turf, picture: bad })).toEqual(turf)
+  })
+
   it('leaves out broken turfs and limits the numbers', () => {
     for (const bad of [null, 'x', {}, { ...turf, pattern: 'spiral' }, { ...turf, light: 'red' }, { ...turf, band: '6' }, { ...turf, soft: Number.NaN }, { ...turf, pattern: 'painted' }]) expect(parseTurf(bad)).toBeUndefined()
     for (const paint of [{ columns: 2, rows: 2, cells: '011' }, { columns: 2, rows: 2, cells: '01x0' }, { columns: 1000, rows: 1000, cells: '0'.repeat(1000000) }, { columns: 2.5, rows: 2, cells: '01100' }]) expect(parseTurf({ ...turf, pattern: 'painted', paint })).toBeUndefined()

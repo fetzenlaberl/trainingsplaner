@@ -15,6 +15,25 @@ export interface TurfPaint {
   cells: string
 }
 
+/** Picture on the turf: mown into it, painted onto it, or a photo of grass as its structure */
+export interface TurfPicture {
+  /** Id in Drill.images */
+  image: string
+  mode: 'mow' | 'paint' | 'grass'
+  /** Middle in meters (not for the photo of grass, which covers everything) */
+  x: number
+  y: number
+  /** Width in meters; for the photo of grass: how much of a real lawn it shows */
+  size: number
+  strength: number
+  /** Turned clockwise in steps of 90 degrees (so that it stands upright in portrait) */
+  turn?: 90 | 180 | 270
+  /** Mown: the light parts of the picture instead of the dark ones */
+  invert?: true
+  /** Painted: a white background is left out */
+  cut?: true
+}
+
 export interface OwnTurf {
   pattern: TurfKind
   /** Colors of the light and dark bands (#rrggbb) */
@@ -36,6 +55,7 @@ export interface OwnTurf {
   wear: number
   /** Only with the pattern "painted" */
   paint?: TurfPaint
+  picture?: TurfPicture
 }
 
 export type TurfNumber = 'band' | 'angle' | 'soft' | 'contrast' | 'blades' | 'patches' | 'wear'
@@ -71,6 +91,12 @@ export const PAINT_GRIDS: { label: string; columns: number; rows: number }[] = [
 const MAX_PAINT = { columns: 60, rows: 40 }
 
 const NATURAL = { blades: 0.5, patches: 0.5, wear: 0 }
+
+export const PICTURE_LIMITS = {
+  size: { min: 3, max: 105, step: 0.5 },
+  photo: { min: 1, max: 30, step: 0.5 },
+  strength: { min: 0.1, max: 1, step: 0.05 },
+}
 
 /** Ready-made turfs of the editor */
 export const TURF_PRESETS: { name: string; turf: OwnTurf }[] = [
@@ -213,7 +239,36 @@ export function parseTurf(value: unknown): OwnTurf | undefined {
   }
   const paint = v.pattern === 'painted' ? parsePaint(v.paint) : undefined
   if (v.pattern === 'painted' && !paint) return undefined
-  return { pattern: v.pattern as TurfKind, light: v.light.toLowerCase(), dark: v.dark.toLowerCase(), ...numbers, ...(v.uefa === true ? { uefa: true as const } : {}), ...(paint ? { paint } : {}) }
+  const picture = parsePicture(v.picture)
+  return {
+    pattern: v.pattern as TurfKind,
+    light: v.light.toLowerCase(),
+    dark: v.dark.toLowerCase(),
+    ...numbers,
+    ...(v.uefa === true ? { uefa: true as const } : {}),
+    ...(paint ? { paint } : {}),
+    ...(picture ? { picture } : {}),
+  }
+}
+
+function parsePicture(value: unknown): TurfPicture | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const { image, mode, x, y, size, strength, turn, invert, cut } = value as Record<string, unknown>
+  if (typeof image !== 'string' || image === '' || (mode !== 'mow' && mode !== 'paint' && mode !== 'grass')) return undefined
+  const numbers = [x, y, size, strength]
+  if (!numbers.every((n): n is number => typeof n === 'number' && Number.isFinite(n))) return undefined
+  const within = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
+  return {
+    image,
+    mode,
+    x: within(numbers[0], -20, 125),
+    y: within(numbers[1], -20, 125),
+    size: within(numbers[2], PICTURE_LIMITS.photo.min, PICTURE_LIMITS.size.max),
+    strength: within(numbers[3], 0, 1),
+    ...(turn === 90 || turn === 180 || turn === 270 ? { turn } : {}),
+    ...(invert === true ? { invert: true as const } : {}),
+    ...(cut === true ? { cut: true as const } : {}),
+  }
 }
 
 function parsePaint(value: unknown): TurfPaint | undefined {

@@ -350,6 +350,11 @@ function cleanPitch(pitch: DesignPitch): DesignPitch {
     if (value !== undefined && value !== false) (out as Record<string, unknown>)[key] = value
   }
   if (out.lineWidth === 'normal') delete out.lineWidth
+  // The picture on an own turf belongs to the drill, a design has no pictures.
+  if (out.turf?.picture) {
+    out.turf = { ...out.turf }
+    delete out.turf.picture
+  }
   return out
 }
 

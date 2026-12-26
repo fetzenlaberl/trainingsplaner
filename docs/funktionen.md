@@ -223,13 +223,20 @@ Aus der CLAUDE.md ausgelagert, damit sie kurz bleibt. Bei neuen oder geänderten
 - Im Feld- und Design-Fenster neun Bildknöpfe (3 × 3): Senkrecht, Waagrecht, Diagonal, Karo, Rauten, Kreise, Karo + Kreis, Strafraum, Ohne – für jede Farbe. Karo gibt es „Fein“ und „Groß“, Streifen „Schmal“, „Normal“, „Breit“.
 - Die Ansicht „3D-Figuren“ zeigt dieselben Muster („Muster: wie Übung“); Streifen und Karo beginnen dort jetzt genau an der Linie wie auf dem flachen Feld.
 
+## Raseneditor, Teil 3b: Bild (26.12.2026)
+- Abschnitt „Bild“ im Raseneditor (`src/components/TurfPictureSection.tsx`): „🖼 Logo oder Foto laden …“ (JPG, PNG, WebP, SVG; verkleinert auf höchstens 900 Bildpunkte, `importTurfPicture`). Ein Bild je Übung.
+- „Einmähen“: dunkle (oder auf Wunsch helle) Teile werden gegen die Mährichtung gemäht. „Aufmalen“: wie Farbe, die Halme scheinen durch; bei Logos auf Weiß ist „Weißen Hintergrund weglassen“ schon angehakt (nur das Weiß außen herum, weiße Teile im Wappen bleiben; bei einfarbiger Schrift auch das Weiß in den Buchstaben; `withoutWhiteGround`). „Rasenfoto“: die mittlere Fläche des Fotos ersetzt die Halme auf dem ganzen Feld, ohne sichtbare Kanten (gespiegelt aneinandergelegt).
+- „✋ Auf dem Feld verschieben“: Ziehen irgendwo auf dem Feld (Maus, Finger, Stift; `startTurfMove` in `PitchStage.tsx`), ein Zug = ein Rückgängig-Schritt, zwei Finger zoomen weiter. Auf schmalen Tablets klappt das Fenster dabei zu. „↻ Drehen“ in 90°-Schritten, Regler für Größe und Stärke.
+- „Rasenfarben aus dem Bild nehmen“ setzt helle und dunkle Bahnen nach dem Foto; bei gleichmäßig grünen Fotos mit einem Mindestabstand, damit Streifen und Logo sichtbar bleiben.
+- Zu sehen im Editor, in der 3D-Ansicht, in Vorschaubildern und Exporten und am Handy; nicht in „3D-Figuren“, Designs und geteilten Links.
+- Geplant: 3c „Meine Rasen“.
+
 ## Raseneditor, Teil 3a (26.12.2026)
 - Feld → „Farbe und Belag“ → „🌱 Raseneditor …“ (`src/components/TurfEditor.tsx`): ersetzt den Inhalt des Feld-Fensters, das Feld daneben zeigt jede Änderung sofort. Er beginnt mit dem Aussehen des gewählten Designs; erst die erste Änderung legt einen eigenen Rasen an.
 - Vorlagen Winterreif, Dorfplatz, Kunstrasen; zehn Muster; Regler für Bahnbreite, Winkel, Übergang, Kontrast, Halme, Flecken, Abnutzung; zwei freie Farben oder fertige Farbpaare; Licht. „Bahnen wie bei der UEFA“ für senkrechte Bahnen auf dem Ganzfeld.
 - „Selbst malen“: Kästchen auf dem Feld antippen oder darüberziehen (Maus, Finger, Stift; `startTurfPaint` in `PitchStage.tsx`). Das erste Kästchen bestimmt, ob der Strich hell oder dunkel malt. Raster Grob 12 × 8, Mittel 18 × 12, Fein 30 × 20; „Beide Spielfeldhälften gleich“; Leeren; Tauschen. Auf schmalen Tablets klappt das Fenster beim Malen bis auf „✓ Malen beenden“ zu. In der 3D-Ansicht wird nicht gemalt.
 - Ein Zug am Regler oder ein Strich ist ein Rückgängig-Schritt (`useLiveTurf.ts`); währenddessen wird der Rasen gröber gezeichnet.
 - Am Handy wird der eigene Rasen gezeigt und lässt sich entfernen, aber nicht bearbeiten.
-- Geplant: 3b Bildimport (einmähen, aufmalen, Rasenfoto), 3c „Meine Rasen“.
 
 ## Karo-Rasen, Utensilien und sechs neue 3D-Felder (Version 75)
 - Design-Fenster: „Rasen Karo groß hell“, „Rasen dunkelgrün Streifen (12)“, „Rasen hell, ohne Streifen“, „Rasen hell mit breiten Streifen“; das Karo ist jetzt größer (Zellen wie beim echten Mähen).

@@ -10,6 +10,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26g',
+    title: 'Logo und Foto im Rasen',
+    items: [
+      '🖼 Im „Raseneditor“ gibt es jetzt den Abschnitt „Bild“: Lade ein Logo oder eine Schrift und mähe sie in den Rasen ein oder male sie auf.',
+      '✋ „Auf dem Feld verschieben“: Zieh das Bild mit Maus oder Finger an die richtige Stelle. Größe, Stärke und Drehung stellst du daneben ein.',
+      '🌿 „Rasenfoto“: Ein Foto von echtem Rasen gibt dem Feld seine Struktur, auf Wunsch auch seine Farben.',
+      '⚠ In „3D-Figuren“, in Designs und beim Teilen per Link ist das Bild nicht dabei. Ältere Versionen der App zeigen den Rasen ohne Bild.',
+    ],
+  },
+  {
     id: '2026-12-26f',
     title: 'Raseneditor',
     items: [

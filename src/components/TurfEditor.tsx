@@ -22,6 +22,7 @@ import { useFigures3dStore } from '../store/figures3dStore'
 import { useTurfEditor } from '../store/turfEditorStore'
 import { LightingDialog } from './LightingDialog'
 import { turfBackground } from './pitchSwatch'
+import { TurfPictureSection } from './TurfPictureSection'
 import { buttonClass } from './ui'
 import { useLiveTurf } from './useLiveTurf'
 
@@ -55,14 +56,15 @@ function startPaint(turf: OwnTurf, pitch: PitchStyle, fieldType: FieldType): Own
 }
 
 /** Turf editor in the "Feld" panel, next to the pitch: every change shows at once. */
-export function TurfEditor({ onBack, hiddenWhilePainting }: { onBack: () => void; hiddenWhilePainting: boolean }) {
+export function TurfEditor({ onBack, compact }: { onBack: () => void; compact: boolean }) {
   const pitch = useDrillStore((s) => s.pitch)
   const fieldType = useDrillStore((s) => s.fieldType)
   const setTurf = useDrillStore((s) => s.setTurf)
   const setPitchLines = useDrillStore((s) => s.setPitchLines)
   const flat = useDrillStore((s) => (s.scenes[s.sceneIndex]?.camera ?? s.camera).on !== true)
   const figures = useFigures3dStore((s) => s.open)
-  const { painting, mirror, setPainting, setMirror } = useTurfEditor()
+  const { hand, mirror, setHand, setMirror } = useTurfEditor()
+  const painting = hand === 'paint'
   const { change, finish } = useLiveTurf()
   const [lightingOpen, setLightingOpen] = useState(false)
   // Until the first change the editor only shows what the current design looks like.
@@ -72,10 +74,10 @@ export function TurfEditor({ onBack, hiddenWhilePainting }: { onBack: () => void
   const choose = (kind: TurfKind) => {
     if (kind === 'painted') {
       setTurf(startPaint(turf, pitch, fieldType))
-      setPainting(true)
+      setHand('paint')
       return
     }
-    setPainting(false)
+    setHand(null)
     const { paint: _paint, uefa: _uefa, ...rest } = turf
     setTurf({ ...rest, pattern: kind, ...(kind === 'across' || kind === 'boxCheck' ? { uefa: true as const } : {}) })
   }
@@ -123,7 +125,7 @@ export function TurfEditor({ onBack, hiddenWhilePainting }: { onBack: () => void
   )
 
   return (
-    <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${hiddenWhilePainting ? 'max-lg:hidden' : ''}`}>
+    <div className={`flex min-h-0 flex-1 flex-col overflow-y-auto ${compact ? 'max-lg:hidden' : ''}`}>
       <div className={group}>
         <h3 className={heading}>Vorlagen</h3>
         <div className="grid grid-cols-3 gap-1.5">
@@ -132,8 +134,8 @@ export function TurfEditor({ onBack, hiddenWhilePainting }: { onBack: () => void
               key={p.name}
               type="button"
               onClick={() => {
-                setPainting(false)
-                setTurf(p.turf)
+                setHand(null)
+                setTurf({ ...p.turf, ...(turf.picture ? { picture: turf.picture } : {}) })
               }}
               className="flex flex-col gap-1 text-center text-xs text-slate-200"
             >
@@ -166,7 +168,7 @@ export function TurfEditor({ onBack, hiddenWhilePainting }: { onBack: () => void
 
         {pattern === 'painted' && paint && (
           <div className="flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-950/40 p-2">
-            <button type="button" aria-pressed={painting} className={`${buttonClass} justify-center ${painting ? 'bg-emerald-700 hover:bg-emerald-600' : ''}`} onClick={() => setPainting(!painting)}>
+            <button type="button" aria-pressed={painting} className={`${buttonClass} justify-center ${painting ? 'bg-emerald-700 hover:bg-emerald-600' : ''}`} onClick={() => setHand(painting ? null : 'paint')}>
               {painting ? '✓ Malen beenden' : '✏️ Auf dem Feld malen'}
             </button>
             <p className="text-xs text-slate-400">
@@ -256,6 +258,8 @@ export function TurfEditor({ onBack, hiddenWhilePainting }: { onBack: () => void
         {slider('wear')}
       </div>
 
+      <TurfPictureSection turf={turf} change={change} finish={finish} />
+
       <div className={group}>
         <h3 className={heading}>Licht</h3>
         <div className="flex flex-wrap gap-1">
@@ -283,7 +287,7 @@ export function TurfEditor({ onBack, hiddenWhilePainting }: { onBack: () => void
             className={buttonClass}
             title="Zurück zum ähnlichsten fertigen Rasen"
             onClick={() => {
-              setPainting(false)
+              setHand(null)
               setTurf(undefined)
             }}
           >

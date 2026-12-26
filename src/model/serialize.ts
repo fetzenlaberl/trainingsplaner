@@ -185,7 +185,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 84: standing realistic players show what they do while playing (`autoPose`).
 // Version 85: special mowing patterns (`pitch.mowPattern`); `mowing` holds the closest usual pattern for older versions.
 // Version 86: own turf of the turf editor (`pitch.turf`); color and mowing hold the closest usual design for older versions.
-export const FILE_VERSION = 86
+// Version 87: picture on the own turf (`turf.picture`: mown in, painted or a photo of grass; the picture itself in `images`).
+export const FILE_VERSION = 87
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',

@@ -9,7 +9,12 @@ function sample(): Drill {
   const drill = emptyDrill()
   drill.title = 'Rondo 4 gegen 2'
   drill.images = { pic1: 'data:image/png;base64,AAAA', crest1: 'data:image/png;base64,BBBB' }
-  drill.pitch = { ...drill.pitch, background: 'pic1', backgroundOpacity: 0.5 }
+  drill.pitch = {
+    ...drill.pitch,
+    background: 'pic1',
+    backgroundOpacity: 0.5,
+    turf: { pattern: 'none', light: '#4f8f3a', dark: '#2f6a2b', band: 6, angle: 45, soft: 0.4, contrast: 1, blades: 0.5, patches: 0.5, wear: 0, picture: { image: 'pic1', mode: 'mow', x: 50, y: 30, size: 20, strength: 1 } },
+  }
   drill.scenes[0].items = [
     { id: 'p1', type: 'player', x: 10.123456, y: 20.987654, rotation: 0, size: 1.5, shape: 'circle', color: '#dc2626', label: '7', name: 'Max Muster', highlight: false },
     { id: 'img', type: 'image', x: 5, y: 5, rotation: 0, size: 1, shape: 'circle', color: '#fff', label: 'pic1', name: '', highlight: false },
@@ -24,6 +29,9 @@ describe('prepareForSharing', () => {
     expect(droppedPictures).toBe(true)
     expect(drill.images).toBeUndefined()
     expect(drill.pitch.background).toBeUndefined()
+    // The own turf goes along, only its picture stays behind
+    expect(drill.pitch.turf?.pattern).toBe('none')
+    expect('picture' in drill.pitch.turf!).toBe(false)
     expect(drill.scenes[0].items.map((i) => i.id)).toEqual(['p1', 'cr'])
     expect(drill.scenes[0].items[1].label).toBe('')
     expect(drill.scenes[0].items[0].name).toBe('')

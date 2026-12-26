@@ -1,6 +1,7 @@
 // Turns imported files into what the drill stores: pictures as (scaled-down) data URLs,
 // the first page of a PDF as a picture, and plain text.
 
+import { hasWhiteGround } from '../field/turfInk'
 import type { PdfTextItem } from '../teams/matchReport'
 
 /** Longest side of an imported picture in pixels; bigger photos are scaled down. */
@@ -47,18 +48,50 @@ function canvasToImage(source: CanvasImageSource, width: number, height: number,
   return { src, ...size }
 }
 
+function loadPicture(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    image.onload = () => resolve(image)
+    image.onerror = () => reject(new ImportError('Dieses Bildformat kann der Browser nicht öffnen.'))
+    image.src = url
+  })
+}
+
 /** Reads a picture file (photo, PNG, JPG …), scaled down if it is large. */
 export async function importImageFile(file: File): Promise<ImportedImage> {
   const url = URL.createObjectURL(file)
   try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const image = new Image()
-      image.onload = () => resolve(image)
-      image.onerror = () => reject(new ImportError('Dieses Bildformat kann der Browser nicht öffnen.'))
-      image.src = url
-    })
+    const img = await loadPicture(url)
     const transparent = /png|gif|webp|svg/i.test(file.type)
     return canvasToImage(img, img.naturalWidth || 800, img.naturalHeight || 600, transparent)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+
+/** Longest side of a picture on the turf: mown grass shows no finer details anyway. */
+const TURF_IMAGE_SIDE = 900
+
+/**
+ * Logo or photo for the turf editor, scaled down. Only pictures that really are transparent stay PNG,
+ * so photos do not make the drill big. `whiteGround`: a logo on white without transparency.
+ */
+export async function importTurfPicture(file: File): Promise<ImportedImage & { whiteGround: boolean }> {
+  if (isPdf(file) || isText(file)) throw new ImportError('Bitte ein Bild wählen (JPG, PNG, WebP oder SVG).')
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await loadPicture(url)
+    const size = fitImageSize(img.naturalWidth || 800, img.naturalHeight || 600, TURF_IMAGE_SIDE)
+    const canvas = document.createElement('canvas')
+    canvas.width = size.width
+    canvas.height = size.height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new ImportError('Das Bild konnte nicht verarbeitet werden.')
+    ctx.drawImage(img, 0, 0, size.width, size.height)
+    const { data } = ctx.getImageData(0, 0, size.width, size.height)
+    let transparent = false
+    for (let o = 3; o < data.length && !transparent; o += 4) transparent = data[o] < 250
+    return { ...canvasToImage(canvas, size.width, size.height, transparent, TURF_IMAGE_SIDE), whiteGround: !transparent && hasWhiteGround(data, size.width, size.height) }
   } finally {
     URL.revokeObjectURL(url)
   }

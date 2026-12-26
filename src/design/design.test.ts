@@ -89,6 +89,10 @@ describe('design templates', () => {
     expect(designFromData(meadow)?.pitch.turf).toEqual(turf)
     expect(applyDesign(fieldVariantDrill('standard'), meadow).pitch.turf).toEqual(turf)
     expect('turf' in applyDesign(applyDesign(fieldVariantDrill('standard'), meadow), plain).pitch).toBe(false)
+    // Its picture belongs to the drill and does not go into a design.
+    const logo = { image: 'img-1', mode: 'mow' as const, x: 50, y: 30, size: 25, strength: 0.8 }
+    const drillWithLogo = { ...fieldVariantDrill('standard'), pitch: { ...meadow.pitch, grid: 'none' as const, orientation: 'landscape' as const, turf: { ...turf, picture: logo } } }
+    expect(designFromDrill(drillWithLogo, navy, 'x', 'own', 0).pitch.turf).toEqual(turf)
     // Special patterns belong to the design too; a design without one takes it away.
     const circles = { ...plain, pitch: { ...plain.pitch, mowing: 'across' as const, mowPattern: 'circles' as const } }
     expect(designFromData(circles)?.pitch.mowPattern).toBe('circles')

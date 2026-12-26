@@ -5,6 +5,7 @@
 import { PITCH, type Rect } from './dimensions'
 import { patternGeometry, type PatternGeometry } from './mowPatterns'
 import type { OwnTurf, TurfKind, TurfPaint } from './ownTurf'
+import { turfInk, type TurfInk } from './turfInk'
 import { CHECK_CELL, checkCell, checkDarkRows, FINE_CHECK_CELL, PITCH_COLORS, resolveMowing, stripeColor } from './pitchColors'
 import type { PitchStyle } from './pitchStyle'
 
@@ -118,7 +119,8 @@ function ownLook(turf: OwnTurf, size: { length: number; width: number }): TurfLo
     tones: shades(parseColor(turf.dark), parseColor(turf.light), crossed, turf.contrast * (crossed ? NATURAL_CONTRAST.check / NATURAL_CONTRAST.stripes : 1)),
     soft: turf.soft,
     // Hard edges are cut clean, soft ones look frayed.
-    grass: natural ? { blades: turf.blades * 2, patches: turf.patches * 2, wear: turf.wear, fray: Math.min(1, turf.soft / 0.35) } : null,
+    // A photo of grass brings its own blades (laid over it in Pitch.tsx).
+    grass: natural ? { blades: turf.picture?.mode === 'grass' ? 0 : turf.blades * 2, patches: turf.patches * 2, wear: turf.wear, fray: Math.min(1, turf.soft / 0.35) } : null,
     ...(turf.pattern === 'painted' && turf.paint ? { paint: turf.paint } : {}),
   }
 }
@@ -399,7 +401,7 @@ function wornPlaces({ center, box }: PatternGeometry): (x: number, y: number) =>
 }
 
 /** Calculates the turf of an area (in meters) as RGBA pixels. */
-export function renderTurf(look: TurfLook, area: Rect, width: number, height: number): Uint8ClampedArray<ArrayBuffer> {
+export function renderTurf(look: TurfLook, area: Rect, width: number, height: number, ink: TurfInk | null = null): Uint8ClampedArray<ArrayBuffer> {
   const out = new Uint8ClampedArray(width * height * 4)
   const perMeter = width / area.width
   // Never finer than the pixels, otherwise the edges would flicker.
@@ -414,6 +416,8 @@ export function renderTurf(look: TurfLook, area: Rect, width: number, height: nu
   const crossed = isCrossed(look.kind)
   const mask = BLADE_N - 1
   const at: Mown = { first: 0, second: 0, u: 0, v: 0, band: 0 }
+  const mown = ink && 'mown' in ink ? ink.mown : null
+  const painted = ink && 'painted' in ink ? ink.painted : null
   for (let py = 0, o = 0; py < height; py++) {
     const y = area.y + ((py + 0.5) / height) * area.height
     for (let px = 0; px < width; px++, o += 4) {
@@ -421,8 +425,17 @@ export function renderTurf(look: TurfLook, area: Rect, width: number, height: nu
       // Frayed edges: a slow wave (the mower's path) and small teeth (the blades)
       const fray = grass && grass.fray > 0 ? ((noise(table, x * 0.35, y * 0.35) - 0.5) * 0.14 + (noise(table, x * 5, y * 5) - 0.5) * 0.28) * grass.fray : 0
       pattern(x + fray, y + fray, at)
-      const c = at.first
-      const r = crossed ? at.second : 0
+      let c = at.first
+      let r = crossed ? at.second : 0
+      if (mown) {
+        // Mown the other way: light becomes dark; grass without bands simply gets darker.
+        const m = mown[o / 4]
+        if (look.kind === 'none') c -= m / 2
+        else {
+          c += (1 - 2 * c) * m
+          if (crossed) r += (1 - 2 * r) * m
+        }
+      }
       const w0 = (1 - c) * (1 - r)
       const w1 = c * (1 - r)
       const w2 = (1 - c) * r
@@ -435,6 +448,13 @@ export function renderTurf(look: TurfLook, area: Rect, width: number, height: nu
       let red = t0[0] * w0 + t1[0] * w1 + t2[0] * w2 + t3[0] * w3
       let green = t0[1] * w0 + t1[1] * w1 + t2[1] * w2 + t3[1] * w3
       let blue = t0[2] * w0 + t1[2] * w1 + t2[2] * w2 + t3[2] * w3
+      // Paint covers the color of the grass, its blades still show through a little.
+      const cover = painted ? painted[o + 3] / 255 : 0
+      if (painted && cover > 0) {
+        red += (painted[o] - red) * cover
+        green += (painted[o + 1] - green) * cover
+        blue += (painted[o + 2] - blue) * cover
+      }
       if (grass && grain) {
         // Along the band (u) and across it (v); each band has its own blades.
         const { u, v } = at
@@ -455,7 +475,8 @@ export function renderTurf(look: TurfLook, area: Rect, width: number, height: nu
         const small = noise(table, x / 1.1, y / 1.1 + 30) - 0.5
         f *= 1 + (large * 0.09 + medium * 0.07 + small * 0.04) * grass.patches
         // Drier patches are a little more yellow.
-        const dry = (large + medium) * 6 * grass.patches
+        f = 1 + (f - 1) * (1 - cover * 0.35)
+        const dry = (large + medium) * 6 * grass.patches * (1 - cover)
         red += dry
         blue -= dry / 2
         if (wear) {
@@ -499,18 +520,36 @@ export function turfResolution(area: Rect, scale: number, draft = false): number
   return scale < 5 ? Math.min(5, most) : most
 }
 
+/** Two drills may use the same id for different pictures, so every loaded one gets a number of its own. */
+const numbers = new WeakMap<HTMLImageElement, number>()
+let lastNumber = 0
+function pictureNumber(img: HTMLImageElement): number {
+  let n = numbers.get(img)
+  if (n === undefined) numbers.set(img, (n = ++lastNumber))
+  return n
+}
+
 const MAX_PICTURES = 8
 const pictures = new Map<string, HTMLCanvasElement>()
 
 /** The turf picture for the visible area, or null outside the browser and for designs without one. */
-export function turfPicture(pitch: PitchStyle, size: { length: number; width: number }, area: Rect, scale: number, draft = false): HTMLCanvasElement | null {
+export function turfPicture(
+  pitch: PitchStyle,
+  size: { length: number; width: number },
+  area: Rect,
+  scale: number,
+  draft = false,
+  /** The loaded picture of an own turf */
+  img?: HTMLImageElement,
+): HTMLCanvasElement | null {
   if (typeof document === 'undefined') return null
   const look = turfLook(pitch, size)
   if (!look) return null
   const perMeter = turfResolution(area, scale, draft)
   const width = Math.max(1, Math.round(area.width * perMeter))
   const height = Math.max(1, Math.round(area.height * perMeter))
-  const key = JSON.stringify([look, area.x, area.y, area.width, area.height, width])
+  const picture = img && pitch.turf?.picture
+  const key = JSON.stringify([look, area.x, area.y, area.width, area.height, width, picture ? [picture, pictureNumber(img)] : null])
   const known = pictures.get(key)
   if (known) {
     // Used again: last to be dropped
@@ -523,7 +562,7 @@ export function turfPicture(pitch: PitchStyle, size: { length: number; width: nu
   canvas.height = height
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
-  ctx.putImageData(new ImageData(renderTurf(look, area, width, height), width, height), 0, 0)
+  ctx.putImageData(new ImageData(renderTurf(look, area, width, height, picture ? turfInk(picture, img, area, width, height) : null), width, height), 0, 0)
   pictures.set(key, canvas)
   if (pictures.size > MAX_PICTURES) pictures.delete(pictures.keys().next().value!)
   return canvas

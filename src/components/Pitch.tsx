@@ -7,6 +7,9 @@ import { fieldSize, PITCH, type FieldType, type Rect as ViewRect } from '../fiel
 import { BOARDS, getFieldBoards, getFieldGoals, getFieldMarkings, type Goal, type Marking } from '../field/markings'
 import { surfaceTexture } from '../field/surfaceTextures'
 import { turfPicture } from '../field/turfImage'
+import { photoTexture } from '../field/turfInk'
+import { useLoadedImage } from '../import/imageCache'
+import { ImagesContext } from './imagesContext'
 import {
   fitGridLabel,
   fitGridToField,
@@ -109,9 +112,14 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
   const labelSize = 3.2
   const size = fieldSize(fieldType, pitch.area)
   // Stadium turf, own turfs and all but the plain stripes come as a drawn picture with soft edges.
-  const turf = turfPicture(pitch, size, viewport, scale, useTurfEditor((s) => s.live))
+  const images = useContext(ImagesContext)
+  const picture = pitch.turf?.picture
+  const img = useLoadedImage(picture ? images[picture.image] : undefined)
+  const turf = turfPicture(pitch, size, viewport, scale, useTurfEditor((s) => s.live), img)
   const surface = pitch.turf ? (pitch.turf.blades > 0 ? 'grassPro' : null) : colors.texture
-  const texture = surface ? surfaceTexture(surface) : null
+  const photo = img && picture?.mode === 'grass' ? photoTexture(img, picture.size) : null
+  const texture = photo ?? (surface ? surfaceTexture(surface) : null)
+  const textureOpacity = photo ? picture!.strength : pitch.turf ? Math.min(1, pitch.turf.blades * 2) : 1
   const { markings, goals } = fieldLayout(fieldType)
   const boards = getFieldBoards(fieldType)
   // Retreat lines belong to the big pitch (the small fields are too short for them).
@@ -146,7 +154,7 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
         <Rect
           {...viewport}
           // Konva accepts any canvas image source here; its type only names HTMLImageElement.
-          opacity={pitch.turf ? Math.min(1, pitch.turf.blades * 2) : 1}
+          opacity={textureOpacity}
           fillPatternImage={texture.image as unknown as HTMLImageElement}
           fillPatternRepeat="repeat"
           fillPatternScaleX={texture.meters / texture.px}

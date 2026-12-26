@@ -164,6 +164,26 @@ describe('turf picture', () => {
     expect(Math.abs(on - 128)).toBeLessThan(40)
   })
 
+  it('mows a picture the other way and paints one over the grass', () => {
+    const area = { x: 0, y: 0, width: 40, height: 10 }
+    const field = { length: 40, width: 10 }
+    const at = (pixels: Uint8ClampedArray, x: number) => pixels[(5 * 40 + x) * 4]
+    // Four bands of 10 m, light and dark; the picture covers the right half
+    const stripes = look({ turf: { ...plain, pattern: 'across', band: 10, paint: undefined, soft: 0 } }, field)!
+    const half = Float32Array.from({ length: 400 }, (_, i) => (i % 40 >= 20 ? 1 : 0))
+    const mown = renderTurf(stripes, area, 40, 10, { mown: half })
+    expect([5, 15, 25, 35].map((x) => at(mown, x))).toEqual([255, 0, 0, 255])
+    // Grass without bands gets darker where it is mown
+    const lawn = look({ turf: { ...plain, pattern: 'none', paint: undefined } }, field)!
+    const logo = renderTurf(lawn, area, 40, 10, { mown: half })
+    expect(at(logo, 5)).toBeGreaterThan(at(logo, 25) + 100)
+    const paint = new Uint8ClampedArray(1600)
+    for (let i = 0; i < 400; i++) paint.set([200, 10, 20, i % 40 >= 20 ? 255 : 0], i * 4)
+    const painted = renderTurf(stripes, area, 40, 10, { painted: paint })
+    expect([...painted.slice((5 * 40 + 25) * 4, (5 * 40 + 25) * 4 + 4)]).toEqual([200, 10, 20, 255])
+    expect([5, 15].map((x) => at(painted, x))).toEqual([255, 0])
+  })
+
   it('wears the turf at the goals and leaves the wings alone', () => {
     const meadow = look({ turf: { ...plain, pattern: 'none', paint: undefined, light: '#2f6a2b', dark: '#2f6a2b', wear: 1 } })!
     const pixels = renderTurf(meadow, { x: 0, y: 0, width: 105, height: 68 }, 105, 68)

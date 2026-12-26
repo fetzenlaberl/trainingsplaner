@@ -135,7 +135,9 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
   const close = () => useLayoutStore.getState().setFieldPanel(false)
   // The turf editor needs the pitch next to it; the phone only shows own turfs.
   const editingTurf = useTurfEditor((s) => s.open) && !fullWidth
-  const paintingTurf = useTurfEditor((s) => s.painting) && editingTurf && pitch.turf?.pattern === 'painted'
+  // A finger on the pitch paints the pattern or moves the picture right now.
+  const hand = useTurfEditor((s) => s.hand)
+  const handOnTurf = editingTurf && pitch.turf !== undefined && hand !== null
   const setTurf = useDrillStore((s) => s.setTurf)
   // Closing the panel also ends painting on the pitch.
   useEffect(() => () => useTurfEditor.getState().setOpen(false), [])
@@ -205,17 +207,17 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
         fullWidth
           ? 'flex h-[60%] shrink-0 flex-col rounded-t-2xl border-t border-slate-600 bg-slate-900 shadow-2xl'
           : `absolute inset-y-0 right-0 z-30 flex w-80 max-w-[90%] shrink-0 flex-col border-l border-slate-700 bg-slate-900 shadow-2xl lg:static lg:z-auto lg:w-96 lg:max-w-none lg:shadow-none ${
-              // Painting needs the whole pitch: where the panel lies over it, only one button stays.
-              paintingTurf ? 'max-lg:inset-y-auto max-lg:top-2 max-lg:right-2 max-lg:w-auto max-lg:rounded-xl max-lg:border max-lg:p-2' : ''
+              // Painting and moving need the whole pitch: where the panel lies over it, only one button stays.
+              handOnTurf ? 'max-lg:inset-y-auto max-lg:top-2 max-lg:right-2 max-lg:w-auto max-lg:rounded-xl max-lg:border max-lg:p-2' : ''
             }`
       }
     >
-      {paintingTurf && (
-        <button type="button" className={`${buttonClass} justify-center bg-emerald-700 hover:bg-emerald-600 lg:hidden`} onClick={() => useTurfEditor.getState().setPainting(false)}>
-          ✓ Malen beenden
+      {handOnTurf && (
+        <button type="button" className={`${buttonClass} justify-center bg-emerald-700 hover:bg-emerald-600 lg:hidden`} onClick={() => useTurfEditor.getState().setHand(null)}>
+          {hand === 'move' ? '✓ Verschieben beenden' : '✓ Malen beenden'}
         </button>
       )}
-      <div className={`flex items-center justify-between border-b border-slate-700 px-3 py-2 ${paintingTurf ? 'max-lg:hidden' : ''}`}>
+      <div className={`flex items-center justify-between border-b border-slate-700 px-3 py-2 ${handOnTurf ? 'max-lg:hidden' : ''}`}>
         {editingTurf ? (
           <button type="button" className={`${buttonClass} gap-1`} aria-label="Zurück zu den Feld-Einstellungen" onClick={() => useTurfEditor.getState().setOpen(false)}>
             ‹ Feld
@@ -226,7 +228,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
           ✕
         </button>
       </div>
-      {editingTurf && <TurfEditor hiddenWhilePainting={paintingTurf} onBack={() => useTurfEditor.getState().setOpen(false)} />}
+      {editingTurf && <TurfEditor compact={handOnTurf} onBack={() => useTurfEditor.getState().setOpen(false)} />}
       <div ref={scrollRef} className={editingTurf ? 'hidden' : 'min-h-0 flex-1 overflow-y-auto'}>
         <Section title="Feldart" summary={FIELD_TYPE_LABELS[fieldType]} open={open.type} onToggle={() => toggle('type')}>
           <div className="grid grid-cols-2 gap-1">

@@ -44,6 +44,7 @@ import { GroundGl } from './GroundGl'
 import { hasDepth, isLightPitch, paintCellAt, paintCells, paintStroke } from '../field/pitchStyle'
 import { useTurfEditor } from '../store/turfEditorStore'
 import { TurfPaintGrid } from './TurfPaintGrid'
+import { TurfPictureFrame } from './TurfPictureFrame'
 import { makeProjector } from '../perspective/upright'
 import { ZoomControls } from './ZoomControls'
 import { RulerOverlay } from './RulerOverlay'
@@ -132,7 +133,9 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const turn = useDrillStore((s) => cameraAt(s.scenes, s.camera, s.sceneIndex, time).turn)
   const ownDistance = useDrillStore((s) => cameraAt(s.scenes, s.camera, s.sceneIndex, time).distance)
   const tool = useToolStore((s) => s.tool)
-  const paintingTurf = useTurfEditor((s) => s.painting) && pitch.turf?.pattern === 'painted' && time === null
+  const hand = useTurfEditor((s) => s.hand)
+  const paintingTurf = hand === 'paint' && pitch.turf?.pattern === 'painted' && time === null
+  const movingTurf = hand === 'move' && pitch.turf?.picture !== undefined && pitch.turf.picture.mode !== 'grass' && time === null
   const lineColor = useToolStore((s) => s.lineColor)
   const linePattern = useToolStore((s) => s.linePattern)
   const lineWeight = useToolStore((s) => s.lineWeight)
@@ -516,6 +519,41 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
     cleanupRef.current = cleanup
   }
 
+  /** Turf editor: dragging anywhere on the pitch moves the picture along (one undo step). */
+  function startTurfMove(e: KonvaEventObject<PointerEvent>) {
+    const first = clientToMeters(e.evt.clientX, e.evt.clientY)
+    const state = useDrillStore.getState()
+    const turf = state.pitch.turf
+    const picture = turf?.picture
+    if (!first || !turf || !picture) return
+    cleanupRef.current?.()
+    const before = state.snapshot()
+    const { setLive } = useTurfEditor.getState()
+    const field = fieldSize(fieldType, pitch.area)
+    const within = (v: number, max: number) => Math.round(Math.min(max, Math.max(0, v)) * 10) / 10
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.evt.pointerId) return
+      if (touchCountRef.current > 1) return cleanup()
+      const p = clientToMeters(ev.clientX, ev.clientY)
+      if (!p) return
+      setLive(true)
+      const place = { x: within(picture.x + p.x - first.x, field.length), y: within(picture.y + p.y - first.y, field.width) }
+      useDrillStore.getState().setTurf({ ...turf, picture: { ...picture, ...place } }, true)
+    }
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', cleanup)
+      window.removeEventListener('pointercancel', cleanup)
+      cleanupRef.current = null
+      setLive(false)
+      useDrillStore.getState().pushHistory(before)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', cleanup)
+    window.addEventListener('pointercancel', cleanup)
+    cleanupRef.current = cleanup
+  }
+
   function handlePointerDown(e: KonvaEventObject<PointerEvent>) {
     if (touchCountRef.current > 1 || perspective !== null) return
     if (zoomAreaMode) {
@@ -529,8 +567,8 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
       startPan(e)
       return
     }
-    if (paintingTurf) {
-      if (e.evt.pointerType !== 'mouse' || e.evt.button === 0) startTurfPaint(e)
+    if (paintingTurf || movingTurf) {
+      if (e.evt.pointerType !== 'mouse' || e.evt.button === 0) (paintingTurf ? startTurfPaint : startTurfMove)(e)
       return
     }
     if (tool === 'select' || animating) {
@@ -679,7 +717,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
       // The pitch has its own quick menu instead of the browser menu.
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={perspective !== null ? startOrbit : undefined}
-      style={{ cursor: zoomAreaMode ? 'zoom-in' : drawing || paintingTurf ? 'crosshair' : undefined }}
+      style={{ cursor: zoomAreaMode ? 'zoom-in' : drawing || paintingTurf ? 'crosshair' : movingTurf ? 'move' : undefined }}
     >
       {size.width > 0 && size.height > 0 && layout.scale > 0 && (
         <div
@@ -714,12 +752,13 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
                 scale={layout.scale}
                 offsetX={layout.offsetX}
                 offsetY={layout.offsetY}
-                interactive={tool === 'select' && !locked && !zoomAreaMode && !paintingTurf}
+                interactive={tool === 'select' && !locked && !zoomAreaMode && !paintingTurf && !movingTurf}
                 images={images}
                 ghosts={ghosts}
                 trails={trails}
               >
                 {paintingTurf && pitch.turf?.paint && <TurfPaintGrid paint={pitch.turf.paint} size={fieldSize(fieldType, pitch.area)} scale={layout.scale} />}
+                {movingTurf && <TurfPictureFrame picture={pitch.turf!.picture!} scale={layout.scale} />}
                 {tool === 'area' && <AreaDraft scale={layout.scale} hover={areaHover} />}
                 {tool === 'lasso' && <LassoDraft scale={layout.scale} hover={areaHover} stroke={lassoStroke} />}
                 {draft && tool !== 'select' && tool !== 'area' && tool !== 'lasso' && (

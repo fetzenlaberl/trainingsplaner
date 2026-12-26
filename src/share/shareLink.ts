@@ -57,6 +57,10 @@ export function prepareForSharing(drill: Drill, options: ShareOptions = {}): Sha
     pitch.surround = { ...pitch.surround }
     delete pitch.surround.crest
   }
+  if (pitch.turf?.picture) {
+    pitch.turf = { ...pitch.turf }
+    delete pitch.turf.picture
+  }
   const shared: Drill = { ...drill, pitch, scenes }
   delete shared.images
   return { drill: shared, droppedPictures }
