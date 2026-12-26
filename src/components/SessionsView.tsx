@@ -54,6 +54,8 @@ import { TodayAttendanceCard } from './TodayAttendanceCard'
 import { deleteAttendance } from '../teams/attendanceDb'
 import { SessionPdfMenu } from './SessionPdfMenu'
 import { LiveTraining } from './LiveTraining'
+import { PresentationMode } from './PresentationMode'
+import { slidesFromSession } from '../presentation/slides'
 import { hasLiveRun } from '../sessions/liveRunStorage'
 import { MessageDialog } from './MessageDialog'
 import { sessionMessage } from '../export/messages'
@@ -489,6 +491,7 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
   const isTemplate = session.template === true
   const [messageOpen, setMessageOpen] = useState(false)
   const [liveOpen, setLiveOpen] = useState(false)
+  const [presenting, setPresenting] = useState(false)
   /** Measured length from "Training live", put into the attendance list (remounted with it) */
   const [livePreset, setLivePreset] = useState<number | undefined>()
   const [attendanceKey, setAttendanceKey] = useState(0)
@@ -555,6 +558,18 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
             {hasLiveRun(session) ? '▶ Training fortsetzen' : '▶ Training starten'}
           </button>
         )}
+        {!isTemplate && (
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={session.blocks.length === 0}
+            title="Auf Beamer, Fernseher oder Tablet zeigen: Block für Block groß als Bild oder Animation"
+            onClick={() => setPresenting(true)}
+          >
+            📺 Präsentieren
+          </button>
+        )}
+        {presenting && <PresentationMode slides={slidesFromSession(session, entries)} onClose={() => setPresenting(false)} />}
         {liveOpen && (
           <LiveTraining
             session={session}
