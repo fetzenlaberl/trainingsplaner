@@ -4,7 +4,8 @@
 import { CHECK_CELL, checkCell, FINE_CHECK_CELL, PITCH_COLORS, resolveMowing } from '../field/pitchColors'
 import { patternGeometry, type PatternGeometry } from '../field/mowPatterns'
 import { PITCH } from '../field/dimensions'
-import { DEFAULT_PITCH_STYLE, type PitchStyle } from '../field/pitchStyle'
+import { DEFAULT_PITCH_STYLE, type OwnTurf, type PitchStyle } from '../field/pitchStyle'
+import { UEFA_BANDS } from '../field/turfImage'
 
 /** 'drill': as the drill draws it; 'classic': the natural turf; 'stadium': dense, freshly mown stadium turf */
 export type TurfChoice = 'drill' | 'classic' | 'stadium'
@@ -42,8 +43,30 @@ function classicTone(color: string): Tone {
   return { light: '#5c8a3c', dark: '#4d7a33' }
 }
 
+/** Own turf of the turf editor: its colors and pattern; a painted pattern is not shown here (plain grass). */
+function ownTurf(turf: OwnTurf, size: { length: number; width: number }, pattern: TurfPattern): Turf {
+  const name = pattern !== 'drill' ? pattern : turf.pattern === 'painted' ? 'none' : turf.pattern
+  const fit = (total: number, step: number) => total / Math.max(2, Math.round(total / step))
+  const band = turf.uefa && size.length === PITCH.length ? PITCH.length / UEFA_BANDS : turf.band
+  const shade = (t: number) => mixHex(turf.dark, turf.light, 0.5 + (t - 0.5) * turf.contrast)
+  return {
+    stadium: turf.blades > 0,
+    kind: KINDS[name],
+    cell: [fit(size.length, band), fit(size.width, band)],
+    geometry: patternGeometry(size, turf),
+    light: shade(1),
+    dark: shade(0),
+  }
+}
+
+function mixHex(a: string, b: string, t: number): string {
+  const channel = (hex: string, i: number) => Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16)
+  return `#${[0, 1, 2].map((i) => Math.min(255, Math.max(0, Math.round(channel(a, i) + (channel(b, i) - channel(a, i)) * t))).toString(16).padStart(2, '0')).join('')}`
+}
+
 export function resolveTurf(pitch: PitchStyle | undefined, size: { length: number; width: number }, choice: TurfChoice, pattern: TurfPattern): Turf {
   const style = pitch ?? DEFAULT_PITCH_STYLE
+  if (style.turf && choice === 'drill') return ownTurf(style.turf, size, pattern)
   // Plain designs say nothing about mowing: stadium turf chosen for them gets the usual stripes across.
   const stadiumDesign = style.color.startsWith('grassPro') || style.color === 'grassStadium'
   const unmown = style.mowing === undefined && style.mowPattern === undefined && PITCH_COLORS[style.color].stripe === null && !stadiumDesign

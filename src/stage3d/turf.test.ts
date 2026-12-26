@@ -43,6 +43,19 @@ describe('turf of the 3D figure view', () => {
     expect(turf({ color: 'grassPro', mowPattern: 'boxCheck' }).cell[0]).toBeCloseTo(105 / 18)
   })
 
+  it('shows the colors and pattern of an own turf', () => {
+    const own = { pattern: 'diagonal' as const, light: '#806040', dark: '#402000', band: 5, angle: 30, soft: 0.4, contrast: 1, blades: 0.5, patches: 0.5, wear: 0 }
+    expect(turf({ turf: own })).toMatchObject({ stadium: true, kind: 5, light: '#806040', dark: '#402000' })
+    expect(turf({ turf: own }).geometry).toMatchObject({ band: 5, angles: { diagonal: 30 } })
+    expect(turf({ turf: { ...own, contrast: 0.5 } })).toMatchObject({ light: '#705030', dark: '#503010' })
+    expect(turf({ turf: { ...own, blades: 0 } }).stadium).toBe(false)
+    expect(turf({ turf: { ...own, pattern: 'across' } }).cell[0]).toBeCloseTo(5)
+    // Painted patterns are not shown here
+    expect(turf({ turf: { ...own, pattern: 'painted', paint: { columns: 2, rows: 2, cells: '0110' } } }).kind).toBe(3)
+    // The own choice of the view wins
+    expect(turf({ color: 'grassPro', turf: own }, big, 'stadium').light).toBe('#5b9236')
+  })
+
   it('takes the own choice of the view', () => {
     expect(turf({}, big, 'stadium')).toMatchObject({ stadium: true, kind: 0 })
     expect(turf({ color: 'darkGreenPlain' }, big, 'stadium')).toMatchObject({ stadium: true, kind: 0 })

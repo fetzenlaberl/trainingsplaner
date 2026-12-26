@@ -31,6 +31,7 @@ export function showcaseLook(pitch: PitchStyle, scenes: Scene[]): { pitch: Pitch
   if (!String(pitch.color).startsWith(SHOWCASE_GRASS)) {
     nextPitch.color = SHOWCASE_GRASS as PitchStyle['color']
     delete nextPitch.gradient
+    delete nextPitch.turf
   }
   return { pitch: nextPitch, scenes: scenes.map((scene) => ({ ...scene, items: scene.items.map(showcaseItem) })) }
 }

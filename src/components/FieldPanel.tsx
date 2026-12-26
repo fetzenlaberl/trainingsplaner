@@ -41,7 +41,9 @@ import { AreaInputs } from './EmptyFieldControls'
 import { GradientDialog } from './GradientDialog'
 import { LightingDialog } from './LightingDialog'
 import { MowingPicker } from './MowingPicker'
-import { swatchBackground } from './pitchSwatch'
+import { swatchBackground, turfBackground } from './pitchSwatch'
+import { TurfEditor } from './TurfEditor'
+import { useTurfEditor } from '../store/turfEditorStore'
 import { buttonClass } from './ui'
 import { TRAINER_ZONE_SETS, TRAINER_ZONE_SHAPES, trainerZones, type TrainerZoneShape } from '../model/extraTemplates/trainerZones'
 import { ColorSwatches } from './controls'
@@ -131,6 +133,12 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
   const insertPlacedCopies = useDrillStore((s) => s.insertPlacedCopies)
   const setPitchBackground = useDrillStore((s) => s.setPitchBackground)
   const close = () => useLayoutStore.getState().setFieldPanel(false)
+  // The turf editor needs the pitch next to it; the phone only shows own turfs.
+  const editingTurf = useTurfEditor((s) => s.open) && !fullWidth
+  const paintingTurf = useTurfEditor((s) => s.painting) && editingTurf && pitch.turf?.pattern === 'painted'
+  const setTurf = useDrillStore((s) => s.setTurf)
+  // Closing the panel also ends painting on the pitch.
+  useEffect(() => () => useTurfEditor.getState().setOpen(false), [])
   const [open, setOpenState] = useState(loadOpen)
   const [customOpen, setCustomOpen] = useState(false)
   const [gradientOpen, setGradientOpen] = useState(false)
@@ -186,7 +194,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
   }
   const setLabels = (change: Partial<GridLabelStyle>) =>
     setPitchLines({ gridLabelStyle: { ...labelStyle, ...change, ...(labelStyle.kind === 'none' && !change.kind ? { kind: usualKind } : {}) } })
-  const colorName = pitch.gradient ? 'Eigener Farbverlauf' : PITCH_COLORS[pitch.color].label
+  const colorName = pitch.turf ? 'Eigener Rasen' : pitch.gradient ? 'Eigener Farbverlauf' : PITCH_COLORS[pitch.color].label
 
   return (
     <aside
@@ -196,16 +204,30 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
       className={
         fullWidth
           ? 'flex h-[60%] shrink-0 flex-col rounded-t-2xl border-t border-slate-600 bg-slate-900 shadow-2xl'
-          : 'absolute inset-y-0 right-0 z-30 flex w-80 max-w-[90%] shrink-0 flex-col border-l border-slate-700 bg-slate-900 shadow-2xl lg:static lg:z-auto lg:w-96 lg:max-w-none lg:shadow-none'
+          : `absolute inset-y-0 right-0 z-30 flex w-80 max-w-[90%] shrink-0 flex-col border-l border-slate-700 bg-slate-900 shadow-2xl lg:static lg:z-auto lg:w-96 lg:max-w-none lg:shadow-none ${
+              // Painting needs the whole pitch: where the panel lies over it, only one button stays.
+              paintingTurf ? 'max-lg:inset-y-auto max-lg:top-2 max-lg:right-2 max-lg:w-auto max-lg:rounded-xl max-lg:border max-lg:p-2' : ''
+            }`
       }
     >
-      <div className="flex items-center justify-between border-b border-slate-700 px-3 py-2">
-        <h2 className="text-sm font-semibold text-white">Feld</h2>
+      {paintingTurf && (
+        <button type="button" className={`${buttonClass} justify-center bg-emerald-700 hover:bg-emerald-600 lg:hidden`} onClick={() => useTurfEditor.getState().setPainting(false)}>
+          ✓ Malen beenden
+        </button>
+      )}
+      <div className={`flex items-center justify-between border-b border-slate-700 px-3 py-2 ${paintingTurf ? 'max-lg:hidden' : ''}`}>
+        {editingTurf ? (
+          <button type="button" className={`${buttonClass} gap-1`} aria-label="Zurück zu den Feld-Einstellungen" onClick={() => useTurfEditor.getState().setOpen(false)}>
+            ‹ Feld
+          </button>
+        ) : null}
+        <h2 className="text-sm font-semibold text-white">{editingTurf ? 'Raseneditor' : 'Feld'}</h2>
         <button type="button" className={`${buttonClass} w-10 justify-center px-0`} aria-label="Feld-Fenster schließen" title="Schließen" onClick={close}>
           ✕
         </button>
       </div>
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+      {editingTurf && <TurfEditor hiddenWhilePainting={paintingTurf} onBack={() => useTurfEditor.getState().setOpen(false)} />}
+      <div ref={scrollRef} className={editingTurf ? 'hidden' : 'min-h-0 flex-1 overflow-y-auto'}>
         <Section title="Feldart" summary={FIELD_TYPE_LABELS[fieldType]} open={open.type} onToggle={() => toggle('type')}>
           <div className="grid grid-cols-2 gap-1">
             {FIELD_TYPES.map((type) => (
@@ -230,12 +252,36 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
         </Section>
 
         <Section title="Farbe und Belag" summary={colorName} open={open.look} onToggle={() => toggle('look')}>
-          <span className={label}>Mähmuster</span>
-          <MowingPicker pitch={pitch} orientation={pitch.orientation} onChange={setPitchLines} />
+          {pitch.turf ? (
+            <div className="flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-950/40 p-2">
+              <span className="block h-9 w-full rounded-md border-2 border-emerald-400" style={{ background: turfBackground(pitch.turf, pitch.orientation) }} />
+              <p className="text-xs text-slate-300">Diese Übung hat einen eigenen Rasen. Eine Farbe unten ersetzt ihn wieder.</p>
+              <div className="flex flex-wrap gap-1">
+                {!fullWidth && (
+                  <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} onClick={() => useTurfEditor.getState().setOpen(true)}>
+                    🌱 Rasen bearbeiten …
+                  </button>
+                )}
+                <button type="button" className={buttonClass} onClick={() => setTurf(undefined)}>
+                  Entfernen
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <span className={label}>Mähmuster</span>
+              <MowingPicker pitch={pitch} orientation={pitch.orientation} onChange={setPitchLines} />
+              {!fullWidth && (
+                <button type="button" className={`${buttonClass} self-start`} title="Eigene Farben, Bahnbreite, Übergänge, Abnutzung oder ein selbst gemaltes Muster" onClick={() => useTurfEditor.getState().setOpen(true)}>
+                  🌱 Raseneditor …
+                </button>
+              )}
+            </>
+          )}
           <span className={label}>Farbe</span>
           <div className="grid grid-cols-7 gap-1.5">
             {PITCH_COLOR_ORDER.map((c) => {
-              const active = !pitch.gradient && pitch.color === c
+              const active = !pitch.gradient && !pitch.turf && pitch.color === c
               return (
                 <button
                   key={c}
@@ -245,7 +291,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
                   aria-pressed={active}
                   onClick={() => setPitchColor(c)}
                   className={`aspect-square rounded-md border-2 ${active ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
-                  style={{ background: swatchBackground(c, pitch, pitch.orientation) }}
+                  style={{ background: swatchBackground(c, pitch.turf ? {} : pitch, pitch.orientation) }}
                 />
               )
             })}

@@ -277,6 +277,22 @@ describe('serializeDrill / parseDrill', () => {
     expect('mowPattern' in old.pitch).toBe(false)
   })
 
+  it('keeps an own turf and falls back to the usual design when it is broken', () => {
+    const turf = { pattern: 'painted', light: '#4f8f3a', dark: '#2f6a2b', band: 6, angle: 45, soft: 0.4, contrast: 1, blades: 0.5, patches: 0.5, wear: 0, paint: { columns: 3, rows: 2, cells: '010101' } }
+    const load = (value: unknown) =>
+      parseDrill(
+        tamper((d) => {
+          d.pitch.color = 'grassPro'
+          d.pitch.mowing = 'check'
+          d.pitch.turf = value
+        }),
+      ).pitch
+    expect(load(turf)).toMatchObject({ color: 'grassPro', mowing: 'check', turf })
+    const broken = load({ ...turf, paint: { columns: 3, rows: 2, cells: '01' } })
+    expect(broken).toMatchObject({ color: 'grassPro', mowing: 'check' })
+    expect('turf' in broken).toBe(false)
+  })
+
   it('leaves line settings out of older files', () => {
     const pitch = parseDrill(tamper(() => undefined)).pitch
     expect(pitch.lineWidth).toBeUndefined()

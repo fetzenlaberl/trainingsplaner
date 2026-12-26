@@ -2,7 +2,7 @@ import { DEFAULT_BOARD_TEXT_COLOR, MAX_SURROUND_TEXT, type PitchSurround } from 
 import { parseStadium } from '../field/stadium'
 import { parseArena } from '../field/arena'
 import { MAX_AREA, MIN_AREA } from '../field/dimensions'
-import { cleanFunctional, cleanTweaks, FUNNEL_DEFAULTS, marksAlpha, funnelLook, funnelSizes, hasMarks, MARKS_OPACITY, PRESS_COLORS, type PitchMarks, type PitchStyle } from '../field/pitchStyle'
+import { cleanFunctional, cleanTweaks, FUNNEL_DEFAULTS, marksAlpha, funnelLook, funnelSizes, hasMarks, MARKS_OPACITY, PRESS_COLORS, type PitchMarks, type PitchStyle, withTurf } from '../field/pitchStyle'
 import { emptyDrill } from '../model/serialize'
 import { withSection } from '../model/drillSections'
 import { applyDesign as applyDesignToDrill, setPlayerNames } from '../design/design'
@@ -10,7 +10,7 @@ import { createId, turnTailTip, recorded, type SetDrill, type GetDrill } from '.
 import type { DrillState } from './drillStore'
 
 /** Title, description, info and the look of the field (pitch style, background, orientation, design). */
-export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setSection' | 'replaceSections' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchSurround' | 'setPitchMarks' | 'setPitchLines' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote' | 'setStepTiming' | 'setFaceRun' | 'setAutoPose' | 'setTitleCard'> {
+export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'setTitle' | 'setDescription' | 'setSection' | 'replaceSections' | 'setCategory' | 'setInfo' | 'setArea' | 'setFieldType' | 'setPitchColor' | 'setGrid' | 'setFieldArea' | 'setCustomGrid' | 'addImage' | 'setPitchBackground' | 'setPitchSurround' | 'setPitchMarks' | 'setPitchLines' | 'setTurf' | 'applyDesign' | 'setOrientation' | 'setPitchNotesLive' | 'setHideFootnote' | 'setStepTiming' | 'setFaceRun' | 'setAutoPose' | 'setTitleCard'> {
   return {
   setTitle: (title) => set({ title }),
   setDescription: (description) => set({ description }),
@@ -24,10 +24,11 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
     set((s) => (s.fieldType === fieldType ? {} : { ...recorded(s), fieldType })),
   setPitchColor: (color) =>
     set((s) => {
-      if (s.pitch.color === color && !s.pitch.gradient) return {}
-      // Choosing a design ends an own color gradient.
+      if (s.pitch.color === color && !s.pitch.gradient && !s.pitch.turf) return {}
+      // Choosing a design ends an own color gradient or turf.
       const pitch = { ...s.pitch, color }
       delete pitch.gradient
+      delete pitch.turf
       return { ...recorded(s), pitch }
     }),
   setGrid: (grid) =>
@@ -128,9 +129,13 @@ export function pitchActions(set: SetDrill, get: GetDrill): Pick<DrillState, 'se
       else delete pitch.marks
       return { ...recorded(s), pitch }
     }),
+  setTurf: (turf, live = false) =>
+    set((s) => ({ ...(live ? {} : recorded(s)), pitch: withTurf(s.pitch, turf) })),
   setPitchLines: (change) =>
     set((s) => {
       const pitch = { ...s.pitch, ...change }
+      // An own color gradient or another mowing pattern ends an own turf.
+      if (change.gradient || 'mowing' in change || 'mowPattern' in change) delete pitch.turf
       // Default values are left out, so files stay as before.
       if (pitch.lineWidth === 'normal') delete pitch.lineWidth
       if (pitch.lineColor === undefined) delete pitch.lineColor

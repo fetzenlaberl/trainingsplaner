@@ -41,7 +41,9 @@ import { FieldQuickButtons } from './FieldQuickButtons'
 import { groundItems, UprightItems } from './UprightItems'
 import { StadiumUpright } from './StadiumUpright'
 import { GroundGl } from './GroundGl'
-import { hasDepth, isLightPitch } from '../field/pitchStyle'
+import { hasDepth, isLightPitch, paintCellAt, paintCells, paintStroke } from '../field/pitchStyle'
+import { useTurfEditor } from '../store/turfEditorStore'
+import { TurfPaintGrid } from './TurfPaintGrid'
 import { makeProjector } from '../perspective/upright'
 import { ZoomControls } from './ZoomControls'
 import { RulerOverlay } from './RulerOverlay'
@@ -130,6 +132,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
   const turn = useDrillStore((s) => cameraAt(s.scenes, s.camera, s.sceneIndex, time).turn)
   const ownDistance = useDrillStore((s) => cameraAt(s.scenes, s.camera, s.sceneIndex, time).distance)
   const tool = useToolStore((s) => s.tool)
+  const paintingTurf = useTurfEditor((s) => s.painting) && pitch.turf?.pattern === 'painted' && time === null
   const lineColor = useToolStore((s) => s.lineColor)
   const linePattern = useToolStore((s) => s.linePattern)
   const lineWeight = useToolStore((s) => s.lineWeight)
@@ -464,6 +467,55 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
     cleanupRef.current = cleanup
   }
 
+  /** Turf editor: a tap or stroke switches the cells of the own mowing pattern (one undo step). */
+  function startTurfPaint(e: KonvaEventObject<PointerEvent>) {
+    const first = clientToMeters(e.evt.clientX, e.evt.clientY)
+    const state = useDrillStore.getState()
+    const turf = state.pitch.turf
+    if (!first || !turf?.paint) return
+    const field = fieldSize(fieldType, pitch.area)
+    const cell = paintCellAt(turf.paint, field, first.x, first.y)
+    if (cell < 0) return
+    cleanupRef.current?.()
+    const before = state.snapshot()
+    const { mirror, setLive } = useTurfEditor.getState()
+    // The first cell decides: a stroke over dark cells makes them light, and the other way round.
+    const light = turf.paint.cells[cell] !== '1'
+    let paint = turf.paint
+    let last = first
+    const paintTo = (to: Point) => {
+      const next = paintCells(paint, paintStroke(paint, field, last, to), light, mirror)
+      last = to
+      if (next === paint) return
+      paint = next
+      useDrillStore.getState().setTurf({ ...turf, paint }, true)
+    }
+    const onMove = (ev: PointerEvent) => {
+      if (ev.pointerId !== e.evt.pointerId) return
+      // A second finger means pinch: stop painting.
+      if (touchCountRef.current > 1) return cleanup()
+      const events = typeof ev.getCoalescedEvents === 'function' ? ev.getCoalescedEvents() : []
+      for (const sample of events.length > 0 ? events : [ev]) {
+        const p = clientToMeters(sample.clientX, sample.clientY)
+        if (p) paintTo(p)
+      }
+    }
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', cleanup)
+      window.removeEventListener('pointercancel', cleanup)
+      cleanupRef.current = null
+      setLive(false)
+      useDrillStore.getState().pushHistory(before)
+    }
+    setLive(true)
+    paintTo(first)
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', cleanup)
+    window.addEventListener('pointercancel', cleanup)
+    cleanupRef.current = cleanup
+  }
+
   function handlePointerDown(e: KonvaEventObject<PointerEvent>) {
     if (touchCountRef.current > 1 || perspective !== null) return
     if (zoomAreaMode) {
@@ -475,6 +527,10 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
     if ((e.evt.pointerType === 'mouse' && e.evt.button === 1) || spaceKey.down) {
       spaceKey.usedForPan = spaceKey.down
       startPan(e)
+      return
+    }
+    if (paintingTurf) {
+      if (e.evt.pointerType !== 'mouse' || e.evt.button === 0) startTurfPaint(e)
       return
     }
     if (tool === 'select' || animating) {
@@ -623,7 +679,7 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
       // The pitch has its own quick menu instead of the browser menu.
       onContextMenu={(e) => e.preventDefault()}
       onPointerDown={perspective !== null ? startOrbit : undefined}
-      style={{ cursor: zoomAreaMode ? 'zoom-in' : drawing ? 'crosshair' : undefined }}
+      style={{ cursor: zoomAreaMode ? 'zoom-in' : drawing || paintingTurf ? 'crosshair' : undefined }}
     >
       {size.width > 0 && size.height > 0 && layout.scale > 0 && (
         <div
@@ -658,11 +714,12 @@ export function PitchStage({ dropTargetRef, showTrash = true }: PitchStageProps)
                 scale={layout.scale}
                 offsetX={layout.offsetX}
                 offsetY={layout.offsetY}
-                interactive={tool === 'select' && !locked && !zoomAreaMode}
+                interactive={tool === 'select' && !locked && !zoomAreaMode && !paintingTurf}
                 images={images}
                 ghosts={ghosts}
                 trails={trails}
               >
+                {paintingTurf && pitch.turf?.paint && <TurfPaintGrid paint={pitch.turf.paint} size={fieldSize(fieldType, pitch.area)} scale={layout.scale} />}
                 {tool === 'area' && <AreaDraft scale={layout.scale} hover={areaHover} />}
                 {tool === 'lasso' && <LassoDraft scale={layout.scale} hover={areaHover} stroke={lassoStroke} />}
                 {draft && tool !== 'select' && tool !== 'area' && tool !== 'lasso' && (

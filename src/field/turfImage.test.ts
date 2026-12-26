@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PITCH } from './dimensions'
-import { DEFAULT_PITCH_STYLE, MOW_PATTERNS, patternGeometry, PITCH_COLOR_ORDER, resolveMowing, type PitchStyle } from './pitchStyle'
-import { renderTurf, turfLook, turfPicture, turfResolution, type TurfLook } from './turfImage'
+import { DEFAULT_PITCH_STYLE, MOW_PATTERNS, paintFrom, patternGeometry, PITCH_COLOR_ORDER, resolveMowing, turfFromPitch, type OwnTurf, type PitchStyle } from './pitchStyle'
+import { isLightAt, renderTurf, turfLook, turfPicture, turfResolution, type TurfLook } from './turfImage'
 
 const big: { length: number; width: number } = { length: PITCH.length, width: PITCH.width }
 const look = (style: Partial<PitchStyle>, size = big) => turfLook({ ...DEFAULT_PITCH_STYLE, ...style }, size)
@@ -136,6 +136,52 @@ describe('turf picture', () => {
       }
       expect(light - dark).toBeGreaterThan(8)
     }
+  })
+
+  it('draws the own turf like the design it was started from', () => {
+    for (const style of [{ color: 'grassPro' }, { color: 'grassProAlong' }, { color: 'grassProCheck' }, { color: 'grassPro', mowPattern: 'boxCheck' }] as Partial<PitchStyle>[]) {
+      const design = look(style)!
+      const own = look({ ...style, turf: turfFromPitch({ ...DEFAULT_PITCH_STYLE, ...style }) })!
+      expect(own.kind).toBe(design.kind)
+      if (design.kind !== 'along') expect(own.columns).toEqual(design.columns)
+      if (design.kind === 'along' || design.kind === 'check') expect(own.rows).toEqual(design.rows)
+      expect(own.tones.map((t) => t.map(Math.round))).toEqual(design.tones.map((t) => t.map(Math.round)))
+      expect(own.grass).toEqual(design.grass)
+    }
+  })
+
+  const plain: OwnTurf = { pattern: 'painted', light: '#ffffff', dark: '#000000', band: 6, angle: 45, soft: 0.5, contrast: 1, blades: 0, patches: 0, wear: 0, paint: paintFrom(21, 17, (u, v) => u > 0.5 && v > 0.5) }
+
+  it('draws painted cells with soft edges, on beyond the field', () => {
+    const l = look({ turf: plain })!
+    expect(l.grass).toBeNull()
+    const [dark, light, corner] = greenAt(l, [[20, 20], [80, 60], [104.5, 67.5]])
+    expect([dark, light, corner]).toEqual([0, 255, 255])
+    // Edge between column 10 and 11 of 5 m cells
+    const [before, on, after] = greenAt(l, [[54.75, 60], [55, 60], [55.25, 60]])
+    expect(before).toBeLessThan(on)
+    expect(on).toBeLessThan(after)
+    expect(Math.abs(on - 128)).toBeLessThan(40)
+  })
+
+  it('wears the turf at the goals and leaves the wings alone', () => {
+    const meadow = look({ turf: { ...plain, pattern: 'none', paint: undefined, light: '#2f6a2b', dark: '#2f6a2b', wear: 1 } })!
+    const pixels = renderTurf(meadow, { x: 0, y: 0, width: 105, height: 68 }, 105, 68)
+    const red = (x: number, y: number) => {
+      let sum = 0
+      for (let dx = 0; dx < 3; dx++) for (let dy = 0; dy < 3; dy++) sum += pixels[((y + dy) * 105 + x + dx) * 4]
+      return sum / 9
+    }
+    expect(red(1, 33)).toBeGreaterThan(red(30, 15) + 25)
+    expect(red(101, 33)).toBeGreaterThan(red(75, 50) + 25)
+  })
+
+  it('starts painting from the pattern on the pitch', () => {
+    const stripes = isLightAt(look({ color: 'grassPro' })!, big)
+    expect([stripes(0.02, 0.5), stripes(0.08, 0.5), stripes(0.02, 0.9)]).toEqual([true, false, true])
+    const check = isLightAt(look({ color: 'grassPro', mowing: 'check' })!, big)
+    const cell = (c: number, r: number) => check((c + 0.5) / 9, (r + 0.5) / 7)
+    expect([cell(0, 0), cell(1, 0), cell(0, 1), cell(1, 1)]).toEqual([true, false, false, true])
   })
 
   it('always gives the same turf, also beyond the lines', () => {

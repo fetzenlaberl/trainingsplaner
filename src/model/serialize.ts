@@ -17,6 +17,7 @@ import {
   type CustomGrid,
   LIGHTING_OPTIONS,
   isMowPattern,
+  parseTurf,
   MOWING_OPTIONS,
   type Lighting,
   type GridLabelStyle,
@@ -183,7 +184,8 @@ export const FILE_FORMAT = 'trainingsplaner-drill'
 // Version 83: pace of a scene (`pace` jog/run/sprint, "Echtes Tempo"); missing = fixed length as before.
 // Version 84: standing realistic players show what they do while playing (`autoPose`).
 // Version 85: special mowing patterns (`pitch.mowPattern`); `mowing` holds the closest usual pattern for older versions.
-export const FILE_VERSION = 85
+// Version 86: own turf of the turf editor (`pitch.turf`); color and mowing hold the closest usual design for older versions.
+export const FILE_VERSION = 86
 const FIGURE_POSES: FigurePose[] = [
   'stand', 'front', 'run', 'sprint', 'pass', 'shoot', 'keeper', 'demand',
   'dribble', 'header', 'tackle', 'throwIn', 'keeperDive', 'keeperCatch', 'keeperThrow',
@@ -541,6 +543,8 @@ export function parsePitchStyle(value: unknown): PitchStyle {
     ...(typeof value.mowing === 'string' ? { mowing: value.mowing as Mowing } : {}),
     // Version 85; unknown patterns of later versions fall back to `mowing`.
     ...(isMowPattern(value.mowPattern) ? { mowPattern: value.mowPattern } : {}),
+    // Version 86; a broken turf falls back to the usual design.
+    ...(parseTurf(value.turf) ? { turf: parseTurf(value.turf) } : {}),
     ...(typeof value.lighting === 'string' ? { lighting: value.lighting as Lighting } : {}),
     ...(value.lightSource && value.lightSource !== 'center' ? { lightSource: value.lightSource as LightSource } : {}),
     ...(value.lightKind === 'vignette' ? { lightKind: 'vignette' as const } : {}),

@@ -96,6 +96,9 @@ export interface GroundUniforms {
   uMid: { value: THREE.Vector2 }
   uBand: { value: number }
   uRing: { value: THREE.Vector4 }
+  /** Width of the plain rings; cosine and sine of the diagonal and the diamond direction */
+  uCircle: { value: number }
+  uDir: { value: THREE.Vector4 }
   uBox: { value: THREE.Vector4 }
 }
 
@@ -107,7 +110,7 @@ export function groundMaterial(U: GroundUniforms) {
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvW=(modelMatrix*vec4(transformed,1.)).xyz;')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform sampler2D uG,uN;uniform vec3 uA,uB;uniform vec4 uRect;uniform float uStripe,uAngle,uStad,uKind;uniform vec2 uCell,uMid;uniform float uBand;uniform vec4 uRing,uBox;vec2 gLean;
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW;uniform sampler2D uG,uN;uniform vec3 uA,uB;uniform vec4 uRect;uniform float uStripe,uAngle,uStad,uKind;uniform vec2 uCell,uMid;uniform float uBand,uCircle;uniform vec4 uRing,uBox,uDir;vec2 gLean;
 float mow(float t,float w){float k=abs(fract(t*.5)-.5)*2.;return smoothstep(.5-w,.5+w,k)*2.-1.;}
 ${NOISE}\nvec3 gN;`)
       .replace('#include <color_fragment>', `vec2 p=vW.xz;float d=length(vViewPosition);
@@ -127,9 +130,9 @@ ${NOISE}\nvec3 gN;`)
   float t=uKind<.5?sx:uKind<1.5?sz:uKind<2.5?(sx+sz)*.5:0.;
   if(uKind>4.5){
    vec2 m=p-uMid;float r=length(m);vec2 tang=vec2(-m.y,m.x)/max(r,.01);
-   if(uKind<5.5){sx=mow(dot(m,vec2(.7071))/uBand,px/uBand+.03);t=sx;gLean=vec2(-.7071,.7071)*sx;}
-   else if(uKind<6.5){sx=mow(dot(m,vec2(.5736,.8192))/uBand,px/uBand+.03);sz=mow(dot(m,vec2(.5736,-.8192))/uBand,px/uBand+.03);t=(sx+sz)*.5;gLean=vec2(-.8192,.5736)*sx*.5+vec2(.8192,.5736)*sz*.5;}
-   else if(uKind<7.5){sx=mow(r/uRing.x-.5,px/uRing.x+.03);t=sx;gLean=tang*sx;}
+   if(uKind<5.5){sx=mow(dot(m,uDir.xy)/uBand,px/uBand+.03);t=sx;gLean=vec2(-uDir.y,uDir.x)*sx;}
+   else if(uKind<6.5){sx=mow(dot(m,uDir.zw)/uBand,px/uBand+.03);sz=mow(dot(m,vec2(uDir.z,-uDir.w))/uBand,px/uBand+.03);t=(sx+sz)*.5;gLean=vec2(-uDir.w,uDir.z)*sx*.5+uDir.wz*sz*.5;}
+   else if(uKind<7.5){sx=mow(r/uCircle-.5,px/uCircle+.03);t=sx;gLean=tang*sx;}
    else if(uKind<8.5){
     t=(sx+sz)*.5;gLean=vec2(sz,sx)*.5;
     if(r<uRing.w){float q=r<uRing.y?r/uRing.x:2.+(r-uRing.y)/(uRing.z-uRing.y);sx=q>3.5?-1.:mow(q-.5,px/uRing.x+.03);t=sx*.8;gLean=tang*sx*.8;}

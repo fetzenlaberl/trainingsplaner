@@ -10,6 +10,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26f',
+    title: 'Raseneditor',
+    items: [
+      '🌱 Feld → „Farbe und Belag“ → „Raseneditor …“: Stell deinen eigenen Rasen ein – Farben, Bahnbreite, Winkel, weiche Übergänge, Flecken und Abnutzung. Das Feld daneben zeigt alles sofort.',
+      '✏️ „Selbst malen“: Kästchen auf dem Feld antippen oder darüberziehen, mit Maus, Finger oder Stift.',
+      '❄ Fertige Vorlagen: Winterreif, Dorfplatz und Kunstrasen.',
+      '⚠ Bitte die App auf allen deinen Geräten aktualisieren: Ältere Versionen zeigen statt deines Rasens den ähnlichsten fertigen.',
+    ],
+  },
+  {
     id: '2026-12-26e',
     title: 'Neue Mähmuster',
     items: [

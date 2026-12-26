@@ -83,6 +83,12 @@ describe('design templates', () => {
     const plain = { ...BUILT_IN_DESIGNS[2], pitch: { ...BUILT_IN_DESIGNS[2].pitch, mowing: 'none' as const } }
     expect(designFromData(plain)?.pitch.mowing).toBe('none')
     expect(applyDesign(fieldVariantDrill('standard'), plain).pitch).toMatchObject({ color: 'black', mowing: 'none' })
+    // An own turf goes along with a design as well.
+    const turf = { pattern: 'none' as const, light: '#4f8f3a', dark: '#2f6a2b', band: 6, angle: 45, soft: 0.4, contrast: 1, blades: 0.5, patches: 0.5, wear: 0 }
+    const meadow = { ...plain, pitch: { ...plain.pitch, turf } }
+    expect(designFromData(meadow)?.pitch.turf).toEqual(turf)
+    expect(applyDesign(fieldVariantDrill('standard'), meadow).pitch.turf).toEqual(turf)
+    expect('turf' in applyDesign(applyDesign(fieldVariantDrill('standard'), meadow), plain).pitch).toBe(false)
     // Special patterns belong to the design too; a design without one takes it away.
     const circles = { ...plain, pitch: { ...plain.pitch, mowing: 'across' as const, mowPattern: 'circles' as const } }
     expect(designFromData(circles)?.pitch.mowPattern).toBe('circles')

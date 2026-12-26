@@ -10,7 +10,7 @@ import type { FieldArea, FieldType } from '../field/dimensions'
 import type { Orientation } from '../field/orientation'
 import type { PitchSurround } from '../field/surround'
 import type { LinePattern, LineWeight } from '../lines/styles'
-import type { CustomGrid, GridType, PitchColor, PitchMarks, PitchStyle } from '../field/pitchStyle'
+import type { CustomGrid, GridType, OwnTurf, PitchColor, PitchMarks, PitchStyle } from '../field/pitchStyle'
 import type { NewItem } from '../items/palette'
 import type { ZoneTemplate } from '../items/zones'
 import type { DrillInfo } from '../model/drillInfo'
@@ -146,6 +146,8 @@ export interface DrillState extends DrillContent {
       Pick<PitchStyle, 'lineWidth' | 'lineColor' | 'roundedCorners' | 'retreatLines' | 'showNotes' | 'mowing' | 'mowPattern' | 'lighting' | 'lightSource' | 'lightKind' | 'gradient' | 'gridLabelStyle'>
     >,
   ) => void
+  /** Own turf from the turf editor (undefined = back to the usual design); live = without an undo step (see pushHistory) */
+  setTurf: (turf: OwnTurf | undefined, live?: boolean) => void
   setOrientation: (orientation: Orientation) => void
   /** Puts a design's look onto the whole drill (all scenes, one undo step). */
   /** Changes name tags (by player id) and puts a design onto the drill (one undo step). */

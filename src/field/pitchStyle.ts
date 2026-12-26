@@ -2,11 +2,13 @@ import type { PitchSurround } from './surround'
 import type { FieldArea } from './dimensions'
 import type { Orientation } from './orientation'
 import type { MowPattern } from './mowPatterns'
+import type { OwnTurf } from './ownTurf'
 
 export * from './pitchColors'
 export * from './pitchGrid'
 export * from './pitchMarks'
 export * from './mowPatterns'
+export * from './ownTurf'
 
 export type PitchColor =
   | 'grass'
@@ -312,6 +314,8 @@ export interface PitchStyle {
   mowing?: Mowing
   /** Special mowing pattern, goes before `mowing` (which then holds the closest usual one for older versions) */
   mowPattern?: MowPattern
+  /** Own turf from the turf editor, goes before color, mowing and gradient (these then hold the closest usual design) */
+  turf?: OwnTurf
   lighting?: Lighting
   /** Where the light comes from (missing = centre) */
   lightSource?: LightSource

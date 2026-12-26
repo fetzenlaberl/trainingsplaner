@@ -36,6 +36,7 @@ import {
   stripeColor,
   type PitchStyle,
 } from '../field/pitchStyle'
+import { useTurfEditor } from '../store/turfEditorStore'
 import { ViewRotationContext } from './viewRotationContext'
 
 /** Zone numbers in the corner of their cell (meters) */
@@ -107,9 +108,10 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
   const portrait = upright !== 0
   const labelSize = 3.2
   const size = fieldSize(fieldType, pitch.area)
-  // Stadium turf and every check pattern come as a drawn picture with soft edges.
-  const turf = turfPicture(pitch, size, viewport, scale)
-  const texture = colors.texture ? surfaceTexture(colors.texture) : null
+  // Stadium turf, own turfs and all but the plain stripes come as a drawn picture with soft edges.
+  const turf = turfPicture(pitch, size, viewport, scale, useTurfEditor((s) => s.live))
+  const surface = pitch.turf ? (pitch.turf.blades > 0 ? 'grassPro' : null) : colors.texture
+  const texture = surface ? surfaceTexture(surface) : null
   const { markings, goals } = fieldLayout(fieldType)
   const boards = getFieldBoards(fieldType)
   // Retreat lines belong to the big pitch (the small fields are too short for them).
@@ -144,6 +146,7 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
         <Rect
           {...viewport}
           // Konva accepts any canvas image source here; its type only names HTMLImageElement.
+          opacity={pitch.turf ? Math.min(1, pitch.turf.blades * 2) : 1}
           fillPatternImage={texture.image as unknown as HTMLImageElement}
           fillPatternRepeat="repeat"
           fillPatternScaleX={texture.meters / texture.px}

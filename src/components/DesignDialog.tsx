@@ -28,7 +28,7 @@ import { clampItemSize, MAX_ITEM_SIZE, MIN_ITEM_SIZE } from '../items/palette'
 import { LINE_PATTERN_LABELS, LINE_PATTERNS, LINE_WEIGHT_LABELS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
 import type { Drill, PlayerShape, SymbolStyle } from '../model/types'
 import { MowingPicker } from './MowingPicker'
-import { swatchBackground } from './pitchSwatch'
+import { swatchBackground, turfBackground } from './pitchSwatch'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
 const LINE_TYPE_LABELS: Record<DesignLineType, string> = {
@@ -254,12 +254,12 @@ export function DesignPreview({ design }: { design: Design }) {
   const pass = design.lines.pass
   return (
     <svg viewBox="0 0 64 40" className="h-10 w-16 shrink-0 rounded" aria-hidden>
-      <rect width="64" height="40" fill={design.pitch.gradient?.from ?? scheme.base} />
+      <rect width="64" height="40" fill={design.pitch.turf?.dark ?? design.pitch.gradient?.from ?? scheme.base} />
       {!design.pitch.gradient &&
         design.pitch.mowing !== 'none' &&
         scheme.stripe &&
         scheme.stripe !== scheme.base &&
-        [0, 16, 32, 48].map((x) => <rect key={x} x={x} width="8" height="40" fill={scheme.stripe ?? undefined} />)}
+        [0, 16, 32, 48].map((x) => <rect key={x} x={x} width="8" height="40" fill={design.pitch.turf?.light ?? scheme.stripe ?? undefined} />)}
       <rect x="3" y="3" width="58" height="34" rx={design.pitch.roundedCorners ? 3 : 0} fill="none" stroke={marking} strokeWidth="1" />
       <line x1="32" y1="3" x2="32" y2="37" stroke={marking} strokeWidth="1" />
       <line x1="14" y1="28" x2="44" y2="12" stroke={pass.color} strokeWidth="1.2" strokeDasharray={pass.pattern === 'solid' ? undefined : '3 2'} />
@@ -493,7 +493,7 @@ function DesignEditor({ design, onChange }: { design: Design; onChange: (update:
               className={selectClass}
               disabled={ro}
               value={pitch.color}
-              onChange={(e) => onChange((d) => ({ ...d, pitch: { ...d.pitch, color: e.target.value as PitchColor, gradient: undefined } }))}
+              onChange={(e) => onChange((d) => ({ ...d, pitch: { ...d.pitch, color: e.target.value as PitchColor, gradient: undefined, turf: undefined } }))}
             >
               {PITCH_COLOR_ORDER.map((c) => (
                 <option key={c} value={c}>
@@ -504,7 +504,7 @@ function DesignEditor({ design, onChange }: { design: Design; onChange: (update:
           </Row>
           <div className="grid grid-cols-8 gap-1" role="group" aria-label="Farbpalette des Spielfelds">
             {PITCH_COLOR_ORDER.map((c) => {
-              const active = !pitch.gradient && pitch.color === c
+              const active = !pitch.gradient && !pitch.turf && pitch.color === c
               return (
                 <button
                   key={c}
@@ -513,7 +513,7 @@ function DesignEditor({ design, onChange }: { design: Design; onChange: (update:
                   title={PITCH_COLORS[c].label}
                   aria-label={`Feldfarbe: ${PITCH_COLORS[c].label}`}
                   aria-pressed={active}
-                  onClick={() => onChange((d) => ({ ...d, pitch: { ...d.pitch, color: c, gradient: undefined } }))}
+                  onClick={() => onChange((d) => ({ ...d, pitch: { ...d.pitch, color: c, gradient: undefined, turf: undefined } }))}
                   className={`aspect-square rounded border-2 disabled:cursor-not-allowed ${active ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
                   style={{ background: swatchBackground(c, pitch, 'landscape') }}
                 />
@@ -531,6 +531,7 @@ function DesignEditor({ design, onChange }: { design: Design; onChange: (update:
                   ...d,
                   pitch: {
                     ...d.pitch,
+                    turf: undefined,
                     gradient: e.target.checked ? { from: PITCH_COLORS[d.pitch.color].base, to: PITCH_COLORS[d.pitch.color].base, direction: 'leftRight' } : undefined,
                   },
                 }))
@@ -545,9 +546,15 @@ function DesignEditor({ design, onChange }: { design: Design; onChange: (update:
               />
             )}
           </Row>
+          {pitch.turf && (
+            <div className="flex flex-col gap-1 text-sm text-slate-300">
+              Eigener Rasen (aus dem Raseneditor; Farbe oder Muster ersetzt ihn)
+              <span className="block h-9 w-full rounded-md border-2 border-emerald-400" style={{ background: turfBackground(pitch.turf, 'landscape') }} />
+            </div>
+          )}
           <div className="flex flex-col gap-1 text-sm text-slate-300">
             Mähmuster
-            <MowingPicker pitch={pitch} orientation="landscape" disabled={ro} onChange={(choice) => onChange((d) => ({ ...d, pitch: { ...d.pitch, ...choice } }))} />
+            <MowingPicker pitch={pitch} orientation="landscape" disabled={ro} onChange={(choice) => onChange((d) => ({ ...d, pitch: { ...d.pitch, ...choice, turf: undefined } }))} />
           </div>
           <Row label="Linienfarbe">
             <select
