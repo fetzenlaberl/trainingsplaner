@@ -10,6 +10,11 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26i',
+    title: 'Design-Fenster aufgeräumt',
+    items: ['🎨 Im Fenster „Design“ überlappen sich die Spalten nicht mehr: „Spielfeld“ und „Teams und Material“ sowie „Spieler“ und „Trikots“ stehen wieder sauber nebeneinander.'],
+  },
+  {
     id: '2026-12-26h',
     title: 'Meine Rasen',
     items: [

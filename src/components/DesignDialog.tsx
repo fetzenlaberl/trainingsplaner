@@ -385,7 +385,7 @@ function KitPart({
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <fieldset className="flex flex-col gap-2 rounded-lg border border-slate-700 p-3">
+    <fieldset className="flex min-w-0 flex-col gap-2 rounded-lg border border-slate-700 p-3">
       <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-slate-400">{title}</legend>
       {children}
     </fieldset>
