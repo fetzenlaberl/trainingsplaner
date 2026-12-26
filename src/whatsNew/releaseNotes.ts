@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26j',
+    title: 'Zwei Zeiträume vergleichen',
+    items: [
+      '⚖ Mannschaft → „Auswertung“ → „Vergleichen“ stellt zwei Zeiträume nebeneinander: Herbst und Frühjahr, die zwei Teile des Herbstes oder frei gewählt.',
+      '▲▼ Du siehst, was sich bei Punkten, Toren und Trainingsbeteiligung verändert hat, und je Spieler bei Training, Spielzeit und Noten. Ein Tipp auf den Spaltenkopf sortiert nach der größten Veränderung.',
+    ],
+  },
+  {
     id: '2026-12-26i',
     title: 'Design-Fenster aufgeräumt',
     items: ['🎨 Im Fenster „Design“ überlappen sich die Spalten nicht mehr: „Spielfeld“ und „Teams und Material“ sowie „Spieler“ und „Trikots“ stehen wieder sauber nebeneinander.'],

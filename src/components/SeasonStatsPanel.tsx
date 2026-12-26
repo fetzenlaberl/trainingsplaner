@@ -30,6 +30,7 @@ import { downloadBlob } from '../export/download'
 import { fileNameFromTitle } from '../model/serialize'
 import { buttonClass, inputClass } from './ui'
 import { TagSeasonSection } from './tagging/TagSeason'
+import { SeasonComparePanel } from './SeasonComparePanel'
 import { MarkGridSection } from './MarkGridSection'
 import { tagSeasonComparison, tagSeasonCsvLines, tagSeasonRows } from '../teams/tagSeason'
 import { useCloudRevision } from '../cloud/cloudSync'
@@ -52,6 +53,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
   const cloudRevision = useCloudRevision()
   const [preset, setPreset] = useState<RangePreset>('season')
   const [custom, setCustom] = useState<DateRange>(() => presetRange('season', todayText()))
+  const [comparing, setComparing] = useState(false)
   const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: 'number', descending: false })
 
   useEffect(() => {
@@ -76,6 +78,19 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
   }, [team.id, cloudRevision])
 
   if (!data) return <p className="text-sm text-slate-400">Wird geladen …</p>
+
+  if (comparing)
+    return (
+      <div className="mx-auto flex max-w-5xl flex-col gap-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-white">⚖ Zwei Zeiträume vergleichen</h2>
+          <button type="button" className={buttonClass} onClick={() => setComparing(false)}>
+            ‹ Zurück
+          </button>
+        </div>
+        <SeasonComparePanel team={team} matches={data.matches} attendance={data.attendance} today={todayText()} />
+      </div>
+    )
 
   const range = preset === 'custom' ? custom : presetRange(preset, todayText())
   const matches = data.matches.filter((m) => inRange(m.date, range))
@@ -133,6 +148,9 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
         )}
         <span className="pb-2 text-sm text-slate-400">{rangeText(range)}</span>
         <span className="flex-1" />
+        <button type="button" className={buttonClass} onClick={() => setComparing(true)} title="Zwei Zeiträume nebeneinander, z. B. Herbst und Frühjahr">
+          ⚖ Vergleichen
+        </button>
         <button type="button" className={buttonClass} onClick={handlePdf}>
           PDF
         </button>
