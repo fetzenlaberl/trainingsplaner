@@ -6,7 +6,7 @@ import { diceRoundFrom, diceRulesFrom, type DiceRules } from './dice'
 import { diceStatsFrom } from './eveningStats'
 import { schockOnlineFrom, type SchockOnline } from './online'
 import { DEFAULT_PENALTIES, SchockError, type Penalties } from './rules'
-import { type CashEntry, type Evening, type Fund, eveningTable } from './evening'
+import { type CashEntry, type Evening, type Fund, createEvening, eveningTable } from './evening'
 
 export type MovementKind = 'deposit' | 'withdrawal' | 'transfer'
 
@@ -110,6 +110,18 @@ export function closeEvening(d: SchockData, now: number): SchockData {
     past: played ? [{ id: e.id, date: e.date, rows: eveningTable(e).map((r) => ({ name: r.name, rounds: r.rounds, halves: r.halves, games: r.games, shocks: r.shocks })) }, ...d.past].slice(0, 200) : d.past,
     updatedAt: now,
   }
+}
+
+/**
+ * Starts the game over. The running evening is closed first (cash and results stay, as with
+ * "Abend beenden"), then a fresh one begins with `names` (seating order) and the same penalties.
+ */
+export function restartEvening(d: SchockData, names: string[], newId: (p: string) => string, now: number): SchockData {
+  const e = d.evening
+  if (e?.online) throw new SchockError('Erst den Online-Tisch schließen, dann neu starten.')
+  const fresh = createEvening(newId('sa'), names, 0, newId, now, d.penalties)
+  const closed = closeEvening(d, now)
+  return { ...closed, evening: fresh, updatedAt: now }
 }
 
 export interface AllTimeRow {

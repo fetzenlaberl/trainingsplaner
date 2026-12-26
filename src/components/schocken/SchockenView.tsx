@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createId } from '../../teams/match'
 import { balance } from '../../schocken/bank'
 import { DEFAULT_DICE_RULES } from '../../schocken/dice'
+import { SchockenRestart } from './SchockenRestart'
 import { createEvening } from '../../schocken/evening'
 import { euro } from '../../schocken/rules'
 import { unlockSound } from '../../hooks/beep'
@@ -75,6 +76,7 @@ export function SchockenView() {
             >
               {comfort.sound ? '🔔' : '🔕'} Ton
             </button>
+            <SchockenRestart data={data} onChange={update} />
             {onlineConfig() && (
               <button type="button" className={buttonClass} onClick={() => openSchockTable()}>
                 🔑 Mitspielen
