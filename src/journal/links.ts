@@ -69,3 +69,20 @@ export function linksToText(entries: JournalEntry[]): string {
   }
   return `${lines.join('\n')}\n`
 }
+
+/** Address for comparing: lower case host, no "www.", no trailing slash or #fragment. */
+export function normalizeLinkUrl(url: string): string {
+  try {
+    const u = new URL(url)
+    u.hash = ''
+    return `${u.protocol}//${u.host.replace(/^www\./i, '').toLowerCase()}${u.pathname.replace(/\/+$/, '')}${u.search}`
+  } catch {
+    return url.trim().toLowerCase()
+  }
+}
+
+/** Active link with the same address (other than `exceptId`), or null. */
+export function findDuplicateLink(entries: JournalEntry[], url: string, exceptId?: string): JournalEntry | null {
+  const key = normalizeLinkUrl(url)
+  return entries.find((e) => !!e.url && e.deletedAt === null && e.id !== exceptId && normalizeLinkUrl(e.url) === key) ?? null
+}

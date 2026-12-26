@@ -5,6 +5,7 @@ import { createJournalEntry, dateTimeText, editJournalEntry, safeWebUrl, type Jo
 import { deleteJournalEntry, listJournal, putJournalEntry } from '../journal/journalDb'
 import {
   filterLinks,
+  findDuplicateLink,
   linkCategory,
   linkHost,
   linksToText,
@@ -120,6 +121,7 @@ export function JournalLinks() {
           key={editing}
           entry={editingEntry}
           categories={usedCategories(entries)}
+          allLinks={entries}
           onCancel={() => setEditing(null)}
           onSave={async (entry) => {
             await store(entry)
@@ -213,11 +215,13 @@ export function JournalLinks() {
 function LinkForm({
   entry,
   categories,
+  allLinks,
   onSave,
   onCancel,
 }: {
   entry: JournalEntry | null
   categories: string[]
+  allLinks: JournalEntry[]
   onSave: (entry: JournalEntry) => Promise<void>
   onCancel: () => void
 }) {
@@ -226,6 +230,8 @@ function LinkForm({
   const [cat, setCat] = useState(entry?.tags[0] ?? '')
   const [note, setNote] = useState(entry?.text ?? '')
   const [error, setError] = useState<string | null>(null)
+  /** Address already in the list: asked once, the second save goes through. */
+  const [dupOf, setDupOf] = useState<string | null>(null)
   const urlRef = useRef<HTMLInputElement>(null)
   useEffect(() => urlRef.current?.focus(), [])
 
@@ -233,6 +239,12 @@ function LinkForm({
     const safe = safeWebUrl(url)
     if (!safe) {
       setError('Das ist keine gültige Web-Adresse (z. B. www.fussball.at).')
+      return
+    }
+    const dup = findDuplicateLink(allLinks, safe, entry?.id)
+    if (dup && dupOf !== safe) {
+      setDupOf(safe)
+      setError(`Diese Adresse gibt es schon: „${linkTitle(dup)}“. Nochmal auf „Trotzdem speichern“ tippen, wenn du sie doppelt haben willst.`)
       return
     }
     const tags = cat.trim() ? [cat.trim().slice(0, MAX_CATEGORY_LENGTH)] : []
@@ -262,6 +274,7 @@ function LinkForm({
         onChange={(e) => {
           setUrl(e.target.value)
           setError(null)
+          setDupOf(null)
         }}
       />
       <input className={inputClass} placeholder="Name (leer = Adresse)" aria-label="Name" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -283,7 +296,7 @@ function LinkForm({
       {error && <p className="text-sm text-red-300">{error}</p>}
       <div className="flex gap-1.5">
         <button type="submit" className={`${buttonClass} bg-emerald-700 text-white hover:bg-emerald-600`}>
-          Speichern
+          {dupOf ? 'Trotzdem speichern' : 'Speichern'}
         </button>
         <button type="button" className={buttonClass} onClick={onCancel}>
           Abbrechen
