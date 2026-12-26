@@ -92,6 +92,7 @@ export function searchAll(data: SearchData, query: string): SearchHit[] {
     )
   }
   for (const j of data.journal) {
+    if (j.url) continue // link list entries are not notes
     if (j.deletedAt) continue
     const text = plainText(j.text)
     const title = j.title.trim() || text.split('\n')[0] || 'Eintrag'
