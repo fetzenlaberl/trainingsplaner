@@ -9,6 +9,8 @@ export interface JournalEntry {
   text: string
   /** Chosen tags (see JOURNAL_TAGS) */
   tags: string[]
+  /** Web address: set only for entries of the link list ("Links" tab); notes have none. */
+  url?: string
   createdAt: number
   updatedAt: number
   /** Time it was moved to the trash, or null */
@@ -30,8 +32,9 @@ function createJournalId(): string {
   return `journal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}-${idCounter}`
 }
 
-export function createJournalEntry(now: number, values: Partial<Pick<JournalEntry, 'title' | 'text' | 'tags'>> = {}): JournalEntry {
+export function createJournalEntry(now: number, values: Partial<Pick<JournalEntry, 'title' | 'text' | 'tags' | 'url'>> = {}): JournalEntry {
   return {
+    ...(values.url ? { url: values.url } : {}),
     id: createJournalId(),
     title: (values.title ?? '').slice(0, MAX_JOURNAL_TITLE),
     text: (values.text ?? '').slice(0, MAX_JOURNAL_TEXT),
@@ -45,11 +48,12 @@ export function createJournalEntry(now: number, values: Partial<Pick<JournalEntr
 /** Changes title, text or tags and marks the entry as changed. */
 export function editJournalEntry(
   entry: JournalEntry,
-  change: Partial<Pick<JournalEntry, 'title' | 'text' | 'tags'>>,
+  change: Partial<Pick<JournalEntry, 'title' | 'text' | 'tags' | 'url'>>,
   now: number,
 ): JournalEntry {
   return {
     ...entry,
+    ...(change.url !== undefined ? { url: change.url } : {}),
     ...(change.title !== undefined ? { title: change.title.slice(0, MAX_JOURNAL_TITLE) } : {}),
     ...(change.text !== undefined ? { text: change.text.slice(0, MAX_JOURNAL_TEXT) } : {}),
     ...(change.tags !== undefined ? { tags: change.tags } : {}),
@@ -101,6 +105,27 @@ export function journalTrash(entries: JournalEntry[]): { trash: JournalEntry[]; 
   return { trash: all.slice(0, MAX_JOURNAL_TRASH), purge: all.slice(MAX_JOURNAL_TRASH) }
 }
 
+export const MAX_JOURNAL_URL = 2000
+
+/** Address as http(s) link (adds https:// when missing); null for anything else, e.g. javascript: links. */
+export function safeWebUrl(input: string): string | null {
+  const raw = input.trim()
+  if (!raw || raw.length > MAX_JOURNAL_URL || /\s/.test(raw)) return null
+  const withScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw) && !/^[^/]+:\d+(\/|$)/.test(raw) ? raw : `https://${raw}`
+  try {
+    const u = new URL(withScheme)
+    if ((u.protocol !== 'https:' && u.protocol !== 'http:') || !u.hostname.includes('.')) return null
+    return u.toString()
+  } catch {
+    return null
+  }
+}
+
+/** Entries of the link list have a web address; they are kept apart from the notes. */
+export function isLinkEntry(entry: Pick<JournalEntry, 'url'>): boolean {
+  return !!entry.url
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -121,8 +146,10 @@ export function journalEntryFromData(value: unknown): JournalEntry | null {
   ) {
     return null
   }
+  const url = typeof value.url === 'string' ? safeWebUrl(value.url) : null
   return {
     id: value.id,
+    ...(url ? { url } : {}),
     title: value.title.slice(0, MAX_JOURNAL_TITLE),
     text: value.text.slice(0, MAX_JOURNAL_TEXT),
     tags: value.tags as string[],
@@ -200,6 +227,7 @@ export function mergeJournalEntries(a: JournalEntry, b: JournalEntry, now: numbe
   const same = n.title === o.title && !keepOld
   return {
     ...n,
+    ...(n.url || o.url ? { url: n.url ?? o.url } : {}),
     title: n.title.trim() ? n.title : o.title,
     text: text.slice(0, MAX_JOURNAL_TEXT),
     tags: [...new Set([...n.tags, ...o.tags])].slice(0, MAX_TAGS),
