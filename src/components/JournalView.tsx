@@ -28,6 +28,7 @@ import { exportJournalPdf } from '../journal/journalPdf'
 import { fileNameFromTitle } from '../model/serialize'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 import { JournalEditor } from './JournalEditor'
+import { JournalLinks } from './JournalLinks'
 
 /** Saving waits this long after the last key press. */
 const SAVE_DELAY_MS = 600
@@ -37,8 +38,27 @@ const chipClass = (active: boolean) =>
     active ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
   }`
 
-/** Journal: thoughts and ideas as free text entries, with tags, search, import and export. */
+/** Journal: tabs "Einträge" (notes) and "Links" (link list for resources). */
 export function JournalView() {
+  const [mode, setMode] = useState<'notes' | 'links'>('notes')
+  const tab = (m: 'notes' | 'links', label: string) => (
+    <button type="button" aria-pressed={mode === m} className={chipClass(mode === m)} onClick={() => setMode(m)}>
+      {label}
+    </button>
+  )
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div role="group" aria-label="Journal-Bereich" className="flex gap-1 border-b border-slate-700 px-3 py-2">
+        {tab('notes', '✎ Einträge')}
+        {tab('links', '🔗 Links')}
+      </div>
+      <div className="min-h-0 flex-1">{mode === 'notes' ? <JournalNotes /> : <JournalLinks />}</div>
+    </div>
+  )
+}
+
+/** Journal: thoughts and ideas as free text entries, with tags, search, import and export. */
+function JournalNotes() {
   const cloudRevision = useCloudRevision()
   const [entries, setEntries] = useState<JournalEntry[] | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -80,9 +100,10 @@ export function JournalView() {
         // Keep the trash small: the oldest deleted entries go for good.
         // Entries left completely empty are removed as well.
         const empty = all.filter((e) => e.deletedAt === null && !e.title.trim() && !e.text.trim() && e.tags.length === 0)
-        const purge = [...journalTrash(all).purge, ...empty]
+        const purge = [...journalTrash(all.filter((e) => !e.url)).purge, ...empty]
         for (const e of purge) await deleteJournalEntry(e.id)
-        if (!cancelled) setEntries(all.filter((e) => !purge.includes(e)))
+        // Entries of the link list (with a web address) belong to the "Links" tab.
+        if (!cancelled) setEntries(all.filter((e) => !purge.includes(e) && !e.url))
       },
       (err) => {
         console.error(err)
