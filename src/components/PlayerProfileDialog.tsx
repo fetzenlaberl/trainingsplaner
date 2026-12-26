@@ -16,6 +16,7 @@ import {
 import { playerLabel, type Team, type TeamPlayer } from '../teams/team'
 import { ObservationList } from './ObservationList'
 import { PlayerSeasonLine, RatingList } from './PlayerRatings'
+import { TalkList } from './TalkList'
 import { TrashIcon } from './TrashIcon'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
@@ -161,6 +162,7 @@ export function PlayerProfileDialog({
             </ul>
           </div>
           <ObservationList profile={profile} today={today} onChange={set} />
+          <TalkList profile={profile} today={today} onChange={set} />
           <RatingList profile={profile} today={today} onChange={set} />
           <p className="text-xs text-slate-500">
             Wird mit dem Kader über Google Drive abgeglichen (wenn verbunden) und kommt in die Sicherungsdatei.

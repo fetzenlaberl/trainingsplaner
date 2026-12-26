@@ -10,6 +10,25 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26b',
+    title: 'Spielergespräche',
+    items: [
+      '💬 Im Spielerprofil gibt es den Abschnitt „Gespräche“: mit Datum, wer dabei ist, was besprochen und was vereinbart wurde – getippt oder diktiert.',
+      '📋 „Vorbereitung“ zeigt, was du ansprechen kannst: letzte Vereinbarungen, offene Ziele, Stärken, Baustellen und die Beobachtungen seit dem letzten Gespräch.',
+      '🎯 Eine Vereinbarung wird mit einem Tipp zum Ziel im Profil.',
+      '⚠ Bitte die App auf allen deinen Geräten aktualisieren: Ältere Versionen kennen die Gespräche nicht und können neue Sicherungen nicht öffnen.',
+    ],
+  },
+  {
+    id: '2026-12-26',
+    title: 'TPEX-Fragebogen: drucken, sichern, übernehmen',
+    items: [
+      '🖨 Leeren Bogen und Zielvereinbarungen je Spieler als PDF drucken.',
+      '📚 Saison abschließen und mit der nächsten vergleichen. „🔐 Verschlüsselte Sicherung“ sichert die Antworten mit Passwort in eine eigene Datei – ohne Passwort lässt sie sich nicht öffnen.',
+      '👤 Ziele und Selbstbild lassen sich ins Spielerprofil übernehmen; das Soziogramm fürs Trainerteam zeigt, wer wen gewählt hat.',
+    ],
+  },
+  {
     id: '2026-12-25t',
     title: 'Beobachtungen wiederfinden',
     items: [

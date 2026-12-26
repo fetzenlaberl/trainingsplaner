@@ -59,7 +59,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 52: goal zone and assist place of tagged goals (`tag.goalZone`, `assistX`/`assistY`, `variant`, `playId`/`playTitle`).
 // Version 53: topics and game ideas of library entries (`themes`, `ideas`; catalogue keys from `libraryClasses.ts`).
 // Version 54: dated observations in the player profile (`profile.observations`).
-export const BACKUP_VERSION = 54
+// Version 55: talks with players and parents in the player profile (`profile.talks`).
+export const BACKUP_VERSION = 55
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

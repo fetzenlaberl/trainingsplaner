@@ -1,5 +1,6 @@
 // Development profile of a squad player: strengths, areas to work on and goals.
 // Stays on the device with the squad (never synced to Google Drive).
+import { talksFromData, type PlayerTalk } from './playerTalks'
 
 export interface PlayerGoal {
   id: string
@@ -45,6 +46,8 @@ export interface PlayerProfile {
   ratings: PlayerRating[]
   /** Dated notes, in any order (missing = none; since backup version 54) */
   observations?: PlayerObservation[]
+  /** Talks with player or parents, in any order (missing = none; since backup version 55) */
+  talks?: PlayerTalk[]
 }
 
 export const MAX_OBSERVATIONS = 300
@@ -69,7 +72,7 @@ export function emptyProfile(): PlayerProfile {
 export function hasProfile(profile: PlayerProfile | undefined): profile is PlayerProfile {
   return (
     !!profile &&
-    (profile.strengths.trim() !== '' || profile.weaknesses.trim() !== '' || profile.goals.length > 0 || profile.ratings.length > 0 || !!profile.observations?.length)
+    (profile.strengths.trim() !== '' || profile.weaknesses.trim() !== '' || profile.goals.length > 0 || profile.ratings.length > 0 || !!profile.observations?.length || !!profile.talks?.length)
   )
 }
 
@@ -225,12 +228,14 @@ export function profileFromData(value: unknown): PlayerProfile | undefined {
       observations.push({ id: o.id, date: date(o.date), text: o.text.slice(0, MAX_OBSERVATION_TEXT) })
     }
   }
+  const talks = talksFromData(value.talks)
   const profile: PlayerProfile = {
     strengths: text(value.strengths),
     weaknesses: text(value.weaknesses),
     goals,
     ratings,
     ...(observations.length > 0 ? { observations } : {}),
+    ...(talks.length > 0 ? { talks } : {}),
   }
   return hasProfile(profile) ? profile : undefined
 }
