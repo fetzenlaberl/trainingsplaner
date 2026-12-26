@@ -1,5 +1,6 @@
 // Overview of the squad's development: latest assessment, open goals, who is due for an assessment.
 import { latestRating, openGoals, overdueGoals, ratingAverage, sortedObservations, type PlayerObservation, type PlayerRating } from './playerProfile'
+import { talkState } from './playerTalks'
 import { inRange, presetRange } from './seasonStats'
 import type { Team, TeamPlayer } from './team'
 
@@ -21,6 +22,10 @@ export interface DevelopmentRow {
   lastNote: PlayerObservation | undefined
   /** Days since then; null = nothing noted yet */
   noteDays: number | null
+  /** Days since the latest talk; null = none yet */
+  talkDays: number | null
+  /** Day of the next planned talk "YYYY-MM-DD"; null = none */
+  nextTalk: string | null
 }
 
 export function daysBetween(from: string, to: string): number {
@@ -31,6 +36,7 @@ export function developmentRows(team: Team, today: string): DevelopmentRow[] {
   return team.players.map((player) => {
     const latest = latestRating(player.profile)
     const lastNote = sortedObservations(player.profile?.observations).find((o) => o.text.trim())
+    const talks = talkState(player.profile?.talks, today)
     const daysSince = latest ? Math.max(0, daysBetween(latest.date, today)) : null
     return {
       player,
@@ -43,11 +49,13 @@ export function developmentRows(team: Team, today: string): DevelopmentRow[] {
       reachedGoals: (player.profile?.goals ?? []).filter((g) => g.doneAt).length,
       lastNote,
       noteDays: lastNote ? Math.max(0, daysBetween(lastNote.date, today)) : null,
+      talkDays: talks.last ? daysBetween(talks.last.date, today) : null,
+      nextTalk: talks.next?.date ?? null,
     }
   })
 }
 
-export type DevelopmentSort = 'squad' | 'name' | 'due' | 'average' | 'goals' | 'notes'
+export type DevelopmentSort = 'squad' | 'name' | 'due' | 'average' | 'goals' | 'notes' | 'talks'
 
 export const DEVELOPMENT_SORTS: { key: DevelopmentSort; name: string }[] = [
   { key: 'squad', name: 'Kader-Reihenfolge' },
@@ -56,6 +64,7 @@ export const DEVELOPMENT_SORTS: { key: DevelopmentSort; name: string }[] = [
   { key: 'average', name: 'Schnitt (höchster zuerst)' },
   { key: 'goals', name: 'Offene Ziele (meiste zuerst)' },
   { key: 'notes', name: 'Am längsten nichts notiert' },
+  { key: 'talks', name: 'Am längsten kein Gespräch' },
 ]
 
 export function sortDevelopment(rows: DevelopmentRow[], key: DevelopmentSort): DevelopmentRow[] {
@@ -65,6 +74,7 @@ export function sortDevelopment(rows: DevelopmentRow[], key: DevelopmentSort): D
   if (key === 'average') result.sort((a, b) => (b.average ?? -1) - (a.average ?? -1))
   if (key === 'goals') result.sort((a, b) => b.overdueGoals - a.overdueGoals || b.openGoals - a.openGoals)
   if (key === 'notes') result.sort((a, b) => (b.noteDays ?? Infinity) - (a.noteDays ?? Infinity) || 0)
+  if (key === 'talks') result.sort((a, b) => (b.talkDays ?? Infinity) - (a.talkDays ?? Infinity) || 0)
   return result
 }
 

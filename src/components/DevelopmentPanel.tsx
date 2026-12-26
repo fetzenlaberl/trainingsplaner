@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { downloadBlob } from '../export/download'
 import { canShareFiles, pdfFile, shareFile } from '../export/share'
+import { formatDate } from '../sessions/session'
 import { todayIso } from '../store/drillHelpers'
 import { DEVELOPMENT_SORTS, developmentRows, sinceText, sortDevelopment, STALE_DAYS, type DevelopmentSort, type ObservationFilter } from '../teams/development'
 import { RATING_AREAS } from '../teams/playerProfile'
@@ -124,6 +125,12 @@ export function DevelopmentPanel({ team, onChange }: { team: Team; onChange: (ch
                 </span>
               ) : (
                 sort === 'notes' && <span className="text-xs text-slate-400">📝 noch nichts notiert</span>
+              )}
+              {(r.talkDays !== null || r.nextTalk || sort === 'talks') && (
+                <span className="text-xs text-slate-300">
+                  💬 {r.talkDays === null ? 'noch kein Gespräch' : `Gespräch ${sinceText(r.talkDays)}`}
+                  {r.nextTalk && <span className="text-amber-300"> · geplant am {formatDate(r.nextTalk)}</span>}
+                </span>
               )}
             </button>
             <div className="flex items-center gap-2 text-xs text-slate-400" aria-label="Letzte Einschätzung">

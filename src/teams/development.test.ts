@@ -54,6 +54,13 @@ describe('development overview', () => {
     expect(texts('1', 'all')).toEqual(['Kopfball', 'Tempo'])
   })
 
+  it('shows the latest and the next talk', () => {
+    const talked = (...dates: string[]) => ({ strengths: '', weaknesses: '', goals: [], ratings: [], talks: dates.map((date) => ({ id: date, date, people: [], discussed: '', agreed: '' })) })
+    const rows = developmentRows({ ...team, players: [player('1', 'Lena', talked('2026-12-01', '2027-01-10')), player('2', 'Ali'), player('3', 'Tom', talked('2026-09-10'))] }, '2026-12-09')
+    expect(rows.map((r) => [r.talkDays, r.nextTalk])).toEqual([[8, '2027-01-10'], [null, null], [90, null]])
+    expect(sortDevelopment(rows, 'talks').map((r) => r.player.name)).toEqual(['Ali', 'Tom', 'Lena'])
+  })
+
   it('sorts', () => {
     const rows = developmentRows(team, '2026-12-09')
     const names = (key: Parameters<typeof sortDevelopment>[1]) => sortDevelopment(rows, key).map((r) => r.player.name)

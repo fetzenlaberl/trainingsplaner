@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { downloadBlob } from '../export/download'
+import { canShareFiles, pdfFile, shareOrDownload } from '../export/share'
 import { appendSentence } from '../scouting/scoutVideo'
 import { formatDate } from '../sessions/session'
 import { addGoal, MAX_GOALS, openGoals, sortedGoals, type PlayerProfile } from '../teams/playerProfile'
@@ -18,12 +20,13 @@ import {
   updateTalk,
   type PlayerTalk,
 } from '../teams/playerTalks'
+import type { Team, TeamPlayer } from '../teams/team'
 import { DictateButton } from './scouting/DictateButton'
 import { TrashIcon } from './TrashIcon'
 import { buttonClass, dangerButtonClass, inputClass, toggleButtonClass } from './ui'
 
 /** "Gespräche" in the player profile: prepare a talk with player or parents and write down what was agreed. */
-export function TalkList({ profile, today, onChange }: { profile: PlayerProfile; today: string; onChange: (profile: PlayerProfile) => void }) {
+export function TalkList({ team, player, profile, today, onChange }: { team: Team; player: TeamPlayer; profile: PlayerProfile; today: string; onChange: (profile: PlayerProfile) => void }) {
   const list = sortedTalks(profile.talks)
   const [openId, setOpenId] = useState<string | null>(() => (list[0] && list[0].date >= today ? list[0].id : null))
   // Two dictated sentences can arrive before the next render, so changes build on the latest state
@@ -71,17 +74,17 @@ export function TalkList({ profile, today, onChange }: { profile: PlayerProfile;
                   )}
                 </span>
               </button>
-              {open && <TalkEditor talk={talk} profile={profile} today={today} change={change} />}
+              {open && <TalkEditor team={team} player={player} talk={talk} profile={profile} today={today} change={change} />}
             </li>
           )
         })}
       </ul>
-      {list.length > 0 && <p className="text-xs text-slate-500">🔒 Nur für dich: Gespräche stehen in keiner Nachricht und nicht im Entwicklungsbogen.</p>}
+      {list.length > 0 && <p className="text-xs text-slate-500">🔒 Nur für dich: Gespräche stehen in keiner Nachricht und nicht im Entwicklungsbogen. Weiter geht nur das Gesprächsblatt, wenn du es druckst oder teilst.</p>}
     </div>
   )
 }
 
-function TalkEditor({ talk, profile, today, change }: { talk: PlayerTalk; profile: PlayerProfile; today: string; change: (fn: (p: PlayerProfile) => PlayerProfile) => void }) {
+function TalkEditor({ team, player, talk, profile, today, change }: { team: Team; player: TeamPlayer; talk: PlayerTalk; profile: PlayerProfile; today: string; change: (fn: (p: PlayerProfile) => PlayerProfile) => void }) {
   const [prepare, setPrepare] = useState(talk.date >= today)
   const set = (next: Partial<Omit<PlayerTalk, 'id'>>) => change((p) => updateTalk(p, talk.id, next))
   const dictate = (field: 'discussed' | 'agreed', sentence: string) =>
@@ -91,6 +94,23 @@ function TalkEditor({ talk, profile, today, change }: { talk: PlayerTalk; profil
       const text = field === 'agreed' ? [old.trimEnd(), sentence.trim()].filter(Boolean).join('\n') : appendSentence(old, sentence)
       return updateTalk(p, talk.id, { [field]: text.slice(0, MAX_TALK_TEXT) })
     })
+  /** Off every time: the sheet often goes to parents */
+  const [withDiscussed, setWithDiscussed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  async function makePdf(how: 'download' | 'share') {
+    setBusy(true)
+    try {
+      const { talkPdf } = await import('../teams/talkPdf')
+      const { blob, fileName } = await talkPdf(team, player, talk, withDiscussed)
+      if (how === 'share') await shareOrDownload(pdfFile(blob, fileName), fileName)
+      else downloadBlob(blob, fileName)
+    } catch (err) {
+      console.error(err)
+      window.alert('Das PDF konnte nicht erstellt werden.')
+    } finally {
+      setBusy(false)
+    }
+  }
   const missing = agreementsWithoutGoal(talk.agreed, profile.goals)
 
   return (
@@ -152,6 +172,20 @@ function TalkEditor({ talk, profile, today, change }: { talk: PlayerTalk; profil
         </div>
       )}
       {agreementLines(talk.agreed).length > missing.length && <p className="text-xs text-emerald-300">✓ {agreementLines(talk.agreed).length - missing.length} als Ziel im Profil</p>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-slate-700 pt-2">
+        <button type="button" className={buttonClass} disabled={busy} onClick={() => void makePdf('download')} title="Blatt mit den Vereinbarungen und Platz für Unterschriften">
+          {busy ? '…' : '📄 Gesprächsblatt'}
+        </button>
+        {canShareFiles() && (
+          <button type="button" className={buttonClass} disabled={busy} onClick={() => void makePdf('share')} aria-label="Gesprächsblatt teilen" title="Gesprächsblatt teilen">
+            ↗
+          </button>
+        )}
+        <label className="flex min-h-10 items-center gap-2 text-sm text-slate-200">
+          <input type="checkbox" className="h-5 w-5 accent-emerald-500" checked={withDiscussed} onChange={(e) => setWithDiscussed(e.target.checked)} />
+          „Besprochen“ mitdrucken
+        </label>
+      </div>
     </>
   )
 }

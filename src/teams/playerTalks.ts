@@ -59,6 +59,12 @@ export function sortedTalks(talks: PlayerTalk[] = []): PlayerTalk[] {
   return [...talks].reverse().sort((a, b) => b.date.localeCompare(a.date))
 }
 
+/** The latest talk up to `today` and the next planned one. */
+export function talkState(talks: PlayerTalk[] | undefined, today: string): { last: PlayerTalk | undefined; next: PlayerTalk | undefined } {
+  const list = sortedTalks(talks)
+  return { last: list.find((t) => t.date <= today), next: list.filter((t) => t.date > today).at(-1) }
+}
+
 /** The talk before this one. */
 export function previousTalk(talks: PlayerTalk[] | undefined, id: string): PlayerTalk | undefined {
   const list = sortedTalks(talks)

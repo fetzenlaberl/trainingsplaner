@@ -12,6 +12,7 @@ import {
   previousTalk,
   removeTalk,
   sortedTalks,
+  talkState,
   togglePerson,
   updateTalk,
 } from './playerTalks'
@@ -27,6 +28,13 @@ describe('player talks', () => {
     p = removeTalk(removeTalk(p, 'a'), 'b')
     expect(hasProfile(p)).toBe(true)
     expect(removeTalk(p, 'c')).toEqual(emptyProfile())
+  })
+
+  it('finds the latest and the next planned talk', () => {
+    const p = ['2026-09-01', '2026-12-26', '2027-02-01', '2027-01-05'].reduce((q, d) => addTalk(q, d, d), emptyProfile())
+    const { last, next } = talkState(p.talks, '2026-12-26')
+    expect([last?.id, next?.id]).toEqual(['2026-12-26', '2027-01-05'])
+    expect(talkState(undefined, '2026-12-26')).toEqual({ last: undefined, next: undefined })
   })
 
   it('stops at the limit', () => {

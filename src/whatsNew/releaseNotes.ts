@@ -10,6 +10,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26c',
+    title: 'Gespräche: Überblick und Gesprächsblatt',
+    items: [
+      '💬 Mannschaft → „Entwicklung“ zeigt bei jedem Spieler das letzte und das nächste geplante Gespräch. Sortiere nach „Am längsten kein Gespräch“, dann übersiehst du niemanden.',
+      '📄 „Gesprächsblatt“ druckt die Vereinbarungen mit Platz für Unterschriften. „Besprochen“ kommt nur mit, wenn du den Haken setzt.',
+    ],
+  },
+  {
     id: '2026-12-26b',
     title: 'Spielergespräche',
     items: [
