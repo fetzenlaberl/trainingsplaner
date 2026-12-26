@@ -163,26 +163,13 @@ function periodicNoise(rand: () => number, cells: number): (x: number, y: number
   }
 }
 
+/**
+ * Stadium turf close up: blades and fine specks. The mown bands and soft patches come from the turf
+ * picture below (turfImage.ts), so nothing in this small tile repeats visibly over the pitch.
+ */
 function drawGrassPro(ctx: CanvasRenderingContext2D, rand: () => number): void {
   const size = PRO_TILE_PX
-  // 1. Soft patches: three noise layers, drawn as light/dark veil over the base color.
-  const layers = [periodicNoise(rand, 3), periodicNoise(rand, 7), periodicNoise(rand, 19)]
-  const image = ctx.createImageData(size, size)
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = x / size
-      const v = y / size
-      const n = layers[0](u, v) * 0.5 + layers[1](u, v) * 0.32 + layers[2](u, v) * 0.18 - 0.5
-      const i = (y * size + x) * 4
-      const light = n > 0
-      image.data[i] = light ? 235 : 0
-      image.data[i + 1] = light ? 255 : 18
-      image.data[i + 2] = light ? 200 : 0
-      image.data[i + 3] = Math.min(255, Math.abs(n) * 120)
-    }
-  }
-  ctx.putImageData(image, 0, 0)
-  // 2. Blades: many short strokes, mostly in one direction (mown), light and dark, two sizes.
+  // Blades: many short strokes, mostly in one direction (mown), light and dark, two sizes.
   const blade = (count: number, length: [number, number], width: number, alpha: [number, number]) => {
     for (let i = 0; i < count; i++) {
       const x = rand() * size
@@ -204,9 +191,9 @@ function drawGrassPro(ctx: CanvasRenderingContext2D, rand: () => number): void {
       }
     }
   }
-  blade(9000, [2, 5], 0.9, [0.05, 0.13])
-  blade(2600, [5, 9], 1.3, [0.04, 0.09])
-  // 3. Fine specks of soil and light, very faint.
+  blade(9000, [2, 5], 0.9, [0.03, 0.08])
+  blade(2600, [5, 9], 1.3, [0.025, 0.055])
+  // Fine specks of soil and light, very faint.
   specks(
     ctx,
     rand,

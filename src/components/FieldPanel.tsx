@@ -11,7 +11,6 @@ import {
   GRID_GROUPS,
   LIGHT_SOURCES,
   LIGHTING_OPTIONS,
-  MOWING_OPTIONS,
   ORIENTATION_LABELS,
   PITCH_COLOR_ORDER,
   PITCH_COLORS,
@@ -31,8 +30,6 @@ import {
   type FunnelKind,
   type GridLabelStyle,
   type GridType,
-  type Mowing,
-  type PitchColor,
 } from '../field/pitchStyle'
 import { useDrillStore } from '../store/drillStore'
 import { clampFootnoteTilt, cornerPlace, FOOTNOTE_POSITIONS, FOOTNOTE_SIZES, footnoteText, MAX_FOOTNOTE_TILT, MIN_FOOTNOTE_OPACITY, useFootnoteStore, type FootnotePosition, type FootnoteSize } from '../settings/footnote'
@@ -43,6 +40,8 @@ import { SURROUND_OPTIONS } from '../field/surround'
 import { AreaInputs } from './EmptyFieldControls'
 import { GradientDialog } from './GradientDialog'
 import { LightingDialog } from './LightingDialog'
+import { MowingPicker } from './MowingPicker'
+import { swatchBackground } from './pitchSwatch'
 import { buttonClass } from './ui'
 import { TRAINER_ZONE_SETS, TRAINER_ZONE_SHAPES, trainerZones, type TrainerZoneShape } from '../model/extraTemplates/trainerZones'
 import { ColorSwatches } from './controls'
@@ -231,6 +230,9 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
         </Section>
 
         <Section title="Farbe und Belag" summary={colorName} open={open.look} onToggle={() => toggle('look')}>
+          <span className={label}>Mähmuster</span>
+          <MowingPicker pitch={pitch} orientation={pitch.orientation} onChange={(mowing) => setPitchLines({ mowing })} />
+          <span className={label}>Farbe</span>
           <div className="grid grid-cols-7 gap-1.5">
             {PITCH_COLOR_ORDER.map((c) => {
               const active = !pitch.gradient && pitch.color === c
@@ -243,7 +245,7 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
                   aria-pressed={active}
                   onClick={() => setPitchColor(c)}
                   className={`aspect-square rounded-md border-2 ${active ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
-                  style={{ background: swatchBackground(c) }}
+                  style={{ background: swatchBackground(c, pitch.mowing, pitch.orientation) }}
                 />
               )
             })}
@@ -256,20 +258,6 @@ export function FieldPanel({ fullWidth = false }: { fullWidth?: boolean } = {}) 
               Licht: {lightingSummary} …
             </button>
           </div>
-          <label className="flex flex-col gap-1">
-            <span className={label}>Mähmuster</span>
-            <select
-              className={selectClass}
-              value={pitch.mowing ?? ''}
-              onChange={(e) => setPitchLines({ mowing: (e.target.value || undefined) as Mowing | undefined })}
-            >
-              {MOWING_OPTIONS.map((o) => (
-                <option key={o.value ?? ''} value={o.value ?? ''}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
           {pitch.background && (
             <div className="flex flex-wrap items-center gap-1">
               <span className={`${label} mr-1`}>Hintergrundbild</span>
@@ -749,13 +737,4 @@ function FootnoteSection({ open, onToggle }: { open: boolean; onToggle: () => vo
       </p>
     </Section>
   )
-}
-
-/** Small preview of a pitch design: its colors and how it is mown (across, along, check, plain). */
-function swatchBackground(c: PitchColor): string {
-  const { base, stripe, pattern } = PITCH_COLORS[c]
-  if (!stripe) return base
-  if (pattern === 'check') return `repeating-conic-gradient(${base} 0 25%, ${stripe} 0 50%) 0 0 / 10px 10px`
-  const angle = pattern === 'alongStripes' ? 0 : 90
-  return `repeating-linear-gradient(${angle}deg, ${base} 0 5px, ${stripe} 5px 10px)`
 }

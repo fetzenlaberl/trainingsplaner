@@ -16,12 +16,10 @@ import {
 } from '../design/design'
 import { deleteDesign, listDesigns, putDesigns } from '../design/designDb'
 import {
-  MOWING_OPTIONS,
   PITCH_COLOR_ORDER,
   PITCH_COLORS,
   PITCH_LINE_COLORS,
   PITCH_LINE_WIDTHS,
-  type Mowing,
   type PitchColor,
   type PitchLineWidth,
 } from '../field/pitchStyle'
@@ -29,6 +27,8 @@ import { useFocusTrap } from '../hooks/useFocusTrap'
 import { clampItemSize, MAX_ITEM_SIZE, MIN_ITEM_SIZE } from '../items/palette'
 import { LINE_PATTERN_LABELS, LINE_PATTERNS, LINE_WEIGHT_LABELS, LINE_WEIGHTS, type LinePattern, type LineWeight } from '../lines/styles'
 import type { Drill, PlayerShape, SymbolStyle } from '../model/types'
+import { MowingPicker } from './MowingPicker'
+import { swatchBackground } from './pitchSwatch'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
 const LINE_TYPE_LABELS: Record<DesignLineType, string> = {
@@ -515,12 +515,7 @@ function DesignEditor({ design, onChange }: { design: Design; onChange: (update:
                   aria-pressed={active}
                   onClick={() => onChange((d) => ({ ...d, pitch: { ...d.pitch, color: c, gradient: undefined } }))}
                   className={`aspect-square rounded border-2 disabled:cursor-not-allowed ${active ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-slate-600'}`}
-                  style={{
-                    background:
-                      PITCH_COLORS[c].stripe && pitch.mowing !== 'none'
-                        ? `repeating-linear-gradient(90deg, ${PITCH_COLORS[c].base} 0 4px, ${PITCH_COLORS[c].stripe} 4px 8px)`
-                        : PITCH_COLORS[c].base,
-                  }}
+                  style={{ background: swatchBackground(c, pitch.mowing, 'landscape') }}
                 />
               )
             })}
@@ -550,21 +545,10 @@ function DesignEditor({ design, onChange }: { design: Design; onChange: (update:
               />
             )}
           </Row>
-          <Row label="Muster">
-            <select
-              className={selectClass}
-              disabled={ro}
-              value={pitch.mowing ?? ''}
-              title="Mähmuster des Rasens; „Keine Streifen“ = nur die Farbe"
-              onChange={(e) => onChange((d) => ({ ...d, pitch: { ...d.pitch, mowing: (e.target.value || undefined) as Mowing | undefined } }))}
-            >
-              {MOWING_OPTIONS.map((m) => (
-                <option key={m.label} value={m.value ?? ''}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </Row>
+          <div className="flex flex-col gap-1 text-sm text-slate-300">
+            Mähmuster
+            <MowingPicker pitch={pitch} orientation="landscape" disabled={ro} onChange={(mowing) => onChange((d) => ({ ...d, pitch: { ...d.pitch, mowing } }))} />
+          </div>
           <Row label="Linienfarbe">
             <select
               className={selectClass}

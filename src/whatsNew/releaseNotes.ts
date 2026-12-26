@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-26d',
+    title: 'Schönerer Rasen',
+    items: [
+      '🌱 Der Stadion-Rasen sieht echter aus: weiche Übergänge, Halme in Mährichtung und Bahnen, die genau an Strafraum und Mittellinie enden. Deine Übungen mit Stadion-Rasen bekommen das von selbst.',
+      '▦ Das Karo hat jetzt weiche Übergänge und beginnt genau an den Linien.',
+      '↔ Feld → „Farbe und Belag“: „Senkrecht“, „Waagrecht“, „Karo“ oder „Ohne“ wählst du jetzt direkt über den Farben – für jede Farbe.',
+    ],
+  },
+  {
     id: '2026-12-26c',
     title: 'Gespräche: Überblick und Gesprächsblatt',
     items: [

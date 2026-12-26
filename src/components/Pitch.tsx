@@ -1,11 +1,12 @@
 import { useContext } from 'react'
-import { Circle, Group, Line, Rect } from 'react-konva'
+import { Circle, Group, Image as KonvaImage, Line, Rect } from 'react-konva'
 import { MeterText } from './MeterText'
 import { PitchBackground } from './PictureShapes'
 import { PitchSurround } from './PitchSurround'
 import { fieldSize, PITCH, type FieldType, type Rect as ViewRect } from '../field/dimensions'
 import { BOARDS, getFieldBoards, getFieldGoals, getFieldMarkings, type Goal, type Marking } from '../field/markings'
 import { surfaceTexture } from '../field/surfaceTextures'
+import { turfPicture } from '../field/turfImage'
 import {
   fitGridLabel,
   fitGridToField,
@@ -25,8 +26,6 @@ import {
   PITCH_LINE_WIDTHS,
   resolveLighting,
   resolveMowing,
-  CHECK_CELL,
-  checkDarkRows,
   RETREAT_LINE_DISTANCE,
   MARKS_OPACITY,
   hasMarks,
@@ -101,7 +100,6 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
   const spotRadius = Math.max(PITCH.spotRadius, 2.5 / scale)
   const gridWidth = Math.max(0.08, 1.2 / scale)
   const stroke = { stroke: lineColor, strokeWidth: lineWidth }
-  const texture = colors.texture ? surfaceTexture(colors.texture) : null
   const mowing = resolveMowing(pitch)
   const lighting = resolveLighting(pitch)
   // Zone numbers stay upright in portrait.
@@ -109,6 +107,9 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
   const portrait = upright !== 0
   const labelSize = 3.2
   const size = fieldSize(fieldType, pitch.area)
+  // Stadium turf and every check pattern come as a drawn picture with soft edges.
+  const turf = turfPicture(pitch, size, viewport, scale)
+  const texture = colors.texture ? surfaceTexture(colors.texture) : null
   const { markings, goals } = fieldLayout(fieldType)
   const boards = getFieldBoards(fieldType)
   // Retreat lines belong to the big pitch (the small fields are too short for them).
@@ -128,7 +129,8 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
       ) : (
         <Rect {...viewport} fill={colors.base} />
       )}
-      {mowing.kind !== 'none' && (
+      {turf && <KonvaImage {...viewport} image={turf} />}
+      {!turf && (mowing.kind === 'across' || mowing.kind === 'along') && (
         <MowingPattern
           viewport={viewport}
           // On an own two-color surface the stripes are a light shade, so both colors stay visible.
@@ -136,7 +138,6 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
           kind={mowing.kind}
           count={mowing.count}
           size={size}
-          darkRows={pitch.gradient ? null : checkDarkRows(pitch.color)}
         />
       )}
       {texture && (
@@ -284,7 +285,7 @@ export function Pitch({ fieldType, pitch, viewport, scale }: PitchProps) {
 }
 
 /**
- * Mown grass: stripes across the length (vertical in landscape), along it, or a check pattern.
+ * Mown grass: plain stripes across the length (vertical in landscape) or along it.
  * Stripe size comes from the pitch; the pattern continues into the grass margin.
  */
 function MowingPattern({
@@ -293,17 +294,13 @@ function MowingPattern({
   kind,
   count,
   size,
-  darkRows = null,
 }: {
   viewport: ViewRect
   color: string
-  kind: 'across' | 'along' | 'check'
+  kind: 'across' | 'along'
   count: number
   size: { length: number; width: number }
-  /** Check pattern only: colors of the darker rows [base cell, stripe cell] */
-  darkRows?: [string, string] | null
 }) {
-  if (kind === 'check') return <CheckPattern viewport={viewport} color={color} darkRows={darkRows} />
   const sizeX = size.length / count
   const sizeY = kind === 'along' ? size.width / count : sizeX
   const cells: { x: number; y: number; w: number; h: number }[] = []
@@ -324,36 +321,6 @@ function MowingPattern({
     <Group clipX={viewport.x} clipY={viewport.y} clipWidth={viewport.width} clipHeight={viewport.height}>
       {cells.map((cell) => (
         <Rect key={`${cell.x}-${cell.y}`} x={cell.x} y={cell.y} width={cell.w} height={cell.h} fill={color} />
-      ))}
-    </Group>
-  )
-}
-
-/**
- * Check pattern with cells of a fixed size in meters (like mown grass), also beyond the pitch.
- * Designs with `darkRows` get every second row darker, the others a plain two-color check.
- */
-function CheckPattern({ viewport, color, darkRows }: { viewport: ViewRect; color: string; darkRows: [string, string] | null }) {
-  const { length: cl, width: cw, offsetLength: ox, offsetWidth: oy } = CHECK_CELL
-  const firstCol = Math.floor((viewport.x - ox) / cl)
-  const lastCol = Math.ceil((viewport.x + viewport.width - ox) / cl)
-  const firstRow = Math.floor((viewport.y - oy) / cw)
-  const lastRow = Math.ceil((viewport.y + viewport.height - oy) / cw)
-  const cells: { x: number; y: number; fill: string }[] = []
-  for (let c = firstCol; c < lastCol; c++) {
-    for (let r = firstRow; r < lastRow; r++) {
-      const odd = Math.abs(c) % 2 === 1
-      const darkRow = Math.abs(r) % 2 === 1
-      let fill: string | null
-      if (darkRows) fill = darkRow ? darkRows[odd ? 1 : 0] : odd ? color : null
-      else fill = (c + r) % 2 === 0 ? color : null
-      if (fill) cells.push({ x: ox + c * cl, y: oy + r * cw, fill })
-    }
-  }
-  return (
-    <Group clipX={viewport.x} clipY={viewport.y} clipWidth={viewport.width} clipHeight={viewport.height}>
-      {cells.map((cell) => (
-        <Rect key={`${cell.x}-${cell.y}`} x={cell.x} y={cell.y} width={cl} height={cw} fill={cell.fill} />
       ))}
     </Group>
   )

@@ -12,6 +12,8 @@ interface ColorScheme {
   pattern?: 'stripes' | 'fineStripes' | 'alongStripes' | 'check'
   /** Number of mowing stripes over the pitch length, when it differs from the usual 14 */
   stripeCount?: number
+  /** Number of lengthwise stripes over the pitch width, when it differs from the usual 9 */
+  alongCount?: number
   /**
    * Check pattern with darker rows (like a mown pitch seen from above): the colors of the two
    * check cells in the darker rows, [base cell, stripe cell].
@@ -27,6 +29,9 @@ interface ColorScheme {
   grid: string
   goalFill: string
 }
+
+/** Stadium turf: 18 bands across as on UEFA pitches (see turfImage.ts), 11 along, so one runs through the middle of the goal. */
+const STADIUM_BANDS = { stripeCount: 18, alongCount: 11 } as const
 
 export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
   grass: {
@@ -111,6 +116,7 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     label: 'Stadion-Rasen',
     base: '#2a7430',
     stripe: '#35873b',
+    ...STADIUM_BANDS,
     texture: 'grassPro',
     lighting: true,
     depth: true,
@@ -123,6 +129,7 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     base: '#2a7430',
     stripe: '#35873b',
     pattern: 'alongStripes',
+    ...STADIUM_BANDS,
     texture: 'grassPro',
     lighting: true,
     depth: true,
@@ -135,6 +142,7 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     base: '#2a7430',
     stripe: '#35873b',
     pattern: 'check',
+    ...STADIUM_BANDS,
     texture: 'grassPro',
     lighting: true,
     depth: true,
@@ -146,6 +154,7 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     label: 'Stadion-Rasen ohne Streifen',
     base: '#2d7a33',
     stripe: null,
+    ...STADIUM_BANDS,
     texture: 'grassPro',
     lighting: true,
     depth: true,
@@ -157,6 +166,7 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     label: 'Stadion-Rasen hell',
     base: '#3a8c3b',
     stripe: '#469c46',
+    ...STADIUM_BANDS,
     texture: 'grassPro',
     lighting: true,
     depth: true,
@@ -168,6 +178,7 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     label: 'Stadion-Rasen dunkel',
     base: '#1e5c25',
     stripe: '#266b2d',
+    ...STADIUM_BANDS,
     texture: 'grassPro',
     lighting: true,
     depth: true,
@@ -179,6 +190,7 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     label: 'Stadion-Rasen smaragd',
     base: '#1b6b44',
     stripe: '#237b4f',
+    ...STADIUM_BANDS,
     texture: 'grassPro',
     lighting: true,
     depth: true,
@@ -190,6 +202,7 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     label: 'Stadion-Rasen oliv',
     base: '#4b6f2b',
     stripe: '#567c32',
+    ...STADIUM_BANDS,
     texture: 'grassPro',
     lighting: true,
     depth: true,
@@ -201,7 +214,8 @@ export const PITCH_COLORS: Record<PitchColor, ColorScheme> = {
     label: 'Stadion (Flutlicht)',
     base: '#28702e',
     stripe: '#318037',
-    texture: 'grass',
+    ...STADIUM_BANDS,
+    texture: 'grassPro',
     lighting: true,
     depth: true,
     line: '#ffffff',
@@ -515,7 +529,7 @@ export function resolveMowing(style: PitchStyle): { kind: 'across' | 'along' | '
     case 'alongNarrow':
       return { kind: 'along', count: 17 }
     case 'along':
-      return { kind: 'along', count: 9 }
+      return { kind: 'along', count: scheme.alongCount ?? 9 }
     case 'alongWide':
       return { kind: 'along', count: 5 }
     case 'check':
@@ -563,10 +577,10 @@ export function displayColor(color: string, pitchColor: PitchColor): string {
 
 /**
  * Cell of the check pattern in meters: as on a mown pitch (11.5 m along the length, 10.2 m across),
- * measured from a reference picture. The grid starts a little outside the pitch, so that
- * the first full cell begins 6.3 m / 8.5 m inside it.
+ * measured from a reference picture. The field is divided into whole cells of about this size, so
+ * the pattern starts at the touch and goal lines.
  */
-export const CHECK_CELL = { length: 11.5, width: 10.2, offsetLength: -5.2, offsetWidth: -11.9 }
+export const CHECK_CELL = { length: 11.5, width: 10.2 }
 
 /** The two colors of the darker rows of a check pattern, or null when all rows look the same. */
 export function checkDarkRows(color: PitchColor): [string, string] | null {
