@@ -19,7 +19,7 @@ export function SociogramPanel({ form }: { form: FormData }) {
     return (
       <div className="flex flex-col items-start gap-3 rounded-lg border border-amber-700 bg-amber-950/40 p-4">
         <p className="text-sm text-amber-100">
-          Das Soziogramm zeigt, welches Kind wen für Zimmer, Kommando und Kapitän gewählt hat. Es ist nur für das Trainerteam gedacht: nicht zeigen, nicht ausdrucken, nicht weitergeben. Die Auswahl steht nur auf diesem Gerät.
+          Das Soziogramm zeigt, welcher Spieler wen für Zimmer, Kommando und Kapitän gewählt hat. Es ist nur für das Trainerteam gedacht: nicht zeigen, nicht ausdrucken, nicht weitergeben. Die Auswahl steht nur auf diesem Gerät.
         </p>
         <button type="button" className={buttonClass} onClick={() => setOpen(true)}>
           👁 Soziogramm anzeigen
