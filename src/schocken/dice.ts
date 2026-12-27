@@ -148,11 +148,13 @@ function endTurn(r: DiceRound, t: DiceTurn): DiceRound {
   return openIfDone({ ...done, index: r.index + 1 })
 }
 
-/** The throw lies under the cup: last possible throw, not uncovered yet. Who stops earlier leaves an open throw. */
-export const isCovered = (r: Pick<DiceRound, 'rules' | 'revealed' | 'limit'>, t: DiceTurn) => r.rules.hidden && !r.revealed && t.done && t.throws >= r.limit && !t.shown
+/** The throw lies under the cup: last possible throw, not uncovered yet. Who stops earlier leaves an open throw.
+ * Bauchstich (one throw) is never covered: the player who calls it uncovers at once. */
+export const isCovered = (r: Pick<DiceRound, 'rules' | 'revealed' | 'limit'> & { belly?: boolean }, t: DiceTurn) =>
+  r.rules.hidden && !r.belly && !r.revealed && t.done && t.throws >= r.limit && !t.shown
 
 /** Whose turn it is to uncover (order of throwing) once everybody has thrown; null = nothing to uncover. */
-export function nextToUncover<T extends DiceTurn>(r: Pick<DiceRound, 'rules' | 'revealed' | 'limit'> & { turns: T[] }): T | null {
+export function nextToUncover<T extends DiceTurn>(r: Pick<DiceRound, 'rules' | 'revealed' | 'limit'> & { belly?: boolean } & { turns: T[] }): T | null {
   return r.turns.every((t) => t.done) ? (r.turns.find((t) => isCovered(r, t)) ?? null) : null
 }
 

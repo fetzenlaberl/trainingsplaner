@@ -110,9 +110,10 @@ $$;
 
 -- The last possible throw of a finished turn lies under the cup until
 -- its player uncovers it. Whoever stops earlier leaves an open throw.
+-- Bauchstich (limit 1) is never covered: it is uncovered at once.
 create or replace function public.schock_covered(p_turn jsonb, p_limit int) returns boolean
 language sql immutable set search_path = '' as $$
-  select coalesce((p_turn ->> 'done')::boolean, false) and (p_turn ->> 'throws')::int >= p_limit and not coalesce((p_turn ->> 'shown')::boolean, false)
+  select p_limit > 1 and coalesce((p_turn ->> 'done')::boolean, false) and (p_turn ->> 'throws')::int >= p_limit and not coalesce((p_turn ->> 'shown')::boolean, false)
 $$;
 
 -- Who is there: seconds since the host's app and each phone last

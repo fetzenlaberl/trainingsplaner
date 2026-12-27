@@ -106,7 +106,7 @@ export function OnlineTurnPanel({ round: r, who, busy: working, stopped, onAct }
           🔪 Bauchstich ansagen
         </button>
       )}
-      {r.belly && r.index === 0 && turn.throws === 0 && <p className="text-center text-sm text-amber-200">Bauchstich: jeder genau ein Wurf, alles zählt als „aus der Hand“.</p>}
+      {r.belly && r.index === 0 && turn.throws === 0 && <p className="text-center text-sm text-amber-200">Bauchstich: jeder genau ein Wurf, sofort aufgedeckt, alles zählt als „aus der Hand“.</p>}
       <div className="flex flex-wrap justify-center gap-2">
         <button type="button" disabled={busy || turn.throws >= r.limit} className={`${buttonClass} bg-emerald-700 px-6 py-3 text-lg hover:bg-emerald-600`} onClick={() => void act('roll')}>
           {working ? '🎲 …' : '🎲 Würfeln'}
