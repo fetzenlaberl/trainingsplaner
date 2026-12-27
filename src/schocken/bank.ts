@@ -26,6 +26,19 @@ export interface PastEvening {
   rows: { name: string; rounds: number; halves: number; games: number; shocks: number }[]
 }
 
+/** A frozen cash status ("Kassenabschluss"): the balances at that moment were zeroed. */
+export interface CashArchive {
+  id: string
+  date: string
+  /** Balances in cents that were archived and set back to 0 */
+  sau: number
+  players: number
+  drinks: number
+  /** Still unpaid at that moment (stays open, not reset) */
+  openSau: number
+  openDrinks: number
+}
+
 export interface SchockData {
   id: 'main'
   evening: Evening | null
@@ -33,6 +46,8 @@ export interface SchockData {
   entries: CashEntry[]
   movements: Movement[]
   past: PastEvening[]
+  /** Archived cash statuses; the balances shown are the raw sums minus these amounts */
+  cashArchive?: CashArchive[]
   penalties: Penalties
   /** Rules for throwing in the app (missing = DEFAULT_DICE_RULES) */
   diceRules?: DiceRules
@@ -44,7 +59,11 @@ export const emptyData = (): SchockData => ({ id: 'main', evening: null, entries
 export const allEntries = (d: Pick<SchockData, 'entries' | 'evening'>): CashEntry[] => [...d.entries, ...(d.evening?.ledger ?? [])]
 
 /** Paid, available money of a fund in cents. */
-export function balance(d: Pick<SchockData, 'entries' | 'evening' | 'movements'>, fund: Fund | 'players'): number {
+export function balance(d: Pick<SchockData, 'entries' | 'evening' | 'movements' | 'cashArchive'>, fund: Fund | 'players'): number {
+  return rawBalance(d, fund) - (d.cashArchive ?? []).reduce((a, c) => a + c[fund], 0)
+}
+
+function rawBalance(d: Pick<SchockData, 'entries' | 'evening' | 'movements'>, fund: Fund | 'players'): number {
   const paid = allEntries(d)
     .filter((e) => e.fund === fund && e.paid && !e.consumed)
     .reduce((a, e) => a + e.cents, 0)
@@ -96,6 +115,17 @@ export function changeArchived(d: SchockData, id: string, change: Partial<Pick<C
     }),
     updatedAt: now,
   }
+}
+
+/** Archives the current balances with the date and sets all three funds back to 0 (open fines stay). */
+export function archiveCash(d: SchockData, id: string, date: string, now: number): SchockData {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new SchockError('Ein Datum eintragen.')
+  const sau = balance(d, 'sau')
+  const players = balance(d, 'players')
+  const drinks = balance(d, 'drinks')
+  if (sau === 0 && players === 0 && drinks === 0) throw new SchockError('Alle Kassen stehen schon auf 0.')
+  const entry: CashArchive = { id, date, sau, players, drinks, openSau: openCents(d, 'sau'), openDrinks: openCents(d, 'drinks') }
+  return { ...d, cashArchive: [entry, ...(d.cashArchive ?? [])].slice(0, 200), updatedAt: now }
 }
 
 /** Ends the evening: cash entries go into the lasting book, the results into the past evenings. */
@@ -233,12 +263,17 @@ export function schockDataFrom(value: unknown): SchockData {
     const rows = p.rows.flatMap((r) => (isRecord(r) && str(r.name, 40) ? [{ name: str(r.name, 40), rounds: int(r.rounds) ?? 0, halves: int(r.halves) ?? 0, games: int(r.games) ?? 0, shocks: int(r.shocks) ?? 0 }] : []))
     return rows.length ? [{ id: p.id, date: date(p.date), rows }] : []
   })
+  const archive = (Array.isArray(value.cashArchive) ? value.cashArchive : []).flatMap((c): CashArchive[] => {
+    if (!isRecord(c) || typeof c.id !== 'string' || !date(c.date)) return []
+    return [{ id: c.id, date: date(c.date), sau: int(c.sau) ?? 0, players: int(c.players) ?? 0, drinks: int(c.drinks) ?? 0, openSau: int(c.openSau) ?? 0, openDrinks: int(c.openDrinks) ?? 0 }]
+  })
   return {
     id: 'main',
     evening: eveningFrom(value.evening),
     entries: (Array.isArray(value.entries) ? value.entries : []).map(entryFrom).filter((e): e is CashEntry => e !== null),
     movements,
     past: past.slice(0, 200),
+    ...(archive.length ? { cashArchive: archive.slice(0, 200) } : {}),
     penalties: penaltiesFrom(value.penalties),
     ...(value.diceRules !== undefined ? { diceRules: diceRulesFrom(value.diceRules) } : {}),
     updatedAt: time(value.updatedAt),

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createId } from '../../teams/match'
-import { addMovement, allEntries, balance, changeArchived, drinksToSau, openCents, reverseMovement, type MovementKind, type SchockData } from '../../schocken/bank'
+import { addMovement, allEntries, archiveCash, balance, changeArchived, drinksToSau, openCents, reverseMovement, type MovementKind, type SchockData } from '../../schocken/bank'
 import { addEntry, changeEntry, removeEntry, todayText, type CashEntry, type Fund } from '../../schocken/evening'
 import { euro } from '../../schocken/rules'
 import { buttonClass, inputClass } from '../ui'
@@ -40,6 +40,9 @@ export function SchockenCash({ data, onChange }: { data: SchockData; onChange: (
   const [moveDate, setMoveDate] = useState(todayText)
   const [show, setShow] = useState<'open' | 'all'>('open')
   const [remind, setRemind] = useState(false)
+  const [confirmReset, setConfirmReset] = useState(false)
+  const [resetDate, setResetDate] = useState(todayText)
+  const [showArchive, setShowArchive] = useState(false)
 
   const who = e?.players.some((p) => p.id === person) ? person : (e?.players[0]?.id ?? '')
   const inEvening = new Set(e?.ledger.map((x) => x.id) ?? [])
@@ -80,6 +83,46 @@ export function SchockenCash({ data, onChange }: { data: SchockData; onChange: (
           </div>
         ))}
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={buttonClass} disabled={balance(data, 'sau') === 0 && balance(data, 'players') === 0 && balance(data, 'drinks') === 0} onClick={() => setConfirmReset(true)}>
+          🗄 Kassen archivieren und auf 0
+        </button>
+        {(data.cashArchive?.length ?? 0) > 0 && (
+          <button type="button" className="text-xs underline" onClick={() => setShowArchive((v) => !v)}>
+            {showArchive ? 'Archiv ausblenden' : `Archiv ansehen (${data.cashArchive!.length})`}
+          </button>
+        )}
+      </div>
+      {confirmReset && (
+        <div role="alertdialog" className="flex flex-col gap-2 rounded-lg border border-amber-600 bg-slate-900 p-3 text-sm text-slate-200">
+          <b>Kassenstände archivieren und auf 0 setzen?</b>
+          <span>
+            Sau {euro(balance(data, 'sau'))} · Spielerkassa {euro(balance(data, 'players'))} · Getränkekasse {euro(balance(data, 'drinks'))} werden mit dem Datum ins Archiv geschrieben. Danach stehen alle drei Kassen auf 0. Offene Strafen bleiben offen, alle Buchungen bleiben im Kassenbuch.
+          </span>
+          <label className="flex items-center gap-2">
+            Datum
+            <input className={inputClass} type="date" value={resetDate} onChange={(ev) => setResetDate(ev.target.value)} />
+          </label>
+          <div className="flex gap-2">
+            <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} onClick={() => { if (onChange((d) => archiveCash(d, createId('sk'), resetDate, Date.now()))) setConfirmReset(false) }}>
+              Ja, archivieren
+            </button>
+            <button type="button" className={buttonClass} onClick={() => setConfirmReset(false)}>
+              Abbrechen
+            </button>
+          </div>
+        </div>
+      )}
+      {showArchive && (
+        <ul className="flex flex-col gap-1 rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-slate-300">
+          {data.cashArchive!.map((c) => (
+            <li key={c.id}>
+              <b>{dateText(c.date)}</b> · Sau {euro(c.sau)} · Spielerkassa {euro(c.players)} · Getränkekasse {euro(c.drinks)}
+              {c.openSau + c.openDrinks > 0 ? ` · offen ${euro(c.openSau + c.openDrinks)}` : ''}
+            </li>
+          ))}
+        </ul>
+      )}
       <p className="text-xs text-slate-500">Bestand = bezahltes Geld. Offene Strafen zählen erst, wenn sie bezahlt sind. Die Kasse bleibt über alle Abende erhalten.</p>
 
       {e && (
