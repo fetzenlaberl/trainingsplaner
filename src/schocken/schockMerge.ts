@@ -41,6 +41,7 @@ export function mergeSchockRecords(a: SchockData, b: SchockData, now: number): S
     entries,
     movements,
     past: byId(n.past, o.past).slice(0, 200),
+    ...((n.cashArchive?.length ?? 0) + (o.cashArchive?.length ?? 0) > 0 ? { cashArchive: byId(n.cashArchive ?? [], o.cashArchive ?? []).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 200) } : {}),
     ...(n.diceRules ?? o.diceRules ? { diceRules: n.diceRules ?? o.diceRules } : {}),
     updatedAt: now,
   }

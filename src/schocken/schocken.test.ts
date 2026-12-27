@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMovement, allTime, balance, closeEvening, drinksToSau, emptyData, reverseMovement, schockDataFrom, type SchockData } from './bank'
+import { addMovement, allTime, archiveCash, balance, closeEvening, drinksToSau, emptyData, reverseMovement, schockDataFrom, type SchockData } from './bank'
 import { activeIds, addEntry, bookRound, changeEntry, createEvening, eveningTable, joinable, needsFinal, nextSection, preview, resolveThrows, setBelly, setRevealed, throwOrder, toggleEntrant, undo, type Evening } from './evening'
 import { rollKey, SchockError, throwValue } from './rules'
 
@@ -173,5 +173,23 @@ describe('restartEvening', () => {
     expect(r.evening?.players.map((p) => p.name)).toEqual(['Cem', 'Dora', 'Eva'])
     expect(r.evening?.id).not.toBe('a')
     expect(() => restartEvening(r, ['Solo'], id, 3)).toThrow()
+  })
+})
+
+describe('cash archive', () => {
+  it('archives the balances, sets them to 0 and survives loading', () => {
+    let d: SchockData = { ...emptyData(), evening: start() }
+    d = addMovement(d, { kind: 'deposit', cents: 1000, date: '2026-12-12', reason: 'Anfang' }, 'm1', 1)
+    d = addMovement(d, { kind: 'transfer', cents: 300, date: '2026-12-12', reason: '' }, 'm2', 2)
+    expect([balance(d, 'sau'), balance(d, 'players')]).toEqual([700, 300])
+    const a = archiveCash(d, 'k1', '2026-12-27', 3)
+    expect([balance(a, 'sau'), balance(a, 'players'), balance(a, 'drinks')]).toEqual([0, 0, 0])
+    expect(a.cashArchive).toHaveLength(1)
+    expect(() => archiveCash(a, 'k2', '2026-12-27', 4)).toThrow(SchockError)
+    const b = addMovement(a, { kind: 'deposit', cents: 500, date: '2026-12-28', reason: 'Neu' }, 'm3', 5)
+    expect(balance(b, 'sau')).toBe(500)
+    const loaded = schockDataFrom(JSON.parse(JSON.stringify(b)))
+    expect(balance(loaded, 'sau')).toBe(500)
+    expect(loaded.cashArchive?.[0]).toMatchObject({ sau: 700, players: 300, date: '2026-12-27' })
   })
 })
