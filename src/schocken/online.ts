@@ -29,9 +29,19 @@ export function cleanCode(text: string): string | null {
   return CODE_RE.test(code) ? code : null
 }
 
-/** Link for the group: "<app>#schockrunde=K7M2QX". */
+/**
+ * Raise when the invite preview (title, text, picture in public/schock/) changes: WhatsApp keeps a
+ * preview per address for a long time, and the "?v…" part makes it a new address.
+ */
+export const INVITE_PREVIEW_VERSION = 1
+
+/**
+ * Short link for the group: "<app>schock/?v1#K7M2QX". That page has its own preview in WhatsApp
+ * (title "Schocken", round Fetzenlaberl logo) and opens the app with "#schockrunde=K7M2QX".
+ */
 export function joinLink(code: string, base: string): string {
-  return `${base.replace(/[#?].*$/, '')}#${HASH_KEY}=${code}`
+  const app = base.replace(/[#?].*$/, '').replace(/[^/]*$/, '')
+  return `${app}schock/?v${INVITE_PREVIEW_VERSION}#${code}`
 }
 
 /** The code of a join link in the address, null without. */
