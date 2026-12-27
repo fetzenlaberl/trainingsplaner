@@ -105,8 +105,8 @@ function NotebookList() {
         <button type="button" onClick={() => void create()} className="min-h-10 rounded-md bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-500">
           + Neues Heft
         </button>
-        <button type="button" onClick={() => setImporting(true)} className={buttonClass} title="Aus den Seiten eines PDFs (oder einem Bild) ein neues Heft machen">
-          Neues Heft aus PDF …
+        <button type="button" onClick={() => setImporting(true)} className={buttonClass} title="Aus PDF, Bildern, Word, Excel, Text oder einem Link ein neues Heft machen">
+          Neues Heft aus Datei oder Link …
         </button>
         <span className="text-sm text-slate-400">Freihand auf Spielfeldern und Papier – mit Stift, Finger oder Maus.</span>
       </div>
@@ -414,9 +414,9 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
         <PopoverSection title="Meine Vorlagen">
           <PageTemplatesSection page={page} onInsert={s.insertPage} />
         </PopoverSection>
-        <PopoverSection title="PDF oder Bild als Seite">
-          <button type="button" className={buttonClass} onClick={() => setImportingPages(true)} title="Seiten eines PDFs oder ein Bild als neue Seiten einfügen, z. B. ein Taktikblatt">
-            Seite aus PDF/Bild …
+        <PopoverSection title="Datei oder Link als Seite">
+          <button type="button" className={buttonClass} onClick={() => setImportingPages(true)} title="PDF, Bild, Word, Excel, Text oder Link als neue Seiten einfügen">
+            Seite aus Datei oder Link …
           </button>
           {page.background.kind === 'image' && <span className="text-sm text-slate-400">Jetzt: {page.background.name || 'Bild'}</span>}
         </PopoverSection>
@@ -450,6 +450,9 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
       </Popover>
       <button type="button" className={buttonClass} onClick={() => s.addPage()} title="Neue Seite nach dieser, mit demselben Hintergrund">
         + Seite
+      </button>
+      <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} onClick={() => setImportingPages(true)} title="Datei oder Link als neue Seite(n) einfügen: PDF, Bild, Word, Excel, CSV, Text, Web-Link">
+        📥 Import
       </button>
       <div className="flex items-center gap-1 text-sm text-slate-300">
         <button type="button" className={buttonClass} disabled={s.pageIndex === 0} onClick={() => s.setPageIndex(s.pageIndex - 1)} aria-label="Vorherige Seite">
