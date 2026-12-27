@@ -8,12 +8,15 @@ import { mondayOf } from '../sessions/season'
 import type { Team, TeamPlayer } from './team'
 import { fromOldMark, MAX_MARK, NOT_PLAYED } from './performance'
 
-export type HomeStatus = 'done' | 'partial' | 'missed'
+/** sick = K (ill or injured), own = R (rehab or own programme, e.g. goalkeepers). K and R do not count against the share. */
+export type HomeStatus = 'done' | 'partial' | 'missed' | 'sick' | 'own'
 
 export const HOME_STATUSES: { key: HomeStatus; name: string; short: string; color: string }[] = [
   { key: 'done', name: 'gemacht', short: '✓', color: '#16a34a' },
   { key: 'partial', name: 'teilweise', short: '½', color: '#ca8a04' },
   { key: 'missed', name: 'nicht gemacht', short: '✗', color: '#dc2626' },
+  { key: 'sick', name: 'krank / verletzt', short: 'K', color: '#7c3aed' },
+  { key: 'own', name: 'Reha / eigenes Programm', short: 'R', color: '#0891b2' },
 ]
 
 export function homeStatusInfo(status: HomeStatus) {
@@ -269,7 +272,7 @@ export function withWeekly(p: HomeProgram, weekly: boolean, now: number): HomePr
 
 /** Counts per status among the squad players in one period. */
 export function homeCounts(p: HomeProgram, period: string, players: TeamPlayer[]): Record<HomeStatus | 'open', number> {
-  const counts = { done: 0, partial: 0, missed: 0, open: 0 }
+  const counts = { done: 0, partial: 0, missed: 0, sick: 0, own: 0, open: 0 }
   const byPlayer = p.results[period] ?? {}
   for (const player of players) counts[byPlayer[player.id] ?? 'open']++
   return counts
@@ -301,10 +304,14 @@ export function homeEntries(programs: HomeProgram[]): HomeEntry[] {
 }
 
 export interface HomeShare {
+  /** Entries that count for the share (done, partial, missed); K and R are not included */
   recorded: number
   done: number
   partial: number
   missed: number
+  /** K (ill/injured) and R (rehab/own programme) entries, left out of `recorded` and `pct` */
+  sick: number
+  own: number
   /** (done + half of partial) / recorded in percent, null without entries */
   pct: number | null
   /** Average performance mark (one decimal), null without marks */
@@ -313,13 +320,14 @@ export interface HomeShare {
 
 /** How much of the home programme a player did. */
 export function homeShare(entries: HomeEntry[], playerId: string): HomeShare {
-  const share: HomeShare = { recorded: 0, done: 0, partial: 0, missed: 0, pct: null, avgScore: null }
+  const share: HomeShare = { recorded: 0, done: 0, partial: 0, missed: 0, sick: 0, own: 0, pct: null, avgScore: null }
   let sum = 0
   let marks = 0
   for (const e of entries) {
     if (e.playerId !== playerId) continue
-    share.recorded++
     share[e.status]++
+    if (e.status === 'sick' || e.status === 'own') continue
+    share.recorded++
     if (e.score !== undefined && e.score !== NOT_PLAYED) {
       sum += e.score
       marks++
@@ -330,10 +338,12 @@ export function homeShare(entries: HomeEntry[], playerId: string): HomeShare {
   return share
 }
 
-export function homeShareText(s: Pick<HomeShare, 'pct' | 'done' | 'partial' | 'recorded'>): string {
-  if (s.pct === null) return '–'
-  if (!s.partial) return `${s.pct} % (${s.done}/${s.recorded})`
-  return `${s.pct} % (${s.done ? `${s.done} gemacht, ` : ''}${s.partial} teilweise von ${s.recorded})`
+export function homeShareText(s: Pick<HomeShare, 'pct' | 'done' | 'partial' | 'recorded'> & Partial<Pick<HomeShare, 'sick' | 'own'>>): string {
+  const extra = [s.sick ? `${s.sick}× K` : '', s.own ? `${s.own}× R` : ''].filter(Boolean).join(', ')
+  const suffix = extra ? ` · ${extra}` : ''
+  if (s.pct === null) return extra || '–'
+  if (!s.partial) return `${s.pct} % (${s.done}/${s.recorded})${suffix}`
+  return `${s.pct} % (${s.done ? `${s.done} gemacht, ` : ''}${s.partial} teilweise von ${s.recorded})${suffix}`
 }
 
 /** Programmes of a team: running and upcoming first (by start), then finished ones (latest first). */

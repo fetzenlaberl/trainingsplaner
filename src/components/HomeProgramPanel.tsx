@@ -43,6 +43,7 @@ import { HomeResultsDialog } from './HomeResultsDialog'
 import { MarkSelect } from './MarkSelect'
 import { QuickMarkSheet } from './QuickRatingSheet'
 import { markText } from '../teams/performance'
+import { sortHomeRows, type HomeSortDir, type HomeSortKey } from '../teams/homeSort'
 import { homeProgramMessage } from '../export/messages'
 import { useCloudRevision } from '../cloud/cloudSync'
 
@@ -188,11 +189,20 @@ function homeShareAll(p: HomeProgram, team: Team): number | null {
   const list = homeEntries([p])
   const ids = new Set(team.players.map((x) => x.id))
   const own = list.filter((e) => ids.has(e.playerId))
-  if (own.length === 0) return null
-  const done = own.filter((e) => e.status === 'done').length
-  const partial = own.filter((e) => e.status === 'partial').length
-  return Math.round(((done + partial / 2) / own.length) * 100)
+  const counted = own.filter((e) => e.status !== 'sick' && e.status !== 'own')
+  if (counted.length === 0) return null
+  const done = counted.filter((e) => e.status === 'done').length
+  const partial = counted.filter((e) => e.status === 'partial').length
+  return Math.round(((done + partial / 2) / counted.length) * 100)
 }
+
+const SORT_COLUMNS: { key: HomeSortKey; label: string; title: string }[] = [
+  { key: 'number', label: 'Nr.', title: 'Nummer' },
+  { key: 'name', label: 'Name', title: 'Name' },
+  { key: 'position', label: 'Position', title: 'Position' },
+  { key: 'status', label: 'Status', title: 'Status (offen, ✓, ½, ✗, K, R)' },
+  { key: 'share', label: 'Quote', title: 'Quote über alle Einheiten' },
+]
 
 interface EditorProps {
   program: HomeProgram
@@ -210,6 +220,7 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
   const [resultsOpen, setResultsOpen] = useState(false)
   const [quickOpen, setQuickOpen] = useState(false)
   const [withList, setWithList] = useState(false)
+  const [sort, setSort] = useState<{ key: HomeSortKey; dir: HomeSortDir }>({ key: 'number', dir: 'asc' })
   const shown = periods.includes(period) ? period : periods[0]
   const hasUnits = (program.units?.length ?? 0) > 0
   const shownUnit = unitOf(program, shown)
@@ -223,6 +234,12 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
   const quickAverage = marked.length ? Math.round((marked.reduce((a, b) => a + b, 0) / marked.length) * 10) / 10 : null
   const drills = program.drillIds.map((id) => entries.find((e) => e.id === id)).filter((e): e is LibraryEntry => e !== undefined)
   const choosable = entries.filter((e) => !program.drillIds.includes(e.id)).sort((a, b) => a.drill.title.localeCompare(b.drill.title, 'de'))
+
+  const sortedPlayers = sortHomeRows(
+    players.map((p) => ({ player: p, status: program.results[shown]?.[p.id], pct: homeShare(allEntries, p.id).pct })),
+    sort.key,
+    sort.dir,
+  )
 
   const setStatus = (playerId: string, status: HomeStatus) => {
     const current = program.results[shown]?.[playerId]
@@ -469,8 +486,27 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
               </button>
             </div>
             {shownUnit?.content && <p className="rounded-lg bg-slate-800/60 px-3 py-2 text-xs whitespace-pre-line text-slate-300">{shownUnit.content}</p>}
+            <div role="group" aria-label="Spielertabelle sortieren" className="flex flex-wrap items-center gap-1 text-xs text-slate-400">
+              <span>Sortieren:</span>
+              {SORT_COLUMNS.map((c) => {
+                const active = sort.key === c.key
+                return (
+                  <button
+                    key={c.key}
+                    type="button"
+                    aria-pressed={active}
+                    title={`Nach ${c.title} sortieren (nochmal tippen dreht die Reihenfolge um)`}
+                    onClick={() => setSort({ key: c.key, dir: active && sort.dir === 'asc' ? 'desc' : 'asc' })}
+                    className={`rounded-md border px-2 py-1 ${active ? 'border-emerald-500 text-emerald-300' : 'border-slate-600 hover:border-slate-400'}`}
+                  >
+                    {c.label}
+                    {active && (sort.dir === 'asc' ? ' ▲' : ' ▼')}
+                  </button>
+                )
+              })}
+            </div>
             <ul className="flex flex-col divide-y divide-slate-800 rounded-lg border border-slate-700">
-              {players.map((p) => {
+              {sortedPlayers.map(({ player: p }) => {
                 const status = program.results[shown]?.[p.id]
                 const score = program.scores?.[shown]?.[p.id]
                 const share = homeShare(allEntries, p.id)
@@ -514,7 +550,7 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
                 )
               })}
             </ul>
-            <p className="text-xs text-slate-500">Antippen setzt, nochmal antippen nimmt es weg. In der „Auswertung“ zählt „teilweise“ halb. Die Note 0–5 bewertet die Leistung (5 sehr gut … 1 Totalversager, 0 nicht gemacht – zählt in keinem Schnitt), nicht die Anstrengung.</p>
+            <p className="text-xs text-slate-500">Antippen setzt, nochmal antippen nimmt es weg. In der „Auswertung“ zählt „teilweise“ halb. K (krank/verletzt) und R (Reha/eigenes Programm, z. B. Torhüter) zählen nicht gegen den Spieler. Die Note 0–5 bewertet die Leistung (5 sehr gut … 1 Totalversager, 0 nicht gemacht – zählt in keinem Schnitt), nicht die Anstrengung.</p>
           </>
         )}
       </div>

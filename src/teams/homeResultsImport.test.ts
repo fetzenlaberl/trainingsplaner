@@ -77,3 +77,10 @@ describe('reading results of the home programme', () => {
     expect(read.hits).toEqual([{ playerId: 'b', period: unitKey('b1'), status: 'done', score: 5, source: 'Ben: erledigt, Note 9' }])
   })
 })
+
+describe('K und R einlesen', () => {
+  it('erkennt krank/verletzt und Reha/eigenes Programm', () => {
+    expect([statusFromCell('K'), statusFromCell('krank'), statusFromCell('R'), statusFromCell('Reha')]).toEqual(['sick', 'sick', 'own', 'own'])
+    expect([statusFromText('bin verletzt'), statusFromText('mache Reha')]).toEqual(['sick', 'own'])
+  })
+})

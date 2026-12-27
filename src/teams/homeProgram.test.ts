@@ -42,7 +42,7 @@ describe('home programme', () => {
     const [a, b, c] = team.players
     let p = withHomeStatus(base(), '2026-12-07', a.id, 'partial', 5)
     p = withHomeStatus(p, '2026-12-07', b.id, 'missed', 6)
-    expect(homeCounts(p, '2026-12-07', team.players)).toEqual({ done: 0, partial: 1, missed: 1, open: 1 })
+    expect(homeCounts(p, '2026-12-07', team.players)).toEqual({ done: 0, partial: 1, missed: 1, sick: 0, own: 0, open: 1 })
     p = allDone(p, '2026-12-07', team, 7)
     expect(p.results['2026-12-07'][c.id]).toBe('done')
     expect(p.results['2026-12-07'][b.id]).toBe('missed')
@@ -57,7 +57,7 @@ describe('home programme', () => {
     const entries = homeEntries([p])
     expect(entries).toHaveLength(3)
     const share = homeShare(entries, 'x')
-    expect(share).toEqual({ recorded: 3, done: 1, partial: 1, missed: 1, pct: 50, avgScore: null })
+    expect(share).toEqual({ recorded: 3, done: 1, partial: 1, missed: 1, sick: 0, own: 0, pct: 50, avgScore: null })
     expect(homeShareText(share)).toBe('50 % (1 gemacht, 1 teilweise von 3)')
     expect(homeShareText({ pct: 100, done: 2, partial: 0, recorded: 2 })).toBe('100 % (2/2)')
     expect(homeShare(entries, 'nobody').pct).toBeNull()
@@ -113,11 +113,33 @@ describe('participant list', () => {
       ['1', ['done', 'partial', null], 75],
       ['7', ['missed', null, null], 0],
     ])
-    expect(table.totals[0]).toEqual({ done: 1, partial: 0, missed: 1, open: 0 })
+    expect(table.totals[0]).toEqual({ done: 1, partial: 0, missed: 1, sick: 0, own: 0, open: 0 })
     const csv = participantCsv(table).split('\r\n')
     expect(csv[0]).toBe('﻿Nr.;Name;KW 50 · 7.12.;KW 51 · 14.12.;KW 52 · 21.12.;gemacht;teilweise;nicht gemacht;eingetragen;Anteil %')
     expect(csv[1]).toBe("1;'=Anna;gemacht;teilweise;;1;1;0;2;75")
     expect(csv[2]).toBe('7;Ben;nicht gemacht;;;0;0;1;1;0')
     expect(csv[4]).toBe(';gemacht;1;0;0')
+  })
+})
+
+describe('Status K und R', () => {
+  it('zählt K und R nicht gegen den Spieler', () => {
+    const base = createHomeProgram('p', 't', '2026-12-28', 0)
+    let p = { ...base, weekly: false }
+    p = withHomeStatus(p, 'all', 'x', 'done', 1)
+    p = withHomeStatus(p, 'all', 'y', 'sick', 1)
+    p = withHomeStatus(p, 'all', 'z', 'own', 1)
+    const entries = homeEntries([p])
+    expect(homeShare(entries, 'x').pct).toBe(100)
+    const y = homeShare(entries, 'y')
+    expect([y.pct, y.recorded, y.sick]).toEqual([null, 0, 1])
+    expect(homeShareText(y)).toBe('1× K')
+    expect(homeShare(entries, 'z').own).toBe(1)
+    const players = ['x', 'y', 'z'].map((id) => ({ id, name: id, number: '', position: null, starter: false }))
+    expect(homeCounts(p, 'all', players)).toMatchObject({ done: 1, sick: 1, own: 1, open: 0 })
+  })
+  it('liest K und R aus Daten', () => {
+    const p = homeProgramFromData({ id: 'p', teamId: 't', from: '2026-12-28', to: '2026-12-30', results: { all: { a: 'sick', b: 'own', c: 'nope' } } })
+    expect(p?.results.all).toEqual({ a: 'sick', b: 'own' })
   })
 })
