@@ -219,6 +219,7 @@ function NotebookEditor() {
   const pageIndex = useBoardStore((s) => s.pageIndex)
   const page = notebook.pages[pageIndex]
   const [showPages, setShowPages] = useState(true)
+  const freeView = useBoardStore((s) => s.freeView)
   const [fullscreen, setFullscreen] = useState(false)
   const exitFullscreen = useCallback(() => setFullscreen(false), [])
   const { status, flush } = useAutosave()
@@ -272,7 +273,7 @@ function NotebookEditor() {
           <div className="flex min-h-0 flex-1">
             {showPages && <PageStrip />}
             <div className="min-w-0 flex-1">
-              <BoardCanvas key={page.id} page={page} />
+              <BoardCanvas key={page.id} page={page} fixed={!freeView} />
             </div>
           </div>
         </>
@@ -506,6 +507,15 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
         title="An: Finger verschieben und zoomen nichts, nur Stift und Maus arbeiten – eine aufgelegte Hand stört nicht."
       >
         🤚 Handfläche sperren
+      </button>
+      <button
+        type="button"
+        aria-pressed={s.freeView}
+        onClick={() => useBoardStore.setState({ freeView: !s.freeView })}
+        className={toggleButtonClass(s.freeView)}
+        title="Aus (🔒): die Seite ist fest eingepasst, nichts verschiebt oder zoomt sie. An (🔓): Zoomen und Verschieben mit zwei Fingern oder dem Mausrad."
+      >
+        {s.freeView ? '🔓 Seite frei' : '🔒 Seite fixiert'}
       </button>
       <button
         type="button"

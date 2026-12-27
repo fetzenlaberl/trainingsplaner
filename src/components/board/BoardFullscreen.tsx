@@ -46,7 +46,8 @@ export function BoardFullscreen({ onExit }: { onExit: () => void }) {
   const [side, setSide] = useState<'left' | 'right'>('right')
   const [lineupOpen, setLineupOpen] = useState(false)
   // The page is fixed by default; zooming and moving the page only after switching it on on purpose.
-  const [freeView, setFreeView] = useState(false)
+  const freeView = useBoardStore((s) => s.freeView)
+  const setFreeView = (v: boolean) => useBoardStore.setState({ freeView: v })
   const store = useBoardStore.getState()
 
   // Use the browser's fullscreen where it exists; leaving it (e.g. with Esc) also ends the tactics board.

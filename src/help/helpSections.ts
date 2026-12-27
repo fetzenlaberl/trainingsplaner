@@ -276,7 +276,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Jetzt verschieben und zoomen Finger nichts mehr; nur Stift und Maus arbeiten. So bewegt eine aufliegende Hand die Seite nicht.',
           'Zum Zoomen oder Verschieben mit dem Finger die Sperre wieder ausschalten.',
         ],
-        text: ['Der Schalter wird je Gerät gemerkt.', 'Im Vollbild ist die Seite zusätzlich fest eingepasst: Finger und Gesten verschieben, zoomen oder scrollen nichts, auch der Browser wischt nicht. Mit „🔒“ in der Leiste erlaubst du Zoomen und Verschieben bewusst („🔓“), nochmal antippen fixiert wieder.'],
+        text: ['Der Schalter wird je Gerät gemerkt.', 'Die Seite ist überall im Zeichenbrett fest eingepasst (auch im Vollbild): Finger und Gesten verschieben, zoomen oder scrollen nichts, auch der Browser wischt nicht. Mit „🔒 Seite fixiert“ (im Vollbild „🔒“) in der Leiste erlaubst du Zoomen und Verschieben bewusst („🔓“), nochmal antippen fixiert wieder.'],
         keywords: 'fixiert sperre vollbild palm rejection finger hand stift apple pencil zoom',
       },
       {
