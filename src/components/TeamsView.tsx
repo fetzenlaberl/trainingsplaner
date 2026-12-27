@@ -5,6 +5,7 @@ import { PLAYER_COLORS } from '../items/palette'
 import {
   addPlayer,
   createTeam,
+  duplicateTeam,
   importPlayers,
   movePlayer,
   playerLabel,
@@ -135,6 +136,13 @@ export function TeamsView() {
     setSelectedId(team.id)
   }
 
+  function handleDuplicate() {
+    if (!selected) return
+    const copy = duplicateTeam(selected, Date.now())
+    save(copy)
+    setSelectedId(copy.id)
+  }
+
   function handleDelete() {
     if (!selected || !window.confirm(`„${selected.name}“ mit allen Spielern, Spielberichten, der Anwesenheit und den Heimprogrammen löschen?`)) return
     const remaining = (teams ?? []).filter((t) => t.id !== selected.id)
@@ -198,6 +206,7 @@ export function TeamsView() {
           saveState={stateOf(selected.id)}
           onSave={() => update({})}
           onDelete={handleDelete}
+          onDuplicate={handleDuplicate}
         />
       </>
     ) : tab === 'matches' ? (
@@ -343,9 +352,10 @@ interface TeamEditorProps {
   saveState: SaveState
   onSave: () => void
   onDelete: () => void
+  onDuplicate: () => void
 }
 
-function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorProps) {
+function TeamEditor({ team, onChange, saveState, onSave, onDelete, onDuplicate }: TeamEditorProps) {
   const setPlayers = (players: TeamPlayer[]) => onChange({ players })
   const updatePlayer = (id: string, change: Partial<TeamPlayer>) =>
     setPlayers(team.players.map((p) => (p.id === id ? { ...p, ...change } : p)))
@@ -453,6 +463,9 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete }: TeamEditorP
           onSave={onSave}
           savedTitle="Mannschaft gespeichert"
         />
+        <button type="button" className={buttonClass} onClick={onDuplicate} title="Mannschaft mit Spielern kopieren">
+          Kopieren
+        </button>
         <button type="button" className={dangerButtonClass} onClick={onDelete}>
           Löschen
         </button>

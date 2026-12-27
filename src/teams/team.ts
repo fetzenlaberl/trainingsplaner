@@ -225,6 +225,17 @@ export function createTeam(now: number, color: string): Team {
   return { id: createId('team'), name: 'Neue Mannschaft', color, players: [], createdAt: now, updatedAt: now }
 }
 
+/**
+ * Copy of a squad under a new name: same players (new ids, with profile, without absences),
+ * colour, group, targets, tag set and rating criteria. Trash, matches, attendance and
+ * home programmes are not copied.
+ */
+export function duplicateTeam(team: Team, now: number): Team {
+  const players = team.players.map(({ absences: _absences, ...p }) => ({ ...p, id: createId('player') }))
+  const { trash: _trash, order: _order, ...rest } = team
+  return structuredClone({ ...rest, id: createId('team'), name: `${team.name} (Kopie)`, players, createdAt: now, updatedAt: now })
+}
+
 /** Adds a player with the next free shirt number. */
 export function addPlayer(team: Team): Team {
   const used = new Set(team.players.map((p) => Number.parseInt(p.number, 10)).filter((n) => !Number.isNaN(n)))

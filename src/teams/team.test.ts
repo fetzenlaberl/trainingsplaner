@@ -137,3 +137,26 @@ describe('player profile in stored teams', () => {
     expect(plain?.players[0]).not.toHaveProperty('profile')
   })
 })
+
+describe('duplicateTeam', () => {
+  it('copies players with new ids, without absences and trash', async () => {
+    const { createTeam, addPlayer, duplicateTeam } = await import('./team')
+    let t = addPlayer(addPlayer(createTeam(1, '#fff')))
+    t = {
+      ...t,
+      name: 'U15',
+      group: 'Liga',
+      trash: [t.players[0]],
+      players: t.players.map((p, i) => (i === 0 ? { ...p, absences: [{ id: 'a', kind: 'injury', from: '2026-01-01' } as never] } : p)),
+    }
+    const c = duplicateTeam(t, 5)
+    expect(c.name).toBe('U15 (Kopie)')
+    expect(c.id).not.toBe(t.id)
+    expect(c.group).toBe('Liga')
+    expect(c.trash).toBeUndefined()
+    expect(c.players).toHaveLength(2)
+    expect(c.players[0].id).not.toBe(t.players[0].id)
+    expect(c.players[0].absences).toBeUndefined()
+    expect(c.players[0].number).toBe(t.players[0].number)
+  })
+})
