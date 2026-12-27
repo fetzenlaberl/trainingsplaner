@@ -15,6 +15,7 @@ import {
 } from '../teams/homeProgram'
 import { createId } from '../teams/match'
 import { TrashIcon } from './TrashIcon'
+import { UnitTextImportDialog } from './UnitTextImportDialog'
 import { HomePlanDialog } from './HomePlanDialog'
 import { pdfTexts, planFromCsv, planFromPdf, type PlanRow } from '../teams/homePlanImport'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
@@ -31,6 +32,7 @@ export function HomeUnitsEditor({ program, onChange, extraActions }: { program: 
   const [picking, setPicking] = useState(false)
   const [plan, setPlan] = useState<PlanRow[] | null>(null)
   const [reading, setReading] = useState(false)
+  const [textFor, setTextFor] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
   async function readPlan(file: File) {
@@ -135,6 +137,11 @@ export function HomeUnitsEditor({ program, onChange, extraActions }: { program: 
                       <TrashIcon />
                     </button>
                   </div>
+                  <div>
+                    <button type="button" className={buttonClass} onClick={() => setTextFor(u.id)} title="Ziel und Notizen für diese Einheit aus dem Heimprogramm-PDF oder eingefügtem Text übernehmen">
+                      📄 Ziel und Notizen aus PDF/Text
+                    </button>
+                  </div>
                   <textarea
                     className={`${inputClass} min-h-20 text-sm`}
                     aria-label="Inhalt der Einheit"
@@ -148,6 +155,21 @@ export function HomeUnitsEditor({ program, onChange, extraActions }: { program: 
             </li>
           ))}
         </ul>
+      )}
+      {textFor && units.find((x) => x.id === textFor) && (
+        <UnitTextImportDialog
+          title={units.find((x) => x.id === textFor)!.title}
+          date={units.find((x) => x.id === textFor)!.date}
+          split={false}
+          hasText={!!units.find((x) => x.id === textFor)!.content.trim()}
+          onClose={() => setTextFor(null)}
+          onTake={(goal, notes, mode) => {
+            const current = units.find((x) => x.id === textFor)!.content.trim()
+            const text = [goal ? `Ziel: ${goal}` : '', notes].filter(Boolean).join('\n\n')
+            update(textFor, { content: (mode === 'replace' ? text : [current, text].filter(Boolean).join('\n\n')).slice(0, MAX_PROGRAM_TEXT) })
+            setTextFor(null)
+          }}
+        />
       )}
       {plan && (
         <HomePlanDialog
