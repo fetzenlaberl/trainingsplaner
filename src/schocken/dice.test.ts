@@ -135,6 +135,15 @@ describe('throwing in the app', () => {
     expect(r.revealed).toBe(true)
   })
 
+  it('uncovers the single throw of a Bauchstich at once', () => {
+    let r = startRound(setBelly(start(), true, 2), DEFAULT_DICE_RULES)
+    r = roll(r, [], seq(1, 4, 6))
+    expect(isCovered(r, r.turns[0])).toBe(false)
+    expect(nextToUncover(r)).toBeNull()
+    for (let i = 0; i < 2; i++) r = roll(r, [], seq(2, 2, 4))
+    expect(r.revealed).toBe(true)
+  })
+
   it('opens at once when nobody has a covered throw', () => {
     const e = start()
     let r = startRound(e, DEFAULT_DICE_RULES)

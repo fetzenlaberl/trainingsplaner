@@ -144,7 +144,7 @@ export function SchockenRules({ data, onChange }: { data: SchockData; onChange: 
           <li>Wer keine Scheiben hat, ist raus, sobald die Mitte leer ist (kann aber freiwillig mitwürfeln).</li>
           <li>Wer alle 13 Scheiben hat – oder bei „Schock aus“ den schlechtesten Wurf –, verliert die Hälfte.</li>
           <li>Verlieren zwei verschiedene die beiden Hälften, spielen sie das Finale. Verliert einer beide Hälften, hat er die Partie sofort verloren.</li>
-          <li>Gleiche Würfe: wer zuerst aufgedeckt hat, ist besser. Bauchstich: jeder genau ein Wurf, alles zählt als „aus der Hand“.</li>
+          <li>Gleiche Würfe: wer zuerst aufgedeckt hat, ist besser. Bauchstich: jeder genau ein Wurf, sofort aufgedeckt, alles zählt als „aus der Hand“.</li>
           <li>Einser dürfen stehen bleiben; zwei Sechser aus einer Hand dürfen in einen Einser getauscht werden, drei Sechser in zwei Einser.</li>
         </ul>
       </section>
@@ -210,7 +210,7 @@ function DiceRulesSection({ rules, onChange }: { rules: DiceRules; onChange: (r:
         </select>
       </label>
       {check('turnSixes', 'Sechser tauschen (zwei → ein Einser, drei → zwei Einser)')}
-      {check('hidden', 'Letzten Wurf verdecken: den 3. Wurf (beim Bauchstich den einzigen) sehen die anderen erst beim Aufdecken')}
+      {check('hidden', 'Letzten Wurf verdecken: den 3. Wurf sehen die anderen erst beim Aufdecken')}
       <p className="text-xs text-slate-500">Die App würfelt mit Zufallszahlen des Browsers. Ein Wurf wird sofort gespeichert, Neuladen würfelt also nicht neu.</p>
     </section>
   )
