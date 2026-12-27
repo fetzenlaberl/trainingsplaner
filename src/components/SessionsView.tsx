@@ -4,6 +4,7 @@ import { fileNameFromTitle } from '../model/serialize'
 import { useSaveState, type SaveState } from '../hooks/useSaveState'
 import { useCloudRevision } from '../cloud/cloudSync'
 import { AutoTextarea } from './AutoTextarea'
+import { UnitTextImportDialog } from './UnitTextImportDialog'
 import { SaveButton } from './SaveButton'
 import { useEffect, useState } from 'react'
 import type { LibraryEntry } from '../library/library'
@@ -488,6 +489,7 @@ interface SessionEditorProps {
 
 function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, saveState, onSave, onDuplicate, onDelete, onSaveTemplate, onUseTemplate, onRepeat, focusAttendance = false, allSessions }: SessionEditorProps) {
   const [repeating, setRepeating] = useState(false)
+  const [textImport, setTextImport] = useState(false)
   const isTemplate = session.template === true
   const [messageOpen, setMessageOpen] = useState(false)
   const [liveOpen, setLiveOpen] = useState(false)
@@ -665,6 +667,27 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
           />
         </label>
       </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={buttonClass} onClick={() => setTextImport(true)} title="Ziel und Notizen aus einem PDF (z. B. Heimprogramm-Plan) oder eingefügtem Text übernehmen">
+          📄 Ziel und Notizen aus PDF/Text
+        </button>
+      </div>
+      {textImport && (
+        <UnitTextImportDialog
+          title={session.title}
+          date={session.date}
+          split
+          hasText={!!(session.goal.trim() || session.notes.trim())}
+          onClose={() => setTextImport(false)}
+          onTake={(goal, notes, mode) => {
+            const join = (a: string, b: string) => [a.trim(), b.trim()].filter(Boolean).join('\n\n')
+            if (mode === 'replace') onChange({ goal, notes })
+            else if (!goal || !session.goal.trim()) onChange({ goal: session.goal.trim() ? session.goal : goal, notes: join(session.notes, notes) })
+            else onChange({ notes: join(session.notes, join(`Wochenziel: ${goal}`, notes)) })
+            setTextImport(false)
+          }}
+        />
+      )}
       <label className="flex flex-col gap-1 text-sm text-slate-400">
         Ziel der Einheit
         <input
