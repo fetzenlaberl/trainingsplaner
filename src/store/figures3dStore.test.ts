@@ -4,7 +4,7 @@ import { DEFAULT_FIGURES3D, parseFigures3dSettings } from './figures3dStore'
 describe('parseFigures3dSettings', () => {
   it('reads saved settings', () => {
     expect(parseFigures3dSettings('{"light":"flutlicht","size":1.8,"nums":false,"turf":"stadium","pattern":"check","marks":false,"markLabels":false,"texts":false}')).toEqual({
-      light: 'flutlicht', size: 1.8, nums: false, turf: 'stadium', pattern: 'check', marks: false, markLabels: false, texts: false,
+      light: 'flutlicht', size: 1.8, nums: false, turf: 'stadium', pattern: 'check', marks: false, markLabels: false, texts: false, faceBall: true,
     })
   })
 

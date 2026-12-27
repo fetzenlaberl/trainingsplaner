@@ -26,6 +26,8 @@ export interface Figures3dSettings {
   markLabels: boolean
   /** Texts, text boxes, crests and pictures of the drill */
   texts: boolean
+  /** Standing players look at the ball (default) instead of the direction drawn */
+  faceBall: boolean
 }
 
 export const FIGURE_SIZES = [
@@ -55,7 +57,7 @@ export const FIGURE_PATTERNS: { value: TurfPattern; label: string }[] = [
 ]
 
 const STORAGE_KEY = 'trainingsplaner.figures3d'
-export const DEFAULT_FIGURES3D: Figures3dSettings = { light: 'tag', size: 1.35, nums: true, turf: 'drill', pattern: 'drill', marks: true, markLabels: true, texts: true }
+export const DEFAULT_FIGURES3D: Figures3dSettings = { light: 'tag', size: 1.35, nums: true, turf: 'drill', pattern: 'drill', marks: true, markLabels: true, texts: true, faceBall: true }
 
 /** Reads the saved settings; anything unknown keeps its default. */
 export function parseFigures3dSettings(raw: string | null): Figures3dSettings {
@@ -71,6 +73,7 @@ export function parseFigures3dSettings(raw: string | null): Figures3dSettings {
       marks: typeof v.marks === 'boolean' ? v.marks : DEFAULT_FIGURES3D.marks,
       markLabels: typeof v.markLabels === 'boolean' ? v.markLabels : DEFAULT_FIGURES3D.markLabels,
       texts: typeof v.texts === 'boolean' ? v.texts : DEFAULT_FIGURES3D.texts,
+      faceBall: typeof v.faceBall === 'boolean' ? v.faceBall : DEFAULT_FIGURES3D.faceBall,
     }
   } catch {
     return { ...DEFAULT_FIGURES3D }

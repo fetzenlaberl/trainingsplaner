@@ -342,6 +342,17 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
       Texte
     </button>
   )
+  const faceBallButton = (
+    <button
+      type="button"
+      aria-pressed={settings.faceBall}
+      title="Spieler schauen zum Ball (Ballhalter zum Passempfänger); aus = Blickrichtung wie gezeichnet"
+      className={smallButton(settings.faceBall)}
+      onClick={() => setSettings({ faceBall: !settings.faceBall })}
+    >
+      Blick zum Ball
+    </button>
+  )
   const marksPossible = useDrillStore((s) => marksRange(s.fieldType) !== null)
   const marksHint = !marksPossible && (
     <p className="basis-full text-xs text-slate-300">Pressing-Zonen gibt es nur auf Ganzfeld und Halbfeld. Ein Raster geht auch hier.</p>
@@ -367,6 +378,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
       {marksButton}
       {markLabelsButton}
       {textsButton}
+      {faceBallButton}
       {marksHint}
     </>
   )
@@ -460,6 +472,7 @@ export function Figures3dView({ compact = false }: { compact?: boolean } = {}) {
                   {marksButton}
                   {markLabelsButton}
                   {textsButton}
+                  {faceBallButton}
                 </div>
                 {marksHint}
               </div>

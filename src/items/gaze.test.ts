@@ -11,8 +11,8 @@ const item = (id: string, x: number, y: number, type: ItemType = 'player', extra
 const scene = (items: Item[], durationMs = 3000) => ({ durationMs, items, lines: [], zones: [] })
 const goals = fieldLayout('full', undefined).goals
 /** Looking direction in degrees as on the pitch: 0 = right goal, 90 = down */
-const look = (items: Item[][], id: string, t: number) => {
-  const yaw = buildMotion(items.map((i) => scene(i)), goals).fig(id, t).yaw
+const look = (items: Item[][], id: string, t: number, faceBall = false) => {
+  const yaw = buildMotion(items.map((i) => scene(i)), goals, undefined, { faceBall }).fig(id, t).yaw
   return (((90 - (yaw * 180) / Math.PI) % 360) + 360) % 360
 }
 
@@ -22,6 +22,16 @@ describe('looking direction', () => {
       expect(look([[item('a', 30, 30, 'player', { rotation })]], 'a', 0)).toBeCloseTo(rotation, 0)
       expect(look([[item('a', 30, 30, 'player', { rotation }), item('b', 10, 30, 'ball')]], 'a', 0)).toBeCloseTo(rotation, 0)
     }
+  })
+
+  it('looks at the ball when "Blick zum Ball" is on, also in files drawn with another direction', () => {
+    const ball = [[item('a', 30, 30, 'player', { rotation: 90 }), item('b', 10, 30, 'ball')]]
+    expect(look(ball, 'a', 0, true)).toBeCloseTo(180, 0)
+  })
+
+  it('lets the ball holder look towards his pass partner', () => {
+    const pass = [[item('a', 20, 30), item('c', 40, 30), item('b', 20.2, 30, 'ball')], [item('a', 20, 30), item('c', 40, 30), item('b', 39, 30, 'ball')]]
+    expect(Math.cos((look(pass, 'a', 0, true) * Math.PI) / 180)).toBeCloseTo(1, 2)
   })
 
   it('looks where he runs and at the end as drawn in the next scene', () => {

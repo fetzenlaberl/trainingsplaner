@@ -44,7 +44,10 @@ export interface StageOptions {
   markLabels?: boolean
   /** Texts, text boxes, crests and pictures */
   texts?: boolean
+  /** Standing players look at the ball (default) instead of the direction drawn */
+  faceBall?: boolean
 }
+const DUMMY_TYPES = new Set(['dummy', 'poleDummy', 'figureDummy', 'wall'])
 export type Stage3dDrill = Pick<Drill, 'fieldType' | 'pitch' | 'scenes' | 'camera'> & { stepTiming: boolean }
 
 export interface Stage3d {
@@ -404,7 +407,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
 
   function rebuild() {
     if (!drill) return
-    TL = buildMotion(drill.scenes, field.goals, FOOT.header[2] * opt.size, { steps: drill.stepTiming, size: opt.size })
+    TL = buildMotion(drill.scenes, field.goals, FOOT.header[2] * opt.size, { steps: drill.stepTiming, size: opt.size, faceBall: opt.faceBall !== false })
   }
 
   /* ---------- poses ---------- */
@@ -543,7 +546,8 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
         const g = goalOfItem(i)
         o.position.set(X(g.x), 0, Z(g.y))
       } else {
-        const g = Math.max(1, opt.size * 0.95) * Math.max(0.7, Math.min(2, (i.size || 1) * 0.5 * (i.type === 'cone' || i.type === 'disc' ? 1.6 : 1)))
+        // Dummies (and walls) are as tall as the figures, whatever size is drawn
+        const g = DUMMY_TYPES.has(i.type) ? opt.size : Math.max(1, opt.size * 0.95) * Math.max(0.7, Math.min(2, (i.size || 1) * 0.5 * (i.type === 'cone' || i.type === 'disc' ? 1.6 : 1)))
         o.scale.setScalar(g)
         o.position.set(X(i.x), 0, Z(i.y))
       }
@@ -880,7 +884,7 @@ export function createStage3d(canvas: HTMLCanvasElement, callbacks: StageCallbac
       if (old.turf !== opt.turf || old.pattern !== opt.pattern) buildTurf()
       if (old.marks !== opt.marks || old.markLabels !== opt.markLabels) buildMarks()
       if (old.nums !== opt.nums && drill) sync()
-      if (old.size !== opt.size) rebuild()
+      if (old.size !== opt.size || old.faceBall !== opt.faceBall) rebuild()
       schedule()
     },
     resize(width, height) {

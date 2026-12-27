@@ -156,7 +156,7 @@ const full = (s: MotionScene) => (s.lines ? s : { ...s, lines: [] }) as Scene
  * Builds all motion of a drill. `goals` are the goals of the field (the goal items of the drill
  * are added here), `HH` the height of the head at a header (meters).
  */
-export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 1.86, options: { steps?: boolean; /** Size of the figures in the view */ size?: number } = {}): Motion {
+export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 1.86, options: { steps?: boolean; /** Size of the figures in the view */ size?: number; /** Standing players look at the ball instead of the drawn direction */ faceBall?: boolean } = {}): Motion {
   const S = scenes
   const n = S.length
   const T = [0]
@@ -400,7 +400,8 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
     const firstFigs = S[0].items.filter(isFig)
     const rad = Math.PI / 180
     // Direction chosen by hand for 3D, or as drawn; null for symbols without a direction (e.g. a normal coach).
-    const drawn = (q: MotionItem) => q.p3?.face ?? (canRotate(q) ? q.rotation || 0 : null)
+    const toBall = options.faceBall !== false && !!mainBall
+    const drawn = (q: MotionItem) => q.p3?.face ?? (canRotate(q) && !toBall ? q.rotation || 0 : null)
     for (let i = 0; i < N; i++) {
       const t = i / HZ, k = n > 1 ? sceneAt(t) : 0, v = hyp(vx[i], vy[i])
       const next = P[Math.min(k + 1, n - 1)]
@@ -412,7 +413,17 @@ export function buildMotion(scenes: MotionScene[], fieldGoals: GoalInfo[], HH = 
         const r = lerpAng(d0 * rad, (d1 ?? d0) * rad, u)
         bx = Math.cos(r); by_ = Math.sin(r)
       } else {
-        if (mainBall) { const q = ballRaw(mainBall, t); bx = q[0] - X[i]; by_ = q[1] - Y[i] }
+        if (mainBall) {
+          const q = ballRaw(mainBall, t)
+          bx = q[0] - X[i]; by_ = q[1] - Y[i]
+          if (toBall && hyp(bx, by_) < 0.9) {
+            // has the ball: looks to where it goes next (the pass partner)
+            for (let s = 0.2; s <= 4; s += 0.2) {
+              const w = ballRaw(mainBall, Math.min(end, t + s))
+              if (hyp(w[0] - X[i], w[1] - Y[i]) > 1.5) { bx = w[0] - X[i]; by_ = w[1] - Y[i]; break }
+            }
+          }
+        }
         else if (goals[0]) { bx = goals[0].x - X[i]; by_ = goals[0].y - Y[i] }
         else if (firstFigs.length) {
           bx = firstFigs.reduce((s, q) => s + q.x, 0) / firstFigs.length - X[i]
