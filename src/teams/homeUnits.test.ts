@@ -65,7 +65,7 @@ describe('home programme units and marks', () => {
     p = withHomeScore(p, unitKey('a'), 'x', 3, 3)
     const csv = participantCsv(participantTable(p, team))
     expect(csv.split('\r\n')[0]).toContain('Mo 28.12. · A + Kraft · W1;Note;Mi 30.12. · B + Kraft · W1;Note')
-    expect(csv.split('\r\n')[1]).toBe('7;Max;gemacht;3;;;1;0;0;1;100;3')
+    expect(csv.split('\r\n')[1]).toBe('7;Max;gemacht;3;;;1;0;0;0;0;1;100;3')
   })
 
   it('takes sessions of the planner as units', () => {

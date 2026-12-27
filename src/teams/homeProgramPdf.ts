@@ -242,6 +242,13 @@ export async function participantPdf(program: HomeProgram, table: ParticipantTab
       doc.setTextColor(202, 138, 4)
       doc.text('½', x, cy + 1.2, { align: 'center' })
       doc.setTextColor(0)
+    } else if (status === 'sick' || status === 'own') {
+      doc.setFont('helvetica', 'bold')
+      doc.setFontSize(9)
+      if (status === 'sick') doc.setTextColor(124, 58, 237)
+      else doc.setTextColor(8, 145, 178)
+      doc.text(status === 'sick' ? 'K' : 'R', x, cy + 1.2, { align: 'center' })
+      doc.setTextColor(0)
     } else if (status === 'missed') {
       doc.setDrawColor(220, 38, 38)
       doc.setLineWidth(0.6)
@@ -293,7 +300,7 @@ export async function participantPdf(program: HomeProgram, table: ParticipantTab
   doc.setDrawColor(150)
   doc.line(MARGIN, y - 4, pageW - MARGIN, y - 4)
   doc.setFontSize(7.5)
-  for (const [key, label] of [['done', 'gemacht'], ['partial', 'teilweise'], ['missed', 'nicht gemacht'], ['open', 'offen']] as const) {
+  for (const [key, label] of [['done', 'gemacht'], ['partial', 'teilweise'], ['missed', 'nicht gemacht'], ['sick', 'K krank / verletzt'], ['own', 'R Reha / eigenes Programm'], ['open', 'offen']] as const) {
     doc.setFont('helvetica', 'bold')
     doc.text(label, MARGIN + 1, y)
     doc.setFont('helvetica', 'normal')

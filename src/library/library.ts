@@ -65,7 +65,8 @@ export const BACKUP_FORMAT = 'trainingsplaner-library'
 // Version 57: new session kind `home` (Heimprogramm-Einheit / Einzeltraining; older sessions stay team trainings).
 // Version 58: formation and places of the line-up in match reports (`match.lineup`).
 // Version 59: Schocken cash archive (`schocken.cashArchive`: archived cash statuses, balances set back to 0).
-export const BACKUP_VERSION = 59
+// Version 60: home programme statuses K (`sick`) and R (`own`).
+export const BACKUP_VERSION = 60
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   warmup: 'Aufwärmen',

@@ -58,6 +58,8 @@ export function findPlayer(players: TeamPlayer[], name: string, number = ''): Te
 export function statusFromCell(cell: string): HomeStatus | null {
   const c = cell.trim().toLocaleLowerCase('de')
   if (!c || /^[–—-]$/.test(c)) return null
+  if (/^(k|krank|verletzt|verl|kv|k\/v)$/.test(c)) return 'sick'
+  if (/^(r|reha|rehab|eigen|eigenes|eigenständig|eigenes programm)$/.test(c)) return 'own'
   if (/^(½|1\/2|teilweise|teils|halb|t|0[,.]5)$/.test(c)) return 'partial'
   if (/^(✗|✘|❌|nein|n|0|nicht gemacht|nicht|missed|no)$/.test(c)) return 'missed'
   if (/^(✓|✔|✅|x|ja|j|1|gemacht|erledigt|done|ok|yes|\+)$/.test(c)) return 'done'
@@ -161,7 +163,7 @@ export function resultsFromCsv(text: string, program: HomeProgram, team: Team): 
     const name = cells[nameCol] ?? ''
     if (!name && !(numberCol >= 0 && cells[numberCol])) continue
     // Totals below the table ("gemacht", "offen") are no players.
-    if (!(numberCol >= 0 && cells[numberCol]) && /^(gemacht|teilweise|nicht gemacht|offen|summe|gesamt)$/i.test(name)) continue
+    if (!(numberCol >= 0 && cells[numberCol]) && /^(gemacht|teilweise|nicht gemacht|krank \/ verletzt|reha \/ eigenes programm|offen|summe|gesamt)$/i.test(name)) continue
     const player = findPlayer(team.players, name, numberCol >= 0 ? cells[numberCol] : '')
     if (!player) {
       read.unknown.push(line)
@@ -193,6 +195,8 @@ export function statusFromText(text: string): HomeStatus {
   const t = text.toLocaleLowerCase('de')
   if (/nicht (gemacht|geschafft|machen|trainiert)|ausgelassen|ausgefallen|kein[e]? zeit|✗|❌|✘/.test(t)) return 'missed'
   if (/teilweise|nur (die )?hälfte|halb|½|nur teil|abgebrochen/.test(t)) return 'partial'
+  if (/\b(krank|verletzt|verletzung|grippe|fieber)\b/.test(t)) return 'sick'
+  if (/\breha\b|eigenes programm|eigenständig|individuell/.test(t)) return 'own'
   return 'done'
 }
 

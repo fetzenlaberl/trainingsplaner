@@ -53,7 +53,7 @@ const statusName = (s: HomeStatus | null) => (s ? HOME_STATUSES.find((x) => x.ke
 export function participantCsv(table: ParticipantTable): string {
   const line = (cells: (string | number | null)[]) => cells.map(safeCell).join(';')
   const lines = [
-    line(['Nr.', 'Name', ...table.labels.flatMap((l) => (table.hasScores ? [l, 'Note'] : [l])), 'gemacht', 'teilweise', 'nicht gemacht', 'eingetragen', 'Anteil %', ...(table.hasScores ? ['Notenschnitt'] : [])]),
+    line(['Nr.', 'Name', ...table.labels.flatMap((l) => (table.hasScores ? [l, 'Note'] : [l])), 'gemacht', 'teilweise', 'nicht gemacht', 'K', 'R', 'eingetragen', 'Anteil %', ...(table.hasScores ? ['Notenschnitt'] : [])]),
     ...table.rows.map((r) =>
       line([
         r.number,
@@ -62,6 +62,8 @@ export function participantCsv(table: ParticipantTable): string {
         r.share.done,
         r.share.partial,
         r.share.missed,
+        r.share.sick,
+        r.share.own,
         r.share.recorded,
         r.share.pct,
         ...(table.hasScores ? [r.share.avgScore === null ? '' : String(r.share.avgScore).replace('.', ',')] : []),
