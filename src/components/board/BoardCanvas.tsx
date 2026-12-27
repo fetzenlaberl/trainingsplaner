@@ -349,6 +349,8 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       return
     }
     if (e.pointerType === 'touch') {
+      // "Handfläche sperren": fingers do nothing, so a resting hand never moves the page.
+      if (s.fingerLock) return
       // A hand resting on the screen while the pen draws is ignored.
       if ([...pointers.current.values()].some((p) => p.type === 'pen')) return
       const touches = [...pointers.current.values()].filter((p) => p.type === 'touch').length
