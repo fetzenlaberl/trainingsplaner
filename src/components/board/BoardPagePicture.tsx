@@ -10,7 +10,8 @@ export function BoardPagePicture({ page }: { page: BoardPage }) {
   useEffect(() => {
     const el = box.current
     if (!el) return
-    const observer = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }))
+    const view = el.ownerDocument.defaultView ?? window
+    const observer = new view.ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }))
     observer.observe(el)
     return () => observer.disconnect()
   }, [])

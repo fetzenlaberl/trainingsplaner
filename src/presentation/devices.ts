@@ -70,3 +70,8 @@ export function savePresentationSettings(settings: PresentationSettings): void {
 export function textFactor(settings: PresentationSettings): number {
   return deviceInfo(settings.device).textScale * (1 + settings.textStep * 0.15)
 }
+
+/** Text size of a slide (px) for a window of this width. */
+export function slideFontSize(settings: PresentationSettings, width: number): number {
+  return Math.max(14, Math.min(40, (width / 100) * 1.1 * textFactor(settings)))
+}

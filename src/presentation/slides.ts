@@ -25,6 +25,8 @@ export interface Slide {
   points: string[]
   /** Short text under the title: the block's note, else a hint for free blocks */
   note: string
+  /** The note is meant for everybody (kick-off, meeting point); others stay with the coach when there is a beamer window */
+  publicNote?: true
   /** Names beside the picture, e.g. the bench (missing = none) */
   list?: { title: string; items: string[] }
 }
@@ -85,7 +87,7 @@ export function slidesFromMatch(match: Match, team: Team): Slide[] {
     meetingText(match),
   ]
   const text = { minutes: 0, phaseColor: '#94a3b8', points: [] }
-  const slides: Slide[] = [{ ...text, id: 'match', title: matchTitle(match, team.name), drill: null, phase: match.competition.trim(), note: about.filter(Boolean).join('\n') }]
+  const slides: Slide[] = [{ ...text, id: 'match', title: matchTitle(match, team.name), drill: null, phase: match.competition.trim(), note: about.filter(Boolean).join('\n'), publicNote: true }]
   const placed = placeMatchLineup(match, team)
   if (placed.places.every((p) => !p)) return slides
   const bench = [...placed.left, ...match.players.filter((p) => p.role === 'bench')].map(matchPlayerLabel)

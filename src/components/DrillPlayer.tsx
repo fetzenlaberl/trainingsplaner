@@ -11,15 +11,23 @@ import type { Drill } from '../model/types'
 import { usePreloadFigures } from '../realfigures/figureImages'
 import { FieldView } from './FieldView'
 
+/** Part of the animation to play now; a new object plays again (from = to: only show that moment). */
+export interface PlayOrder {
+  from: number
+  to: number
+}
+
 /**
  * A drill's field, fitted into its box (top view, read-only). Tap to play the animation once
  * more; it starts by itself when the drill changes. A single scene with numbered lines stays as
  * drawn, plays its steps when tapped and then shows the drawing again. With several scenes a bar
  * below goes scene by scene and shows the caption. `still`: no animation by itself (presentation:
  * only the picture), `large`: bigger bar for a TV, `replay`: changes → plays again, `onPlaying`:
- * tells whether the animation runs.
+ * tells whether the animation runs. Two players showing the same (coach and beamer window): taps go
+ * out through `onOrder`, both play what comes in as `order`. `bare`: nothing to press, only the picture
+ * with its caption.
  */
-export function DrillPlayer({ drill: given, still = false, large = false, replay = 0, onPlaying }: { drill: Drill; still?: boolean; large?: boolean; replay?: number; onPlaying?: (playing: boolean) => void }) {
+export function DrillPlayer({ drill: given, still = false, large = false, replay = 0, onPlaying, order = null, onOrder, bare = false }: { drill: Drill; still?: boolean; large?: boolean; replay?: number; onPlaying?: (playing: boolean) => void; order?: PlayOrder | null; onOrder?: (from: number, to: number) => void; bare?: boolean }) {
   const drill = useMemo(() => withDrillDurations(given), [given])
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -34,7 +42,9 @@ export function DrillPlayer({ drill: given, still = false, large = false, replay
   useEffect(() => {
     const el = box.current
     if (!el) return
-    const observer = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }))
+    // Of the window it is drawn in (the beamer window has its own).
+    const view = el.ownerDocument.defaultView ?? window
+    const observer = new view.ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }))
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
@@ -43,6 +53,21 @@ export function DrillPlayer({ drill: given, still = false, large = false, replay
     setTime(from)
     setRun({ from, to })
   }
+  const ask = (from: number, to: number) => {
+    if (onOrder) onOrder(from, to)
+    else {
+      setTapped(true)
+      play(from, to)
+    }
+  }
+  const lastOrder = useRef(order)
+  useEffect(() => {
+    if (order === lastOrder.current) return
+    lastOrder.current = order
+    if (!order) return
+    setTapped(true)
+    play(order.from, order.to)
+  }, [order])
 
   // Drills with several scenes start by themselves.
   useEffect(() => {
@@ -63,16 +88,17 @@ export function DrillPlayer({ drill: given, still = false, large = false, replay
 
   useEffect(() => {
     if (!run) return
+    const view = box.current?.ownerDocument.defaultView ?? window
     let frame = 0
     let start: number | null = null
     const tick = (t: number) => {
       start ??= t
       const reached = Math.min(run.to, run.from + t - start)
       setTime(reached)
-      if (reached < run.to) frame = requestAnimationFrame(tick)
+      if (reached < run.to) frame = view.requestAnimationFrame(tick)
     }
-    frame = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(frame)
+    frame = view.requestAnimationFrame(tick)
+    return () => view.cancelAnimationFrame(frame)
   }, [run])
 
   const playing = run !== null && time < run.to
@@ -103,9 +129,7 @@ export function DrillPlayer({ drill: given, still = false, large = false, replay
         aria-label="Animation abspielen"
         title={length > 0 ? 'Antippen: Animation noch einmal abspielen' : undefined}
         onClick={() => {
-          if (length <= 0) return
-          setTapped(true)
-          play(0, length)
+          if (length > 0) ask(0, length)
         }}
       >
         {scale > 0 && (
@@ -129,31 +153,28 @@ export function DrillPlayer({ drill: given, still = false, large = false, replay
           </Stage>
           </div>
         )}
-        {length > 0 && (resting || time >= length) && <span className="absolute bottom-2 right-2 rounded-full bg-slate-900/80 px-3 py-1 text-sm text-slate-200">{resting && !tapped ? '▶ Abspielen' : '▶ nochmal'}</span>}
+        {!bare && length > 0 && (resting || time >= length) && <span className="absolute bottom-2 right-2 rounded-full bg-slate-900/80 px-3 py-1 text-sm text-slate-200">{resting && !tapped ? '▶ Abspielen' : '▶ nochmal'}</span>}
       </div>
       {several && (
         <div className="flex shrink-0 items-center gap-2 border-t border-slate-800 bg-slate-950 px-2 py-1.5">
-          <button
+          {!bare && <button
             type="button"
             className={stepButton}
             aria-label="Vorherige Szene"
             disabled={back === null}
-            onClick={() => {
-              setRun(null)
-              setTime(back ?? 0)
-            }}
+            onClick={() => ask(back ?? 0, back ?? 0)}
           >
             ◀
-          </button>
+          </button>}
           <div className="min-w-0 flex-1 text-center">
             <div className={large ? 'text-xl text-slate-400' : 'text-xs text-slate-400'}>
               Szene {frame.sceneIndex + 1} von {drill.scenes.length}
             </div>
             {caption && <div className={`line-clamp-2 font-semibold text-slate-100 ${large ? 'text-3xl' : 'text-base'}`}>{caption}</div>}
           </div>
-          <button type="button" className={stepButton} aria-label="Nächste Szene" disabled={forward === null} onClick={() => forward !== null && play(time, forward)}>
+          {!bare && <button type="button" className={stepButton} aria-label="Nächste Szene" disabled={forward === null} onClick={() => forward !== null && ask(time, forward)}>
             ▶
-          </button>
+          </button>}
         </div>
       )}
     </div>
