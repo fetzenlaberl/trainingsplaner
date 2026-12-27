@@ -11,11 +11,12 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     id: '2026-12-27b',
-    title: 'Präsentieren mit Zweitfenster',
+    title: 'Präsentieren mit Zweitfenster und Handy',
     items: [
       '🖥 Beim Präsentieren am Laptop öffnet „🖥 Zweitfenster“ ein eigenes Fenster für den Beamer. Dort steht nur die Folie.',
       '👀 Am Laptop siehst du gleichzeitig die nächste Folie, die Restzeit, deine Notizen und die Coaching-Punkte, dazu große Knöpfe zum Blättern.',
-      '💡 Windows muss dafür auf „Erweitern“ stehen (Windows-Taste + P).',
+      '📱 „Fernbedienung“ zeigt einen QR-Code: Mit dem Handy scannen und dort weiterblättern, die Animation wiederholen oder das Bild schwarz schalten (braucht Internet).',
+      '💡 Für das Zweitfenster muss Windows auf „Erweitern“ stehen (Windows-Taste + P).',
     ],
   },
   {

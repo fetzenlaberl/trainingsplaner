@@ -20,6 +20,9 @@ import { AudienceWindow } from './AudienceWindow'
 import type { PlayOrder } from './DrillPlayer'
 import { PresentationSlide } from './PresentationSlide'
 import { PresenterDesk } from './PresenterDesk'
+import { RemotePanel } from './RemotePanel'
+import { useRemoteHost } from './useRemoteHost'
+import { onlineConfig } from '../online/rpc'
 
 /**
  * "📺 Präsentieren": a session (one slide per block), a notebook (one
@@ -109,6 +112,21 @@ function PresentationView({ slides, start = 0, onClose }: PresentationProps) {
     },
     [],
   )
+
+  // Phone as remote control
+  const remote = useRemoteHost({ index, count: slides.length, black, drill: Boolean(slides[index]?.drill) }, (action) => {
+    if (action === 'next') go(1)
+    else if (action === 'previous') go(-1)
+    else if (action === 'replay') setReplay((r) => r + 1)
+    else setBlack((b) => !b)
+  })
+  const [remoteShown, setRemoteShown] = useState(false)
+  // Connected: the QR code is in the way.
+  const wasConnected = useRef(false)
+  useEffect(() => {
+    if (remote.connected && !wasConnected.current) setRemoteShown(false)
+    wasConnected.current = remote.connected
+  }, [remote.connected])
 
   // The beamer window ends with the presentation (also when the page is left); closed by hand, the
   // presentation goes on here.
@@ -345,6 +363,20 @@ function PresentationView({ slides, start = 0, onClose }: PresentationProps) {
             🖥 Zweitfenster
           </button>
         )}
+        {onlineConfig() && (
+          <button
+            type="button"
+            className={toggle(remote.connected)}
+            aria-pressed={remoteShown}
+            onClick={() => {
+              if (!remoteShown) remote.open()
+              setRemoteShown(!remoteShown)
+            }}
+            title="Mit dem Handy blättern: QR-Code scannen (braucht Internet)"
+          >
+            📱 {remote.connected ? 'Handy verbunden' : 'Fernbedienung'}
+          </button>
+        )}
         {fullscreen.supported && (
           <button type="button" className={barButton} onClick={() => void fullscreen.toggle()} title="Vollbild (Taste F)">
             {fullscreen.active ? '⤡ Vollbild aus' : '⤢ Vollbild'}
@@ -360,6 +392,7 @@ function PresentationView({ slides, start = 0, onClose }: PresentationProps) {
           </button>
         </div>
       )}
+      {remoteShown && <RemotePanel remote={remote} onClose={() => setRemoteShown(false)} />}
       {beamer && <AudienceWindow win={beamer} slide={slide} settings={settings} now={now} planned={planned} left={left} replay={replay} order={order} black={black} />}
 
       {/* Hint for remote controls */}

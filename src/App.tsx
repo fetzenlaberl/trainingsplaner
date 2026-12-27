@@ -7,6 +7,7 @@ import { cloudStatusText, syncNow, useCloudSync } from './cloud/cloudSync'
 import { FIELD_TYPE_LABELS } from './field/dimensions'
 import { currentDrill, useDrillStore } from './store/drillStore'
 import { PresentationMode } from './components/PresentationMode'
+import { RemoteGate } from './components/RemoteGate'
 import { slideFromDrill, type Slide } from './presentation/slides'
 import { NotesPanel } from './components/NotesPanel'
 import { FileBar } from './components/FileBar'
@@ -81,6 +82,7 @@ export default function App() {
       <TipOnlineGate />
       <ExpertTipGate />
       <SchockenOnlineGate />
+      <RemoteGate />
       <BackupDialog />
       <GlobalSearch />
       <WhatsNewDialog />
