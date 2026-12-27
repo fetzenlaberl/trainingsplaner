@@ -39,6 +39,7 @@ export function BoardFullscreen({ onExit }: { onExit: () => void }) {
   const arrows = tool === 'arrow'
   const quickColor = arrows ? arrowColor : tool === 'pen' ? penColor : null
   const canUndo = useBoardStore((s) => s.past.length > 0)
+  const fingerLock = useBoardStore((s) => s.fingerLock)
   const canRedo = useBoardStore((s) => s.future.length > 0)
   const selection = useBoardStore((s) => s.selection)
   const page = notebook.pages[pageIndex]
@@ -138,6 +139,16 @@ export function BoardFullscreen({ onExit }: { onExit: () => void }) {
         </button>
         <button type="button" className={`${barButton} text-sm font-semibold`} onClick={() => setLineupOpen(true)} title="Aufstellung aufs Feld" aria-label="Aufstellung">
           4-4-2
+        </button>
+        <button
+          type="button"
+          className={`${barButton} ${fingerLock ? 'bg-emerald-600 text-white hover:bg-emerald-600' : ''}`}
+          aria-pressed={fingerLock}
+          onClick={() => store.setSettings({ fingerLock: !fingerLock })}
+          title="Handfläche sperren: Finger verschieben und zoomen nichts, nur der Stift zeichnet"
+          aria-label="Handfläche sperren"
+        >
+          🤚
         </button>
         <button type="button" className={barButton} onClick={() => setSide(side === 'right' ? 'left' : 'right')} title="Leiste auf die andere Seite" aria-label="Leiste auf die andere Seite">
           ⇆

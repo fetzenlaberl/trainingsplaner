@@ -497,6 +497,15 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
       </button>
       <button
         type="button"
+        aria-pressed={s.fingerLock}
+        onClick={() => s.setSettings({ fingerLock: !s.fingerLock })}
+        className={toggleButtonClass(s.fingerLock)}
+        title="An: Finger verschieben und zoomen nichts, nur Stift und Maus arbeiten – eine aufgelegte Hand stört nicht."
+      >
+        🤚 Handfläche sperren
+      </button>
+      <button
+        type="button"
         aria-pressed={s.straighten}
         onClick={() => s.setSettings({ straighten: !s.straighten })}
         className={toggleButtonClass(s.straighten)}
