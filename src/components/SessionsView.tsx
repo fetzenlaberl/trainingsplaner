@@ -569,7 +569,7 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
             📺 Präsentieren
           </button>
         )}
-        {presenting && <PresentationMode slides={slidesFromSession(session, entries)} onClose={() => setPresenting(false)} />}
+        {presenting && <PresentationMode slides={slidesFromSession(session, entries, notebooks)} onClose={() => setPresenting(false)} />}
         {liveOpen && (
           <LiveTraining
             session={session}

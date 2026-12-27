@@ -22,9 +22,16 @@ export interface PresentationSettings {
   points: boolean
   /** Extra text size in steps (-2…+3) on top of the device */
   textStep: number
+  /** Seconds per slide until the next one comes by itself (0 = off) */
+  auto: number
+  /** After the last slide start again (only with `auto`) */
+  loop: boolean
 }
 
-export const DEFAULT_PRESENTATION: PresentationSettings = { device: 'laptop', animate: true, clock: false, points: false, textStep: 0 }
+/** Offered times per slide in seconds. */
+export const AUTO_CHOICES = [10, 20, 30, 60]
+
+export const DEFAULT_PRESENTATION: PresentationSettings = { device: 'laptop', animate: true, clock: false, points: false, textStep: 0, auto: 0, loop: false }
 
 const STORAGE_KEY = 'trainingsplaner.presentation'
 
@@ -38,6 +45,8 @@ export function parsePresentationSettings(raw: unknown): PresentationSettings {
     clock: o.clock === true,
     points: o.points === true,
     textStep: Math.min(3, Math.max(-2, step)),
+    auto: AUTO_CHOICES.includes(o.auto as number) ? (o.auto as number) : 0,
+    loop: o.loop === true,
   }
 }
 

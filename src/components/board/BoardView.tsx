@@ -23,6 +23,8 @@ import { PageImportDialog, type ImportedPage } from './PageImportDialog'
 import { PageTemplatesSection } from './PageTemplatesSection'
 import { BoardFullscreen } from './BoardFullscreen'
 import { LineupDialog } from './LineupDialog'
+import { PresentationMode } from '../PresentationMode'
+import { slidesFromNotebook } from '../../presentation/slides'
 import { ArrowOptions, SelectionActions, SymbolOptions, TextOptions } from './BoardToolOptions'
 import { boardBlock, formatDate, sortSessions, type TrainingSession } from '../../sessions/session'
 import { listSessions, putSession } from '../../sessions/sessionDb'
@@ -309,6 +311,7 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
   const [choosingDrill, setChoosingDrill] = useState(false)
   const [importingPages, setImportingPages] = useState(false)
   const [lineupOpen, setLineupOpen] = useState(false)
+  const [presenting, setPresenting] = useState(false)
   /** PDF built, but the browser wants a fresh tap before sharing it */
   const [readyToShare, setReadyToShare] = useState<File | null>(null)
 
@@ -462,6 +465,9 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
       <button type="button" className={buttonClass} onClick={onFullscreen} title="Taktiktafel: Seite im Vollbild mit kleiner Werkzeugleiste">
         ⛶ Vollbild
       </button>
+      <button type="button" className={buttonClass} onClick={() => setPresenting(true)} title="Das Heft auf Beamer, Fernseher oder Tablet zeigen: Seite für Seite, ab dieser Seite">
+        📺 Präsentieren
+      </button>
       <button type="button" aria-pressed={showPages} onClick={onTogglePages} className={toggleButtonClass(showPages)} title="Seitenübersicht links ein- oder ausblenden">
         ▤ Seiten
       </button>
@@ -520,6 +526,7 @@ function BoardToolbar({ onClose, status, showPages, onTogglePages, onFullscreen 
           </button>
         </div>
       )}
+      {presenting && <PresentationMode slides={slidesFromNotebook(notebook)} start={s.pageIndex} onClose={() => setPresenting(false)} />}
       {lineupOpen && <LineupDialog page={page} onClose={() => setLineupOpen(false)} />}
       {importingPages && <PageImportDialog onAdd={s.addPages} onClose={() => setImportingPages(false)} />}
       {choosingDrill && (

@@ -4,6 +4,7 @@ import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useFullscreen } from '../hooks/useFullscreen'
 import { useWakeLock } from '../hooks/useWakeLock'
 import {
+  AUTO_CHOICES,
   deviceInfo,
   loadPresentationSettings,
   PRESENTATION_DEVICES,
@@ -13,30 +14,40 @@ import {
   type PresentationSettings,
 } from '../presentation/devices'
 import { presentationAction } from '../presentation/keys'
-import { stepSlide, type Slide } from '../presentation/slides'
+import { autoNext, autoWaitMs, stepSlide, type Slide } from '../presentation/slides'
 import { countdownText } from '../sessions/liveTraining'
+import { BoardPagePicture } from './board/BoardPagePicture'
 import { DrillPlayer } from './DrillPlayer'
 
 /**
- * "📺 Präsentieren": a session (one slide per block) or one drill, full screen for a laptop with a
+ * "📺 Präsentieren": a session (one slide per block), a notebook (one
+ * slide per page) or one drill, full screen for a laptop with a
  * beamer, a tablet or a TV browser. Keys and remote controls turn the pages, the tablet gets touch
  * zones at the edges. Only picture or animation; clock and coaching points can be switched on.
  */
-export function PresentationMode({ slides, onClose }: { slides: Slide[]; onClose: () => void }) {
-  return createPortal(<PresentationView slides={slides} onClose={onClose} />, document.body)
+export function PresentationMode({ slides, start = 0, onClose }: PresentationProps) {
+  return createPortal(<PresentationView slides={slides} start={start} onClose={onClose} />, document.body)
+}
+
+interface PresentationProps {
+  slides: Slide[]
+  /** Slide shown first (missing = the first one) */
+  start?: number
+  onClose: () => void
 }
 
 const HIDE_AFTER_MS = 3500
 
-function PresentationView({ slides, onClose }: { slides: Slide[]; onClose: () => void }) {
+function PresentationView({ slides, start = 0, onClose }: PresentationProps) {
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
   useWakeLock()
   const fullscreen = useFullscreen()
   const [settings, setSettings] = useState<PresentationSettings>(loadPresentationSettings)
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(start)
   const [black, setBlack] = useState(false)
   const [replay, setReplay] = useState(0)
+  const [playing, setPlaying] = useState(false)
   /** Bar and hints visible (hide by themselves after a few seconds) */
   const [barShown, setBarShown] = useState(true)
   const [width, setWidth] = useState(() => window.innerWidth)
@@ -92,14 +103,29 @@ function PresentationView({ slides, onClose }: { slides: Slide[]; onClose: () =>
     [],
   )
 
+  // Next slide by itself: the animation ends first, a black picture waits.
+  const shownSince = useRef(0)
+  useEffect(() => {
+    shownSince.current = Date.now()
+  }, [index, black, settings.auto])
+  useEffect(() => {
+    const next = autoNext(index, slides.length, settings.loop)
+    if (settings.auto === 0 || black || playing || next === null) return
+    const timer = window.setTimeout(() => jump(next), autoWaitMs(settings.auto, Date.now() - shownSince.current))
+    return () => window.clearTimeout(timer)
+  }, [index, black, playing, settings.auto, settings.loop, slides.length, jump])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Nothing reaches the editor or drawing board behind (Backspace would delete there);
+      // Tab goes on to the focus trap.
+      if (e.key !== 'Tab') e.stopPropagation()
       if (e.ctrlKey || e.metaKey || e.altKey) return
       const action = presentationAction(e.key)
       if (!action) return
-      // Buttons keep their own Enter/Space.
+      // Buttons keep their own Enter/Space, selections also their arrows.
       const target = e.target as HTMLElement | null
-      if ((e.key === ' ' || e.key === 'Enter') && target?.closest('button, select, input')) {
+      if (target?.closest('select') || ((e.key === ' ' || e.key === 'Enter') && target?.closest('button'))) {
         wake()
         return
       }
@@ -114,8 +140,8 @@ function PresentationView({ slides, onClose }: { slides: Slide[]; onClose: () =>
       else if (action === 'last') jump(Math.max(0, slides.length - 1))
       else onClose()
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [go, jump, wake, fullscreen, onClose, slides.length])
 
   // Leaving full screen with Esc of the browser should not leave the presentation behind.
@@ -133,15 +159,19 @@ function PresentationView({ slides, onClose }: { slides: Slide[]; onClose: () =>
   const base = Math.max(14, Math.min(40, (width / 100) * 1.1 * factor))
   const planned = slide ? slide.minutes * 60_000 : 0
   const left = planned - (now - slideStart)
-  const showSide = slide && (settings.points || settings.clock || slide.note || !slide.drill)
-  const barButton = 'flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-slate-800/90 px-3 text-sm font-semibold text-slate-100 hover:bg-slate-700'
-  const toggle = (on: boolean) => `${barButton} ${on ? 'bg-emerald-700 hover:bg-emerald-600' : ''}`
+  const picture = slide && (slide.drill || slide.page)
+  // A free block has its text in the middle; the side only comes for the clock then.
+  const showSide = slide && (settings.clock || (picture && (slide.note || (settings.points && (slide.drill || slide.points.length > 0)))))
+  const barBase = 'flex min-h-11 min-w-11 items-center justify-center rounded-lg px-3 text-sm font-semibold text-slate-100'
+  const barButton = `${barBase} bg-slate-800/90 hover:bg-slate-700`
+  const toggle = (on: boolean) => (on ? `${barBase} bg-emerald-700 hover:bg-emerald-600` : barButton)
 
   return (
     <div
       ref={ref}
       tabIndex={-1}
       role="dialog"
+      aria-modal="true"
       aria-label="Präsentation"
       className="fixed inset-0 z-[100] flex flex-col bg-slate-950 text-slate-100 outline-none"
       style={{ fontSize: base, cursor: barShown ? 'default' : 'none' }}
@@ -164,19 +194,31 @@ function PresentationView({ slides, onClose }: { slides: Slide[]; onClose: () =>
         <div className="flex min-h-0 flex-1 flex-col landscape:flex-row">
           <div className="relative min-h-0 min-w-0 flex-1">
             {slide.drill ? (
-              <DrillPlayer drill={slide.drill} still={!settings.animate} large replay={replay} />
+              <DrillPlayer drill={slide.drill} still={!settings.animate} large replay={replay} onPlaying={setPlaying} />
+            ) : slide.page ? (
+              <BoardPagePicture page={slide.page} />
             ) : (
-              <div className="flex h-full items-center justify-center p-[5%] text-center font-bold" style={{ fontSize: '2.2em' }}>
-                {slide.title}
+              <div className="flex h-full flex-col items-center justify-center gap-[0.8em] p-[5%] text-center">
+                <h2 className="font-bold leading-tight" style={{ fontSize: '2.2em' }}>
+                  {slide.title}
+                </h2>
+                {slide.phase && (
+                  <div className="font-semibold" style={{ color: slide.phaseColor }}>
+                    {slide.phase}
+                  </div>
+                )}
+                {slide.note && <p className="whitespace-pre-wrap text-slate-300">{slide.note}</p>}
               </div>
             )}
           </div>
           {showSide && (
             <aside className="flex shrink-0 flex-col gap-[0.6em] overflow-hidden border-slate-800 p-[1em] landscape:w-[32%] landscape:border-l portrait:max-h-[40%] portrait:border-t">
-              <h2 className="font-bold leading-tight" style={{ fontSize: '1.5em' }}>
-                {slide.title}
-              </h2>
-              {slide.phase && (
+              {picture && (
+                <h2 className="font-bold leading-tight" style={{ fontSize: '1.5em' }}>
+                  {slide.title}
+                </h2>
+              )}
+              {picture && slide.phase && (
                 <div className="font-semibold" style={{ color: slide.phaseColor }}>
                   {slide.phase}
                 </div>
@@ -190,7 +232,7 @@ function PresentationView({ slides, onClose }: { slides: Slide[]; onClose: () =>
                   )}
                 </div>
               )}
-              {slide.note && <p className="text-slate-300">{slide.note}</p>}
+              {picture && slide.note && <p className="text-slate-300">{slide.note}</p>}
               {settings.points && slide.points.length > 0 && (
                 <ul className="list-disc space-y-[0.3em] pl-[1.2em] text-slate-100">
                   {slide.points.slice(0, 8).map((point, i) => (
@@ -242,6 +284,22 @@ function PresentationView({ slides, onClose }: { slides: Slide[]; onClose: () =>
         <button type="button" className={toggle(settings.points)} aria-pressed={settings.points} onClick={() => change({ points: !settings.points })} title="Coaching-Punkte neben dem Feld">
           📋 Coaching-Punkte
         </button>
+        <label className="flex items-center gap-1 text-sm text-slate-300" title="Die nächste Folie kommt von selbst; eine Animation läuft vorher zu Ende">
+          ⏩ Auto
+          <select className="min-h-11 rounded-lg bg-slate-800 px-2 text-slate-100" value={settings.auto} onChange={(e) => change({ auto: Number(e.target.value) })}>
+            <option value={0}>aus</option>
+            {AUTO_CHOICES.map((seconds) => (
+              <option key={seconds} value={seconds}>
+                {seconds} s
+              </option>
+            ))}
+          </select>
+        </label>
+        {settings.auto > 0 && (
+          <button type="button" className={toggle(settings.loop)} aria-pressed={settings.loop} onClick={() => change({ loop: !settings.loop })} title="Nach der letzten Folie wieder von vorn beginnen">
+            🔁 Von vorn
+          </button>
+        )}
         <button type="button" className={barButton} onClick={() => change({ textStep: Math.max(-2, settings.textStep - 1) })} aria-label="Schrift kleiner">
           A−
         </button>

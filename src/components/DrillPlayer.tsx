@@ -16,9 +16,10 @@ import { FieldView } from './FieldView'
  * more; it starts by itself when the drill changes. A single scene with numbered lines stays as
  * drawn, plays its steps when tapped and then shows the drawing again. With several scenes a bar
  * below goes scene by scene and shows the caption. `still`: no animation by itself (presentation:
- * only the picture), `large`: bigger bar for a TV, `replay`: changes → plays again.
+ * only the picture), `large`: bigger bar for a TV, `replay`: changes → plays again, `onPlaying`:
+ * tells whether the animation runs.
  */
-export function DrillPlayer({ drill: given, still = false, large = false, replay = 0 }: { drill: Drill; still?: boolean; large?: boolean; replay?: number }) {
+export function DrillPlayer({ drill: given, still = false, large = false, replay = 0, onPlaying }: { drill: Drill; still?: boolean; large?: boolean; replay?: number; onPlaying?: (playing: boolean) => void }) {
   const drill = useMemo(() => withDrillDurations(given), [given])
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -73,6 +74,12 @@ export function DrillPlayer({ drill: given, still = false, large = false, replay
     frame = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(frame)
   }, [run])
+
+  const playing = run !== null && time < run.to
+  useEffect(() => {
+    onPlaying?.(playing)
+    return () => onPlaying?.(false)
+  }, [playing, onPlaying])
 
   usePreloadFigures(scenes, drill.pitch.orientation, { steps: drill.stepTiming === true, face: drill.faceRun === true, pose: drill.autoPose === true })
   const viewport = getViewport(drill.fieldType, drill.pitch.area, drill.pitch.surround)

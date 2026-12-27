@@ -1,6 +1,7 @@
 // Slides for the presentation mode ("📺 Präsentieren"): a session becomes one slide per block,
-// a single drill becomes one slide. Only pictures/animation in phase 1 (no board pages yet).
+// a single drill becomes one slide, a notebook of the drawing board one slide per page.
 
+import { boardPageTitle, findBoardPage, type BoardPage, type Notebook } from '../board/board'
 import type { LibraryEntry } from '../library/library'
 import { coachingPoints } from '../model/drillSections'
 import type { Drill } from '../model/types'
@@ -9,8 +10,10 @@ import { phaseInfo, type TrainingSession } from '../sessions/session'
 export interface Slide {
   id: string
   title: string
-  /** The drill to show; null = a free block or a board page (text only) */
+  /** The drill to show; null = a board page or a free block (text only) */
   drill: Drill | null
+  /** Page of the drawing board to show (missing = none) */
+  page?: BoardPage
   /** Planned minutes (0 = none given) */
   minutes: number
   /** "Aufwärmen" … or empty */
@@ -34,15 +37,17 @@ export function slideFromDrill(drill: Drill, id = 'drill'): Slide {
   }
 }
 
-/** One slide per block; blocks whose drill was deleted show the stored title. */
-export function slidesFromSession(session: TrainingSession, entries: LibraryEntry[]): Slide[] {
+/** One slide per block; blocks whose drill or board page was deleted show the stored title. */
+export function slidesFromSession(session: TrainingSession, entries: LibraryEntry[], notebooks: Notebook[] = []): Slide[] {
   return session.blocks.map((block) => {
     const entry = block.drillId ? entries.find((e) => e.id === block.drillId) : undefined
+    const sketch = block.board ? findBoardPage(notebooks, block.board) : null
     const info = block.phase ? phaseInfo(block.phase) : null
     return {
       id: block.id,
-      title: entry?.drill.title || block.title || 'Freier Block',
+      title: entry?.drill.title || sketch?.title || block.title || 'Freier Block',
       drill: entry?.drill ?? null,
+      ...(sketch ? { page: sketch.page } : {}),
       minutes: Math.max(0, block.durationMin),
       phase: info?.name ?? '',
       phaseColor: info?.color ?? '#94a3b8',
@@ -50,6 +55,35 @@ export function slidesFromSession(session: TrainingSession, entries: LibraryEntr
       note: block.notes.trim(),
     }
   })
+}
+
+/** One slide per page of a notebook. */
+export function slidesFromNotebook(notebook: Notebook): Slide[] {
+  return notebook.pages.map((page, i) => ({
+    id: page.id,
+    title: boardPageTitle(notebook, i),
+    drill: null,
+    page,
+    minutes: 0,
+    phase: '',
+    phaseColor: '#94a3b8',
+    points: [],
+    note: '',
+  }))
+}
+
+/** Slide that comes by itself after this one, or null at the end (unless it starts again). */
+export function autoNext(index: number, count: number, loop: boolean): number | null {
+  if (index < count - 1) return index + 1
+  return loop && count > 1 ? 0 : null
+}
+
+/** A finished animation stays on screen at least this long before the next slide comes. */
+const REST_MS = 2000
+
+/** Milliseconds to wait until the next slide, for a slide already shown for `shownMs`. */
+export function autoWaitMs(seconds: number, shownMs: number): number {
+  return Math.max(REST_MS, seconds * 1000 - shownMs)
 }
 
 /** Index of the next/previous slide, kept inside the list. */

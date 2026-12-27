@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-27a',
+    title: 'Präsentieren: Zeichenbrett und automatisch weiter',
+    items: [
+      '📺 Im Zeichenbrett zeigt „📺 Präsentieren“ das ganze Heft groß auf Beamer, Fernseher oder Tablet, ab der offenen Seite. In Einheiten erscheinen Zeichenbrett-Seiten jetzt auch als Bild.',
+      '⏩ „Auto“ blättert von selbst weiter (10 bis 60 Sekunden je Folie). Animationen laufen vorher zu Ende; mit „🔁 Von vorn“ beginnt es nach der letzten Folie neu.',
+      '🔧 „Zurück“ beim Präsentieren kann im Editor dahinter nichts mehr löschen.',
+    ],
+  },
+  {
     id: '2026-12-26k',
     title: 'Halbzeitbilanz als PDF',
     items: [
