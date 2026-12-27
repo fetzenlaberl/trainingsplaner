@@ -124,6 +124,30 @@ export const HELP_FAQ: FaqItem[] = [
     keywords: 'teilen link pdf datei weitergeben',
   },
   {
+    id: 'finger-zeichenbrett',
+    question: 'Im Zeichenbrett verschiebt meine Hand die Seite.',
+    answer: ['Schalte „🤚 Handfläche sperren“ in der Leiste des Zeichenbretts ein (auch im Vollbild). Dann arbeiten nur Stift und Maus, Finger verschieben und zoomen nichts. Der Schalter wird je Gerät gemerkt.'],
+    keywords: 'palm hand finger stift zoom',
+  },
+  {
+    id: 'plan-doppelt',
+    question: 'Entstehen beim Plan-Import doppelte Einheiten?',
+    answer: ['Nein. Ein Termin, der schon im Wochenplan steht (gleiches Datum und Titel, sonst gleiches Datum und Art), wird aktualisiert statt neu angelegt. Die Vorschau zeigt vorher, was passiert, und „↶ Import rückgängig“ nimmt alles zurück.'],
+    keywords: 'import csv pdf doppelt',
+  },
+  {
+    id: 'kasse-null',
+    question: 'Wie setze ich die Schocken-Kasse auf 0?',
+    answer: ['Im Schocken-Reiter „Kasse“ auf „🗄 Kassen archivieren und auf 0“. Die alten Stände bleiben im Archiv („Archiv ansehen“), die Buchungen und offenen Strafen bleiben unverändert.'],
+    keywords: 'kasse archiv sau spielerkassa getränkekasse',
+  },
+  {
+    id: 'fragebogen-daten',
+    question: 'Wo liegen die Antworten des TPEX-Fragebogens?',
+    answer: ['Nur auf dem Gerät, auf dem sie eingegeben wurden. Sie gehen weder in den Google-Drive-Abgleich noch in die normale Datensicherung. Sichern kannst du sie über „🔐 Verschlüsselte Sicherung“ im Fragebogen (Passwort nötig).'],
+    keywords: 'tpex datenschutz privat sicherung',
+  },
+  {
     id: 'feedback',
     question: 'Ich habe einen Fehler gefunden oder wünsche mir etwas.',
     answer: ['Sag es einfach der Person, von der du die App bekommen hast. Hilfreich ist: in welchem Bereich, was du getippt hast und was passiert ist.'],
