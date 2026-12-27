@@ -33,7 +33,7 @@ describe('online Schocken', () => {
   it('reads codes and links', () => {
     expect(cleanCode(' k7m-2qx ')).toBe('K7M2QX')
     expect(cleanCode('K7M')).toBeNull()
-    expect(joinLink('K7M2QX', 'https://x.github.io/app/?a=1#tippschein=1')).toBe('https://x.github.io/app/#schockrunde=K7M2QX')
+    expect(joinLink('K7M2QX', 'https://x.github.io/app/?a=1#tippschein=1')).toBe('https://x.github.io/app/schock/?v1#K7M2QX')
     expect(codeFromHash('#schockrunde=k7m2qx')).toBe('K7M2QX')
     expect(codeFromHash('#tipprunde=K7M2QX')).toBeNull()
   })
