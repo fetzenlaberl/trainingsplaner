@@ -21,6 +21,7 @@ const TOOLS: { tool: BoardTool; icon: string; name: string }[] = [
   { tool: 'marker', icon: '🖍', name: 'Marker' },
   { tool: 'arrow', icon: '➚', name: 'Pfeil' },
   { tool: 'eraser', icon: '⌫', name: 'Radierer' },
+  { tool: 'text', icon: 'T', name: 'Text – auf die Seite tippen und schreiben' },
   { tool: 'lasso', icon: '◌', name: 'Lasso' },
   { tool: 'symbol', icon: '⚑', name: 'Symbole' },
   { tool: 'move', icon: '✋', name: 'Bewegen – Spieler und Symbole ziehen' },
@@ -38,6 +39,7 @@ export function BoardFullscreen({ onExit }: { onExit: () => void }) {
   const arrows = tool === 'arrow'
   const quickColor = arrows ? arrowColor : tool === 'pen' ? penColor : null
   const canUndo = useBoardStore((s) => s.past.length > 0)
+  const canRedo = useBoardStore((s) => s.future.length > 0)
   const selection = useBoardStore((s) => s.selection)
   const page = notebook.pages[pageIndex]
   const [side, setSide] = useState<'left' | 'right'>('right')
@@ -111,6 +113,23 @@ export function BoardFullscreen({ onExit }: { onExit: () => void }) {
         <button type="button" className={barButton} disabled={!canUndo} onClick={store.undo} title="Rückgängig" aria-label="Rückgängig">
           ↶
         </button>
+        <button type="button" className={barButton} disabled={!canRedo} onClick={store.redo} title="Wiederholen" aria-label="Wiederholen">
+          ↷
+        </button>
+        <div className="my-1 h-px w-8 bg-slate-700" />
+        <button type="button" className={barButton} disabled={pageIndex === 0} onClick={() => store.setPageIndex(pageIndex - 1)} title="Vorherige Seite" aria-label="Vorherige Seite">
+          ‹
+        </button>
+        <span className="text-xs tabular-nums text-slate-300" aria-live="polite">
+          {pageIndex + 1}/{notebook.pages.length}
+        </span>
+        <button type="button" className={barButton} disabled={pageIndex >= notebook.pages.length - 1} onClick={() => store.setPageIndex(pageIndex + 1)} title="Nächste Seite" aria-label="Nächste Seite">
+          ›
+        </button>
+        <button type="button" className={barButton} onClick={() => store.addPage()} title="Neue Seite nach dieser, mit demselben Hintergrund" aria-label="Neue Seite">
+          +
+        </button>
+        <div className="my-1 h-px w-8 bg-slate-700" />
         <button type="button" className={`${barButton} text-sm font-semibold`} onClick={() => store.clearPage(true)} title="Zeichnung leeren – Spieler und Symbole bleiben stehen (↶ holt alles zurück)" aria-label="Zeichnung leeren, Symbole behalten">
           ✎✕
         </button>
