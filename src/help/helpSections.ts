@@ -148,6 +148,41 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Übung präsentieren',
         text: ['Im Menü „⋯“ gibt es „📺 Übung präsentieren“. Mehr dazu im Abschnitt „Präsentationsmodus“.'],
       },
+      {
+        id: 'schneller',
+        title: 'Schneller bauen: Anordnen, Gruppe, Wiederholen',
+        text: [
+          'Mehrere Objekte auswählen und anordnen: ausrichten, gleichmäßig verteilen, spiegeln, in einer Reihe, im Kreis oder im Raster aufstellen. Die Seitenleiste hat eine Gruppe „Gruppe“ (z. B. Raute, Sechseck, Achteck, Ypsilon und Formationen), die eine ganze Aufstellung auf einmal setzt. „⧉ Wiederholen“ legt Kopien mit Versatz an, auch gegengleich an der Feldmitte.',
+        ],
+        keywords: 'ausrichten verteilen spiegeln kreis raster formation kopieren muster',
+      },
+      {
+        id: 'lineal',
+        title: 'Lineal und Hilfslinien',
+        steps: [
+          'Im Editor „📏 Lineal ▾“ öffnen und „Lineale anzeigen“ wählen (nur flache Ansicht am Tablet/PC).',
+          'Aus einem Lineal ins Feld ziehen: Es entsteht eine Hilfslinie, beim Ziehen steht die Meterangabe dabei.',
+          'Mit „An Hilfslinien ausrichten“ rasten Objekte, Zonen und Linienpunkte ein; Alt beim Ziehen schaltet das Einrasten kurz ab.',
+          'Eine Hilfslinie zurück aufs Lineal ziehen entfernt sie; „Alle Hilfslinien löschen“ räumt auf.',
+        ],
+        text: ['Hilfslinien werden mit der Übung gespeichert, kommen aber nie ins Bild oder Video.'],
+        keywords: 'meter maß abstand raster ausrichten',
+      },
+      {
+        id: 'beschreibung',
+        title: 'Übungsbeschreibung in Abschnitten',
+        text: [
+          'Unter „Datei ▾ → Details …“ hat die Beschreibung feste Abschnitte: Organisation, Ablauf, Coaching-Punkte, Leichter und Schwerer. Die Abschnitte erscheinen im PDF, in der Übungskarte, in der Bibliothekskarte und auf dem Handy unter „📋“. „Aus Beschreibung aufteilen“ sortiert einen vorhandenen Text in die Abschnitte.',
+        ],
+      },
+      {
+        id: 'realistisch',
+        title: 'Realistische Figuren und Bewegung',
+        text: [
+          'Trainer und Spieler können als „Realistische Figur“ gezeigt werden (auch aus dem Kader aufgestellt, mit „🏃 Realistisch“ für normale Spieler). In der Zeitleiste stellt „🏃 Echtes Tempo“ Traben, Laufen oder Sprint je Szene ein und berechnet die Dauer. In der Animation laufen, passen und schießen die Figuren von selbst, und der Torwart hält Schüsse.',
+        ],
+        keywords: 'figur tempo torwart haltung blick ball am fuß',
+      },
     ],
   },
   {
@@ -219,7 +254,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         id: 'importieren',
         title: 'PDF, Bild, Word oder Excel als Seite',
         steps: [
-          'Im Zeichenbrett „Seite ▾ → Seite aus PDF/Bild …“ (bzw. „Neues Heft aus Datei oder Link“) wählen.',
+          'Im Zeichenbrett „Seite ▾ → Seite aus PDF/Bild …“ wählen. Für ein ganz neues Heft gibt es in der Heftübersicht den Knopf „Neues Heft aus Datei oder Link“ (aus PDF, Bildern, Word, Excel, Text oder einem Link).',
           'Datei auswählen; bei PDFs erscheinen Vorschaubilder der Seiten zum An- und Abwählen.',
           '„n Seiten einfügen“ übernimmt sie. Dann kannst du darauf schreiben und zeichnen.',
         ],
@@ -232,6 +267,25 @@ export const HELP_SECTIONS: HelpSection[] = [
         text: [
           'In der Heftübersicht kannst du umbenennen, kopieren, löschen und ein Heft teilen. Export: eine Seite als PNG, das ganze Heft als PDF. „📺 Präsentieren“ zeigt das Heft ab der offenen Seite groß.',
         ],
+      },
+      {
+        id: 'haendeflaeche',
+        title: '🤚 Handfläche sperren (Finger verschiebt nichts)',
+        steps: [
+          'Im Zeichenbrett in der Werkzeugleiste (auch im Vollbild) „🤚 Handfläche sperren“ antippen.',
+          'Jetzt verschieben und zoomen Finger nichts mehr; nur Stift und Maus arbeiten. So bewegt eine aufliegende Hand die Seite nicht.',
+          'Zum Zoomen oder Verschieben mit dem Finger die Sperre wieder ausschalten.',
+        ],
+        text: ['Der Schalter wird je Gerät gemerkt.'],
+        keywords: 'palm rejection finger hand stift apple pencil zoom',
+      },
+      {
+        id: 'vollbild',
+        title: 'Taktiktafel im Vollbild',
+        text: [
+          'Mit „⛶ Vollbild“ füllt die Seite den ganzen Bildschirm. Die schwebende Leiste (rechts oder links, mit ⇆ umschaltbar) hat Stift, Marker, Radierer, Lasso, Symbole, Text, Wiederholen und Seitenwechsel ‹ › mit „+“ für eine neue Seite. Gut für Aufstellungen und Besprechungen.',
+        ],
+        keywords: 'taktik aufstellung tafel symbole',
       },
     ],
   },
@@ -301,6 +355,27 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Aus Einheit, Spiel oder Woche kannst du eine Nachricht an die Gruppe erzeugen (Kopieren/Teilen, auch „In WhatsApp öffnen“) und einen Kalendereintrag (.ics) exportieren.',
         ],
         keywords: 'whatsapp kalender ics',
+      },
+      {
+        id: 'heimprogramm',
+        title: 'Heimprogramm: Plan, Ergebnisse, Art der Einheit',
+        steps: [
+          'Im Reiter „Heim“ der Mannschaft ein Heimprogramm anlegen; „Einheiten“ lassen sich aus dem Einheitenplaner übernehmen.',
+          '„📄 Plan einlesen“ liest einen Plan aus CSV, Text oder PDF (Kalender mit einer Spalte je Monat) und zeigt eine Vorschau.',
+          '„📄 Ziel und Notizen aus PDF/Text“ bei einer Einheit füllt Ziel und Notizen aus einem Plan-PDF oder eingefügtem Text. Aus dem Titel, z. B. „A + Kraft · W1“, erkennt die App Art (A, B oder DP1), Woche und Kraft; Art, Woche und Abschnitte kannst du vor dem Übernehmen ändern, und du wählst „dazu“ oder „ersetzen“.',
+          'Ergebnisse: „📥 Ergebnisse einlesen“ nimmt eine Tabelle oder Chat-Text aus der Gruppe; zusätzlich gibt es „⚡ Schnell bewerten“ mit Noten 0–5 (0 = nicht gemacht).',
+        ],
+        text: ['Teilen: als Nachricht an die Gruppe, als PDF für Spieler mit Abhak-Tabelle, als Teilnehmerliste (PDF/CSV) oder als Datei (.heimprogramm.json) mit Vorschau beim Öffnen.'],
+        keywords: 'heim plan einlesen pdf csv ergebnisse note kraft dehnen',
+      },
+      {
+        id: 'ausfaelle',
+        title: 'Ausfälle und Wechselplan',
+        text: [
+          'Im Kader trägst du je Spieler Ausfallzeiten ein (Art, von/bis, Notiz). Sie werden in der Anwesenheit vorgemerkt, im Spielbericht grau gezeigt und im Kader-Überblick (aktuell/demnächst/vergangen, CSV) gesammelt.',
+          'Der Wechselplan im Spielbericht schlägt faire Spielzeit vor; im Live-Spiel zeigt die App den nächsten Wechsel mit Signal an und „Wechsel ausführen“ bucht ihn. Danach siehst du Plan gegen tatsächlich gespielt.',
+        ],
+        keywords: 'verletzung gesperrt rotation spielzeit wechsel',
       },
     ],
   },
@@ -374,6 +449,33 @@ export const HELP_SECTIONS: HelpSection[] = [
         title: 'Einheit teilen und drucken',
         text: ['Einheiten lassen sich als PDF (auch kompakt, 2 Übungen pro Seite) teilen, als Nachricht an die Gruppe senden und als Kalendereintrag exportieren. Das Heimprogramm einer Einheit (Ziel/Notizen) lässt sich aus einem Heimprogramm-PDF übernehmen.'],
       },
+      {
+        id: 'plan-import',
+        title: 'Plan importieren (CSV oder PDF)',
+        steps: [
+          'In „Einheiten“ auf „📥 Plan importieren“ tippen und eine Datei wählen.',
+          'In der Vorschau siehst du, was neu ist, was aktualisiert wird („↻ Aktualisiert … 19:00 → 18:30“) und was unverändert bleibt; mit den Haken wählst du aus.',
+          'Unter „Nicht mehr im Plan – entfernen?“ stehen Einheiten, die in der Datei fehlen (ohne Blöcke vorab angehakt).',
+          'Mit „↶ Import rückgängig“ nimmst du alles zurück.',
+        ],
+        text: ['Ein Termin, der schon im Wochenplan steht, wird nicht doppelt angelegt, sondern aktualisiert (Titel, Art, Uhrzeit, Notiz, Mannschaft); Blöcke, Ziel, Ort und Anwesenheit bleiben.'],
+        keywords: 'import csv pdf aktualisieren doppelt doppelte termine',
+      },
+      {
+        id: 'einheiten-loeschen',
+        title: 'Einheiten löschen',
+        steps: [
+          '„🗑 Einheiten löschen …“ im Wochenplan oder in der Liste wählen (Standard: die gezeigte Woche bzw. ab heute).',
+          'Zeitraum, Arten und Mannschaft einstellen und einzelne Einheiten abhaken. Vorlagen werden nie angeboten.',
+          'Bestätigen. Mit „↶ Löschen rückgängig“ holst du sie zurück, solange die Ansicht offen ist.',
+        ],
+      },
+      {
+        id: 'ziel-pdf',
+        title: 'Ziel und Notizen aus PDF oder Text',
+        text: ['In der Einheit gibt es den Knopf „📄 Ziel und Notizen aus PDF/Text“. Er liest ein PDF oder eingefügten Text und füllt die Felder Ziel und Notizen; du kannst den Text vor dem Übernehmen noch ändern.'],
+        keywords: 'import notizen ziel pdf heimprogramm',
+      },
     ],
   },
   {
@@ -415,6 +517,21 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Das Tippspiel zeigt Punktekurve, Direktvergleich und Tabellenverlauf. Eine Saison kannst du abschließen (Hall of Fame, ewige Tabelle). Spieltage lassen sich als Bild teilen; Rangliste als Nachricht, Auswertung als PDF/CSV. Rückgängig/Wiederholen (Strg+Z) gilt für alle Änderungen, solange die Seite offen ist.',
         ],
       },
+      {
+        id: 'tipp-reiter',
+        title: 'Die Reiter im Überblick',
+        text: [
+          'Spieltage (Spiele, Tipps, Ergebnisse), Rangliste, Tabelle, Sondertipps, Statistik, Hall of Fame und Einstellungen (u. a. „Farben der Wettbewerbe“, Anzahl Spiele je Runde, Wappen oder Bälle als Abzeichen).',
+        ],
+      },
+      {
+        id: 'tipp-ergebnisse',
+        title: 'Ergebnisse und Spielpläne einlesen',
+        text: [
+          'Ergebnisse kannst du aus Text, PDF, CSV oder einem Chat einlesen. Spielpläne und Mannschaften kommen aus CSV, PDF oder eingefügten Tabellen; „📄 Import“ bei den Spieltagen hilft dabei. Tabellenplätze erscheinen vor den Mannschaften, wenn die Spiele der Woche geladen sind.',
+        ],
+        keywords: 'import csv pdf ergebnisse liga katalog',
+      },
     ],
   },
   {
@@ -427,11 +544,28 @@ export const HELP_SECTIONS: HelpSection[] = [
         id: 'schocken',
         title: 'Schocken',
         text: [
-          'Das Würfelspiel mit Scheiben, Hälften, Finale, Aufdeck-Reihenfolge, Bauchstich und Strafen. Die Kasse (Sau, Spielerkassa, Getränkekasse) bleibt dauerhaft, die Wertung gilt über alle Abende. Würfeln geht mit echten Würfeln oder in der App (reihum an einem Gerät oder online).',
+          'Das Würfelspiel mit Scheiben, Hälften, Finale, Aufdeck-Reihenfolge, Bauchstich und Strafen. Oben stehen die Reiter „Spiel“, „Kasse“, „Wertung“ und „Regeln“. Die Kasse (Sau, Spielerkassa, Getränkekasse) bleibt dauerhaft, die Wertung gilt über alle Abende. Würfeln geht mit echten Würfeln oder in der App (reihum an einem Gerät oder online).',
           'Online-Tisch: Mitspieler treten per Link/QR mit Name und PIN bei und würfeln am eigenen Handy; der Server würfelt und prüft, der Gastgeber bucht. Dafür ist der Online-Speicher nötig (siehe `docs/schocken-online.md`).',
           'Am Tisch helfen „🔍 Groß“, „Bildschirm bleibt an“ und „🔔 Ton“. Nach dem Abend gibt es Ergebnis als Nachricht, Statistik, Rekorde, PDF/CSV und die Erinnerung an offene Beträge.',
         ],
         keywords: 'würfeln stammtisch kasse strafe halbe finale bauchstich online tisch',
+      },
+      {
+        id: 'schocken-kasse',
+        title: 'Schocken: Kassen archivieren und auf 0 setzen',
+        steps: [
+          'Im Reiter „Kasse“ auf „🗄 Kassen archivieren und auf 0“ tippen.',
+          'Die App zeigt die drei Beträge (Sau, Spielerkassa, Getränkekasse) und ein Datum; bestätigen.',
+          'Die Stände wandern mit Datum (und dem damals noch Offenen) ins Archiv, die drei Kassen stehen auf 0. „Archiv ansehen (n)“ zeigt die früheren Stände.',
+        ],
+        text: ['Offene Strafen und alle Buchungen im Kassenbuch bleiben unverändert. Das Archiv wird mit Google Drive abgeglichen und ist in der Datensicherung enthalten.'],
+        keywords: 'kasse archiv nullstellen sau spielerkassa getränkekasse abrechnung',
+      },
+      {
+        id: 'schocken-spieler',
+        title: 'Schocken: Spieler zwischen Partien ändern',
+        text: ['Nach einer fertigen Partie gibt es neben „Neue Partie“ den Knopf „👥 Spieler ändern“: ein Name pro Zeile (Sitzreihenfolge). Neue Namen kommen dazu, Namen löschen geht, wer wieder dabei ist, wird mit demselben Namen wieder aktiviert.'],
+        keywords: 'mitspieler sitzreihenfolge name',
       },
       {
         id: 'quiz',
@@ -450,8 +584,13 @@ export const HELP_SECTIONS: HelpSection[] = [
       },
       {
         id: 'fragebogen',
-        title: 'Fragebogen (Teamentwicklung)',
-        text: ['Der Reiter „📝 Fragebogen“ im Teambuilding dient der Teamentwicklung. Einzelheiten stehen dort beim Öffnen.'],
+        title: 'TPEX – Fragebogen (Teamentwicklung)',
+        text: [
+          'Im Teambuilding der Reiter „📝 Fragebogen“ (Handy: Spiele → „📝 TPEX“). Spieler füllen einen Bogen zu Motivation, Zielen, Werten, Struktur, eigener Position auf dem Feld und Selbstbild aus. Die Untereiter heißen „Ausfüllen“, „Antworten“ (nur Trainerteam), „Auswertung“ und „Vorlage“ (Verein, Tabelle, Kader, Werteliste). Dazu kommen Reiter wie „📜 Manifest“, „📚 Saisons“ und das nur auf Wunsch sichtbare „🕸 Soziogramm“.',
+          'Aus der Auswertung entsteht ein Manifest als PDF; je Spieler gibt es eine Zielvereinbarung als PDF, und ein leerer Bogen lässt sich zum Ausfüllen von Hand drucken.',
+          'Datenschutz: Die Antworten nennen andere Kinder und bleiben nur auf diesem Gerät. Sie gehen nicht in den Drive-Abgleich und nicht in die normale Datensicherung. Für eine eigene Sicherung gibt es „🔐 Verschlüsselte Sicherung“ (Datei .tpex.json mit Passwort, mindestens 6 Zeichen).',
+        ],
+        keywords: 'tpex bogen manifest soziogramm zielvereinbarung werte saison',
       },
     ],
   },
