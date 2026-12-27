@@ -68,7 +68,10 @@ const PageContent = memo(function PageContent({ page, hidden }: { page: BoardPag
 
 const NONE = new Set<string>()
 
-export function BoardCanvas({ page }: { page: BoardPage }) {
+/** `fixed`: the page stays fitted; fingers, gestures and the wheel neither move nor zoom it (full screen with the Pencil). */
+export function BoardCanvas({ page, fixed = false }: { page: BoardPage; fixed?: boolean }) {
+  const fixedRef = useRef(fixed)
+  fixedRef.current = fixed
   const containerRef = useRef<HTMLDivElement>(null)
   const liveShapeRef = useRef<Konva.Shape>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -117,7 +120,7 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
   const fit: View = { scale: fitScale, x: (size.width - paper.width * fitScale) / 2, y: (size.height - paper.height * fitScale) / 2 }
   // The zoom belongs to the page orientation; turning the page fits it again.
   const zoomKey = page.orientation
-  const view = zoom?.key === zoomKey ? zoom.view : fit
+  const view = !fixed && zoom?.key === zoomKey ? zoom.view : fit
   const viewRef = useRef(view)
   const setView = (next: View) => {
     const scale = Math.min(fitScale * MAX_ZOOM, Math.max(fitScale * MIN_ZOOM, next.scale))
@@ -160,6 +163,7 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     if (!el) return
     const onWheel = (e: WheelEvent) => {
       e.preventDefault()
+      if (fixedRef.current) return
       const v = viewRef.current
       if (e.ctrlKey || e.metaKey) {
         const rect = el.getBoundingClientRect()
@@ -354,6 +358,7 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       // A hand resting on the screen while the pen draws is ignored.
       if ([...pointers.current.values()].some((p) => p.type === 'pen')) return
       const touches = [...pointers.current.values()].filter((p) => p.type === 'touch').length
+      if (touches >= 2 && fixed) return
       if (touches >= 2) {
         // A second finger: stop the finger stroke, zoom and move instead.
         if (live.current || lasso.current) cancelLive()
@@ -375,6 +380,7 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
       if (!s.fingerDraws) {
         // Symbols (and with the move tool texts) can be dragged with a finger anyway.
         if (grabAt(e)) return
+        if (fixed) return
         pan.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY }
         return
       }
@@ -384,6 +390,7 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
     // Mouse: left draws, middle or right button moves the page.
     if (e.button === 1 || e.button === 2) {
       e.preventDefault()
+      if (fixed) return
       pan.current = { pointerId: e.pointerId, x: e.clientX, y: e.clientY, startX: e.clientX, startY: e.clientY }
       return
     }
@@ -633,7 +640,7 @@ export function BoardCanvas({ page }: { page: BoardPage }) {
           onCancel={() => setEditing(null)}
         />
       )}
-      {zoom?.key === zoomKey && (
+      {!fixed && zoom?.key === zoomKey && (
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}

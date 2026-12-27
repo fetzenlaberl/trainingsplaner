@@ -50,6 +50,8 @@ function loadSettings(): Settings {
 }
 
 interface BoardState extends Settings {
+  /** Page may be zoomed and moved on purpose (otherwise it stays fitted); not saved */
+  freeView: boolean
   notebook: Notebook | null
   pageIndex: number
   past: BoardPage[][]
@@ -123,6 +125,7 @@ export const useBoardStore = create<BoardState>((set, get) => {
     past: [],
     future: [],
     revision: 0,
+    freeView: false,
     selection: [],
     setSettings: (c) => {
       set(c.tool && c.tool !== 'lasso' ? { ...c, selection: [] } : c)

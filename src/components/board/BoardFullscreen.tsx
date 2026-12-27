@@ -45,6 +45,9 @@ export function BoardFullscreen({ onExit }: { onExit: () => void }) {
   const page = notebook.pages[pageIndex]
   const [side, setSide] = useState<'left' | 'right'>('right')
   const [lineupOpen, setLineupOpen] = useState(false)
+  // The page is fixed by default; zooming and moving the page only after switching it on on purpose.
+  const freeView = useBoardStore((s) => s.freeView)
+  const setFreeView = (v: boolean) => useBoardStore.setState({ freeView: v })
   const store = useBoardStore.getState()
 
   // Use the browser's fullscreen where it exists; leaving it (e.g. with Esc) also ends the tactics board.
@@ -74,10 +77,30 @@ export function BoardFullscreen({ onExit }: { onExit: () => void }) {
     }
   }, [onExit])
 
+  // Fixed page: no browser scrolling, pull-to-refresh, swipe-back or pinch-zoom behind the board.
+  useEffect(() => {
+    const html = document.documentElement
+    const body = document.body
+    const old = [html.style.overscrollBehavior, body.style.overscrollBehavior, body.style.overflow, html.style.touchAction]
+    html.style.overscrollBehavior = 'none'
+    body.style.overscrollBehavior = 'none'
+    body.style.overflow = 'hidden'
+    html.style.touchAction = 'none'
+    const stop = (e: Event) => e.preventDefault()
+    // Safari: pinch gestures on the page itself
+    document.addEventListener('gesturestart', stop)
+    document.addEventListener('gesturechange', stop)
+    return () => {
+      ;[html.style.overscrollBehavior, body.style.overscrollBehavior, body.style.overflow, html.style.touchAction] = old
+      document.removeEventListener('gesturestart', stop)
+      document.removeEventListener('gesturechange', stop)
+    }
+  }, [])
+
   // Rendered straight into <body>, so no layout of the app can cut it.
   return createPortal(
-    <div className="fixed inset-0 z-50 bg-slate-800" style={{ width: '100vw', height: '100dvh' }}>
-      <BoardCanvas key={page.id} page={page} />
+    <div className="fixed inset-0 z-50 touch-none select-none overscroll-none bg-slate-800" style={{ width: '100vw', height: '100dvh' }}>
+      <BoardCanvas key={page.id} page={page} fixed={!freeView} />
       <div
         role="toolbar"
         aria-label="Taktiktafel"
@@ -149,6 +172,16 @@ export function BoardFullscreen({ onExit }: { onExit: () => void }) {
           aria-label="Handfläche sperren"
         >
           🤚
+        </button>
+        <button
+          type="button"
+          className={`${barButton} ${freeView ? 'bg-emerald-600 text-white hover:bg-emerald-600' : ''}`}
+          aria-pressed={freeView}
+          onClick={() => setFreeView(!freeView)}
+          title={freeView ? 'Seite ist frei: Zoomen und Verschieben mit zwei Fingern. Antippen fixiert sie wieder.' : 'Seite ist fixiert. Antippen erlaubt Zoomen und Verschieben.'}
+          aria-label="Zoomen und Verschieben erlauben"
+        >
+          {freeView ? '🔓' : '🔒'}
         </button>
         <button type="button" className={barButton} onClick={() => setSide(side === 'right' ? 'left' : 'right')} title="Leiste auf die andere Seite" aria-label="Leiste auf die andere Seite">
           ⇆
