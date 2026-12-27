@@ -17,6 +17,7 @@ import { createId } from '../teams/match'
 import { TrashIcon } from './TrashIcon'
 import { UnitTextImportDialog } from './UnitTextImportDialog'
 import { HomePlanDialog } from './HomePlanDialog'
+import { HomeUnitsCompareDialog } from './HomeUnitsCompareDialog'
 import { pdfTexts, planFromCsv, planFromPdf, type PlanRow } from '../teams/homePlanImport'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 
@@ -32,6 +33,7 @@ export function HomeUnitsEditor({ program, onChange, extraActions }: { program: 
   const [picking, setPicking] = useState(false)
   const [plan, setPlan] = useState<PlanRow[] | null>(null)
   const [reading, setReading] = useState(false)
+  const [comparing, setComparing] = useState(false)
   const [textFor, setTextFor] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
@@ -60,6 +62,9 @@ export function HomeUnitsEditor({ program, onChange, extraActions }: { program: 
         <span className="flex-1" />
         <button type="button" className={buttonClass} onClick={() => setPicking(true)} title="Einheiten aus dem Einheitenplaner (z. B. „Heimprogramm A + Kraft · W1“, „DP1“) übernehmen">
           📅 Aus Einheiten übernehmen
+        </button>
+        <button type="button" className={buttonClass} onClick={() => setComparing(true)} title="Einheiten des Heimprogramms mit den Einheiten im Planer vergleichen, Unterschiede und Lücken sehen, Titel/Ziel/Notizen übernehmen">
+          ⇄ Mit Einheiten abgleichen
         </button>
         <button
           type="button"
@@ -185,6 +190,7 @@ export function HomeUnitsEditor({ program, onChange, extraActions }: { program: 
           }}
         />
       )}
+      {comparing && <HomeUnitsCompareDialog program={program} onChange={onChange} onClose={() => setComparing(false)} />}
       {picking && (
         <SessionUnitsDialog
           program={program}
