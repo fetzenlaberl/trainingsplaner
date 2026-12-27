@@ -1,6 +1,7 @@
 import { SaveButton } from '../components/SaveButton'
 import { useEffect, useRef, useState } from 'react'
 import { useJumpStore } from '../search/jumpStore'
+import { useHelpStore } from '../help/helpStore'
 import { LibraryView } from '../components/LibraryView'
 import { PitchStage, type DropTarget } from '../components/PitchStage'
 import { SessionsView } from '../components/SessionsView'
@@ -151,6 +152,17 @@ export function PhoneApp() {
               🔍
             </span>
             Suche
+          </button>
+          <button
+            type="button"
+            aria-label="Hilfe"
+            onClick={() => useHelpStore.getState().show()}
+            className="flex min-h-14 w-11 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold tracking-tight text-slate-400"
+          >
+            <span aria-hidden className="text-lg leading-none">
+              ❓
+            </span>
+            Hilfe
           </button>
         </nav>
       )}

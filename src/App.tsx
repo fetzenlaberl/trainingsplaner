@@ -41,6 +41,8 @@ import { PhoneApp } from './phone/PhoneApp'
 import { BackupDialog } from './components/BackupDialog'
 import { GlobalSearch } from './components/GlobalSearch'
 import { WhatsNewDialog } from './components/WhatsNewDialog'
+import { HelpDialog } from './components/HelpDialog'
+import { useHelpStore } from './help/helpStore'
 import { useWhatsNew } from './whatsNew/whatsNewStore'
 import { useJumpStore } from './search/jumpStore'
 import { protectStorage } from './library/backupIO'
@@ -86,6 +88,7 @@ export default function App() {
       <BackupDialog />
       <GlobalSearch />
       <WhatsNewDialog />
+      <HelpDialog />
     </>
   )
 }
@@ -177,6 +180,15 @@ function DesktopApp() {
               onClick={() => useJumpStore.getState().show()}
             >
               🔍 Suchen
+            </button>
+            <button
+              type="button"
+              className="min-h-9 rounded-md px-2.5 text-sm text-slate-300 hover:bg-slate-700"
+              title="Hilfe: Anleitungen zu allen Bereichen und häufige Fragen"
+              aria-label="Hilfe"
+              onClick={() => useHelpStore.getState().show()}
+            >
+              ❓ Hilfe
             </button>
             <CloudStatusButton />
             <Dropdown
