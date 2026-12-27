@@ -11,11 +11,13 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     id: '2026-12-27a',
-    title: 'Präsentieren: Zeichenbrett und automatisch weiter',
+    title: 'Präsentieren: Aufstellung, Zeichenbrett und automatisch weiter',
     items: [
+      '👕 Im Spielbericht zeigt „📺 Präsentieren“ die Aufstellung groß in der Kabine: Grundordnung wählen, Plätze bei Bedarf tauschen, dazu Gegner, Anstoß, Treffpunkt und Ersatzbank.',
       '📺 Im Zeichenbrett zeigt „📺 Präsentieren“ das ganze Heft groß auf Beamer, Fernseher oder Tablet, ab der offenen Seite. In Einheiten erscheinen Zeichenbrett-Seiten jetzt auch als Bild.',
       '⏩ „Auto“ blättert von selbst weiter (10 bis 60 Sekunden je Folie). Animationen laufen vorher zu Ende; mit „🔁 Von vorn“ beginnt es nach der letzten Folie neu.',
       '🔧 „Zurück“ beim Präsentieren kann im Editor dahinter nichts mehr löschen.',
+      '⚠ Bitte die App auf allen deinen Geräten aktualisieren: Neue Datensicherungen lassen sich mit älteren Versionen nicht einlesen.',
     ],
   },
   {

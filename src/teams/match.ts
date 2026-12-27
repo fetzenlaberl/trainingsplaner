@@ -41,6 +41,14 @@ export interface MatchEvent {
   otherId: string | null
 }
 
+/** Places of the starters on the pitch, for showing the line-up. */
+export interface MatchLineup {
+  /** Formation key, e.g. "4-4-2" */
+  formation: string
+  /** Player id per place of the formation (empty = everyone by position) */
+  ids: (string | null)[]
+}
+
 export interface Match {
   id: string
   teamId: string
@@ -81,6 +89,8 @@ export interface Match {
   tagDirection?: TagDirection
   /** Substitution plan for fair playing time (missing = none) */
   rotation?: Rotation
+  /** Formation and places for showing the line-up (missing = by position) */
+  lineup?: MatchLineup
   /** Performance ratings of the players, mark 0–5 or criteria, Man of the Match (missing = none) */
   ratings?: Ratings
   createdAt: number
@@ -318,6 +328,7 @@ export function matchFromData(value: unknown): Match | null {
     ...(typeof value.meetPlace === 'string' && value.meetPlace.trim() ? { meetPlace: value.meetPlace.slice(0, 120) } : {}),
     ...tagFields(value, players),
     ...withRotation(rotationFromData(value.rotation, new Set(players.map((p) => p.playerId)))),
+    ...withLineup(value.lineup),
     ...(ratingsFromData(value.ratings) ? { ratings: ratingsFromData(value.ratings)! } : {}),
     createdAt: value.createdAt,
     updatedAt: value.updatedAt,
@@ -326,6 +337,12 @@ export function matchFromData(value: unknown): Match | null {
 
 function withRotation(rotation: Rotation | null): Pick<Match, 'rotation'> {
   return rotation ? { rotation } : {}
+}
+
+function withLineup(value: unknown): Pick<Match, 'lineup'> {
+  if (!isRecord(value) || typeof value.formation !== 'string' || !Array.isArray(value.ids)) return {}
+  const ids = value.ids.slice(0, 11).map((id) => (typeof id === 'string' ? id : null))
+  return { lineup: { formation: value.formation.slice(0, 40), ids } }
 }
 
 /** Tagging fields of a stored match; each is left out when missing or empty. */

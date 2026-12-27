@@ -2,6 +2,7 @@ import { fileNameFromTitle } from '../model/serialize'
 import { absenceKindInfo, absenceOn, absenceReason } from '../teams/absence'
 import { useEffect, useState } from 'react'
 import { LiveMatch } from './LiveMatch'
+import { MatchLineupDialog } from './MatchLineupDialog'
 import { RotationPanel } from './RotationPanel'
 import { RatingsPanel } from './RatingsPanel'
 import { PostMatchTagging } from './PostMatchTagging'
@@ -79,6 +80,7 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
   const [editing, setEditing] = useState(false)
   const [messageFor, setMessageFor] = useState<Match | null>(null)
   const [live, setLive] = useState(false)
+  const [showLineup, setShowLineup] = useState(false)
   const [afterwards, setAfterwards] = useState(false)
   const cloudRevision = useCloudRevision()
 
@@ -230,6 +232,10 @@ export function MatchesPanel({ team, onTeamChange, initialOpenId = null }: { tea
             <button type="button" className={buttonClass} onClick={() => setMessageFor(open)} title="Fertige Nachricht für die Mannschafts-Gruppe: Treffpunkt, Anstoß, wer dabei ist">
               💬 Nachricht
             </button>
+            <button type="button" className={buttonClass} onClick={() => setShowLineup(true)} title="Aufstellung in einer Grundordnung aufs Feld stellen und groß auf Beamer, Fernseher oder Tablet zeigen">
+              📺 Präsentieren
+            </button>
+            {showLineup && <MatchLineupDialog match={open} team={team} onChange={(lineup) => save(changed(open, { lineup }))} onClose={() => setShowLineup(false)} />}
             {messageFor && (
               <MessageDialog
                 title="Nachricht an die Gruppe"

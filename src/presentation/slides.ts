@@ -5,6 +5,9 @@ import { boardPageTitle, findBoardPage, type BoardPage, type Notebook } from '..
 import type { LibraryEntry } from '../library/library'
 import { coachingPoints } from '../model/drillSections'
 import type { Drill } from '../model/types'
+import { dateText, matchPlayerLabel, matchTitle, meetingText, type Match } from '../teams/match'
+import { lineupDrill, placeMatchLineup } from '../teams/matchLineup'
+import type { Team } from '../teams/team'
 import { phaseInfo, type TrainingSession } from '../sessions/session'
 
 export interface Slide {
@@ -22,6 +25,8 @@ export interface Slide {
   points: string[]
   /** Short text under the title: the block's note, else a hint for free blocks */
   note: string
+  /** Names beside the picture, e.g. the bench (missing = none) */
+  list?: { title: string; items: string[] }
 }
 
 export function slideFromDrill(drill: Drill, id = 'drill'): Slide {
@@ -70,6 +75,30 @@ export function slidesFromNotebook(notebook: Notebook): Slide[] {
     points: [],
     note: '',
   }))
+}
+
+/** The match (opponent, kick-off, meeting point), then the line-up with the bench. */
+export function slidesFromMatch(match: Match, team: Team): Slide[] {
+  const about = [
+    [dateText(match.date), match.time && `Anstoß ${match.time} Uhr`].filter(Boolean).join(' · '),
+    match.place?.trim() ?? '',
+    meetingText(match),
+  ]
+  const text = { minutes: 0, phaseColor: '#94a3b8', points: [] }
+  const slides: Slide[] = [{ ...text, id: 'match', title: matchTitle(match, team.name), drill: null, phase: match.competition.trim(), note: about.filter(Boolean).join('\n') }]
+  const placed = placeMatchLineup(match, team)
+  if (placed.places.every((p) => !p)) return slides
+  const bench = [...placed.left, ...match.players.filter((p) => p.role === 'bench')].map(matchPlayerLabel)
+  slides.push({
+    ...text,
+    id: 'lineup',
+    title: 'Aufstellung',
+    drill: lineupDrill(placed, team, 'Aufstellung'),
+    phase: placed.formation,
+    note: '',
+    ...(bench.length > 0 ? { list: { title: 'Ersatzbank', items: bench } } : {}),
+  })
+  return slides
 }
 
 /** Slide that comes by itself after this one, or null at the end (unless it starts again). */

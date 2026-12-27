@@ -161,7 +161,7 @@ function PresentationView({ slides, start = 0, onClose }: PresentationProps) {
   const left = planned - (now - slideStart)
   const picture = slide && (slide.drill || slide.page)
   // A free block has its text in the middle; the side only comes for the clock then.
-  const showSide = slide && (settings.clock || (picture && (slide.note || (settings.points && (slide.drill || slide.points.length > 0)))))
+  const showSide = slide && (settings.clock || (picture && (slide.note || slide.list || (settings.points && (slide.drill || slide.points.length > 0)))))
   const barBase = 'flex min-h-11 min-w-11 items-center justify-center rounded-lg px-3 text-sm font-semibold text-slate-100'
   const barButton = `${barBase} bg-slate-800/90 hover:bg-slate-700`
   const toggle = (on: boolean) => (on ? `${barBase} bg-emerald-700 hover:bg-emerald-600` : barButton)
@@ -233,6 +233,18 @@ function PresentationView({ slides, start = 0, onClose }: PresentationProps) {
                 </div>
               )}
               {picture && slide.note && <p className="text-slate-300">{slide.note}</p>}
+              {slide.list && (
+                <div className="min-h-0">
+                  <h3 className="mb-[0.3em] font-semibold text-slate-400">{slide.list.title}</h3>
+                  <ul className="flex flex-col gap-[0.2em] portrait:flex-row portrait:flex-wrap portrait:gap-x-[1em]">
+                    {slide.list.items.map((item, i) => (
+                      <li key={i} className="truncate">
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               {settings.points && slide.points.length > 0 && (
                 <ul className="list-disc space-y-[0.3em] pl-[1.2em] text-slate-100">
                   {slide.points.slice(0, 8).map((point, i) => (
