@@ -27,6 +27,7 @@ import {
 import { deleteHomeProgram, listHomePrograms, putHomePrograms } from '../teams/homeProgramDb'
 import { createId, dateText } from '../teams/match'
 import { playerLabel, type Team } from '../teams/team'
+import { HomeTransferDialog } from './HomeTransferDialog'
 import { buttonClass, dangerButtonClass, inputClass } from './ui'
 import { MessageDialog } from './MessageDialog'
 import { PdfButtons } from './PdfButtons'
@@ -55,11 +56,12 @@ function reportError(err: unknown) {
 }
 
 /** "Heimprogramm" at the team: programmes for home and who did them (per week or for the whole period). */
-export function HomeProgramPanel({ team }: { team: Team }) {
+export function HomeProgramPanel({ team, teams = [] }: { team: Team; teams?: Team[] }) {
   const [programs, setPrograms] = useState<HomeProgram[] | null>(null)
   const [entries, setEntries] = useState<LibraryEntry[]>([])
   const [openId, setOpenId] = useState<string | null>(null)
   const [importing, setImporting] = useState<ParsedHomeFile | null>(null)
+  const [transferOpen, setTransferOpen] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const today = todayIso()
   const cloudRevision = useCloudRevision()
@@ -116,6 +118,11 @@ export function HomeProgramPanel({ team }: { team: Team }) {
         <button type="button" className={buttonClass} onClick={() => fileInput.current?.click()} title="Eine Heimprogramm-Datei (.heimprogramm.json) zu dieser Mannschaft holen">
           📂 Datei öffnen
         </button>
+        {teams.length > 1 && (
+          <button type="button" className={buttonClass} onClick={() => setTransferOpen(true)} title="Einträge einer anderen Mannschaft übernehmen, z. B. von „HP27“ auf „2027“">
+            ⇆ Von Mannschaft übernehmen
+          </button>
+        )}
         <input
           ref={fileInput}
           type="file"
@@ -164,6 +171,22 @@ export function HomeProgramPanel({ team }: { team: Team }) {
             )
           })}
         </ul>
+      )}
+      {transferOpen && (
+        <HomeTransferDialog
+          team={team}
+          teams={teams}
+          onClose={() => setTransferOpen(false)}
+          onDone={(stored) => {
+            setTransferOpen(false)
+            setPrograms((list) => {
+              const byId = new Map((list ?? []).map((p) => [p.id, p]))
+              for (const p of stored) byId.set(p.id, p)
+              return sortPrograms([...byId.values()], todayIso())
+            })
+            setOpenId(stored[0]?.id ?? null)
+          }}
+        />
       )}
       {importing && (
         <HomeImportDialog

@@ -212,7 +212,7 @@ export function TeamsView() {
     ) : tab === 'matches' ? (
       <MatchesPanel key={`${selected.id}-${jumpMatch?.n ?? 0}`} team={selected} onTeamChange={update} initialOpenId={jumpMatch?.id ?? null} />
     ) : tab === 'home' ? (
-      <HomeProgramPanel key={selected.id} team={selected} />
+      <HomeProgramPanel key={selected.id} team={selected} teams={teams ?? []} />
     ) : tab === 'load' ? (
       <LoadPanel key={selected.id} team={selected} />
     ) : tab === 'development' ? (
