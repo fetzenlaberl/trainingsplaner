@@ -35,6 +35,7 @@ import { SchockenOnlineGate } from './components/schocken/SchockenOnlineGate'
 import { Timeline } from './components/Timeline'
 import { buttonClass } from './components/ui'
 import { useFullscreen } from './hooks/useFullscreen'
+import { FullscreenButton } from './components/FullscreenButton'
 import { chooseLayout, useIsPhone, useLayoutMode } from './hooks/useIsPhone'
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts'
 import { PhoneApp } from './phone/PhoneApp'
@@ -122,7 +123,9 @@ function DesktopApp() {
   return (
     <div className="flex h-full flex-col">
       {editor && collapsed.header ? (
-        <CollapsedStrip bar="header" label="Menü" edge="top" />
+        <CollapsedStrip bar="header" label="Menü" edge="top">
+          <FullscreenButton className="ml-auto" />
+        </CollapsedStrip>
       ) : (
         <header className="flex flex-wrap items-center gap-2 border-b border-slate-700 bg-slate-900 px-3 py-2">
           <nav aria-label="Bereich" className="flex gap-0.5 rounded-lg bg-slate-800 p-1">
@@ -191,6 +194,7 @@ function DesktopApp() {
               ❓ Hilfe
             </button>
             <CloudStatusButton />
+            <FullscreenButton />
             <Dropdown
               label="⋯"
               align="right"
