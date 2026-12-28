@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { checkForAppUpdate } from '../pwa/AppBanners'
+import { LATEST_NOTE_ID } from '../whatsNew/releaseNotes'
 import { useFocusTrap } from '../hooks/useFocusTrap'
 import { useWhatsNew } from '../whatsNew/whatsNewStore'
 import { buttonClass } from './ui'
@@ -16,6 +18,13 @@ function WhatsNewWindow() {
   const hide = useWhatsNew((s) => s.hide)
   const ref = useRef<HTMLDivElement>(null)
   useFocusTrap(ref)
+  const [checkMsg, setCheckMsg] = useState('')
+  const check = async () => {
+    setCheckMsg('Suche …')
+    const ok = await checkForAppUpdate()
+    // A newer version shows the "Neue Version verfügbar" notice at the bottom by itself.
+    setCheckMsg(ok ? 'Geprüft. Gibt es eine neuere Version, erscheint unten „Neu laden“.' : 'Prüfen nicht möglich (offline?).')
+  }
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onPointerDown={(e) => e.target === e.currentTarget && hide()}>
       <div
@@ -42,6 +51,13 @@ function WhatsNewWindow() {
             </section>
           ))}
         </div>
+        <p className="text-xs text-slate-400">
+          Stand dieser App: {LATEST_NOTE_ID}.{' '}
+          <button type="button" className="underline" onClick={() => void check()}>
+            Nach Update suchen
+          </button>{' '}
+          {checkMsg}
+        </p>
         <p className="text-xs text-slate-500">Alle Neuerungen findest du jederzeit wieder unter „⋯ → Was ist neu?“.</p>
         <div className="flex justify-end">
           <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`} onClick={hide}>

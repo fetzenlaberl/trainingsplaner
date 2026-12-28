@@ -34,13 +34,42 @@ export function useInstallPrompt(): (() => Promise<void>) | null {
 }
 
 
+let registration: ServiceWorkerRegistration | undefined
+
+/** Asks the server whether a newer version exists; true when the check could run. */
+export async function checkForAppUpdate(): Promise<boolean> {
+  if (!registration) return false
+  try {
+    await registration.update()
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Notice at the bottom when a new version of the app has been downloaded, or an old one is still open elsewhere. */
 export function UpdateBanner() {
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     offlineReady: [offlineReady, setOfflineReady],
     updateServiceWorker,
-  } = useRegisterSW()
+  } = useRegisterSW({
+    onRegisteredSW(_url, reg) {
+      registration = reg
+    },
+  })
+  // An installed app on a tablet stays open for days: look for a new version now and then and when it comes back to the front.
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState === 'visible') void checkForAppUpdate()
+    }
+    const timer = window.setInterval(check, 60 * 60 * 1000)
+    document.addEventListener('visibilitychange', check)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [])
   const blocked = useSyncExternalStore(onDbBlocked, isDbBlocked)
 
   if (blocked)
