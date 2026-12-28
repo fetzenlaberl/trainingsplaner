@@ -597,14 +597,14 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete, onDuplicate }
               onChange={(e) => updatePlayer(player.id, { number: e.target.value })}
             />
             <input
-              className={`${inputClass} w-24 min-w-24 flex-1`}
+              className={`${inputClass} min-w-44 flex-[3] basis-56`}
               aria-label="Name"
               placeholder="Name"
               value={player.name}
               onChange={(e) => updatePlayer(player.id, { name: e.target.value })}
             />
             <select
-              className={`${inputClass} max-w-48`}
+              className={`${inputClass} max-w-44 min-w-0 flex-1`}
               aria-label="Position"
               value={player.position ?? ''}
               onChange={(e) =>
