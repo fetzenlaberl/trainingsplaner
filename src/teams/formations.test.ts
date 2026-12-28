@@ -97,6 +97,15 @@ describe('assignLineup', () => {
     expect(lineup[strikerSlot]?.id).toBe('stürmer')
   })
 
+  it('uses further positions before the nearest place', () => {
+    const slots = formation.slots.filter((s) => s.position === 'ST' || s.position === 'IV').slice(0, 3)
+    const f = { ...formation, slots }
+    const flex = { ...player('flex', 'IV'), altPositions: ['ST' as const] }
+    const lineup = assignLineup([player('stürmer', 'ST'), flex, player('iv', 'IV')], f)
+    expect(lineup.map((p) => p?.id)).toContain('flex')
+    expect(new Set(lineup.map((p) => p?.id)).size).toBe(lineup.length)
+  })
+
   it('prefers starters over substitutes', () => {
     const lineup = assignLineup([player('ersatz', 'ST', false), player('stamm', 'ST', true)], formation)
     const strikers = formation.slots.map((s, i) => (s.position === 'ST' ? lineup[i]?.id : null)).filter(Boolean)
