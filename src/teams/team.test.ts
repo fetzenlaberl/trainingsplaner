@@ -160,3 +160,14 @@ describe('duplicateTeam', () => {
     expect(c.players[0].number).toBe(t.players[0].number)
   })
 })
+
+describe('further positions', () => {
+  it('keeps valid further positions and drops duplicates and unknown codes', () => {
+    const team = createTeam(1, '#fff')
+    const base = { ...team, players: [{ id: 'p', name: 'X', number: '1', position: 'IV', starter: true, altPositions: ['IV', 'ZDM', 'ZDM', 'Libero', 'LV'] }] }
+    const loaded = teamFromData(JSON.parse(JSON.stringify(base)))
+    expect(loaded?.players[0].altPositions).toEqual(['ZDM', 'LV'])
+    expect(teamFromData({ ...base, players: [{ ...base.players[0], altPositions: ['Libero'] }] })?.players[0].altPositions).toBeUndefined()
+    expect(teamFromData({ ...base, players: [{ ...base.players[0], altPositions: undefined }] })?.players[0].altPositions).toBeUndefined()
+  })
+})

@@ -166,12 +166,31 @@ export interface TeamPlayer {
   /** Shirt number as text (e.g. "7"); empty = none */
   number: string
   position: Position | null
+  /** Further positions the player can play besides the main position; missing = none */
+  altPositions?: Position[]
   /** Part of the starting eleven used by "Aufstellen" */
   starter: boolean
   /** Strengths, areas to work on and goals (only when something is written) */
   profile?: PlayerProfile
   /** Periods the player is out (injured, sick, holiday …); missing = none */
   absences?: Absence[]
+}
+
+/** Main position first, then the further ones (no duplicates). */
+export function allPositions(player: Pick<TeamPlayer, 'position' | 'altPositions'>): Position[] {
+  const list: Position[] = player.position ? [player.position] : []
+  for (const p of player.altPositions ?? []) if (!list.includes(p)) list.push(p)
+  return list
+}
+
+/** Valid further positions (known codes, no duplicates, without the main position), or undefined when none. */
+export function altPositionsFromData(value: unknown, main: Position | null): Position[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const list: Position[] = []
+  for (const v of value) {
+    if (POSITION_CODES.includes(v as Position) && v !== main && !list.includes(v as Position)) list.push(v as Position)
+  }
+  return list.length > 0 ? list : undefined
 }
 
 /** Wanted share per drill category in percent (whole numbers 0–100; categories without a value are left out). */
@@ -427,11 +446,14 @@ function playersFromData(list: unknown[]): TeamPlayer[] | null {
     }
     const profile = profileFromData(p.profile)
     const absences = absencesFromData(p.absences)
+    const mainPosition = POSITION_CODES.includes(p.position as Position) ? (p.position as Position) : null
+    const altPositions = altPositionsFromData(p.altPositions, mainPosition)
     players.push({
       id: p.id,
       name: p.name,
       number: p.number,
-      position: POSITION_CODES.includes(p.position as Position) ? (p.position as Position) : null,
+      position: mainPosition,
+      ...(altPositions ? { altPositions } : {}),
       starter: p.starter,
       ...(profile ? { profile } : {}),
       ...(absences ? { absences } : {}),

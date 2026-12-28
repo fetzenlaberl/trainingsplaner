@@ -608,7 +608,7 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete, onDuplicate }
               aria-label="Position"
               value={player.position ?? ''}
               onChange={(e) =>
-                updatePlayer(player.id, { position: e.target.value === '' ? null : (e.target.value as Position) })
+                updatePlayer(player.id, e.target.value === '' ? { position: null, altPositions: undefined } : { position: e.target.value as Position, altPositions: player.altPositions?.filter((c) => c !== e.target.value) })
               }
             >
               <option value="">Position –</option>
@@ -619,6 +619,45 @@ function TeamEditor({ team, onChange, saveState, onSave, onDelete, onDuplicate }
                       {positionText(p)}
                     </option>
                   ))}
+                </optgroup>
+              ))}
+            </select>
+            {(player.altPositions ?? []).map((code) => (
+              <button
+                key={code}
+                type="button"
+                className="rounded-md bg-slate-800 px-1.5 py-1 text-xs text-slate-200 hover:bg-slate-700"
+                title={`Weitere Position ${code} entfernen`}
+                aria-label={`Weitere Position ${code} entfernen`}
+                onClick={() => {
+                  const rest = (player.altPositions ?? []).filter((c) => c !== code)
+                  updatePlayer(player.id, { altPositions: rest.length > 0 ? rest : undefined })
+                }}
+              >
+                {code} ✕
+              </button>
+            ))}
+            <select
+              className={`${inputClass} w-24`}
+              aria-label="Weitere Position hinzufügen"
+              title="Weitere Position, auf der er auch spielen kann"
+              disabled={player.position === null}
+              value=""
+              onChange={(e) => {
+                const code = e.target.value as Position
+                if (code) updatePlayer(player.id, { altPositions: [...(player.altPositions ?? []), code] })
+              }}
+            >
+              <option value="">+ Position</option>
+              {groupedPositions().map((g) => (
+                <optgroup key={g.group} label={g.group}>
+                  {g.positions
+                    .filter((p) => p.code !== player.position && !(player.altPositions ?? []).includes(p.code))
+                    .map((p) => (
+                      <option key={p.code} value={p.code}>
+                        {positionText(p)}
+                      </option>
+                    ))}
                 </optgroup>
               ))}
             </select>

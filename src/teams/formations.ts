@@ -205,6 +205,8 @@ export function assignLineup(players: TeamPlayer[], formation: Formation): (Team
   for (const group of [starters, substitutes]) {
     matchClosest(group, (p, slot) => p.position === slot.position)
     matchClosest(group, (p, slot) => basePosition(p.position) === slot.position)
+    // Further positions of a player count before the nearest free place.
+    matchClosest(group, (p, slot) => (p.altPositions ?? []).some((a) => a === slot.position || basePosition(a) === slot.position))
     // Nearest place for the rest; keepers only in goal, field players only in the field.
     matchClosest(group, (p, slot) => (slot.position === 'TW') === isKeeper(p.position))
   }
