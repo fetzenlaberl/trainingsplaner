@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { buttonClass } from '../components/ui'
-import type { Drill } from '../model/types'
 import { QrCode } from './QrCode'
 import {
   DEFAULT_EXPIRY_DAYS,
@@ -9,15 +8,14 @@ import {
   loadOwnShares,
   onlineConfig,
   OnlineError,
-  publishDrill,
   revokeShare,
   saveOwnShares,
   shareViews,
   shortLink,
-  updateDrill,
   withoutShare,
   withShare,
   type OwnShare,
+  type ShareKind,
 } from './onlineShare'
 
 const PRIMARY = `${buttonClass} bg-emerald-700 hover:bg-emerald-600`
@@ -31,11 +29,26 @@ function errorText(err: unknown): string {
   return err instanceof OnlineError ? err.message : 'Das hat nicht geklappt. Bitte später noch einmal.'
 }
 
+/** What the short link shows: a drill or a training session. */
+export interface ShareSubject {
+  kind: ShareKind
+  title: string
+  /** What goes online and what does not, in a sentence */
+  intro: string
+  /** An own link already belongs to this content */
+  isSame: (share: OwnShare) => boolean
+  /** Uploads it as a new link, or into the given one */
+  upload: (days: number, share: OwnShare | null) => Promise<OwnShare>
+}
+
+const NOUN: Record<ShareKind, string> = { drill: 'Übung', session: 'Einheit' }
+const kindOf = (share: OwnShare): ShareKind => share.kind ?? 'drill'
+
 /**
- * "Kurzlink (online)" in the share window: the drill is uploaded (cleaned up like the long link) and
- * gets a short link that expires and can be withdrawn. Hidden when the build has no online storage.
+ * "Kurzlink (online)" in the share windows: the content is uploaded (cleaned up) and gets a short
+ * link that expires and can be withdrawn. Hidden when the build has no online storage.
  */
-export function OnlineShareSection({ drill, withoutNames }: { drill: Drill; withoutNames: boolean }) {
+export function OnlineShareSection({ subject }: { subject: ShareSubject }) {
   const config = onlineConfig()
   const [shares, setShares] = useState<OwnShare[]>(() => loadOwnShares())
   const [current, setCurrent] = useState<OwnShare | null>(null)
@@ -61,8 +74,9 @@ export function OnlineShareSection({ drill, withoutNames }: { drill: Drill; with
 
   if (!config) return null
 
-  const link = current ? shortLink(current.token, appAddress()) : ''
-  const sameTitle = shares.find((s) => s.title === (drill.title || 'Übung'))
+  const link = current ? shortLink(current.token, appAddress(), kindOf(current)) : ''
+  const existing = shares.find((s) => kindOf(s) === subject.kind && subject.isSame(s))
+  const noun = NOUN[subject.kind]
 
   function remember(next: OwnShare) {
     const list = withShare(shares, next, Date.now())
@@ -85,7 +99,7 @@ export function OnlineShareSection({ drill, withoutNames }: { drill: Drill; with
 
   const create = () =>
     run(async () => {
-      const made = await publishDrill(drill, days, { withoutNames })
+      const made = await subject.upload(days, null)
       remember(made)
       setCurrent(made)
     })
@@ -93,10 +107,10 @@ export function OnlineShareSection({ drill, withoutNames }: { drill: Drill; with
   const refresh = (share: OwnShare) =>
     run(async () => {
       try {
-        const next = await updateDrill(share, drill, days, { withoutNames })
+        const next = await subject.upload(days, share)
         remember(next)
         setCurrent(next)
-        setMessage('✓ Der Link zeigt jetzt die aktuelle Übung.')
+        setMessage(`✓ Der Link zeigt jetzt die aktuelle ${noun}.`)
       } catch (err) {
         if (err instanceof OnlineError && err.code === 'link') {
           // withdrawn or expired meanwhile: forget it
@@ -110,13 +124,13 @@ export function OnlineShareSection({ drill, withoutNames }: { drill: Drill; with
 
   const revoke = (share: OwnShare) =>
     run(async () => {
-      if (!window.confirm(`Den Link zu „${share.title}“ zurückziehen? Wer ihn danach öffnet, sieht die Übung nicht mehr.`)) return
+      if (!window.confirm(`Den Link zu „${share.title}“ zurückziehen? Wer ihn danach öffnet, sieht die ${NOUN[kindOf(share)]} nicht mehr.`)) return
       await revokeShare(share)
       const list = withoutShare(shares, share.id)
       setShares(list)
       saveOwnShares(list)
       if (current?.id === share.id) setCurrent(null)
-      setMessage('✓ Link zurückgezogen, die Übung ist online gelöscht.')
+      setMessage(`✓ Link zurückgezogen, die ${NOUN[kindOf(share)]} ist online gelöscht.`)
     })
 
   async function copy(url: string) {
@@ -129,9 +143,9 @@ export function OnlineShareSection({ drill, withoutNames }: { drill: Drill; with
   }
 
   async function send(share: OwnShare) {
-    const url = shortLink(share.token, appAddress())
+    const url = shortLink(share.token, appAddress(), kindOf(share))
     try {
-      await navigator.share({ title: share.title, text: `Übung „${share.title}“ aus dem Trainingsplaner`, url })
+      await navigator.share({ title: share.title, text: `${NOUN[kindOf(share)]} „${share.title}“ aus dem Trainingsplaner`, url })
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       await copy(url)
@@ -142,8 +156,7 @@ export function OnlineShareSection({ drill, withoutNames }: { drill: Drill; with
     <div className="flex flex-col gap-2 rounded-md border border-slate-700 p-3">
       <h3 className="text-sm font-semibold text-white">Kurzlink (online)</h3>
       <p className="text-xs text-slate-400">
-        Kurzer Link statt des langen. Die Übung (ohne Bilder{withoutNames ? ' und Spielernamen' : ''}) wird online gespeichert, bis der Link abläuft oder
-        du ihn zurückziehst. Wer den Link kennt, kann sie sehen – gib ihn nur weiter, wo du es willst.
+        {subject.intro} Online gespeichert, bis der Link abläuft oder du ihn zurückziehst. Wer den Link kennt, kann alles sehen – gib ihn nur weiter, wo du es willst.
       </p>
       <label className="flex items-center gap-2 text-sm text-slate-300">
         Gilt
@@ -162,7 +175,7 @@ export function OnlineShareSection({ drill, withoutNames }: { drill: Drill; with
             readOnly
             value={link}
             rows={2}
-            aria-label="Kurzlink zur Übung"
+            aria-label={`Kurzlink zur ${NOUN[kindOf(current)]}`}
             className="w-full resize-none rounded-md border border-slate-600 bg-slate-800 px-2 py-1.5 font-mono text-xs text-slate-300"
             onFocus={(e) => e.currentTarget.select()}
           />
@@ -180,8 +193,8 @@ export function OnlineShareSection({ drill, withoutNames }: { drill: Drill; with
         </div>
       ) : (
         <div className="flex flex-wrap justify-end gap-2">
-          {sameTitle && (
-            <button type="button" className={buttonClass} disabled={busy} onClick={() => void refresh(sameTitle)}>
+          {existing && (
+            <button type="button" className={buttonClass} disabled={busy} onClick={() => void refresh(existing)}>
               Bestehenden Link aktualisieren
             </button>
           )}
@@ -210,7 +223,9 @@ export function OnlineShareSection({ drill, withoutNames }: { drill: Drill; with
               {shares.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-800 p-2 text-xs text-slate-300">
                   <span className="min-w-0">
-                    <span className="block truncate font-semibold text-white">{s.title}</span>
+                    <span className="block truncate font-semibold text-white">
+                      {kindOf(s) === 'session' ? '📋 ' : ''}
+                      {s.title}</span>
                     {expiryLabel(s.expires)}
                     {views[s.id] !== undefined ? ` · ${views[s.id]}× geöffnet` : ''}
                   </span>

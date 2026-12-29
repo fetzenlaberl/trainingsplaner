@@ -10,6 +10,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    id: '2026-12-29a',
+    title: 'Ganze Einheit als Link teilen',
+    items: [
+      '🔗 In der Einheit macht „🔗 Link“ aus dem ganzen Training einen kurzen Link mit QR-Code, zum Beispiel für den Co-Trainer in WhatsApp.',
+      '👀 Wer ihn öffnet, sieht Ablauf und alle Übungen als Animation sofort im Browser, auch am Handy und ohne Anmeldung. „In meine App übernehmen“ legt Einheit und Übungen im eigenen Planer an.',
+      '🔒 Notizen und Spielernamen gehen nur mit, wenn du den Haken setzt. Anwesenheit, Noten und Kader werden nie hochgeladen. Den Link kannst du jederzeit aktualisieren oder zurückziehen.',
+    ],
+  },
+  {
     id: '2026-12-27b',
     title: 'Präsentieren mit Zweitfenster und Handy',
     items: [

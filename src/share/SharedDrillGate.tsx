@@ -9,14 +9,16 @@ import { useDrillStore } from '../store/drillStore'
 import { usePlaybackStore } from '../store/playbackStore'
 import { useViewStore } from '../store/viewStore'
 import { decodeDrillHash, hasDrillHash } from './shareLink'
-import { drillFromPayload, onlineConfig, OnlineError, readShare, shareTokenFromHash } from './onlineShare'
+import { drillFromPayload, onlineConfig, OnlineError, readShare, SHARE_HASH_KEY, shareTokenFromHash } from './onlineShare'
+import { sessionFromPayload, type SharedSession } from './sessionShare'
+import { SharedSessionView } from './SharedSessionView'
 
 const PRIMARY = `${buttonClass} bg-emerald-700 hover:bg-emerald-600`
 
 const DISCARD_QUESTION =
   'Die Übung im Editor hat Änderungen, die nicht in der Bibliothek gespeichert sind. Trotzdem die geteilte Übung öffnen?'
 
-type Incoming = { drill: Drill } | { error: string } | { loading: true }
+type Incoming = { drill: Drill } | { session: SharedSession } | { error: string } | { loading: true }
 
 /** Reads a shared drill from the address once and removes it, so a reload does not ask again. */
 function takeSharedDrill(): Incoming | null {
@@ -30,11 +32,11 @@ function takeSharedDrill(): Incoming | null {
   }
 }
 
-/** Fetches the drill of a short link ("#teilen=TOKEN") from the online storage. */
+/** Fetches the drill or session of a short link ("#teilen=TOKEN") from the online storage. */
 async function fetchShortLink(token: string): Promise<Incoming> {
   try {
     const answer = await readShare(token)
-    return { drill: drillFromPayload(answer.data) }
+    return answer.kind === 'session' ? { session: sessionFromPayload(answer.data) } : { drill: drillFromPayload(answer.data) }
   } catch (err) {
     if (err instanceof OnlineError) return { error: err.message }
     if (err instanceof DrillFileError) return { error: err.message }
@@ -69,7 +71,11 @@ export function SharedDrillGate() {
         return
       }
       setIncoming({ loading: true })
-      void fetchShortLink(token).then(setIncoming)
+      void fetchShortLink(token).then((next) => {
+        // A session is read for a while: with the link back in the address a reload shows it again.
+        if ('session' in next) window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#${SHARE_HASH_KEY}=${token}`)
+        setIncoming(next)
+      })
     }
     const onHashChange = () => {
       const next = takeSharedDrill()
@@ -88,10 +94,21 @@ export function SharedDrillGate() {
   }, [])
 
   if (!incoming) return null
+  if ('session' in incoming) {
+    return (
+      <SharedSessionView
+        shared={incoming.session}
+        onClose={() => {
+          takeShortLink()
+          setIncoming(null)
+        }}
+      />
+    )
+  }
   return <SharedDrillDialog incoming={incoming} onClose={() => setIncoming(null)} />
 }
 
-function SharedDrillDialog({ incoming, onClose }: { incoming: Incoming; onClose: () => void }) {
+function SharedDrillDialog({ incoming, onClose }: { incoming: Exclude<Incoming, { session: SharedSession }>; onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null)
   useFocusTrap(dialogRef)
   const onCloseRef = useRef(onClose)
@@ -161,7 +178,7 @@ function SharedDrillDialog({ incoming, onClose }: { incoming: Incoming; onClose:
             </div>
           </>
         ) : (
-          <p className="text-sm text-slate-300">{'error' in incoming ? incoming.error : 'Die Übung wird geholt …'}</p>
+          <p className="text-sm text-slate-300">{'error' in incoming ? incoming.error : 'Der Inhalt wird geholt …'}</p>
         )}
         {error && <p className="text-sm text-red-400">{error}</p>}
         <div className="flex flex-wrap justify-end gap-2">

@@ -447,7 +447,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       {
         id: 'teilen-einheit',
         title: 'Einheit teilen und drucken',
-        text: ['Einheiten lassen sich als PDF (auch kompakt, 2 Übungen pro Seite) teilen, als Nachricht an die Gruppe senden und als Kalendereintrag exportieren. Das Heimprogramm einer Einheit (Ziel/Notizen) lässt sich aus einem Heimprogramm-PDF übernehmen.'],
+        text: ['„🔗 Link“ macht aus der ganzen Einheit einen Kurzlink mit QR-Code: Der Empfänger sieht Ablauf und Übungen im Browser und kann alles in seine App übernehmen. Notizen und Spielernamen gehen nur mit Haken mit; unter „Meine Kurzlinks“ ziehst du einen Link zurück.', 'Einheiten lassen sich als PDF (auch kompakt, 2 Übungen pro Seite) teilen, als Nachricht an die Gruppe senden und als Kalendereintrag exportieren. Das Heimprogramm einer Einheit (Ziel/Notizen) lässt sich aus einem Heimprogramm-PDF übernehmen.'],
       },
       {
         id: 'plan-import',

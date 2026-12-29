@@ -119,7 +119,7 @@ export const HELP_FAQ: FaqItem[] = [
     id: 'weitergeben',
     question: 'Wie gebe ich eine Übung oder Einheit an jemand anderen?',
     answer: [
-      'Übung: Exportieren als PNG/PDF/Übungskarte/Video, als Datei („Datei ▾ → Als Datei speichern“) oder per „🔗 Als Link teilen …“. Einheit: als PDF, Nachricht an die Gruppe oder Kalendereintrag. Zeichenbrett-Hefte lassen sich als PDF ausgeben oder als Heft teilen.',
+      'Übung: Exportieren als PNG/PDF/Übungskarte/Video, als Datei („Datei ▾ → Als Datei speichern“) oder per „🔗 Als Link teilen …“. Einheit: per „🔗 Link“ (mit allen Übungen), als PDF, Nachricht an die Gruppe oder Kalendereintrag. Zeichenbrett-Hefte lassen sich als PDF ausgeben oder als Heft teilen.',
     ],
     keywords: 'teilen link pdf datei weitergeben',
   },

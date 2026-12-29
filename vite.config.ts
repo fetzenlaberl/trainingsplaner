@@ -22,7 +22,7 @@ function invitePage(): Plugin {
     closeBundle() {
       const owner = process.env.GITHUB_REPOSITORY_OWNER
       const site = process.env.SITE_URL ?? (owner ? `https://${owner.toLowerCase()}.github.io${base}` : '')
-      for (const page of ['tipp', 'experte', 's', 'schock']) {
+      for (const page of ['tipp', 'experte', 's', 's/einheit', 'schock']) {
         const file = `${outDir}/${page}/index.html`
         try {
           writeFileSync(file, readFileSync(file, 'utf8').replaceAll('__SITE__', site))

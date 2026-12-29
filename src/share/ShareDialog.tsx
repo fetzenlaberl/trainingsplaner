@@ -3,6 +3,7 @@ import { useFocusTrap } from '../hooks/useFocusTrap'
 import { buttonClass, inputClass } from '../components/ui'
 import { currentDrill, useDrillStore } from '../store/drillStore'
 import { OnlineShareSection } from './OnlineShareSection'
+import { publishDrill, updateDrill } from './onlineShare'
 import { QrCode } from './QrCode'
 import { ShareFiles } from './ShareFiles'
 import { prepareForSharing, QR_MAX_LENGTH, shareUrl } from './shareLink'
@@ -128,7 +129,15 @@ export function ShareDialog({ onClose, withFiles = false }: { onClose: () => voi
             Importierte Bilder, Wappen und das Hintergrundbild kommen nicht mit, weil der Link sonst viel zu lang würde.
           </p>
         )}
-        <OnlineShareSection drill={drill} withoutNames={withoutNames} />
+        <OnlineShareSection
+          subject={{
+            kind: 'drill',
+            title,
+            intro: `Kurzer Link statt des langen. Die Übung geht ohne Bilder${withoutNames ? ' und Spielernamen' : ''} online.`,
+            isSame: (s) => s.title === title,
+            upload: (days, share) => (share ? updateDrill(share, drill, days, { withoutNames }) : publishDrill(drill, days, { withoutNames })),
+          }}
+        />
         {message && (
           <p role="status" className="text-sm text-emerald-300">
             {message}

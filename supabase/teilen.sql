@@ -1,4 +1,5 @@
 -- Short links for sharing ("🔗 Kurzlink (online)") for the Trainingsplaner.
+-- Holds drills and, since 29.12.2026, whole training sessions (paste the file again for that).
 -- Independent of the tip game and Schocken: paste this whole file once into the Supabase SQL Editor
 -- (the same project is fine) and press "Run". Running it again is safe.
 --
@@ -44,7 +45,7 @@ $$;
 -- ------------------------------------------------------------------ calls from the app
 
 /**
- * Publishes a drill ("drill") and answers { id, token, key, expires }: token = read token for the
+ * Publishes a drill ("drill") or a training session ("session", packed by the app) and answers { id, token, key, expires }: token = read token for the
  * link, key = manage key (both only this once). p_days = lifetime (1 to 400, default 90).
  */
 create or replace function public.share_publish(p_kind text, p_title text, p_data jsonb, p_days int default 90) returns jsonb
@@ -55,7 +56,7 @@ declare
   v_key text := public.share_secret();
   v_expires timestamptz := now() + make_interval(days => greatest(1, least(coalesce(p_days, 90), 400)));
 begin
-  if p_kind is null or p_kind not in ('drill') then
+  if p_kind is null or p_kind not in ('drill', 'session') then
     return jsonb_build_object('error', 'data');
   end if;
   if p_data is null or jsonb_typeof(p_data) <> 'object' then
@@ -138,7 +139,7 @@ $$;
 
 /** What this server version can do (the app shows "Kurzlink" only when "share" is true). */
 create or replace function public.share_features() returns jsonb
-language sql stable set search_path = '' as $$ select '{"share": true}'::jsonb $$;
+language sql stable set search_path = '' as $$ select '{"share": true, "sessions": true}'::jsonb $$;
 
 -- ------------------------------------------------------------------ who may call what
 

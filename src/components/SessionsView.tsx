@@ -56,6 +56,8 @@ import { deleteAttendance } from '../teams/attendanceDb'
 import { SessionPdfMenu } from './SessionPdfMenu'
 import { LiveTraining } from './LiveTraining'
 import { PresentationMode } from './PresentationMode'
+import { SessionShareDialog } from '../share/SessionShareDialog'
+import { onlineConfig } from '../share/onlineShare'
 import { slidesFromSession } from '../presentation/slides'
 import { hasLiveRun } from '../sessions/liveRunStorage'
 import { MessageDialog } from './MessageDialog'
@@ -494,6 +496,7 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
   const [messageOpen, setMessageOpen] = useState(false)
   const [liveOpen, setLiveOpen] = useState(false)
   const [presenting, setPresenting] = useState(false)
+  const [sharing, setSharing] = useState(false)
   /** Measured length from "Training live", put into the attendance list (remounted with it) */
   const [livePreset, setLivePreset] = useState<number | undefined>()
   const [attendanceKey, setAttendanceKey] = useState(0)
@@ -540,6 +543,18 @@ function SessionEditor({ session, entries, notebooks, canOpenBoard, onChange, sa
         />
         <SaveButton dirty={saveState === 'failed'} saving={saveState === 'saving'} onSave={onSave} savedTitle="Einheit gespeichert" />
         <SessionPdfMenu session={session} />
+        {onlineConfig() && (
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={session.blocks.length === 0}
+            title={session.blocks.length ? 'Die ganze Einheit mit allen Übungen als Link verschicken' : 'Zuerst Blöcke anlegen'}
+            onClick={() => setSharing(true)}
+          >
+            🔗 Link
+          </button>
+        )}
+        {sharing && <SessionShareDialog session={session} entries={entries} onClose={() => setSharing(false)} />}
         {!isTemplate && (
           <>
             <CalendarButton events={() => [sessionEvent(session)]} fileName={`${fileNameFromTitle(session.title)}.ics`} label="📅 Kalender" />

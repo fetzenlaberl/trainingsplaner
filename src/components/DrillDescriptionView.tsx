@@ -1,6 +1,22 @@
-import { descriptionBlocks } from '../model/descriptionBlocks'
+import { descriptionBlocks, type DescriptionBlock } from '../model/descriptionBlocks'
 import { drillInfoLine } from '../model/drillInfo'
 import { useDrillStore } from '../store/drillStore'
+
+export function DescriptionBlockList({ blocks }: { blocks: DescriptionBlock[] }) {
+  return blocks.map((block, i) => (
+    <div key={i} className="mb-3">
+      {block.heading && <h3 className="mb-0.5 font-semibold text-emerald-300">{block.heading}</h3>}
+      {block.text && <p className="whitespace-pre-line">{block.text}</p>}
+      {block.bullets && (
+        <ul className="list-disc space-y-0.5 pl-5">
+          {block.bullets.map((point, k) => (
+            <li key={k}>{point}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  ))
+}
 
 /** Read-only description of the open drill (introduction and fixed sections), e.g. on the phone at the pitch. */
 export function DrillDescriptionView({ onClose }: { onClose: () => void }) {
@@ -20,19 +36,7 @@ export function DrillDescriptionView({ onClose }: { onClose: () => void }) {
         {blocks.length === 0 ? (
           <p className="text-slate-400">Für diese Übung ist noch keine Beschreibung eingetragen (am Tablet/PC unter „Datei → Details …“).</p>
         ) : (
-          blocks.map((block, i) => (
-            <div key={i} className="mb-3">
-              {block.heading && <h3 className="mb-0.5 font-semibold text-emerald-300">{block.heading}</h3>}
-              {block.text && <p className="whitespace-pre-line">{block.text}</p>}
-              {block.bullets && (
-                <ul className="list-disc space-y-0.5 pl-5">
-                  {block.bullets.map((point, k) => (
-                    <li key={k}>{point}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))
+          <DescriptionBlockList blocks={blocks} />
         )}
       </div>
     </section>

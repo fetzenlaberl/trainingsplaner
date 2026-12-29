@@ -18,6 +18,7 @@ describe('short link', () => {
   it('builds the link on the short-link page next to the app', () => {
     expect(shortLink(TOKEN, 'https://x.github.io/trainingsplaner/')).toBe(`https://x.github.io/trainingsplaner/s/?v1#${TOKEN}`)
     expect(shortLink(TOKEN, 'https://x.github.io/trainingsplaner/index.html?a=1#uebung=1.abc')).toBe(`https://x.github.io/trainingsplaner/s/?v1#${TOKEN}`)
+    expect(shortLink(TOKEN, 'https://x.github.io/trainingsplaner/', 'session')).toBe(`https://x.github.io/trainingsplaner/s/einheit/?v1#${TOKEN}`)
   })
 })
 

@@ -1,11 +1,14 @@
-// Short links for drills ("🔗 Kurzlink (online)"): the cleaned-up drill goes to the Supabase
+// Short links for drills and sessions ("🔗 Kurzlink (online)"): the cleaned-up content goes to the Supabase
 // functions of supabase/teilen.sql, the link only carries a secret token. Plain data handling and
 // the calls are here; the window is OnlineShareSection.tsx, the page behind the link is
 // SharedDrillGate.tsx.
 
-import { createRpc } from '../online/rpc'
+import { createRpc, OnlineError } from '../online/rpc'
 import { DrillFileError, parseDrill } from '../model/serialize'
 import type { Drill } from '../model/types'
+import type { LibraryEntry } from '../library/library'
+import type { TrainingSession } from '../sessions/session'
+import { sessionPayload, type SessionShareOptions } from './sessionShare'
 import { compactJson, prepareForSharing, type ShareOptions } from './shareLink'
 
 export { onlineConfig, OnlineError } from '../online/rpc'
@@ -13,8 +16,8 @@ export { onlineConfig, OnlineError } from '../online/rpc'
 const MESSAGES: Record<string, string> = {
   net: 'Keine Verbindung – bitte später noch einmal.',
   config: 'Kurzlinks sind in dieser App nicht eingerichtet.',
-  data: 'Die Übung konnte nicht hochgeladen werden.',
-  size: 'Die Übung ist für einen Kurzlink zu groß.',
+  data: 'Der Inhalt konnte nicht hochgeladen werden.',
+  size: 'Der Inhalt ist für einen Kurzlink zu groß.',
   full: 'Der Online-Speicher für Kurzlinks ist voll. Bitte später noch einmal.',
   link: 'Diesen Link gibt es nicht (mehr): Er ist abgelaufen oder wurde zurückgezogen. Bitte um einen neuen Link.',
 }
@@ -37,10 +40,15 @@ export function shareTokenFromHash(hash: string): string | null {
  */
 export const SHARE_PREVIEW_VERSION = 1
 
-/** Short link: "<app>s/?v1#TOKEN" (own preview in WhatsApp, opens "#teilen=TOKEN" in the app). */
-export function shortLink(token: string, base: string): string {
+export type ShareKind = 'drill' | 'session'
+
+/**
+ * Short link: "<app>s/?v1#TOKEN", for a session "<app>s/einheit/?v1#TOKEN" (own previews in
+ * WhatsApp; both open "#teilen=TOKEN" in the app).
+ */
+export function shortLink(token: string, base: string, kind: ShareKind = 'drill'): string {
   const app = base.replace(/[#?].*$/, '').replace(/[^/]*$/, '')
-  return `${app}s/?v${SHARE_PREVIEW_VERSION}#${token}`
+  return `${app}s/${kind === 'session' ? 'einheit/' : ''}?v${SHARE_PREVIEW_VERSION}#${token}`
 }
 
 /** The drill as the JSON object the server keeps (same cleaning as for the long link). */
@@ -68,6 +76,10 @@ export interface OwnShare {
   /** manage key: updates and withdraws the link */
   key: string
   title: string
+  /** missing = a drill */
+  kind?: 'session'
+  /** The session behind the link, to find it again for an update */
+  sourceId?: string
   created: string
   expires: string
 }
@@ -145,6 +157,26 @@ export async function updateDrill(share: OwnShare, drill: Drill, days: number, o
   const title = drill.title || 'Übung'
   const done = await rpc<{ expires: string }>('share_update', { p_id: share.id, p_key: share.key, p_title: title, p_data: payload, p_days: days })
   return { ...share, title, expires: done.expires }
+}
+
+/** Publishes a session, or puts it into an existing link (same address) when `share` is given. */
+export async function publishSession(session: TrainingSession, entries: LibraryEntry[], days: number, options: SessionShareOptions = {}, share: OwnShare | null = null): Promise<OwnShare> {
+  const { payload } = sessionPayload(session, entries, options)
+  const title = session.title || 'Trainingseinheit'
+  if (share) {
+    const done = await rpc<{ expires: string }>('share_update', { p_id: share.id, p_key: share.key, p_title: title, p_data: payload, p_days: days })
+    return { ...share, title, expires: done.expires }
+  }
+  try {
+    const done = await rpc<Published>('share_publish', { p_kind: 'session', p_title: title, p_data: payload, p_days: days })
+    return { id: done.id, token: done.token, key: done.key, title, kind: 'session', sourceId: session.id, created: new Date().toISOString(), expires: done.expires }
+  } catch (err) {
+    // An older supabase/teilen.sql on the server knows only drills.
+    if (err instanceof OnlineError && err.code === 'data') {
+      throw new OnlineError('data', 'Der Server nimmt noch keine Einheiten an: Bitte supabase/teilen.sql einmal neu in Supabase einspielen (Anleitung docs/teilen-online.md).')
+    }
+    throw err
+  }
 }
 
 export async function revokeShare(share: OwnShare): Promise<void> {
