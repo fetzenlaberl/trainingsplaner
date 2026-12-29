@@ -23,8 +23,29 @@
       a { color: #6ee7b7; }
     </style>
     <script>
-      // "#TOKEN" → the app with "#teilen=TOKEN"
-      location.replace('../../#teilen=' + encodeURIComponent(location.hash.replace(/^#/, '')))
+      // "#TOKEN" → the app with "#teilen=TOKEN".
+      // A session link needs the newest app. An installed app may still run an older, cached version
+      // (it only announces updates) that reads every short link as a drill ("keine Übung aus dem
+      // Trainingsplaner"). So drop the cached app files first; the next load fetches the current app.
+      var target = '../../#teilen=' + encodeURIComponent(location.hash.replace(/^#/, ''))
+      var go = function () { location.replace(target) }
+      var done = false
+      var once = function () { if (!done) { done = true; go() } }
+      setTimeout(once, 2500)
+      try {
+        var jobs = []
+        if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+          jobs.push(navigator.serviceWorker.getRegistrations().then(function (list) {
+            return Promise.all(list.map(function (r) { return r.unregister() }))
+          }))
+        }
+        if (window.caches && caches.keys) {
+          jobs.push(caches.keys().then(function (keys) {
+            return Promise.all(keys.filter(function (k) { return k.indexOf('precache') >= 0 }).map(function (k) { return caches.delete(k) }))
+          }))
+        }
+        Promise.all(jobs).then(once, once)
+      } catch (e) { once() }
     </script>
   </head>
   <body>
