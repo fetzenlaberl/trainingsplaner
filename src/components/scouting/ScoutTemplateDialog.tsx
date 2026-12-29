@@ -19,6 +19,8 @@ import {
   type KnownMode,
 } from '../../scouting/scoutTemplate'
 import { downloadFormPdf, parseFormPdf } from '../../scouting/scoutTemplatePdf'
+import { parseSteckbriefPdfs, steckbriefLines } from '../../scouting/scoutSteckbrief'
+import { newStatLines } from '../../scouting/scoutStats'
 import { buttonClass } from '../ui'
 import { PRIMARY, Shell } from './ScoutFileDialogs'
 
@@ -39,21 +41,29 @@ export function ScoutTemplateDialog({ players, today, initialFile, onApply, onCl
   const [error, setError] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
 
-  async function open(file: File) {
+  async function open(files: File[]) {
     setError(null)
     setBusy(true)
     try {
+      const file = files[0]
       const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf'
       let text: string | null = null
-      if (!isPdf) text = decodeCsv(await file.arrayBuffer())
-      const result = text === null ? await parseFormPdf(file, players) : parseTemplateCsv(text, players)
+      let result: ImportRead
+      if (!isPdf) {
+        text = decodeCsv(await file.arrayBuffer())
+        result = parseTemplateCsv(text, players)
+      } else {
+        // profile PDFs ("Steckbrief …") are read from their text, form PDFs from their fields
+        const profile = (await Promise.all(files.map((f) => steckbriefLines(f).catch(() => null)))).every(Boolean)
+        result = profile ? await parseSteckbriefPdfs(files, players) : await parseFormPdf(file, players)
+      }
       if (result.error) setError(result.error)
       else {
         setCsv(text)
         setMapping({})
         setVersion((v) => v + 1)
         setRead(result)
-        setFileName(file.name)
+        setFileName(files.length > 1 ? `${files.length} Dateien` : file.name)
       }
     } catch (err) {
       console.error(err)
@@ -63,7 +73,7 @@ export function ScoutTemplateDialog({ players, today, initialFile, onApply, onCl
   }
 
   useEffect(() => {
-    if (initialFile) void open(initialFile)
+    if (initialFile) void open([initialFile])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFile])
 
@@ -92,23 +102,24 @@ export function ScoutTemplateDialog({ players, today, initialFile, onApply, onCl
         <button type="button" className={buttonClass} disabled={!players.length} onClick={() => downloadBlob(new Blob([playersToTemplateCsv(players)], { type: 'text/csv;charset=utf-8' }), `Spieler-im-Fokus-Export-${today}.csv`)} title="Alle Spieler in den Spalten der Vorlage – zum Bearbeiten in Excel und wieder Einlesen">
           Meine Spieler als CSV exportieren ({players.length})
         </button>
-        <p className="text-xs text-slate-400">Nur der Name ist Pflicht. Die PDF-Vorlage kannst du am Gerät ausfüllen und speichern; ein ausgedrucktes oder eingescanntes Blatt kann nicht eingelesen werden.</p>
+        <p className="text-xs text-slate-400">Nur der Name ist Pflicht. Steckbriefe als PDF („Steckbrief Vorname Nachname“ mit Stammdaten, Karriere-Tabelle, Stärken und Schwächen) werden aus dem Text gelesen, auch mehrere auf einmal; mit Saison-Statistik, unsichere Werte markiert die Vorschau. Die PDF-Vorlage kannst du am Gerät ausfüllen und speichern; ein ausgedrucktes oder eingescanntes Blatt kann nicht eingelesen werden.</p>
       </div>
       <div className="flex flex-col gap-2 rounded-lg border border-slate-700 p-3">
         <h3 className="text-sm font-semibold text-white">Hochladen</h3>
         <button type="button" className={PRIMARY} disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? 'Wird gelesen …' : 'CSV- oder PDF-Datei wählen'}
+          {busy ? 'Wird gelesen …' : 'CSV, PDF-Formular oder Steckbrief-PDF wählen'}
         </button>
         <input
           ref={input}
           type="file"
           accept=".csv,.txt,.pdf,text/csv,application/pdf"
+          multiple
           className="sr-only"
           tabIndex={-1}
           onChange={(e) => {
-            const f = e.target.files?.[0]
+            const list = Array.from(e.target.files ?? [])
             e.target.value = ''
-            if (f) void open(f)
+            if (list.length) void open(list)
           }}
         />
         {error && (
@@ -132,7 +143,7 @@ function Preview({ read, fileName, mapping, onAssign, onApply, onBack, onClose }
   const take = (i: number) => {
     const r = rows[i]
     if (r.unusable || r.duplicate) return false
-    return r.known ? modes[i] !== 'skip' && changedFields(r.known, r.patch, modes[i]).length > 0 : chosen[i]
+    return r.known ? modes[i] !== 'skip' && (changedFields(r.known, r.patch, modes[i]).length > 0 || newStatLines(r.known.stats, r.stats).length > 0) : chosen[i]
   }
   const count = rows.filter((_, i) => take(i)).length
   const problems = rows.reduce((n, r) => n + r.problems.length, 0)
@@ -200,10 +211,27 @@ function Preview({ read, fileName, mapping, onAssign, onApply, onBack, onClose }
                       </option>
                     ))}
                   </select>
-                  {modes[i] !== 'skip' && <span className={changed.length ? 'text-sky-200' : 'text-slate-400'}>{changed.length ? `ändert: ${changed.map(fieldName).join(', ')}` : 'nichts zu ändern'}</span>}
+                  {modes[i] !== 'skip' && <span className={changed.length ? 'text-sky-200' : 'text-slate-400'}>{changed.length || newStatLines(r.known.stats, r.stats).length ? `ändert: ${[...changed.map(fieldName), ...(newStatLines(r.known.stats, r.stats).length ? ['Statistik'] : [])].join(', ')}` : 'nichts zu ändern'}</span>}
                 </label>
               )}
               {r.duplicate && <span className="ml-7 text-xs text-slate-400">Dieser Spieler steht weiter oben schon in der Datei und wird nicht noch einmal angelegt.</span>}
+              {r.stats && r.stats.length > 0 && (
+                <details className="ml-7 text-xs text-slate-300">
+                  <summary className="cursor-pointer">Statistik: {r.stats.length} {r.stats.length === 1 ? 'Zeile' : 'Zeilen'}</summary>
+                  <ul className="mt-1 flex flex-col gap-0.5">
+                    {r.stats.map((l) => (
+                      <li key={l.id}>
+                        {l.label}: {[l.values.games !== undefined && `${l.values.games} Sp.`, l.values.minutes !== undefined && `${l.values.minutes} Min.`, l.values.goals !== undefined && `${l.values.goals} Tore`, l.values.yellow !== undefined && `${l.values.yellow} Gelb`, l.values.red !== undefined && `${l.values.red} Rot`].filter(Boolean).join(', ')}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {(r.uncertain ?? []).map((u, k) => (
+                <span key={`u${k}`} className="ml-7 text-xs text-amber-300">
+                  ⚠ unsicher: {u}
+                </span>
+              ))}
               {r.problems.map((p, k) => (
                 <span key={k} className="ml-7 text-xs text-amber-300">
                   {r.line > 0 && `Zeile/Blatt ${r.line}: `}
@@ -230,10 +258,14 @@ function Preview({ read, fileName, mapping, onAssign, onApply, onBack, onClose }
             rows.forEach((r, i) => {
               if (!take(i)) return
               if (r.known) {
-                out.push(applyRow(r.known, r.patch, modes[i], now))
+                const applied = applyRow(r.known, r.patch, modes[i], now)
+                const more = newStatLines(applied.stats, r.stats, () => createId('st'))
+                out.push(more.length ? { ...applied, stats: [...(applied.stats ?? []), ...more], updatedAt: now } : applied)
                 changedCount++
               } else {
-                out.push(newFromRow(r.patch, createId('sc'), now))
+                const fresh = newFromRow(r.patch, createId('sc'), now)
+                const more = newStatLines(fresh.stats, r.stats, () => createId('st'))
+                out.push(more.length ? { ...fresh, stats: [...(fresh.stats ?? []), ...more] } : fresh)
                 added++
               }
             })
