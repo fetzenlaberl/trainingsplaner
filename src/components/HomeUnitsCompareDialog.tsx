@@ -72,7 +72,7 @@ export function HomeUnitsCompareDialog({ program, team, teams, onChange, onClose
   }
   /** Attendance ↔ who did the unit (only for a linked unit and when the squad is known) */
   const attOf = (row: CompareRow) => {
-    if (!team || !row.session || row.state === 'match' || row.state === 'gone') return null
+    if (!team || !row.session || row.state === 'gone') return null
     const attendance = attendances.find((a) => a.id === row.session!.id)
     const attTeam = attendance && attendance.teamId !== team.id ? teams?.find((t) => t.id === attendance.teamId) : undefined
     if (attendance && attendance.teamId !== team.id && !attTeam) return null
@@ -90,6 +90,31 @@ export function HomeUnitsCompareDialog({ program, team, teams, onChange, onClose
     try {
       await saveAttendance(next)
       setAttendances((all) => [...all.filter((a) => a.id !== next.id), next])
+      if (row.state === 'match') replaceUnit({ ...row.unit, sessionId: row.session.id })
+    } catch (err) {
+      console.error(err)
+      setError('Die Anwesenheit konnte nicht gespeichert werden.')
+    }
+  }
+  /** All units with a (found) session: take the programme's entries into the attendance */
+  const bulkRows = (result?.rows ?? []).filter((r) => {
+    const c = attOf(r)
+    return !!c && (c.counts.onlyHome > 0 || (overwrite && c.counts.differs > 0))
+  })
+  async function bulkToAtt() {
+    if (!team) return
+    let units2 = units
+    try {
+      for (const row of bulkRows) {
+        const c = attOf(row)
+        if (!c || !row.session) continue
+        const next = attendanceFromHomeRows(c.attendance, c.rows, c.toAtt, { sessionId: row.session.id, teamId: team.id, date: row.session.date }, overwrite, Date.now())
+        if (!next) continue
+        await saveAttendance(next)
+        setAttendances((all) => [...all.filter((a) => a.id !== next.id), next])
+        if (row.state === 'match') units2 = units2.map((u) => (u.id === row.unit.id ? { ...u, sessionId: row.session!.id } : u))
+      }
+      if (units2 !== units) setUnits(units2)
     } catch (err) {
       console.error(err)
       setError('Die Anwesenheit konnte nicht gespeichert werden.')
@@ -122,6 +147,11 @@ export function HomeUnitsCompareDialog({ program, team, teams, onChange, onClose
             <input type="checkbox" checked={overwrite} onChange={(e) => setOverwrite(e.target.checked)} />
             Bei Anwesenheit auch Unterschiede überschreiben (sonst nur Lücken füllen)
           </label>
+        )}
+        {team && bulkRows.length > 0 && (
+          <button type="button" className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600 self-start`} onClick={() => void bulkToAtt()}>
+            👥 Anwesenheit für {bulkRows.length} {bulkRows.length === 1 ? 'Einheit' : 'Einheiten'} aus dem Heimprogramm übernehmen
+          </button>
         )}
         {error && <p className="text-sm text-red-400">{error}</p>}
         <div className="-mx-2 flex min-h-0 flex-col gap-2 overflow-y-auto px-2">

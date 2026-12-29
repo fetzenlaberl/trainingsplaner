@@ -101,3 +101,45 @@ export function attendanceFromHomeRows(
   }
   return changed ? next : null
 }
+
+const normTitle = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
+
+export interface SessionUnitLink {
+  program: HomeProgram
+  unit: HomeUnit
+  /** True when found by day + title only (the unit is not linked to the session yet) */
+  byMatch: boolean
+}
+
+/**
+ * The home programme unit that belongs to a planner session: linked by `sessionId`, else the unit
+ * on the same day with the same title. Programmes of `preferTeamId` win when several fit.
+ */
+export function unitForSession(programs: HomeProgram[], session: { id: string; date: string; title: string }, preferTeamId?: string): SessionUnitLink | null {
+  const found: SessionUnitLink[] = []
+  for (const program of programs)
+    for (const unit of program.units ?? []) {
+      if (unit.sessionId === session.id) found.push({ program, unit, byMatch: false })
+      else if (!unit.sessionId && unit.date === session.date && normTitle(unit.title) === normTitle(session.title)) found.push({ program, unit, byMatch: true })
+    }
+  const rank = (l: SessionUnitLink) => (l.byMatch ? 2 : 0) + (l.program.teamId === preferTeamId ? 0 : 1)
+  return found.sort((a, b) => rank(a) - rank(b))[0] ?? null
+}
+
+/** Same words as the attendance: how many of a unit's entries mean there / absent / injured / own programme. */
+export function homeSummary(program: HomeProgram, unit: HomeUnit, players: { id: string }[]): { there: number; partial: number; absent: number; injured: number; own: number; open: number; quote: number | null } {
+  const results = program.results[unitKey(unit.id)] ?? {}
+  const s = { there: 0, partial: 0, absent: 0, injured: 0, own: 0, open: 0, quote: null as number | null }
+  for (const p of players) {
+    const r = results[p.id]
+    if (r === 'done') s.there++
+    else if (r === 'partial') s.partial++
+    else if (r === 'missed') s.absent++
+    else if (r === 'sick') s.injured++
+    else if (r === 'own') s.own++
+    else s.open++
+  }
+  const rated = s.there + s.partial + s.absent + s.injured
+  s.quote = rated ? Math.round(((s.there + s.partial) / rated) * 100) : null
+  return s
+}

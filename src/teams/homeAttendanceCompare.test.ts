@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { attendanceFromHomeRows, compareAttendance, homeFromAttendanceRows } from './homeAttendanceCompare'
+import { attendanceFromHomeRows, compareAttendance, homeFromAttendanceRows, homeSummary, unitForSession } from './homeAttendanceCompare'
+import { unitKey } from './homeProgram'
 import { emptyAttendance } from './attendance'
 import type { HomeProgram, HomeUnit } from './homeProgram'
 import type { Team } from './team'
@@ -28,5 +29,20 @@ describe('compareAttendance', () => {
     const next = attendanceFromHomeRows(undefined, c.rows, c.toAtt, { sessionId: 's1', teamId: 't1', date: unit.date }, false, 5)
     expect(next?.statuses).toEqual({ a: 'present', b: 'absent', c: 'present' })
     expect(attendanceFromHomeRows(att, compareAttendance(program, unit, team, att).rows, c.toAtt, { sessionId: 's1', teamId: 't1', date: '' }, false, 5)).toBeNull()
+  })
+})
+
+describe('unitForSession / homeSummary', () => {
+  const mk = (over: Partial<HomeProgram>): HomeProgram => ({ id: 'p', teamId: 't', title: 'HP', description: '', from: '2026-12-28', to: '2027-01-10', weekly: false, drillIds: [], results: {}, updatedAt: 0, ...over }) as HomeProgram
+  const u = { id: 'u1', title: 'A + Kraft · W1', date: '2026-12-28', content: '' } as HomeUnit
+  it('finds a linked unit and one by day + title', () => {
+    const p = mk({ units: [u] })
+    expect(unitForSession([p], { id: 's', date: '2026-12-28', title: 'a + kraft · w1' })?.byMatch).toBe(true)
+    expect(unitForSession([mk({ units: [{ ...u, sessionId: 's' }] })], { id: 's', date: '2026-12-29', title: 'x' })?.byMatch).toBe(false)
+    expect(unitForSession([p], { id: 's', date: '2026-12-29', title: 'A + Kraft · W1' })).toBeNull()
+  })
+  it('summarises with the quote', () => {
+    const p = mk({ units: [u], results: { [unitKey('u1')]: { a: 'done', b: 'partial', c: 'missed', d: 'sick', e: 'own' } } })
+    expect(homeSummary(p, u, [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }, { id: 'f' }])).toMatchObject({ there: 1, partial: 1, absent: 1, injured: 1, own: 1, open: 1, quote: 50 })
   })
 })
