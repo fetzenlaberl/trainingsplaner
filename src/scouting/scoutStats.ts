@@ -178,3 +178,9 @@ export function withCareerValue(lines: ScoutStatLine[], key: StatKey, value: num
   if (at < 0) return [...lines, { ...createStatLine(newId(), 'career'), values: { [key]: value } }]
   return lines.map((l, i) => (i === at ? { ...l, values: { ...l.values, [key]: value } } : l))
 }
+
+/** Lines of `incoming` that the player does not have yet (same scope, label and competition = known). */
+export function newStatLines(have: ScoutStatLine[] | undefined, incoming: ScoutStatLine[] | undefined, newId: () => string = () => ''): ScoutStatLine[] {
+  const known = (l: ScoutStatLine) => (have ?? []).some((h) => h.scope === l.scope && h.competition === l.competition && h.label.trim().toLowerCase() === l.label.trim().toLowerCase())
+  return (incoming ?? []).filter((l) => !known(l)).map((l) => ({ ...l, id: newId() || l.id }))
+}

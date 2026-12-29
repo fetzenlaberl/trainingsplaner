@@ -9,7 +9,7 @@ import { rolesFromText, roleName } from './scoutRoles'
 import { BUILDS, createScout, FEET, linkOk, parseBorn, parseClubSince, clubSinceText, PRIORITIES, SCOUT_POSITIONS, STATUSES, type ScoutPlayer } from './scout'
 import { findKnown } from './scoutFile'
 import type { ScoutDeal } from './scoutDeal'
-import { careerValue, withCareerValue, type StatKey } from './scoutStats'
+import { careerValue, withCareerValue, type ScoutStatLine, type StatKey } from './scoutStats'
 
 export const MAX_IMPORT_ROWS = 500
 
@@ -261,6 +261,10 @@ export interface ImportRow {
   duplicate: boolean
   /** Row cannot be taken (no name) */
   unusable: boolean
+  /** Statistic lines read from a profile PDF (only with the profile import) */
+  stats?: ScoutStatLine[]
+  /** Values the profile only suggests or derives (shown as "unsicher" in the preview) */
+  uncertain?: string[]
 }
 
 export interface ImportRead {
