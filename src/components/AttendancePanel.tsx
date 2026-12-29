@@ -16,6 +16,9 @@ import { listAttendance, saveAttendance } from '../teams/attendanceDb'
 import { lastTeamId, rememberTeamId } from '../teams/lastTeamStorage'
 import { absenceKindInfo, absenceOn, absencePresets, absenceReason } from '../teams/absence'
 import { listTeams, putTeam } from '../teams/teamDb'
+import { listHomePrograms, putHomePrograms } from '../teams/homeProgramDb'
+import { attendanceFromHomeRows, compareAttendance, homeSummary, unitForSession } from '../teams/homeAttendanceCompare'
+import type { HomeProgram } from '../teams/homeProgram'
 import { RatingsPanel } from './RatingsPanel'
 import { MarkSelect, MotmButton } from './MarkSelect'
 import { TeamSplitSheet } from './TeamSplitSheet'
@@ -54,6 +57,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
   const [attendance, setAttendance] = useState<Attendance | null>(null)
   const [open, setOpen] = useState(focus)
   const [splitting, setSplitting] = useState(false)
+  const [programs, setPrograms] = useState<HomeProgram[]>([])
   const cloudRevision = useCloudRevision()
   const sectionRef = useRef<HTMLElement>(null)
   /** Latest attendance, so quick taps in a row build on each other */
@@ -64,10 +68,11 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
 
   useEffect(() => {
     let cancelled = false
-    Promise.all([listTeams(), loadAttendance(session.id)]).then(
-      ([loadedTeams, loaded]) => {
+    Promise.all([listTeams(), loadAttendance(session.id), listHomePrograms().catch(() => [] as HomeProgram[])]).then(
+      ([loadedTeams, loaded, loadedPrograms]) => {
         if (cancelled) return
         setTeams(loadedTeams)
+        setPrograms(loadedPrograms)
         const team = (loaded && loadedTeams.find((t) => t.id === loaded.teamId)) || guessTeam(loadedTeams, session.team, lastTeamId())
         const base = loaded ?? (team ? emptyAttendance(session.id, team.id, session.date) : null)
         const preset = base && presetMinutes ? { ...withMinutes(base, presetMinutes, nowMs()), date: session.date } : base
@@ -125,6 +130,42 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
     store(() => ({ ...emptyAttendance(session.id, teamId, session.date), updatedAt: nowMs() }), false)
   }
 
+  // Home programme unit of this session (linked, or same day and title): take its entries over.
+  const homeLink = unitForSession(programs, session, team.id)
+  const homeTeam = homeLink ? teams.find((t) => t.id === homeLink.program.teamId) : undefined
+  const homeInfo = homeLink && homeTeam ? homeSummary(homeLink.program, homeLink.unit, homeTeam.players) : null
+  const homeCompare =
+    homeLink && homeTeam
+      ? compareAttendance(homeLink.program, homeLink.unit, homeTeam, attendance, attendance.teamId !== homeTeam.id ? team : undefined)
+      : null
+
+  function takeFromHome() {
+    if (!homeLink || !homeTeam || !homeCompare) return
+    const attEmpty = Object.keys(attendance!.statuses).length === 0
+    let base = attendance!
+    let cmp = homeCompare
+    if (homeTeam.id !== base.teamId && attEmpty) {
+      // Nothing entered yet: record it for the squad of the programme.
+      base = { ...emptyAttendance(session.id, homeTeam.id, session.date), updatedAt: nowMs() }
+      cmp = compareAttendance(homeLink.program, homeLink.unit, homeTeam, base)
+    }
+    const overwrite = cmp.counts.differs > 0 && window.confirm(`${cmp.counts.differs} Einträge unterscheiden sich zwischen Heimprogramm und Anwesenheit. Mit dem Heimprogramm überschreiben? (Abbrechen = nur Lücken füllen)`)
+    const next = attendanceFromHomeRows(base, cmp.rows, cmp.toAtt, { sessionId: session.id, teamId: base.teamId, date: session.date }, overwrite, nowMs())
+    if (!next) {
+      window.alert('Es gibt nichts zu übernehmen – im Heimprogramm ist niemand eingetragen, der hier noch fehlt.')
+      return
+    }
+    rememberTeamId(next.teamId)
+    latest.current = next
+    setAttendance(next)
+    saveAttendance(next).catch(reportError)
+    if (homeLink.byMatch) {
+      const updated = { ...homeLink.program, units: (homeLink.program.units ?? []).map((u) => (u.id === homeLink.unit.id ? { ...u, sessionId: session.id } : u)), updatedAt: nowMs() }
+      setPrograms((all) => all.map((p) => (p.id === updated.id ? updated : p)))
+      putHomePrograms([updated]).catch(reportError)
+    }
+  }
+
   const withRatings = (a: Attendance, ratings: Ratings | null | undefined): Attendance => {
     const { ratings: _old, ...rest } = a
     return { ...rest, ...(ratings ? { ratings } : {}), updatedAt: nowMs() }
@@ -156,7 +197,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
         <span className="font-semibold text-white">Anwesenheit</span>
         <span className="text-sm text-slate-400">
           {counts.present + counts.excused + counts.absent + counts.injured === 0
-            ? `noch nicht eingetragen${presetCount ? ` · ${presetCount} ${presetCount === 1 ? 'fällt' : 'fallen'} aus` : ''}`
+            ? `noch nicht eingetragen${homeInfo && homeInfo.open < homeTeam!.players.length ? ' · im Heimprogramm eingetragen' : ''}${presetCount ? ` · ${presetCount} ${presetCount === 1 ? 'fällt' : 'fallen'} aus` : ''}`
             : `${counts.present} von ${players.length} da` +
               (counts.excused ? ` · ${counts.excused} entschuldigt` : '') +
               (counts.absent ? ` · ${counts.absent} fehlen` : '') +
@@ -184,6 +225,27 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
             </button>
             <span className="text-xs text-slate-400">Wird mit dem Kader über Google Drive abgeglichen, wenn verbunden.</span>
           </div>
+          {homeLink && homeInfo && homeCompare && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-800 bg-emerald-950/30 px-2 py-1.5 text-sm text-slate-300">
+              <span className="min-w-0 flex-1">
+                🏠 Heimprogramm „{homeLink.program.title || 'Heimprogramm'}“ ({homeTeam!.name}): {homeInfo.there + homeInfo.partial} da
+                {homeInfo.absent ? ` · ${homeInfo.absent} fehlen` : ''}
+                {homeInfo.injured ? ` · ${homeInfo.injured} verletzt` : ''}
+                {homeInfo.own ? ` · ${homeInfo.own} eigenes Programm` : ''}
+                {homeInfo.quote !== null ? ` · Quote ${homeInfo.quote} %` : ''}
+                {homeCompare.counts.onlyHome + homeCompare.counts.differs > 0 && ` – ${homeCompare.counts.onlyHome} neu${homeCompare.counts.differs ? `, ${homeCompare.counts.differs} abweichend` : ''}`}
+              </span>
+              <button
+                type="button"
+                className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`}
+                disabled={homeCompare.counts.onlyHome + homeCompare.counts.differs === 0}
+                onClick={takeFromHome}
+                title="Übernimmt die Teilnehmer aus dem Heimprogramm in diese Anwesenheit (gemacht/teilweise = da, nicht gemacht = fehlt, K = verletzt)"
+              >
+                Anwesenheit aus Heimprogramm übernehmen
+              </button>
+            </div>
+          )}
           {presentIds.length > 0 && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-800/60 px-2 py-1.5 text-sm text-slate-300">
               <span className="font-semibold text-slate-200">Nach dem Training:</span>
