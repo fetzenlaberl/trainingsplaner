@@ -13,6 +13,7 @@ import {
   type HomeProgram,
   type HomeUnit,
 } from '../teams/homeProgram'
+import type { Team } from '../teams/team'
 import { createId } from '../teams/match'
 import { TrashIcon } from './TrashIcon'
 import { UnitTextImportDialog } from './UnitTextImportDialog'
@@ -27,7 +28,7 @@ const clock = () => Date.now()
  * Units of a home programme ("A + Kraft · W1" on a day): add by hand or take them from the
  * sessions of the planner; each unit is recorded on its own with a mark 1–10.
  */
-export function HomeUnitsEditor({ program, onChange, extraActions }: { program: HomeProgram; onChange: (p: HomeProgram) => void; extraActions?: React.ReactNode }) {
+export function HomeUnitsEditor({ program, team, teams, onChange, extraActions }: { program: HomeProgram; team?: Team; teams?: Team[]; onChange: (p: HomeProgram) => void; extraActions?: React.ReactNode }) {
   const units = program.units ?? []
   const [openId, setOpenId] = useState<string | null>(null)
   const [picking, setPicking] = useState(false)
@@ -190,7 +191,7 @@ export function HomeUnitsEditor({ program, onChange, extraActions }: { program: 
           }}
         />
       )}
-      {comparing && <HomeUnitsCompareDialog program={program} onChange={onChange} onClose={() => setComparing(false)} />}
+      {comparing && <HomeUnitsCompareDialog program={program} team={team} teams={teams} onChange={onChange} onClose={() => setComparing(false)} />}
       {picking && (
         <SessionUnitsDialog
           program={program}

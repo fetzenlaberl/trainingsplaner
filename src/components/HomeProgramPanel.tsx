@@ -202,7 +202,7 @@ export function HomeProgramPanel({ team, teams = [] }: { team: Team; teams?: Tea
           }}
         />
       )}
-      {open && <ProgramEditor key={open.id} program={open} team={team} entries={entries} today={today} onChange={save} onDelete={() => remove(open)} />}
+      {open && <ProgramEditor key={open.id} program={open} team={team} teams={teams} entries={entries} today={today} onChange={save} onDelete={() => remove(open)} />}
     </div>
   )
 }
@@ -230,13 +230,14 @@ const SORT_COLUMNS: { key: HomeSortKey; label: string; title: string }[] = [
 interface EditorProps {
   program: HomeProgram
   team: Team
+  teams: Team[]
   entries: LibraryEntry[]
   today: string
   onChange: (p: HomeProgram) => void
   onDelete: () => void
 }
 
-function ProgramEditor({ program, team, entries, today, onChange, onDelete }: EditorProps) {
+function ProgramEditor({ program, team, teams, entries, today, onChange, onDelete }: EditorProps) {
   const periods = programPeriods(program)
   const [period, setPeriod] = useState(() => currentPeriod(program, today))
   const [messageOpen, setMessageOpen] = useState(false)
@@ -437,6 +438,8 @@ function ProgramEditor({ program, team, entries, today, onChange, onDelete }: Ed
       <div className="border-t border-slate-700 pt-3">
         <HomeUnitsEditor
           program={program}
+          team={team}
+          teams={teams}
           onChange={(next) => {
             onChange(next)
             setPeriod(currentPeriod(next, today))
