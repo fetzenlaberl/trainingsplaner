@@ -13,6 +13,7 @@ import {
   type AttendanceStatus,
 } from '../teams/attendance'
 import { listAttendance, saveAttendance } from '../teams/attendanceDb'
+import { lastTeamId, rememberTeamId } from '../teams/lastTeamStorage'
 import { absenceKindInfo, absenceOn, absencePresets, absenceReason } from '../teams/absence'
 import { listTeams, putTeam } from '../teams/teamDb'
 import { RatingsPanel } from './RatingsPanel'
@@ -67,7 +68,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
       ([loadedTeams, loaded]) => {
         if (cancelled) return
         setTeams(loadedTeams)
-        const team = (loaded && loadedTeams.find((t) => t.id === loaded.teamId)) || guessTeam(loadedTeams, session.team)
+        const team = (loaded && loadedTeams.find((t) => t.id === loaded.teamId)) || guessTeam(loadedTeams, session.team, lastTeamId())
         const base = loaded ?? (team ? emptyAttendance(session.id, team.id, session.date) : null)
         const preset = base && presetMinutes ? { ...withMinutes(base, presetMinutes, nowMs()), date: session.date } : base
         if (loaded && preset && preset !== base) saveAttendance(preset).catch(reportError)
@@ -119,6 +120,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
   }
 
   function chooseTeam(teamId: string) {
+    rememberTeamId(teamId)
     if (Object.keys(attendance!.statuses).length > 0 && !window.confirm('Die schon eingetragene Anwesenheit gehört zur anderen Mannschaft und wird entfernt. Weiter?')) return
     store(() => ({ ...emptyAttendance(session.id, teamId, session.date), updatedAt: nowMs() }), false)
   }

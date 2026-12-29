@@ -22,6 +22,9 @@ describe('training attendance', () => {
     const other = { ...team, id: 'o', name: 'Kampfmannschaft' }
     expect(guessTeam([other, team], ' u15 ')?.id).toBe('t')
     expect(guessTeam([other, team], '')?.id).toBe('o')
+    expect(guessTeam([other, team], '', 't')?.id).toBe('t')
+    expect(guessTeam([other, team], 'x', 'weg')?.id).toBe('o')
+    expect(guessTeam([other, team], ' u15 ', 'o')?.id).toBe('t')
     expect(guessTeam([], 'U15')).toBeNull()
   })
 
