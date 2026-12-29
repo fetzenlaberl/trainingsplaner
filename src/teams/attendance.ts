@@ -90,10 +90,18 @@ export function playersByNumber(players: TeamPlayer[]): TeamPlayer[] {
   return [...players].sort((a, b) => n(a) - n(b) || a.name.localeCompare(b.name, 'de'))
 }
 
-/** The squad a session most likely belongs to: same name as the session's team text, else the first. */
-export function guessTeam(teams: Team[], sessionTeam: string): Team | null {
+/**
+ * The squad a session most likely belongs to: same name as the session's team text, else the
+ * squad chosen last (if it still exists), else the first.
+ */
+export function guessTeam(teams: Team[], sessionTeam: string, lastTeamId?: string | null): Team | null {
   const name = sessionTeam.trim().toLocaleLowerCase('de')
-  return (name && teams.find((t) => t.name.trim().toLocaleLowerCase('de') === name)) || teams[0] || null
+  return (
+    (name && teams.find((t) => t.name.trim().toLocaleLowerCase('de') === name)) ||
+    (lastTeamId ? teams.find((t) => t.id === lastTeamId) : undefined) ||
+    teams[0] ||
+    null
+  )
 }
 
 /** Sessions of a day that take attendance (no templates, no matches), by start time. */
