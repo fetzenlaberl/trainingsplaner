@@ -14,7 +14,7 @@ describe('compareAttendance', () => {
   const att = { ...emptyAttendance('s1', 't1', unit.date), statuses: { a: 'present', b: 'excused', c: 'absent', d: 'injured', e: 'present' } as const }
   it('classifies players', () => {
     const c = compareAttendance(program, unit, team, att)
-    expect(c.rows.map((r) => r.state)).toEqual(['same', 'same', 'differs', 'onlyAttendance', 'skip'])
+    expect(c.rows.map((r) => r.state)).toEqual(['same', 'same', 'differs', 'onlyAttendance', 'differs'])
   })
   it('fills gaps from the attendance and overwrites only on request', () => {
     const c = compareAttendance(program, unit, team, att)
@@ -25,9 +25,9 @@ describe('compareAttendance', () => {
   })
   it('creates attendance from the programme', () => {
     const c = compareAttendance(program, unit, team, undefined)
-    expect(c.counts.onlyHome).toBe(3)
+    expect(c.counts.onlyHome).toBe(4)
     const next = attendanceFromHomeRows(undefined, c.rows, c.toAtt, { sessionId: 's1', teamId: 't1', date: unit.date }, false, 5)
-    expect(next?.statuses).toEqual({ a: 'present', b: 'absent', c: 'present' })
+    expect(next?.statuses).toEqual({ a: 'present', b: 'absent', c: 'present', e: 'injured' })
     expect(attendanceFromHomeRows(att, compareAttendance(program, unit, team, att).rows, c.toAtt, { sessionId: 's1', teamId: 't1', date: '' }, false, 5)).toBeNull()
   })
 })
@@ -42,7 +42,23 @@ describe('unitForSession / homeSummary', () => {
     expect(unitForSession([p], { id: 's', date: '2026-12-29', title: 'A + Kraft · W1' })).toBeNull()
   })
   it('summarises with the quote', () => {
-    const p = mk({ units: [u], results: { [unitKey('u1')]: { a: 'done', b: 'partial', c: 'missed', d: 'sick', e: 'own' } } })
-    expect(homeSummary(p, u, [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }, { id: 'f' }])).toMatchObject({ there: 1, partial: 1, absent: 1, injured: 1, own: 1, open: 1, quote: 50 })
+    const p = mk({ units: [u], results: { [unitKey('u1')]: { a: 'done', b: 'done', c: 'missed', d: 'sick', e: 'own' } } })
+    expect(homeSummary(p, u, [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }, { id: 'e' }, { id: 'f' }])).toMatchObject({ there: 2, absent: 1, injured: 2, open: 1, quote: 67 })
+  })
+})
+
+describe('mark and exertion', () => {
+  const p = { ...program, scores: { 'u:u1': { a: 4, c: 3 } }, rpe: { 'u:u1': { a: 6 } } } as unknown as HomeProgram
+  const att = { ...emptyAttendance('s1', 't1', unit.date), statuses: { a: 'present' } as const, rpe: { a: 8, b: 5 } }
+  it('compares and copies both ways', () => {
+    const c = compareAttendance(p, unit, team, att)
+    expect(c.values).toEqual({ onlyHome: 2, onlyAtt: 1, differs: 1 })
+    const gaps = attendanceFromHomeRows(att, c.rows, c.toAtt, { sessionId: 's1', teamId: 't1', date: '' }, false, 9)!
+    expect(gaps.ratings?.players.a.score).toBe(4)
+    expect(gaps.rpe).toEqual({ a: 8, b: 5 })
+    const all = attendanceFromHomeRows(att, c.rows, c.toAtt, { sessionId: 's1', teamId: 't1', date: '' }, true, 9)!
+    expect(all.rpe).toEqual({ a: 6, b: 5 })
+    const home = homeFromAttendanceRows(p, unit, c.rows, false, 9)
+    expect(home.rpe?.['u:u1']).toEqual({ a: 6, b: 5 })
   })
 })

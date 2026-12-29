@@ -1,3 +1,4 @@
+import { RpeSelect } from './RpeSelect'
 import { useEffect, useRef, useState } from 'react'
 import type { LibraryEntry } from '../library/library'
 import { listEntries } from '../library/libraryDb'
@@ -17,6 +18,7 @@ import {
   programPeriods,
   sortPrograms,
   withHomeScore,
+  withHomeRpe,
   withHomeStatus,
   withWeekly,
   NOT_PLAYED_HOME,
@@ -215,15 +217,14 @@ function homeShareAll(p: HomeProgram, team: Team): number | null {
   const counted = own.filter((e) => e.status !== 'sick' && e.status !== 'own')
   if (counted.length === 0) return null
   const done = counted.filter((e) => e.status === 'done').length
-  const partial = counted.filter((e) => e.status === 'partial').length
-  return Math.round(((done + partial / 2) / counted.length) * 100)
+  return Math.round((done / counted.length) * 100)
 }
 
 const SORT_COLUMNS: { key: HomeSortKey; label: string; title: string }[] = [
   { key: 'number', label: 'Nr.', title: 'Nummer' },
   { key: 'name', label: 'Name', title: 'Name' },
   { key: 'position', label: 'Position', title: 'Position' },
-  { key: 'status', label: 'Status', title: 'Status (offen, ✓, ½, ✗, K, R)' },
+  { key: 'status', label: 'Status', title: 'Status (offen, ✓, ✗, K, R)' },
   { key: 'share', label: 'Quote', title: 'Quote über alle Einheiten' },
 ]
 
@@ -316,7 +317,7 @@ function ProgramEditor({ program, team, teams, entries, today, onChange, onDelet
         >
           💾 Als Datei
         </button>
-        <label className="flex items-center gap-1.5 text-sm text-slate-300" title="Die Einträge ✓/½/✗ mit Nummer und Name der Spieler mitgeben">
+        <label className="flex items-center gap-1.5 text-sm text-slate-300" title="Die Einträge ✓/✗ mit Nummer und Name der Spieler mitgeben">
           <input type="checkbox" className="h-4 w-4 accent-emerald-500" checked={withList} onChange={(e) => setWithList(e.target.checked)} />
           mit Teilnehmerliste
         </label>
@@ -565,6 +566,12 @@ function ProgramEditor({ program, team, teams, entries, today, onChange, onDelet
                         </button>
                       ))}
                     </span>
+                    <RpeSelect
+                      label={`Anstrengung ${playerLabel(p)}`}
+                      placeholder="Anstr. –"
+                      value={program.rpe?.[shown]?.[p.id]}
+                      onChange={(v) => onChange(withHomeRpe(program, shown, p.id, v, clock()))}
+                    />
                     <MarkSelect
                       value={score}
                       label={`Leistung ${playerLabel(p)} (0–5)`}
@@ -576,7 +583,7 @@ function ProgramEditor({ program, team, teams, entries, today, onChange, onDelet
                 )
               })}
             </ul>
-            <p className="text-xs text-slate-500">Antippen setzt, nochmal antippen nimmt es weg. In der „Auswertung“ zählt „teilweise“ halb. K (krank/verletzt) und R (Reha/eigenes Programm, z. B. Torhüter) zählen nicht gegen den Spieler. Die Note 0–5 bewertet die Leistung (5 sehr gut … 1 Totalversager, 0 nicht gemacht – zählt in keinem Schnitt), nicht die Anstrengung.</p>
+            <p className="text-xs text-slate-500">Antippen setzt, nochmal antippen nimmt es weg. K (krank/verletzt) und R (Reha/eigenes Programm, z. B. Torhüter) zählen gleich: abwesend, nicht gegen den Spieler. Die Note 0–5 bewertet die Leistung (5 sehr gut … 1 Totalversager, 0 nicht gemacht – zählt in keinem Schnitt), nicht die Anstrengung; die steht daneben (Anstr. 1 = sehr leicht bis 10 = maximal) und ist in der Anwesenheit dieselbe.</p>
           </>
         )}
       </div>

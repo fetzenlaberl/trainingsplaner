@@ -84,9 +84,8 @@ export interface PlayerSeasonRow {
   /** Home programme: recorded weeks/periods, done, partly done, not done */
   homeRecorded: number
   homeDone: number
-  homePartial: number
   homeMissed: number
-  /** (done + half of partial) / recorded in percent, null without entries */
+  /** done / recorded in percent, null without entries */
   homePct: number | null
   /** Days out (injured, sick, holiday …) in the range up to today, from the squad's absences */
   absenceDays: number
@@ -134,7 +133,6 @@ function emptyRow(playerId: string, name: string, number: string, inSquad: boole
     soloPct: null,
     homeRecorded: 0,
     homeDone: 0,
-    homePartial: 0,
     homeMissed: 0,
     homePct: null,
     absenceDays: 0,
@@ -241,7 +239,6 @@ export function playerSeasonRows(
     const share = homeShare(home, row.playerId)
     row.homeRecorded = share.recorded
     row.homeDone = share.done
-    row.homePartial = share.partial
     row.homeMissed = share.missed
     row.homePct = share.pct
     row.homeMark = share.avgScore
@@ -256,7 +253,7 @@ export const SORT_COLUMNS: { key: SortKey; name: string; title: string }[] = [
   { key: 'name', name: 'Spieler', title: 'Name' },
   { key: 'attendancePct', name: 'Training', title: 'Trainingsbeteiligung (da / eingetragen)' },
   { key: 'soloPct', name: 'HP', title: 'Heimprogramm-Einheiten aus dem Planer (Art „Heimprogramm“, Einzeltraining): da / eingetragen – zählt nicht bei „Training“' },
-  { key: 'homePct', name: 'Heim', title: 'Heimprogramm (gemacht, teilweise zählt halb / eingetragen)' },
+  { key: 'homePct', name: 'Heim', title: 'Heimprogramm (gemacht / eingetragen)' },
   { key: 'mark', name: 'Note', title: 'Leistungsnote 0–5: Schnitt der bewerteten Spiele / Trainings (0 = nicht eingesetzt zählt nicht); 🏆 = wie oft Man of the Match' },
   { key: 'absenceDays', name: 'Ausfall', title: 'Ausfalltage laut Kader (verletzt, krank, Urlaub …) im Zeitraum bis heute' },
   { key: 'appearances', name: 'Einsätze', title: 'Spiele mit Einsatz' },
@@ -321,7 +318,7 @@ export function soloText(r: PlayerSeasonRow): string {
 }
 
 export function homeText(r: PlayerSeasonRow): string {
-  return homeShareText({ pct: r.homePct, done: r.homeDone, partial: r.homePartial, recorded: r.homeRecorded })
+  return homeShareText({ pct: r.homePct, done: r.homeDone, recorded: r.homeRecorded })
 }
 
 export function cardsText(r: PlayerSeasonRow): string {
@@ -357,7 +354,6 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
     'HP-Einheiten %',
     'Heimprogramm eingetragen',
     'Heimprogramm gemacht',
-    'Heimprogramm teilweise',
     'Heimprogramm nicht gemacht',
     'Heimprogramm %',
     'Ausfalltage',
@@ -393,7 +389,6 @@ export function seasonCsv(rows: PlayerSeasonRow[], extra: string[] = []): string
       r.soloPct ?? '',
       r.homeRecorded,
       r.homeDone,
-      r.homePartial,
       r.homeMissed,
       r.homePct ?? '',
       r.absenceDays,

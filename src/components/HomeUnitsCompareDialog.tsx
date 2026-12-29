@@ -99,7 +99,7 @@ export function HomeUnitsCompareDialog({ program, team, teams, onChange, onClose
   /** All units with a (found) session: take the programme's entries into the attendance */
   const bulkRows = (result?.rows ?? []).filter((r) => {
     const c = attOf(r)
-    return !!c && (c.counts.onlyHome > 0 || (overwrite && c.counts.differs > 0))
+    return !!c && (c.counts.onlyHome > 0 || c.values.onlyHome > 0 || (overwrite && (c.counts.differs > 0 || c.values.differs > 0)))
   })
   async function bulkToAtt() {
     if (!team) return
@@ -192,19 +192,20 @@ export function HomeUnitsCompareDialog({ program, team, teams, onChange, onClose
                         {att.counts.differs ? `, ${att.counts.differs} unterschiedlich` : ''}
                         {att.counts.onlyAttendance ? `, ${att.counts.onlyAttendance} nur Anwesenheit` : ''}
                         {att.counts.onlyHome ? `, ${att.counts.onlyHome} nur Heimprogramm` : ''}
+                        {att.values.onlyHome + att.values.onlyAtt + att.values.differs ? ` · Note/Anstrengung: ${att.values.onlyHome} nur Heimprogramm, ${att.values.onlyAtt} nur Anwesenheit, ${att.values.differs} unterschiedlich` : ''}
                         {!att.attendance && att.counts.onlyHome === 0 ? ' (keine Anwesenheit eingetragen)' : ''}
                       </button>
                       <span className="flex-1" />
-                      <button type="button" className={buttonClass} disabled={!att.counts.onlyAttendance && !(overwrite && att.counts.differs)} onClick={() => attToHome(row)}>
+                      <button type="button" className={buttonClass} disabled={!att.counts.onlyAttendance && !att.values.onlyAtt && !(overwrite && (att.counts.differs || att.values.differs))} onClick={() => attToHome(row)}>
                         ← Anwesenheit
                       </button>
-                      <button type="button" className={buttonClass} disabled={!att.counts.onlyHome && !(overwrite && att.counts.differs)} onClick={() => void homeToAtt(row)}>
+                      <button type="button" className={buttonClass} disabled={!att.counts.onlyHome && !att.values.onlyHome && !(overwrite && (att.counts.differs || att.values.differs))} onClick={() => void homeToAtt(row)}>
                         Heimprogramm →
                       </button>
                     </div>
                     {openAtt === row.unit.id && (
                       <div className="flex flex-col gap-0.5 text-slate-400">
-                        {att.rows.filter((r) => r.state !== 'same' && r.state !== 'open' && r.state !== 'skip').map((r) => (
+                        {att.rows.filter((r) => r.state !== 'same' && r.state !== 'open' ).map((r) => (
                           <span key={r.playerId}>
                             {r.number ? `${r.number} ` : ''}
                             {r.name}: Heimprogramm {r.home ? homeStatusInfo(r.home).name : '–'} · Anwesenheit {r.att ? statusInfo(r.att).name : '–'}

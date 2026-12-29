@@ -83,10 +83,11 @@ export function planTransfer(sources: HomeProgram[], targets: HomeProgram[], map
  */
 export function applyTransfer(items: TransferItem[], map: Map<string, string>, targetId: string, overwrite: boolean, now: number, newId: () => string): HomeProgram[] {
   return items.map(({ source, twin }) => {
-    const base: HomeProgram = twin ?? { ...structuredClone(source), id: newId(), teamId: targetId, results: {}, scores: undefined, scoreScale: undefined, createdAt: now }
+    const base: HomeProgram = twin ?? { ...structuredClone(source), id: newId(), teamId: targetId, results: {}, scores: undefined, scoreScale: undefined, rpe: undefined, createdAt: now }
     const valid = new Set(programPeriods(base))
     const results: HomeProgram['results'] = structuredClone(base.results)
     const scores: Record<string, Record<string, number>> = structuredClone(base.scores ?? {})
+    const rpe: Record<string, Record<string, number>> = structuredClone(base.rpe ?? {})
     for (const [period, byPlayer] of Object.entries(source.results)) {
       if (!valid.has(period)) continue
       for (const [playerId, status] of Object.entries(byPlayer)) {
@@ -98,6 +99,8 @@ export function applyTransfer(items: TransferItem[], map: Map<string, string>, t
         const mark = source.scores?.[period]?.[playerId]
         if (mark !== undefined) (scores[period] ??= {})[to] = mark
         else if (have !== status && scores[period]) delete scores[period][to]
+        const effort = source.rpe?.[period]?.[playerId]
+        if (effort !== undefined) (rpe[period] ??= {})[to] = effort
       }
     }
     // marks without a status entry
@@ -113,6 +116,9 @@ export function applyTransfer(items: TransferItem[], map: Map<string, string>, t
     const next: HomeProgram = { ...base, results, updatedAt: now }
     delete next.scores
     delete next.scoreScale
+    delete next.rpe
+    const rpeKept = Object.fromEntries(Object.entries(rpe).filter(([, r]) => Object.keys(r).length))
+    if (Object.keys(rpeKept).length) next.rpe = rpeKept
     if (Object.values(scores).some((s) => Object.keys(s).length)) {
       next.scores = Object.fromEntries(Object.entries(scores).filter(([, s]) => Object.keys(s).length))
       next.scoreScale = 5

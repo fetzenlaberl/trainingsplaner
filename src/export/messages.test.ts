@@ -90,9 +90,9 @@ describe('home programme message', () => {
   it('lists title, period, text, drills and how to report back', () => {
     const text = homeProgramMessage({ title: 'Ballgefühl', description: '3× pro Woche', from: '2026-12-11', to: '2026-12-24', weekly: true }, ['Jonglieren', ''], 'U13')
     expect(text).toBe(
-      '🏠 U13 – Ballgefühl\nZeitraum: Fr 11.12. – Do 24.12.\n\n3× pro Woche\n\nÜbungen:\n1. Jonglieren\n2. Übung ohne Titel\n\nBitte am Ende jeder Woche kurz Bescheid geben: ✓ gemacht, ½ teilweise oder ✗ nicht geschafft.',
+      '🏠 U13 – Ballgefühl\nZeitraum: Fr 11.12. – Do 24.12.\n\n3× pro Woche\n\nÜbungen:\n1. Jonglieren\n2. Übung ohne Titel\n\nBitte am Ende jeder Woche kurz Bescheid geben: ✓ gemacht oder ✗ nicht geschafft.',
     )
     const plain = homeProgramMessage({ title: ' ', description: '', from: '2026-12-11', to: '2026-12-24', weekly: false }, [], '')
-    expect(plain).toBe('🏠 Heimprogramm\nZeitraum: Fr 11.12. – Do 24.12.\n\nBitte am Ende kurz Bescheid geben: ✓ gemacht, ½ teilweise oder ✗ nicht geschafft.')
+    expect(plain).toBe('🏠 Heimprogramm\nZeitraum: Fr 11.12. – Do 24.12.\n\nBitte am Ende kurz Bescheid geben: ✓ gemacht oder ✗ nicht geschafft.')
   })
 })

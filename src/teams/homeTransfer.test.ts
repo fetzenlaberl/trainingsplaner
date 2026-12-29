@@ -45,10 +45,10 @@ describe('home transfer', () => {
 
   it('merges into a twin without overwriting unless asked', () => {
     const { map } = playerMap(hp, big)
-    const twin: HomeProgram = { ...program(), id: 'q', teamId: 'big', results: { '2026-12-07': { b1: 'partial', b3: 'done' } }, scores: undefined, scoreScale: undefined }
+    const twin: HomeProgram = { ...program(), id: 'q', teamId: 'big', results: { '2026-12-07': { b1: 'own', b3: 'done' } }, scores: undefined, scoreScale: undefined }
     const items = planTransfer([program()], [twin], map)
     expect(items[0]).toMatchObject({ added: 1, conflicts: 1 })
-    expect(applyTransfer(items, map, 'big', false, 9, () => 'x')[0].results['2026-12-07']).toEqual({ b1: 'partial', b3: 'done', b2: 'missed' })
+    expect(applyTransfer(items, map, 'big', false, 9, () => 'x')[0].results['2026-12-07']).toEqual({ b1: 'own', b3: 'done', b2: 'missed' })
     const over = applyTransfer(items, map, 'big', true, 9, () => 'x')[0]
     expect(over.id).toBe('q')
     expect(over.results['2026-12-07'].b1).toBe('done')

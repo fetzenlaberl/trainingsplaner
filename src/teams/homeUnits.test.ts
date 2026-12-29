@@ -40,16 +40,16 @@ describe('home programme units and marks', () => {
     expect(currentPeriod(p, '2026-12-01')).toBe(unitKey('a'))
     p = withHomeStatus(p, unitKey('a'), 'x', 'done', 3)
     p = withHomeScore(p, unitKey('a'), 'x', 4, 3)
-    p = withHomeStatus(p, unitKey('b'), 'x', 'partial', 3)
+    p = withHomeStatus(p, unitKey('b'), 'x', 'missed', 3)
     p = withHomeScore(p, unitKey('b'), 'x', 12, 3)
     expect(p.scores?.[unitKey('b')]?.x).toBe(5)
     expect(p.scoreScale).toBe(5)
     const entries = homeEntries([p])
     expect(entries).toEqual([
       { playerId: 'x', date: '2026-12-28', status: 'done', score: 4 },
-      { playerId: 'x', date: '2026-12-30', status: 'partial', score: 5 },
+      { playerId: 'x', date: '2026-12-30', status: 'missed', score: 5 },
     ])
-    expect(homeShare(entries, 'x')).toMatchObject({ pct: 75, avgScore: 4.5 })
+    expect(homeShare(entries, 'x')).toMatchObject({ pct: 50, avgScore: 4.5 })
     // 0 = not done counts in no average
     expect(homeShare([...entries, { playerId: 'x', date: '2027-01-01', status: 'missed', score: 0 }], 'x').avgScore).toBe(4.5)
     // Stored and read back; removing a unit drops its marks.
@@ -65,7 +65,7 @@ describe('home programme units and marks', () => {
     p = withHomeScore(p, unitKey('a'), 'x', 3, 3)
     const csv = participantCsv(participantTable(p, team))
     expect(csv.split('\r\n')[0]).toContain('Mo 28.12. · A + Kraft · W1;Note;Mi 30.12. · B + Kraft · W1;Note')
-    expect(csv.split('\r\n')[1]).toBe('7;Max;gemacht;3;;;1;0;0;0;0;1;100;3')
+    expect(csv.split('\r\n')[1]).toBe('7;Max;gemacht;3;;;1;0;0;0;1;100;3')
   })
 
   it('takes sessions of the planner as units', () => {

@@ -87,7 +87,7 @@ export function homeProgramMessage(program: Pick<HomeProgram, 'title' | 'descrip
     program.description.trim() ? `\n${program.description.trim()}` : '',
     program.units?.length ? `\nEinheiten:\n${program.units.map((u) => `${shortDay(u.date)}: ${u.title.trim() || 'Einheit'}`).join('\n')}` : '',
     drills.length ? `\nÜbungen:\n${drills.map((t, i) => `${i + 1}. ${t}`).join('\n')}` : '',
-    `\n${program.units?.length ? 'Bitte nach jeder Einheit kurz Bescheid geben' : program.weekly ? 'Bitte am Ende jeder Woche kurz Bescheid geben' : 'Bitte am Ende kurz Bescheid geben'}: ✓ gemacht, ½ teilweise oder ✗ nicht geschafft.`,
+    `\n${program.units?.length ? 'Bitte nach jeder Einheit kurz Bescheid geben' : program.weekly ? 'Bitte am Ende jeder Woche kurz Bescheid geben' : 'Bitte am Ende kurz Bescheid geben'}: ✓ gemacht oder ✗ nicht geschafft.`,
   ]
     .filter(Boolean)
     .join('\n')
