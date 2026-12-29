@@ -36,6 +36,7 @@ function takeSharedDrill(): Incoming | null {
 async function fetchShortLink(token: string): Promise<Incoming> {
   try {
     const answer = await readShare(token)
+    if (answer.kind !== 'session' && answer.kind !== 'drill') return { error: 'Der Link stammt aus einer neueren Version des Trainingsplaners. Bitte zuerst die App aktualisieren.' }
     return answer.kind === 'session' ? { session: sessionFromPayload(answer.data) } : { drill: drillFromPayload(answer.data) }
   } catch (err) {
     if (err instanceof OnlineError) return { error: err.message }
