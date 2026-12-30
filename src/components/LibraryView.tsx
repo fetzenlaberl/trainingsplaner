@@ -504,25 +504,19 @@ export function LibraryView() {
           </button>
         )}
         {tagList.length > 0 && (
-          <div role="group" aria-label="Schlagwörter" className="flex w-full flex-wrap items-center gap-1">
-            <span className="mr-1 text-xs text-slate-400">🏷 Schlagwörter:</span>
-            {tagList.map(({ tag: t, count }) => {
-              const on = activeTag !== null && activeTag.toLocaleLowerCase('de') === t.toLocaleLowerCase('de')
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => setTag(on ? null : t)}
-                  className={`min-h-8 rounded-full px-2.5 text-xs ${
-                    on ? 'bg-sky-600 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                  }`}
-                >
-                  {t} <span className="opacity-60">{count}</span>
-                </button>
-              )
-            })}
-          </div>
+          <select
+            className={inputClass}
+            aria-label="Schlagwort"
+            value={activeTag ?? ''}
+            onChange={(e) => setTag(e.target.value === '' ? null : e.target.value)}
+          >
+            <option value="">🏷 Jedes Schlagwort</option>
+            {tagList.map(({ tag: t, count }) => (
+              <option key={t} value={t}>
+                {t} ({count})
+              </option>
+            ))}
+          </select>
         )}
         </PhoneFold>
         <PhoneFold label="Sicherung">
