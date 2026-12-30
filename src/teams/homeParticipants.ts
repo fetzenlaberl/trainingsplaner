@@ -22,6 +22,7 @@ export interface ParticipantTable {
   labels: string[]
   /** Any performance mark given (then the CSV/PDF show them) */
   hasScores: boolean
+  hasRpe: boolean
   rows: ParticipantRow[]
   /** Counts per period among the squad */
   totals: Record<HomeStatus | 'open', number>[]
@@ -35,6 +36,7 @@ export function participantTable(program: HomeProgram, team: Team): ParticipantT
     periods,
     labels: periods.map((period) => periodLabel(period, program)),
     hasScores: Object.keys(program.scores ?? {}).length > 0,
+    hasRpe: Object.keys(program.rpe ?? {}).length > 0,
     rows: players.map((p) => ({
       playerId: p.id,
       number: p.number,
@@ -53,20 +55,20 @@ const statusName = (s: HomeStatus | null) => (s ? HOME_STATUSES.find((x) => x.ke
 export function participantCsv(table: ParticipantTable): string {
   const line = (cells: (string | number | null)[]) => cells.map(safeCell).join(';')
   const lines = [
-    line(['Nr.', 'Name', ...table.labels.flatMap((l) => (table.hasScores ? [l, 'Note'] : [l])), 'gemacht', 'teilweise', 'nicht gemacht', 'K', 'R', 'eingetragen', 'Anteil %', ...(table.hasScores ? ['Notenschnitt'] : [])]),
+    line(['Nr.', 'Name', ...table.labels.flatMap((l) => (table.hasScores ? [l, 'Note'] : [l])), 'gemacht', 'nicht gemacht', 'K', 'R', 'eingetragen', 'Anteil %', ...(table.hasScores ? ['Notenschnitt'] : []), ...(table.hasRpe ? ['Anstrengung Ø'] : [])]),
     ...table.rows.map((r) =>
       line([
         r.number,
         r.name,
         ...r.statuses.flatMap((st, i) => (table.hasScores ? [statusName(st), r.scores[i]] : [statusName(st)])),
         r.share.done,
-        r.share.partial,
         r.share.missed,
         r.share.sick,
         r.share.own,
         r.share.recorded,
         r.share.pct,
         ...(table.hasScores ? [r.share.avgScore === null ? '' : String(r.share.avgScore).replace('.', ',')] : []),
+        ...(table.hasRpe ? [r.share.avgRpe === null ? '' : String(r.share.avgRpe).replace('.', ',')] : []),
       ]),
     ),
     '',

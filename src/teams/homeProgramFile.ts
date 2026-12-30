@@ -86,7 +86,8 @@ export function parseHomeProgramFile(text: string): ParsedHomeFile {
   const players = (Array.isArray(data.players) ? data.players : []).flatMap((p) => {
     if (!isRecord(p) || !isRecord(p.statuses)) return []
     const statuses: Record<string, HomeStatus> = {}
-    for (const [period, s] of Object.entries(p.statuses)) if (typeof s === 'string' && STATUS_KEYS.includes(s)) statuses[period] = s as HomeStatus
+    for (const [period, s] of Object.entries(p.statuses)) if (s === 'partial') statuses[period] = 'done'
+      else if (typeof s === 'string' && STATUS_KEYS.includes(s)) statuses[period] = s as HomeStatus
     const scores: Record<string, number> = {}
     if (isRecord(p.scores))
       for (const [period, n] of Object.entries(p.scores)) {

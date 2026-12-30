@@ -206,7 +206,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
                   <td className={num} title={r.soloTrainings ? 'Heimprogramm-Einheiten (Einzeltraining) aus dem Planer' : 'Keine Heimprogramm-Einheit eingetragen'}>
                     {soloText(r)}
                   </td>
-                  <td className={num} title={r.homeRecorded ? `Heimprogramm: ${homeText(r)} – ${r.homeDone} gemacht · ${r.homePartial} teilweise · ${r.homeMissed} nicht gemacht` : 'Kein Heimprogramm eingetragen'}>
+                  <td className={num} title={r.homeRecorded ? `Heimprogramm: ${homeText(r)} – ${r.homeDone} gemacht · ${r.homeMissed} nicht gemacht` : 'Kein Heimprogramm eingetragen'}>
                     {r.homePct === null ? '–' : `${r.homePct} %`}
                   </td>
                   <td
@@ -250,7 +250,7 @@ export function SeasonStatsPanel({ team }: { team: Team }) {
       <MarkGridSection team={team} matches={matches} attendance={attendance} rangeLabel={rangeText(range)} />
       <TagSeasonSection team={team} matches={matches} />
       <p className="text-xs text-slate-400">
-        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Heim = Heimprogramm (gemacht, „teilweise“ zählt halb, von allen eingetragenen Wochen). Note = Schnitt der Leistungsnoten 0–5 aus Spielen / Trainings („⭐ Bewertung“; 5 sehr gut … 1 Totalversager, 0 = nicht eingesetzt zählt nicht), 🏆 = wie oft Man of the Match. Ausfall = Tage verletzt, krank, Urlaub … laut Kader im Zeitraum bis heute. Spielzeit = Minuten von den möglichen Minuten der Spiele, in deren Aufstellung der Spieler stand. Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
+        Training = „da“ von allen eingetragenen Trainings (Anwesenheit in den Einheiten). Heim = Heimprogramm (gemacht, von allen eingetragenen Wochen). Note = Schnitt der Leistungsnoten 0–5 aus Spielen / Trainings („⭐ Bewertung“; 5 sehr gut … 1 Totalversager, 0 = nicht eingesetzt zählt nicht), 🏆 = wie oft Man of the Match. Ausfall = Tage verletzt, krank, Urlaub … laut Kader im Zeitraum bis heute. Spielzeit = Minuten von den möglichen Minuten der Spiele, in deren Aufstellung der Spieler stand. Minuten aus den Spielberichten; * = bei einem Wechsel oder Platzverweis fehlt die Minute. Karten: Gelb / Gelb-Rot / Rot. Alles bleibt auf diesem Gerät.
       </p>
     </div>
   )

@@ -15,7 +15,7 @@ describe('home programme file', () => {
   const passes = { ...createEntry({ ...emptyDrill(), title: 'Wandpässe' }, null, 1), id: 'e2' }
   const mine = team([player('a', '7', 'Anna Berger'), player('b', '9', 'Ben')])
   let program = { ...createHomeProgram('h1', 't1', '2026-12-07', 1), title: 'Ballgefühl', description: 'täglich', drillIds: ['e1', 'e2', 'gone'] }
-  program = withHomeStatus(withHomeStatus(program, '2026-12-07', 'a', 'done', 2), '2026-12-14', 'b', 'partial', 2)
+  program = withHomeStatus(withHomeStatus(program, '2026-12-07', 'a', 'done', 2), '2026-12-14', 'b', 'missed', 2)
 
   it('writes programme and drills, the participant list only when asked', () => {
     const plain = JSON.parse(homeProgramToFile(program, [juggling, passes], mine, false))
@@ -26,7 +26,7 @@ describe('home programme file', () => {
     const full = JSON.parse(homeProgramToFile(program, [juggling, passes], mine, true))
     expect(full.players).toEqual([
       { number: '7', name: 'Anna Berger', statuses: { '2026-12-07': 'done' } },
-      { number: '9', name: 'Ben', statuses: { '2026-12-14': 'partial' } },
+      { number: '9', name: 'Ben', statuses: { '2026-12-14': 'missed' } },
     ])
   })
 
@@ -72,6 +72,6 @@ describe('home programme file', () => {
   it('builds the programme for the chosen team with the matched results', () => {
     const file = parseHomeProgramFile(homeProgramToFile(program, [juggling, passes], mine, true))
     const p = programFromFile(file, 't2', ['d1'], new Map([[1, 'y']]), 'h9', 7)
-    expect(p).toMatchObject({ id: 'h9', teamId: 't2', title: 'Ballgefühl', drillIds: ['d1'], results: { '2026-12-14': { y: 'partial' } }, createdAt: 7 })
+    expect(p).toMatchObject({ id: 'h9', teamId: 't2', title: 'Ballgefühl', drillIds: ['d1'], results: { '2026-12-14': { y: 'missed' } }, createdAt: 7 })
   })
 })

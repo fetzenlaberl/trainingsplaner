@@ -91,7 +91,7 @@ export function HomeResultsDialog({
         </h2>
         <p className="text-xs text-slate-400">
           Meldungen aus der Gruppe einfügen (z. B. „[28.12.26, 19:03] Max Muster: A + Kraft erledigt“ oder „Max: B gemacht, Note 4“) oder eine Tabelle/CSV (Name, dann je Einheit ✓/½/✗ bzw. ja/nein, optional
-          Spalte „Note“ 0–5; alte Noten 6–10 werden umgerechnet). Erkannt werden Spielername, Einheit (über Wörter wie A, B, DP1, Kraft und den Tag) und „nicht“/„teilweise“.
+          Spalte „Note“ 0–5; alte Noten 6–10 werden umgerechnet). Erkannt werden Spielername, Einheit (über Wörter wie A, B, DP1, Kraft und den Tag) und „nicht“.
         </p>
         <textarea
           className={`${inputClass} min-h-32 font-mono text-xs`}

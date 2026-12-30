@@ -30,14 +30,14 @@ describe('reading results of the home programme', () => {
     expect(findPlayer(team.players, 'max muster')?.id).toBe('a')
     expect(findPlayer(team.players, 'Max')).toBeNull()
     expect(findPlayer(team.players, '', '10')?.id).toBe('c')
-    expect([statusFromCell('✓'), statusFromCell('ja'), statusFromCell('½'), statusFromCell('nein'), statusFromCell('–')]).toEqual(['done', 'done', 'partial', 'missed', null])
-    expect([statusFromText('A erledigt 💪'), statusFromText('nur die Hälfte geschafft'), statusFromText('heute nicht gemacht, krank')]).toEqual(['done', 'partial', 'missed'])
+    expect([statusFromCell('✓'), statusFromCell('ja'), statusFromCell('½'), statusFromCell('nein'), statusFromCell('–')]).toEqual(['done', 'done', 'done', 'missed', null])
+    expect([statusFromText('A erledigt 💪'), statusFromText('nur die Hälfte geschafft'), statusFromText('heute nicht gemacht, krank')]).toEqual(['done', 'done', 'missed'])
   })
 
   it('reads its own participant CSV back', () => {
     let p = withHomeStatus(program, unitKey('a1'), 'a', 'done', 3)
     p = withHomeScore(p, unitKey('a1'), 'a', 8, 3)
-    p = withHomeStatus(p, unitKey('b1'), 'b', 'partial', 3)
+    p = withHomeStatus(p, unitKey('b1'), 'b', 'missed', 3)
     const read = resultsFromCsv(participantCsv(participantTable(p, team)), program, team)
     expect(read.unknown).toEqual([])
     expect(applyResults(program, read.hits, 9)).toMatchObject({ results: p.results, scores: p.scores })
@@ -67,7 +67,7 @@ describe('reading results of the home programme', () => {
       ['a', unitKey('a1'), 'done'],
       ['b', unitKey('b1'), 'done'],
       ['a', unitKey('d1'), 'missed'],
-      ['b', unitKey('a2'), 'partial'],
+      ['b', unitKey('a2'), 'done'],
     ])
     expect(read.unknown).toEqual(['[04.01.27, 18:00] Tante Erna: Super Jungs!'])
   })

@@ -149,7 +149,7 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
       base = { ...emptyAttendance(session.id, homeTeam.id, session.date), updatedAt: nowMs() }
       cmp = compareAttendance(homeLink.program, homeLink.unit, homeTeam, base)
     }
-    const overwrite = cmp.counts.differs > 0 && window.confirm(`${cmp.counts.differs} Einträge unterscheiden sich zwischen Heimprogramm und Anwesenheit. Mit dem Heimprogramm überschreiben? (Abbrechen = nur Lücken füllen)`)
+    const overwrite = cmp.counts.differs + cmp.values.differs > 0 && window.confirm(`${cmp.counts.differs + cmp.values.differs} Einträge unterscheiden sich zwischen Heimprogramm und Anwesenheit. Mit dem Heimprogramm überschreiben? (Abbrechen = nur Lücken füllen)`)
     const next = attendanceFromHomeRows(base, cmp.rows, cmp.toAtt, { sessionId: session.id, teamId: base.teamId, date: session.date }, overwrite, nowMs())
     if (!next) {
       window.alert('Es gibt nichts zu übernehmen – im Heimprogramm ist niemand eingetragen, der hier noch fehlt.')
@@ -228,19 +228,20 @@ export function AttendancePanel({ session, focus = false, presetMinutes }: { ses
           {homeLink && homeInfo && homeCompare && (
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-800 bg-emerald-950/30 px-2 py-1.5 text-sm text-slate-300">
               <span className="min-w-0 flex-1">
-                🏠 Heimprogramm „{homeLink.program.title || 'Heimprogramm'}“ ({homeTeam!.name}): {homeInfo.there + homeInfo.partial} da
+                🏠 Heimprogramm „{homeLink.program.title || 'Heimprogramm'}“ ({homeTeam!.name}): {homeInfo.there} da
                 {homeInfo.absent ? ` · ${homeInfo.absent} fehlen` : ''}
                 {homeInfo.injured ? ` · ${homeInfo.injured} verletzt` : ''}
-                {homeInfo.own ? ` · ${homeInfo.own} eigenes Programm` : ''}
                 {homeInfo.quote !== null ? ` · Quote ${homeInfo.quote} %` : ''}
-                {homeCompare.counts.onlyHome + homeCompare.counts.differs > 0 && ` – ${homeCompare.counts.onlyHome} neu${homeCompare.counts.differs ? `, ${homeCompare.counts.differs} abweichend` : ''}`}
+                {homeInfo.avgNote !== null ? ` · Note Ø ${homeInfo.avgNote}` : ''}
+                {homeInfo.avgRpe !== null ? ` · Anstrengung Ø ${homeInfo.avgRpe}` : ''}
+                {homeCompare.counts.onlyHome + homeCompare.counts.differs + homeCompare.values.onlyHome + homeCompare.values.differs > 0 && ` – ${homeCompare.counts.onlyHome} neu${homeCompare.counts.differs ? `, ${homeCompare.counts.differs} abweichend` : ''}`}
               </span>
               <button
                 type="button"
                 className={`${buttonClass} bg-emerald-700 hover:bg-emerald-600`}
-                disabled={homeCompare.counts.onlyHome + homeCompare.counts.differs === 0}
+                disabled={homeCompare.counts.onlyHome + homeCompare.counts.differs + homeCompare.values.onlyHome + homeCompare.values.differs === 0}
                 onClick={takeFromHome}
-                title="Übernimmt die Teilnehmer aus dem Heimprogramm in diese Anwesenheit (gemacht/teilweise = da, nicht gemacht = fehlt, K = verletzt)"
+                title="Übernimmt die Teilnehmer aus dem Heimprogramm in diese Anwesenheit (gemacht = da, nicht gemacht = fehlt, K und R = verletzt), dazu Note 0–5 und Anstrengung 1–10"
               >
                 Anwesenheit aus Heimprogramm übernehmen
               </button>

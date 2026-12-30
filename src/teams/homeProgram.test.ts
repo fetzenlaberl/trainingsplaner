@@ -14,6 +14,7 @@ import {
   sortPrograms,
   WHOLE_PERIOD,
   withHomeStatus,
+  withHomeRpe,
   withWeekly,
 } from './homeProgram'
 import { playerSeasonRows, seasonCsv } from './seasonStats'
@@ -40,9 +41,9 @@ describe('home programme', () => {
   it('sets, clears and fills statuses and counts them', () => {
     const team = teamOf('a', 'b', 'c')
     const [a, b, c] = team.players
-    let p = withHomeStatus(base(), '2026-12-07', a.id, 'partial', 5)
+    let p = withHomeStatus(base(), '2026-12-07', a.id, 'sick', 5)
     p = withHomeStatus(p, '2026-12-07', b.id, 'missed', 6)
-    expect(homeCounts(p, '2026-12-07', team.players)).toEqual({ done: 0, partial: 1, missed: 1, sick: 0, own: 0, open: 1 })
+    expect(homeCounts(p, '2026-12-07', team.players)).toEqual({ done: 0, missed: 1, sick: 1, own: 0, open: 1 })
     p = allDone(p, '2026-12-07', team, 7)
     expect(p.results['2026-12-07'][c.id]).toBe('done')
     expect(p.results['2026-12-07'][b.id]).toBe('missed')
@@ -50,16 +51,16 @@ describe('home programme', () => {
     expect(p.results).toEqual({})
   })
 
-  it('works out the share: partly done counts half', () => {
+  it('works out the share: K and R are left out', () => {
     let p = withHomeStatus(base(), '2026-12-07', 'x', 'done', 1)
-    p = withHomeStatus(p, '2026-12-14', 'x', 'partial', 1)
+    p = withHomeStatus(p, '2026-12-14', 'x', 'own', 1)
     p = withHomeStatus(p, '2026-12-21', 'x', 'missed', 1)
     const entries = homeEntries([p])
     expect(entries).toHaveLength(3)
     const share = homeShare(entries, 'x')
-    expect(share).toEqual({ recorded: 3, done: 1, partial: 1, missed: 1, sick: 0, own: 0, pct: 50, avgScore: null })
-    expect(homeShareText(share)).toBe('50 % (1 gemacht, 1 teilweise von 3)')
-    expect(homeShareText({ pct: 100, done: 2, partial: 0, recorded: 2 })).toBe('100 % (2/2)')
+    expect(share).toEqual({ recorded: 2, done: 1, missed: 1, sick: 0, own: 1, pct: 50, avgScore: null, avgRpe: null })
+    expect(homeShareText(share)).toBe('50 % (1/2) · 1× R')
+    expect(homeShareText({ pct: 100, done: 2, recorded: 2 })).toBe('100 % (2/2)')
     expect(homeShare(entries, 'nobody').pct).toBeNull()
     // Switching to the whole period drops the weekly results; whole-period entries count on the first day.
     const whole = withHomeStatus(withWeekly(p, false, 2), WHOLE_PERIOD, 'x', 'done', 3)
@@ -78,12 +79,12 @@ describe('home programme', () => {
   it('adds the share to the season rows, the CSV and the backup', () => {
     const team = teamOf('a')
     const id = team.players[0].id
-    const p = withHomeStatus(withHomeStatus(base(), '2026-12-07', id, 'done', 1), '2026-12-14', id, 'partial', 1)
+    const p = withHomeStatus(withHomeStatus(base(), '2026-12-07', id, 'done', 1), '2026-12-14', id, 'missed', 1)
     const [row] = playerSeasonRows(team, [], [], homeEntries([p]))
-    expect(row).toMatchObject({ homeRecorded: 2, homeDone: 1, homePartial: 1, homeMissed: 0, homePct: 75 })
+    expect(row).toMatchObject({ homeRecorded: 2, homeDone: 1, homeMissed: 1, homePct: 50 })
     const csv = seasonCsv([row])
     expect(csv.split('\r\n')[0]).toContain('Heimprogramm %')
-    expect(csv.split('\r\n')[1]).toContain(';2;1;1;0;75;')
+    expect(csv.split('\r\n')[1]).toContain(';2;1;1;50;')
     const back = parseBackup(serializeBackup({ entries: [], sessions: [], teams: [], days: [], homePrograms: [p] }))
     expect(back.homePrograms).toEqual([p])
     expect(parseBackup(serializeBackup({ entries: [], sessions: [], teams: [], days: [] })).homePrograms).toEqual([])
@@ -105,19 +106,19 @@ describe('participant list', () => {
   it('has a row per player and a column per week, with share, totals and a CSV', () => {
     const team = { ...teamOf('a', 'b'), players: [{ ...pl('b'), number: '7', name: 'Ben' }, { ...pl('a'), number: '1', name: '=Anna' }] }
     let p = withHomeStatus(base(), '2026-12-07', 'a', 'done', 1)
-    p = withHomeStatus(p, '2026-12-14', 'a', 'partial', 1)
+    p = withHomeStatus(p, '2026-12-14', 'a', 'missed', 1)
     p = withHomeStatus(p, '2026-12-07', 'b', 'missed', 1)
     const table = participantTable(p, team)
     expect(table.labels).toEqual(['KW 50 · 7.12.', 'KW 51 · 14.12.', 'KW 52 · 21.12.'])
     expect(table.rows.map((r) => [r.number, r.statuses, r.share.pct])).toEqual([
-      ['1', ['done', 'partial', null], 75],
+      ['1', ['done', 'missed', null], 50],
       ['7', ['missed', null, null], 0],
     ])
-    expect(table.totals[0]).toEqual({ done: 1, partial: 0, missed: 1, sick: 0, own: 0, open: 0 })
+    expect(table.totals[0]).toEqual({ done: 1, missed: 1, sick: 0, own: 0, open: 0 })
     const csv = participantCsv(table).split('\r\n')
-    expect(csv[0]).toBe('﻿Nr.;Name;KW 50 · 7.12.;KW 51 · 14.12.;KW 52 · 21.12.;gemacht;teilweise;nicht gemacht;K;R;eingetragen;Anteil %')
-    expect(csv[1]).toBe("1;'=Anna;gemacht;teilweise;;1;1;0;0;0;2;75")
-    expect(csv[2]).toBe('7;Ben;nicht gemacht;;;0;0;1;0;0;1;0')
+    expect(csv[0]).toBe('﻿Nr.;Name;KW 50 · 7.12.;KW 51 · 14.12.;KW 52 · 21.12.;gemacht;nicht gemacht;K;R;eingetragen;Anteil %')
+    expect(csv[1]).toBe("1;'=Anna;gemacht;nicht gemacht;;1;1;0;0;2;50")
+    expect(csv[2]).toBe('7;Ben;nicht gemacht;;;0;1;0;0;1;0')
     expect(csv[4]).toBe(';gemacht;1;0;0')
   })
 })
@@ -141,5 +142,22 @@ describe('Status K und R', () => {
   it('liest K und R aus Daten', () => {
     const p = homeProgramFromData({ id: 'p', teamId: 't', from: '2026-12-28', to: '2026-12-30', results: { all: { a: 'sick', b: 'own', c: 'nope' } } })
     expect(p?.results.all).toEqual({ a: 'sick', b: 'own' })
+  })
+})
+
+describe('harmonised statuses and exertion', () => {
+  it('reads old "partial" entries as done and keeps valid exertion values only', () => {
+    const raw = { ...JSON.parse(JSON.stringify(base())), results: { '2026-12-07': { a: 'partial', b: 'own' } }, rpe: { '2026-12-07': { a: 7, b: 11, c: 0 } } }
+    const p = homeProgramFromData(raw)!
+    expect(p.results['2026-12-07']).toEqual({ a: 'done', b: 'own' })
+    expect(p.rpe).toEqual({ '2026-12-07': { a: 7 } })
+  })
+  it('sets exertion and averages it in the share', () => {
+    let p = withHomeStatus(base(), '2026-12-07', 'x', 'done', 1)
+    p = withHomeRpe(p, '2026-12-07', 'x', 6, 2)
+    p = withHomeStatus(p, '2026-12-14', 'x', 'done', 3)
+    p = withHomeRpe(p, '2026-12-14', 'x', 8, 3)
+    expect(homeShare(homeEntries([p]), 'x').avgRpe).toBe(7)
+    expect(withHomeRpe(withHomeRpe(p, '2026-12-14', 'x', null, 4), '2026-12-07', 'x', null, 4).rpe).toBeUndefined()
   })
 })

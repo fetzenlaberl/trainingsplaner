@@ -60,7 +60,7 @@ export function statusFromCell(cell: string): HomeStatus | null {
   if (!c || /^[–—-]$/.test(c)) return null
   if (/^(k|krank|verletzt|verl|kv|k\/v)$/.test(c)) return 'sick'
   if (/^(r|reha|rehab|eigen|eigenes|eigenständig|eigenes programm)$/.test(c)) return 'own'
-  if (/^(½|1\/2|teilweise|teils|halb|t|0[,.]5)$/.test(c)) return 'partial'
+  if (/^(½|1\/2|teilweise|teils|halb|t|0[,.]5)$/.test(c)) return 'done'
   if (/^(✗|✘|❌|nein|n|0|nicht gemacht|nicht|missed|no)$/.test(c)) return 'missed'
   if (/^(✓|✔|✅|x|ja|j|1|gemacht|erledigt|done|ok|yes|\+)$/.test(c)) return 'done'
   return null
@@ -194,7 +194,7 @@ const PLAIN_LINE = /^\s*(?:(\d{1,2}\.\d{1,2}\.(?:\d{2,4})?)\s*[,:-]?\s*)?([^:]{2
 export function statusFromText(text: string): HomeStatus {
   const t = text.toLocaleLowerCase('de')
   if (/nicht (gemacht|geschafft|machen|trainiert)|ausgelassen|ausgefallen|kein[e]? zeit|✗|❌|✘/.test(t)) return 'missed'
-  if (/teilweise|nur (die )?hälfte|halb|½|nur teil|abgebrochen/.test(t)) return 'partial'
+  if (/teilweise|nur (die )?hälfte|halb|½|nur teil|abgebrochen/.test(t)) return 'done'
   if (/\b(krank|verletzt|verletzung|grippe|fieber)\b/.test(t)) return 'sick'
   if (/\breha\b|eigenes programm|eigenständig|individuell/.test(t)) return 'own'
   return 'done'
