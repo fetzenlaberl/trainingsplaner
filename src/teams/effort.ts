@@ -8,9 +8,9 @@ export const RPE_LABELS: Record<number, string> = {
   3: 'mäßig',
   4: 'etwas schwer',
   5: 'schwer',
-  6: '',
+  6: 'ziemlich schwer',
   7: 'sehr schwer',
-  8: '',
+  8: 'extrem schwer',
   9: 'fast maximal',
   10: 'maximal',
 }
